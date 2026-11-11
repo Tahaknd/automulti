@@ -10,7 +10,7 @@ final class TCPStream: ByteStream {
     private let host: String
     private let port: UInt16
     private let buffer = ReadBuffer()
-    private let queue = DispatchQueue(label: "io.github.shibby.opencar.tcp")
+    private let queue = DispatchQueue(label: "com.tahacaliskan.opencar.tcp")
     private var connection: NWConnection?
 
     init(host: String, port: UInt16) {

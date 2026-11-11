@@ -114,7 +114,7 @@ final class BLEStream: NSObject, ByteStream {
     private let targetID: UUID
     private let label: String
     private let buffer = ReadBuffer()
-    private let queue = DispatchQueue(label: "io.github.shibby.opencar.ble")
+    private let queue = DispatchQueue(label: "com.tahacaliskan.opencar.ble")
 
     private var manager: CBCentralManager?
     private var peripheral: CBPeripheral?
