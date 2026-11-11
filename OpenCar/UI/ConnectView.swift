@@ -87,7 +87,7 @@ struct ConnectView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("OPENCAR")
+            Text("AUTOMULTI")
                 .font(.system(size: 22, weight: .semibold, design: .monospaced))
                 .tracking(3)
             Text("vehicle readings, not diagnoses").silkscreen()

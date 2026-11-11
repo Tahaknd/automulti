@@ -21,14 +21,14 @@ targets:
       - path: OpenCar
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.tahacaliskan.opencar
+        PRODUCT_BUNDLE_IDENTIFIER: com.tahacaliskan.automulti
         PRODUCT_NAME: OpenCar
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
     info:
       path: OpenCar/Info.plist
       properties:
-        CFBundleDisplayName: OpenCar
+        CFBundleDisplayName: AutoMulti
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
