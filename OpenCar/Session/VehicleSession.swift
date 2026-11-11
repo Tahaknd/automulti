@@ -1,0 +1,268 @@
+/// Drives one connection: connect, find out what the vehicle actually reports, then poll it.
+///
+/// What this app shows is what the vehicle answered. Nothing is inferred, nothing is filled in from a model
+/// database: a signal appears only after the ECU's own support bitmap says it exists, and a value appears
+/// only after the ECU sent it.
+import Foundation
+
+struct Reading: Identifiable {
+    let key: String
+    let name: String
+    let value: Double
+    let unit: String
+    let ecu: String
+    let at: Date
+    var id: String { key }
+
+    var display: String {
+        let magnitude = abs(value)
+        if unit == "rpm" || unit == "km/h" || unit == "count" || unit == "s" || unit == "kPa" {
+            return String(format: "%.0f", value)
+        }
+        return String(format: magnitude >= 100 ? "%.0f" : "%.2f", value)
+    }
+}
+
+struct ShakeMark: Identifiable {
+    let id = UUID()
+    let at: Date
+    let elapsed: TimeInterval
+    /// What the engine was doing at that instant, as reported.
+    let snapshot: [String: String]
+}
+
+@MainActor
+final class VehicleSession: ObservableObject {
+    enum Phase: Equatable {
+        case idle
+        case connecting(String)
+        case live
+        case failed(String)
+    }
+
+    @Published var phase: Phase = .idle
+    @Published var readings: [Reading] = []
+    @Published var identity: [String: String] = [:]
+    @Published var supportedPids: Set<UInt8> = []
+    @Published var supportedMids: Set<UInt8> = []
+    @Published var vin: String?
+    @Published var vinNote: String?
+    @Published var ecuNames: [String: String] = [:]
+    @Published var dtcs: [String: [String]] = [:]
+    @Published var dtcError: String?
+    @Published var readingDtcs = false
+    @Published var marks: [ShakeMark] = []
+
+    let log = TrafficLog()
+
+    private var adapter: Elm327Adapter?
+    private var loop: Task<Void, Never>?
+    private var startedAt = Date()
+    private var lastPoll: [String: Date] = [:]
+    private var values: [String: Reading] = [:]
+
+    var isLive: Bool { phase == .live }
+
+    // MARK: - Connect
+
+    func connect(ble device: BLEDevice) {
+        start(stream: BLEStream(deviceID: device.id, label: device.name), what: device.name)
+    }
+
+    func connect(host: String, port: UInt16) {
+        start(stream: TCPStream(host: host, port: port), what: "\(host):\(port)")
+    }
+
+    private func start(stream: ByteStream, what: String) {
+        guard phase == .idle || isFailed else { return }
+        log.clear()
+        values = [:]
+        readings = []
+        lastPoll = [:]
+        marks = []
+        dtcs = [:]
+        dtcError = nil
+        vin = nil
+        vinNote = nil
+        ecuNames = [:]
+        supportedPids = []
+        supportedMids = []
+        startedAt = Date()
+        phase = .connecting("Connecting to \(what)…")
+
+        let a = Elm327Adapter(stream: stream, log: log)
+        adapter = a
+        loop = Task { await self.run(a) }
+    }
+
+    private var isFailed: Bool {
+        if case .failed = phase { return true }
+        return false
+    }
+
+    func disconnect() {
+        loop?.cancel()
+        loop = nil
+        let a = adapter
+        adapter = nil
+        phase = .idle
+        Task { await a?.disconnect() }
+    }
+
+    // MARK: - Run
+
+    private func run(_ a: Elm327Adapter) async {
+        do {
+            phase = .connecting("Waking the adapter…")
+            try await a.openAdapter()
+            identity = await a.currentIdentity()
+            phase = .connecting("Looking for the vehicle…")
+            try await a.detectVehicle()
+            identity = await a.currentIdentity()
+
+            phase = .connecting("Asking what this vehicle reports…")
+            await discover(a)
+            phase = .live
+            await poll(a)
+        } catch {
+            if Task.isCancelled { return }
+            let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            log.record(.error, message)
+            phase = .failed(message)
+            await a.disconnect()
+            adapter = nil
+        }
+    }
+
+    /// Reads the Mode 01 and Mode 06 support bitmaps, the VIN and the ECU names — i.e. asks the car what it has.
+    private func discover(_ a: Elm327Adapter) async {
+        for base in [UInt8(0x00), 0x20, 0x40, 0x60, 0x80, 0xa0] {
+            guard let r = try? await a.exchangeFirst([0x01, base]) else { break }
+            guard let data = try? OBD.pidData(r.payload, pid: base),
+                  let pids = try? OBD.supportedPids(data, base: base)
+            else { break }
+            supportedPids.formUnion(pids)
+            // Bit 32 of each bitmap announces the next one; stop when it is not set.
+            if !pids.contains(base &+ 0x20) { break }
+        }
+        log.record(.info, "the vehicle reports \(supportedPids.count) Mode 01 PIDs")
+
+        for base in [UInt8(0x00), 0x20] {
+            guard let r = try? await a.exchangeFirst([0x06, base]),
+                  let mids = try? OBD.monitorBitmap(r.payload, base: base)
+            else { break }
+            supportedMids.formUnion(mids)
+            if !mids.contains(base &+ 0x20) { break }
+        }
+        if !supportedMids.isEmpty {
+            log.record(.info, "Mode 06 monitors: \(supportedMids.count)")
+        }
+
+        // VIN. Shown only when it has the ISO 3779 shape; a wrong VIN is worse than none.
+        if let r = try? await a.exchangeFirst([0x09, 0x02]), let text = try? OBD.vehicleInfoText(r.payload, infoType: 0x02) {
+            if OBD.isPlausibleVin(text) {
+                vin = text
+            } else if !text.isEmpty {
+                vinNote = "the vehicle answered the VIN request with \(text.count) characters that are not a VIN shape"
+            }
+        } else {
+            vinNote = "this vehicle did not answer the VIN request (Mode 09 02)"
+        }
+
+        if let responses = try? await a.exchange([0x09, 0x0a]) {
+            for r in responses {
+                if let name = try? OBD.vehicleInfoText(r.payload, infoType: 0x0a), !name.isEmpty {
+                    ecuNames[r.source] = name
+                }
+            }
+        }
+    }
+
+    /// Round-robin poll, each signal at its own interval, only what the vehicle said it supports.
+    private func poll(_ a: Elm327Adapter) async {
+        let plan = Signals.pollable.filter { s in
+            if let pid = s.pid { return supportedPids.contains(pid) }
+            if let mid = s.mid { return supportedMids.contains(mid) }
+            return false
+        }
+        if plan.isEmpty {
+            log.record(.error, "the vehicle reported no signal this app knows how to read")
+        }
+
+        while !Task.isCancelled {
+            var didWork = false
+            for s in plan {
+                if Task.isCancelled { return }
+                let due = lastPoll[s.key].map { Date().timeIntervalSince($0) >= s.defaultInterval } ?? true
+                guard due else { continue }
+                didWork = true
+                lastPoll[s.key] = Date()
+                do {
+                    let request: [UInt8] = s.pid != nil ? [0x01, s.pid!] : [0x06, s.mid!]
+                    guard let r = try await a.exchangeFirst(request) else { continue }
+                    let v = try Signals.decode(s, r.payload)
+                    values[s.key] = Reading(
+                        key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date())
+                    readings = Signals.pollable.compactMap { values[$0.key] }
+                } catch let e as ElmError {
+                    if case .adapter(let m) = e {
+                        log.record(.error, "\(s.key): \(m)")
+                        // A transport-level fault means the link is gone; stop rather than spin.
+                        if m.contains("disconnected") || m.contains("closed") { phase = .failed(m); return }
+                    }
+                } catch let e as TransportError {
+                    let m = e.errorDescription ?? "link failure"
+                    log.record(.error, m)
+                    phase = .failed(m)
+                    return
+                } catch {
+                    log.record(.error, "\(s.key): \(error.localizedDescription)")
+                }
+            }
+            if !didWork { try? await Task.sleep(nanoseconds: 50_000_000) }
+        }
+    }
+
+    // MARK: - On demand
+
+    func readDTCs() {
+        guard let a = adapter, isLive, !readingDtcs else { return }
+        readingDtcs = true
+        dtcError = nil
+        Task {
+            var found: [String: [String]] = [:]
+            var problems: [String] = []
+            for kind in DTCKind.allCases {
+                do {
+                    let responses = try await a.exchange([kind.mode])
+                    var codes: [String] = []
+                    for r in responses {
+                        codes.append(contentsOf: (try? OBD.dtcs(r.payload, kind: kind)) ?? [])
+                    }
+                    found[kind.rawValue] = codes
+                } catch let e as ElmError {
+                    if case .noData = e {
+                        found[kind.rawValue] = []
+                    } else {
+                        problems.append("\(kind.title): \(e.errorDescription ?? "failed")")
+                    }
+                } catch {
+                    problems.append("\(kind.title): \(error.localizedDescription)")
+                }
+            }
+            dtcs = found
+            dtcError = problems.isEmpty ? nil : problems.joined(separator: "\n")
+            readingDtcs = false
+        }
+    }
+
+    /// The signature moment: the instant the car shakes, stamp it against what the engine was reporting.
+    func mark() {
+        var snapshot: [String: String] = [:]
+        for r in readings { snapshot[r.key] = "\(r.display) \(r.unit)" }
+        marks.append(ShakeMark(at: Date(), elapsed: Date().timeIntervalSince(startedAt), snapshot: snapshot))
+        log.record(.info, "MARK at +\(String(format: "%.1f", Date().timeIntervalSince(startedAt))) s")
+    }
+
+    var elapsed: TimeInterval { Date().timeIntervalSince(startedAt) }
+}

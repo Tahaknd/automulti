@@ -1,0 +1,415 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		158DBC9172D28AE7212032E6 /* BLEStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8D64628CB20E2BA977293E /* BLEStream.swift */; };
+		32E11C12611B73DFA04F4369 /* Elm327Adapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61048B786DEB4392C101691F /* Elm327Adapter.swift */; };
+		413DEDD04FE09800EC16B47C /* Elm327Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */; };
+		51AEC2E282B09DD4A76267D0 /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CF640D92F64D44612513AD6 /* LogView.swift */; };
+		54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0B990A3B66043CDBD46676 /* TCPStream.swift */; };
+		5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */; };
+		6380D855B820B9660FE06475 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 187EBC7CE46E578ED80C05D2 /* LiveView.swift */; };
+		663AD0705F46782CAA81A65F /* ByteStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60E328D16C690AC981A3C98C /* ByteStream.swift */; };
+		6D9BF83E8B4C22540EE2D9F6 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8463F7FA3EB74256B5428CB /* ConnectView.swift */; };
+		7B4919A031978F92CD93A72C /* VehicleSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AB32783865D41A737D9D046 /* VehicleSession.swift */; };
+		8E207D20CD197E091F579987 /* Signals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31F62A22B27CE9D678C1A604 /* Signals.swift */; };
+		9F6D0776B97470B5D998A459 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D871A0BCABACBC692861F1A6 /* Assets.xcassets */; };
+		AC9BECA066FD8B7A0DB0B7A2 /* Bytes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37B0F98BE4E7D94084334455 /* Bytes.swift */; };
+		B527492ACB9CE5547F6BC084 /* OpenCarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */; };
+		BDA1073C47B18A88DDE0CE31 /* DTCView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */; };
+		C095D20E23E21361599C9C13 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E87860687DB1DFA8BBD6EC45 /* RootView.swift */; };
+		C8F61BF38274BE1AA89608CA /* OBD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 836EB9A7C02F2AFFB66F20EB /* OBD.swift */; };
+		D76009176E9426617EE23B99 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B64AE8277A0BC6262D7C4D /* Theme.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		012F64CED79935A71067F7A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		02B64AE8277A0BC6262D7C4D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		187EBC7CE46E578ED80C05D2 /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveView.swift; sourceTree = "<group>"; };
+		31F62A22B27CE9D678C1A604 /* Signals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Signals.swift; sourceTree = "<group>"; };
+		37B0F98BE4E7D94084334455 /* Bytes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bytes.swift; sourceTree = "<group>"; };
+		5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Elm327Protocol.swift; sourceTree = "<group>"; };
+		60E328D16C690AC981A3C98C /* ByteStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ByteStream.swift; sourceTree = "<group>"; };
+		61048B786DEB4392C101691F /* Elm327Adapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Elm327Adapter.swift; sourceTree = "<group>"; };
+		6AB32783865D41A737D9D046 /* VehicleSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleSession.swift; sourceTree = "<group>"; };
+		7B0B990A3B66043CDBD46676 /* TCPStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TCPStream.swift; sourceTree = "<group>"; };
+		7CF640D92F64D44612513AD6 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
+		836EB9A7C02F2AFFB66F20EB /* OBD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OBD.swift; sourceTree = "<group>"; };
+		8D8D64628CB20E2BA977293E /* BLEStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEStream.swift; sourceTree = "<group>"; };
+		A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCarApp.swift; sourceTree = "<group>"; };
+		A689152CD6405FE29E2B67A4 /* OpenCar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenCar.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTCView.swift; sourceTree = "<group>"; };
+		D871A0BCABACBC692861F1A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E8463F7FA3EB74256B5428CB /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
+		E87860687DB1DFA8BBD6EC45 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficLog.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		00F7699AF0EB3FDEE7AAF2BB /* Session */ = {
+			isa = PBXGroup;
+			children = (
+				F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */,
+				6AB32783865D41A737D9D046 /* VehicleSession.swift */,
+			);
+			path = Session;
+			sourceTree = "<group>";
+		};
+		1D98E8250C9158139D4754D3 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				37B0F98BE4E7D94084334455 /* Bytes.swift */,
+				5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */,
+				836EB9A7C02F2AFFB66F20EB /* OBD.swift */,
+				31F62A22B27CE9D678C1A604 /* Signals.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		88645E0FF66DF74048AF2FE7 /* Adapter */ = {
+			isa = PBXGroup;
+			children = (
+				61048B786DEB4392C101691F /* Elm327Adapter.swift */,
+			);
+			path = Adapter;
+			sourceTree = "<group>";
+		};
+		B37F32025A18B30331BD0F28 /* Transport */ = {
+			isa = PBXGroup;
+			children = (
+				8D8D64628CB20E2BA977293E /* BLEStream.swift */,
+				60E328D16C690AC981A3C98C /* ByteStream.swift */,
+				7B0B990A3B66043CDBD46676 /* TCPStream.swift */,
+			);
+			path = Transport;
+			sourceTree = "<group>";
+		};
+		BF0B24421405641139D5EA9C /* OpenCar */ = {
+			isa = PBXGroup;
+			children = (
+				D871A0BCABACBC692861F1A6 /* Assets.xcassets */,
+				012F64CED79935A71067F7A5 /* Info.plist */,
+				A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */,
+				88645E0FF66DF74048AF2FE7 /* Adapter */,
+				1D98E8250C9158139D4754D3 /* Core */,
+				00F7699AF0EB3FDEE7AAF2BB /* Session */,
+				B37F32025A18B30331BD0F28 /* Transport */,
+				E702C3A67E4D4780238FBA55 /* UI */,
+			);
+			path = OpenCar;
+			sourceTree = "<group>";
+		};
+		D6E1E39D405073C349AA2FD3 = {
+			isa = PBXGroup;
+			children = (
+				BF0B24421405641139D5EA9C /* OpenCar */,
+				F310A3C1F912144FD48A6617 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E702C3A67E4D4780238FBA55 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				E8463F7FA3EB74256B5428CB /* ConnectView.swift */,
+				ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */,
+				187EBC7CE46E578ED80C05D2 /* LiveView.swift */,
+				7CF640D92F64D44612513AD6 /* LogView.swift */,
+				E87860687DB1DFA8BBD6EC45 /* RootView.swift */,
+				02B64AE8277A0BC6262D7C4D /* Theme.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		F310A3C1F912144FD48A6617 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A689152CD6405FE29E2B67A4 /* OpenCar.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EF851C506487A3F51A930C13 /* OpenCar */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2CACE87A16593C1A803F0D60 /* Build configuration list for PBXNativeTarget "OpenCar" */;
+			buildPhases = (
+				8753971543A6DC5304A93F34 /* Sources */,
+				0E889705B229ED0301EC7B5A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OpenCar;
+			packageProductDependencies = (
+			);
+			productName = OpenCar;
+			productReference = A689152CD6405FE29E2B67A4 /* OpenCar.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EEFFC27469E1A78D4878ED80 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					EF851C506487A3F51A930C13 = {
+						DevelopmentTeam = ZB2L72NPRS;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 818BBEBAA802281977B88D50 /* Build configuration list for PBXProject "OpenCar" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = D6E1E39D405073C349AA2FD3;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F310A3C1F912144FD48A6617 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EF851C506487A3F51A930C13 /* OpenCar */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0E889705B229ED0301EC7B5A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9F6D0776B97470B5D998A459 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		8753971543A6DC5304A93F34 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				158DBC9172D28AE7212032E6 /* BLEStream.swift in Sources */,
+				663AD0705F46782CAA81A65F /* ByteStream.swift in Sources */,
+				AC9BECA066FD8B7A0DB0B7A2 /* Bytes.swift in Sources */,
+				6D9BF83E8B4C22540EE2D9F6 /* ConnectView.swift in Sources */,
+				BDA1073C47B18A88DDE0CE31 /* DTCView.swift in Sources */,
+				32E11C12611B73DFA04F4369 /* Elm327Adapter.swift in Sources */,
+				413DEDD04FE09800EC16B47C /* Elm327Protocol.swift in Sources */,
+				6380D855B820B9660FE06475 /* LiveView.swift in Sources */,
+				51AEC2E282B09DD4A76267D0 /* LogView.swift in Sources */,
+				C8F61BF38274BE1AA89608CA /* OBD.swift in Sources */,
+				B527492ACB9CE5547F6BC084 /* OpenCarApp.swift in Sources */,
+				C095D20E23E21361599C9C13 /* RootView.swift in Sources */,
+				8E207D20CD197E091F579987 /* Signals.swift in Sources */,
+				54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */,
+				D76009176E9426617EE23B99 /* Theme.swift in Sources */,
+				5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */,
+				7B4919A031978F92CD93A72C /* VehicleSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1FB71BB00DECFD41B8E189B4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = OpenCar/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.shibby.opencar;
+				PRODUCT_NAME = OpenCar;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		6764195D0BC6F74E1AC183E2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = ZB2L72NPRS;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		816A2D70AF9A7497A7D68BDB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = ZB2L72NPRS;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		B4064A825F9FCB21C91E331D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = OpenCar/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.shibby.opencar;
+				PRODUCT_NAME = OpenCar;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2CACE87A16593C1A803F0D60 /* Build configuration list for PBXNativeTarget "OpenCar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1FB71BB00DECFD41B8E189B4 /* Debug */,
+				B4064A825F9FCB21C91E331D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		818BBEBAA802281977B88D50 /* Build configuration list for PBXProject "OpenCar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6764195D0BC6F74E1AC183E2 /* Debug */,
+				816A2D70AF9A7497A7D68BDB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EEFFC27469E1A78D4878ED80 /* Project object */;
+}

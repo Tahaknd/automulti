@@ -1,0 +1,8 @@
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+ExportOptions.plist
+.DS_Store
+xcuserdata/
+*.xcworkspace/xcuserdata/
