@@ -192,3 +192,19 @@
 "Home" = "Ana sayfa";
 "Reports" = "Raporlar";
 "REPORTS_EMPTY" = "Henüz hiçbir araca bağlanılmadı. Bir arabaya bağlandığında kendini buraya kaydeder.";
+
+"vin read" = "VIN okundu";
+"Open the report" = "Raporu aç";
+"Rename" = "Yeniden adlandır";
+"Save" = "Kaydet";
+"RENAME_PLACEHOLDER" = "örn. Duster";
+"RENAME_NOTE" = "Model bilgisi OBD'de yok, bu yüzden Duster gibi bir isim ancak böyle görünebilir. Bu senin verdiğin isimdir, aracın söylediği değil.";
+"VIN_NOT_GIVEN" = "bu araç VIN vermedi; cevap verdiği ECU'lar ve PID'lerden tanınıyor";
+"MODEL_NOT_IN_OBD" = "Model ve motor OBD'de yoktur. Kendi vereceğin bir isim için yeniden adlandır.";
+"last readings" = "son okunan değerler";
+"NO_READINGS_YET" = "Bu araçtan henüz hiçbir şey okunmadı.";
+"READ_AT" = "en son okuma %@";
+"fault codes" = "arıza kodları";
+"NO_FAULTS_YET" = "Bu araçtan hiç arıza kodu okunmadı.";
+"sessions" = "oturumlar";
+"VEHICLE_FALLBACK_NAME" = "Araç";

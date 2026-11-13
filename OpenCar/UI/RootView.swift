@@ -50,7 +50,7 @@ struct ConnectingView: View {
 struct IdleTabs: View {
     var body: some View {
         TabView {
-            ConnectView()
+            NavigationStack { ConnectView() }
                 .tabItem { Label("Home", systemImage: "car") }
             ReportsTab()
                 .tabItem { Label("Reports", systemImage: "doc.plaintext") }

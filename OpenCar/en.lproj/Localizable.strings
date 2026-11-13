@@ -192,3 +192,19 @@
 "Home" = "Home";
 "Reports" = "Reports";
 "REPORTS_EMPTY" = "No vehicle has been connected yet. Connect to a car and it records itself here.";
+
+"vin read" = "VIN read";
+"Open the report" = "Open the report";
+"Rename" = "Rename";
+"Save" = "Save";
+"RENAME_PLACEHOLDER" = "e.g. Duster";
+"RENAME_NOTE" = "OBD does not carry the model, so this is the only way a name like Duster can appear. It is yours, not something the vehicle said.";
+"VIN_NOT_GIVEN" = "this vehicle did not give a VIN; it is recognised by the ECUs and PIDs it answers with";
+"MODEL_NOT_IN_OBD" = "The model and engine are not in OBD. Rename this vehicle to give it a name of your own.";
+"last readings" = "last readings";
+"NO_READINGS_YET" = "Nothing has been read from this vehicle yet.";
+"READ_AT" = "most recent reading %@";
+"fault codes" = "fault codes";
+"NO_FAULTS_YET" = "No fault codes have been read from this vehicle.";
+"sessions" = "sessions";
+"VEHICLE_FALLBACK_NAME" = "Vehicle";

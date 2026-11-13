@@ -78,3 +78,85 @@ enum ReportBuilder {
             faults: faults, ecus: ecus, generatedAt: DB.now())
     }
 }
+
+/// What a vehicle's own screen shows: the last thing each signal said, the sessions it has had, and the
+/// fault codes it has held. Separate from the report, which is a document; this is the live picture.
+struct VehicleDetail {
+    struct Reading {
+        let key: String
+        let name: String
+        let unit: String
+        let identifier: String?
+        let value: Double
+        let at: Double
+    }
+
+    let sessions: [ReportInput.Session]
+    let lastReadings: [Reading]
+    let faults: [ReportInput.Fault]
+    let ecus: [(address: String, name: String?)]
+}
+
+extension ReportBuilder {
+    static func detail(vehicleID: String) throws -> VehicleDetail {
+        let db = Database.shared
+
+        let sessionRows = try db.query(
+            """
+            SELECT s.started_at, s.ended_at, s.transport, s.protocol,
+                   (SELECT count(*) FROM telemetry_samples t WHERE t.session_id = s.id) AS samples
+            FROM diagnostic_sessions s WHERE s.vehicle_id = ? ORDER BY s.started_at DESC LIMIT 20
+            """, [.text(vehicleID)])
+        let sessions = sessionRows.map {
+            ReportInput.Session(
+                startedAt: $0["started_at"]?.doubleValue ?? 0,
+                endedAt: $0["ended_at"]?.doubleValue,
+                transport: $0["transport"]?.stringValue,
+                proto: $0["protocol"]?.stringValue,
+                sampleCount: Int($0["samples"]?.intValue ?? 0))
+        }
+
+        // The most recent value for each signal, whichever session it came from.
+        let readingRows = try db.query(
+            """
+            SELECT t.signal, t.value, t.ts FROM telemetry_samples t
+            JOIN diagnostic_sessions s ON s.id = t.session_id
+            JOIN (SELECT t2.signal AS sig, max(t2.ts) AS newest FROM telemetry_samples t2
+                  JOIN diagnostic_sessions s2 ON s2.id = t2.session_id
+                  WHERE s2.vehicle_id = ? AND t2.value IS NOT NULL GROUP BY t2.signal) latest
+              ON latest.sig = t.signal AND latest.newest = t.ts
+            WHERE s.vehicle_id = ? AND t.value IS NOT NULL
+            """, [.text(vehicleID), .text(vehicleID)])
+
+        let order = Signals.pollable.enumerated().reduce(into: [String: Int]()) { $0[$1.element.key] = $1.offset }
+        let readings: [VehicleDetail.Reading] = readingRows.compactMap { row in
+            guard let key = row["signal"]?.stringValue, let v = row["value"]?.doubleValue else { return nil }
+            let def = Signals.byKey[key]
+            return VehicleDetail.Reading(
+                key: key, name: def?.name ?? key, unit: def?.unit ?? "",
+                identifier: def?.identifier, value: v, at: row["ts"]?.doubleValue ?? 0)
+        }.sorted { (order[$0.key] ?? 99) < (order[$1.key] ?? 99) }
+
+        let faultRows = try db.query(
+            """
+            SELECT r.code, r.kind, r.ecu, r.status_byte, r.protocol, s.read_at
+            FROM dtc_records r JOIN dtc_snapshots s ON s.id = r.snapshot_id
+            WHERE s.vehicle_id = ? ORDER BY s.read_at DESC, r.code LIMIT 50
+            """, [.text(vehicleID)])
+        let faults = faultRows.map {
+            ReportInput.Fault(
+                code: $0["code"]?.stringValue ?? "", kind: $0["kind"]?.stringValue ?? "",
+                ecu: $0["ecu"]?.stringValue ?? "",
+                statusByte: $0["status_byte"]?.intValue.map { UInt8(truncatingIfNeeded: $0) },
+                readAt: $0["read_at"]?.doubleValue ?? 0,
+                proto: $0["protocol"]?.stringValue ?? "")
+        }
+
+        let ecuRows = try db.query(
+            "SELECT address, max(name) AS name FROM ecu_snapshots WHERE vehicle_id = ? GROUP BY address ORDER BY address",
+            [.text(vehicleID)])
+        let ecus = ecuRows.map { (address: $0["address"]?.stringValue ?? "", name: $0["name"]?.stringValue) }
+
+        return VehicleDetail(sessions: sessions, lastReadings: readings, faults: faults, ecus: ecus)
+    }
+}

@@ -28,7 +28,10 @@ struct VehicleListSection: View {
                 TerminalBlock(label: "vehicles", accessory: "\(garage.vehicles.count)")
                     .padding(.bottom, 10)
                 ForEach(garage.vehicles) { v in
-                    VehicleRow(vehicle: v)
+                    NavigationLink { VehicleDetailView(vehicle: v) } label: {
+                        VehicleRow(vehicle: v, showsChevron: true)
+                    }
+                    .buttonStyle(.plain)
                     if v.id != garage.vehicles.last?.id {
                         Rectangle().fill(Theme.hairline).frame(height: 1)
                     }
@@ -64,10 +67,15 @@ struct VehicleRow: View {
     }
 
     private var subtitle: String {
-        guard let at = vehicle.lastConnectedAt else { return String(localized: "never connected") }
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd HH:mm"
-        return f.string(from: Date(timeIntervalSince1970: at))
+        var parts = vehicle.subtitleFacts
+        if let at = vehicle.lastConnectedAt {
+            let f = DateFormatter()
+            f.dateFormat = "yyyy-MM-dd HH:mm"
+            parts.append(f.string(from: Date(timeIntervalSince1970: at)))
+        } else {
+            parts.append(String(localized: "never connected"))
+        }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -94,7 +102,7 @@ struct ReportsTab: View {
                         } else {
                             ForEach(garage.vehicles) { v in
                                 NavigationLink {
-                                    ReportView(vehicle: v)
+                                    VehicleDetailView(vehicle: v)
                                 } label: {
                                     VehicleRow(vehicle: v, showsChevron: true)
                                 }
