@@ -15,7 +15,9 @@ import Foundation
 
 /// (service, notify characteristic, write characteristic) seen on common BLE OBD adapters.
 enum KnownGATT {
-    static func short(_ s: String) -> CBUUID { CBUUID(string: "0000\(s)-0000-1000-8000-00805F9B34FB") }
+    /// CoreBluetooth normalises a 16-bit UUID, so this both matches the long form a peripheral advertises
+    /// and prints as the short "FFF0" the datasheets use.
+    static func short(_ s: String) -> CBUUID { CBUUID(string: s) }
 
     static let layouts: [(service: CBUUID, notify: CBUUID, write: CBUUID)] = [
         (short("FFF0"), short("FFF1"), short("FFF2")),      // many ELM327 clones, Veepeak, Konnwei
@@ -36,12 +38,51 @@ enum KnownGATT {
     ]
 }
 
+/// What a scan can and cannot know.
+///
+/// A BLE advertisement carries a name, sometimes a list of service UUIDs, and a signal strength. It does not
+/// carry "I am an OBD adapter". The only certain test is to connect and read the GATT services, which is far
+/// too intrusive to do to every device in range. So this is a heuristic over the two things an advertisement
+/// does give us, and every match records *why* it matched, so a wrong guess can be seen rather than trusted.
+enum OBDSignature {
+    /// Substrings that appear in the advertised names of OBD adapters. Matched case-insensitively.
+    static let names = [
+        "OBD", "ELM327", "ELM", "VLINK", "V-LINK", "VEEPEAK", "VGATE", "ICAR", "OBDLINK",
+        "KONNWEI", "LELINK", "VIECAR", "CARISTA", "KIWI", "BAFX", "STN", "SCANTOOL", "LINK327",
+    ]
+
+    /// Why this device looks like an OBD adapter, or nil if nothing matched.
+    static func evidence(name: String, services: [CBUUID]) -> String? {
+        if let hit = services.first(where: { KnownGATT.serviceFilter.contains($0) }) {
+            return "serial service \(hit.uuidString)"
+        }
+        let upper = name.uppercased()
+        if let hit = names.first(where: { upper.contains($0) }) {
+            return "name contains \(hit)"
+        }
+        return nil
+    }
+}
+
 struct BLEDevice: Identifiable, Equatable {
     let id: UUID
     let name: String
     let rssi: Int
-    /// True when the advertisement carried one of the known serial service UUIDs.
-    let knownService: Bool
+    /// Why this looks like an OBD adapter. Nil means nothing in the advertisement said so — which is not
+    /// proof that it is not one.
+    let evidence: String?
+
+    var isOBD: Bool { evidence != nil }
+
+    /// Four bars from the signal strength. Useful in a car park where several adapters answer.
+    var bars: Int {
+        switch rssi {
+        case ..<(-90): return 1
+        case ..<(-75): return 2
+        case ..<(-60): return 3
+        default: return 4
+        }
+    }
 }
 
 // MARK: - Scanner
@@ -50,21 +91,45 @@ struct BLEDevice: Identifiable, Equatable {
 /// scanning and connecting never fight over one delegate.
 @MainActor
 final class BLEScanner: NSObject, ObservableObject {
-    @Published var devices: [BLEDevice] = []
+    /// Everything seen in this scan, adapters first, strongest first.
+    @Published private(set) var devices: [BLEDevice] = []
+    @Published var showAll = false
     @Published var scanning = false
     @Published var state: CBManagerState = .unknown
 
     private var manager: CBCentralManager?
     private var seen: [UUID: BLEDevice] = [:]
+    private var lastPublish = Date.distantPast
+    /// Duplicate advertisements arrive many times a second; republishing each one would thrash the list.
+    private let publishEvery: TimeInterval = 0.5
+
+    /// What the list shows: adapters only, unless the user asked for everything.
+    var visible: [BLEDevice] { showAll ? devices : devices.filter(\.isOBD) }
+
+    /// How many devices the filter is keeping off the screen.
+    var hiddenCount: Int { devices.count - devices.filter(\.isOBD).count }
 
     var stateMessage: String? {
         switch state {
         case .poweredOn: return nil
         case .poweredOff: return "Bluetooth is off. Turn it on in Settings."
-        case .unauthorized: return "OpenCar is not allowed to use Bluetooth. Enable it in Settings › OpenCar."
+        case .unauthorized: return "OpenCar is not allowed to use Bluetooth. Enable it in Settings."
         case .unsupported: return "This device has no Bluetooth LE."
         default: return "Waiting for Bluetooth…"
         }
+    }
+
+    /// The adapter used last, offered first so the usual case is one tap.
+    private(set) var lastUsed: (id: UUID, name: String)? = {
+        let d = UserDefaults.standard
+        guard let s = d.string(forKey: "lastAdapterID"), let id = UUID(uuidString: s) else { return nil }
+        return (id, d.string(forKey: "lastAdapterName") ?? "Last adapter")
+    }()
+
+    func remember(_ device: BLEDevice) {
+        UserDefaults.standard.set(device.id.uuidString, forKey: "lastAdapterID")
+        UserDefaults.standard.set(device.name, forKey: "lastAdapterName")
+        lastUsed = (device.id, device.name)
     }
 
     func start() {
@@ -73,13 +138,25 @@ final class BLEScanner: NSObject, ObservableObject {
         devices = []
         guard manager?.state == .poweredOn else { return }
         scanning = true
-        // No service filter: most OBD adapters advertise only their name.
-        manager?.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+        // No service filter: most OBD adapters advertise only a name, so filtering here would hide them.
+        // Duplicates are allowed so the signal strength keeps updating while the user walks to the car.
+        manager?.scanForPeripherals(
+            withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
     }
 
     func stop() {
         manager?.stopScan()
         scanning = false
+        publish(force: true)
+    }
+
+    private func publish(force: Bool = false) {
+        guard force || Date().timeIntervalSince(lastPublish) >= publishEvery else { return }
+        lastPublish = Date()
+        devices = seen.values.sorted {
+            if $0.isOBD != $1.isOBD { return $0.isOBD }   // adapters first
+            return $0.rssi > $1.rssi                       // then closest
+        }
     }
 }
 
@@ -94,17 +171,15 @@ extension BLEScanner: CBCentralManagerDelegate {
         advertisementData: [String: Any], rssi RSSI: NSNumber
     ) {
         let advertised = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []
-        let known = advertised.contains { KnownGATT.serviceFilter.contains($0) }
-        let name = peripheral.name
-            ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
+        let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
+            ?? peripheral.name
             ?? "Unnamed device"
         seen[peripheral.identifier] = BLEDevice(
-            id: peripheral.identifier, name: name, rssi: RSSI.intValue, knownService: known)
-        // Named devices first, then by signal strength: the adapter in the car is the loudest named one.
-        devices = seen.values.sorted {
-            if $0.knownService != $1.knownService { return $0.knownService }
-            return $0.rssi > $1.rssi
-        }
+            id: peripheral.identifier,
+            name: name,
+            rssi: RSSI.intValue,
+            evidence: OBDSignature.evidence(name: name, services: advertised))
+        publish()
     }
 }
 

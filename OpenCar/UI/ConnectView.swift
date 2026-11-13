@@ -20,32 +20,44 @@ struct ConnectView: View {
                     FailureBlock(message: why)
                 }
 
-                TerminalBlock(label: "Bluetooth LE adapters", accessory: scanner.scanning ? "scanning" : nil)
+                TerminalBlock(
+                    label: "adapters",
+                    accessory: scanner.scanning ? "scanning" : (scanner.devices.isEmpty ? nil : "idle"))
 
                 if let message = scanner.stateMessage {
                     Text(message)
                         .font(.system(size: 13, design: .monospaced))
                         .foregroundStyle(Theme.muted)
-                } else if scanner.devices.isEmpty {
-                    Text(scanner.scanning
-                         ? "Plug the adapter into the OBD port — it is powered from the car — then wait."
-                         : "Tap Scan to look for the adapter.")
-                        .font(.system(size: 13, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
+                } else if scanner.visible.isEmpty {
+                    emptyState
                 } else {
                     VStack(spacing: 0) {
-                        ForEach(scanner.devices) { d in
-                            DeviceRow(device: d) {
-                                scanner.stop()
-                                session.connect(ble: d)
-                            }
-                            if d.id != scanner.devices.last?.id {
+                        ForEach(scanner.visible) { d in
+                            DeviceRow(device: d) { connect(d) }
+                            if d.id != scanner.visible.last?.id {
                                 Rectangle().fill(Theme.hairline).frame(height: 1)
                             }
                         }
                     }
                     .background(Theme.panel)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
+                }
+
+                // The filter is a guess, so it must never be a dead end: whatever it hid stays reachable.
+                if scanner.hiddenCount > 0 {
+                    Button {
+                        scanner.showAll.toggle()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: scanner.showAll ? "eye.slash" : "eye")
+                                .font(.system(size: 11))
+                            Text(scanner.showAll
+                                 ? "show only adapters"
+                                 : "\(scanner.hiddenCount) other device\(scanner.hiddenCount == 1 ? "" : "s") hidden — show all")
+                                .font(.system(size: 11, design: .monospaced))
+                        }
+                        .foregroundStyle(Theme.muted)
+                    }
                 }
 
                 Button(scanner.scanning ? "Stop" : "Scan") {
@@ -85,6 +97,34 @@ struct ConnectView: View {
         .onDisappear { scanner.stop() }
     }
 
+    private func connect(_ d: BLEDevice) {
+        scanner.remember(d)
+        scanner.stop()
+        session.connect(ble: d)
+    }
+
+    /// Says which of the two situations the empty list is: nothing in range at all, or nothing that looks
+    /// like an adapter. They need different things from the user.
+    @ViewBuilder
+    private var emptyState: some View {
+        if !scanner.scanning && scanner.devices.isEmpty {
+            Text("Tap Scan to look for the adapter.")
+                .font(.system(size: 13, design: .monospaced))
+                .foregroundStyle(Theme.muted)
+        } else if scanner.devices.isEmpty {
+            Text("Looking… Plug the adapter into the OBD port — it is powered from the car — and switch the "
+                 + "ignition on.")
+                .font(.system(size: 13, design: .monospaced))
+                .foregroundStyle(Theme.muted)
+        } else {
+            Text("\(scanner.devices.count) device\(scanner.devices.count == 1 ? "" : "s") in range, none of "
+                 + "which announces itself as an OBD adapter. If yours is here under an unfamiliar name, "
+                 + "show all and pick it.")
+                .font(.system(size: 13, design: .monospaced))
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("AUTOMULTI")
@@ -103,19 +143,19 @@ struct DeviceRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                StatusLED(color: device.knownService ? Theme.verified : Theme.muted, lit: device.knownService)
+                StatusLED(color: device.isOBD ? Theme.verified : Theme.muted, lit: device.isOBD)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(device.name)
                         .font(.system(size: 15, weight: .medium, design: .monospaced))
                         .foregroundStyle(Theme.ink)
-                    Text(device.knownService ? "known OBD serial service" : "unrecognised — may not be an adapter")
+                        .lineLimit(1)
+                    // Never "this is an adapter" — always the reason, so a wrong guess is visible.
+                    Text(device.evidence ?? "nothing in its advertisement names an OBD adapter")
                         .silkscreen()
+                        .lineLimit(1)
                 }
                 Spacer()
-                Text("\(device.rssi)")
-                    .font(.system(size: 13, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.muted)
+                SignalBars(bars: device.bars)
                 Image(systemName: "chevron.right").foregroundStyle(Theme.muted).font(.system(size: 11))
             }
             .padding(.horizontal, 14)
@@ -123,6 +163,21 @@ struct DeviceRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Signal strength as bars. Instruments show a scale, not a number nobody can place.
+struct SignalBars: View {
+    let bars: Int
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 2) {
+            ForEach(1...4, id: \.self) { i in
+                Rectangle()
+                    .fill(i <= bars ? Theme.signal : Theme.muted.opacity(0.25))
+                    .frame(width: 3, height: CGFloat(4 + i * 3))
+            }
+        }
     }
 }
 
