@@ -53,6 +53,11 @@ final class VehicleSession: ObservableObject {
     @Published var dtcs: [String: [String]] = [:]
     @Published var dtcError: String?
     @Published var readingDtcs = false
+    /// Fault codes read with ISO 14229 service 0x19, which says whether each one is failing now.
+    @Published var udsFaults: [UDSFault] = []
+    @Published var udsNote: String?
+    /// Reply headers that answered anything during discovery.
+    private var respondingECUs: Set<String> = []
     @Published var marks: [ShakeMark] = []
 
     let log = TrafficLog()
@@ -90,6 +95,9 @@ final class VehicleSession: ObservableObject {
         vin = nil
         vinNote = nil
         ecuNames = [:]
+        udsFaults = []
+        udsNote = nil
+        respondingECUs = []
         vehicleFacts = VehicleIdentity()
         vehicle = nil
         supportedPids = []
@@ -147,7 +155,8 @@ final class VehicleSession: ObservableObject {
     /// Reads the Mode 01 and Mode 06 support bitmaps, the VIN and the ECU names — i.e. asks the car what it has.
     private func discover(_ a: Elm327Adapter) async {
         for base in [UInt8(0x00), 0x20, 0x40, 0x60, 0x80, 0xa0] {
-            guard let r = try? await a.exchangeFirst([0x01, base]) else { break }
+            guard let responses = try? await a.exchange([0x01, base]), let r = responses.first else { break }
+            for resp in responses { respondingECUs.insert(resp.source) }
             guard let data = try? OBD.pidData(r.payload, pid: base),
                   let pids = try? OBD.supportedPids(data, base: base)
             else { break }
@@ -299,6 +308,51 @@ final class VehicleSession: ObservableObject {
     }
 
     // MARK: - On demand
+
+    /// Asks every ECU in the standard OBD address range for its fault memory.
+    ///
+    /// The range is the one ISO 15765-4 assigns (0x7E0-0x7E7), not a sweep of invented addresses. An ECU
+    /// that already answered during discovery gets the normal timeout; one that never spoke gets a short
+    /// one, because most of those addresses hold nothing and waiting on each in turn would take minutes.
+    func readUDSFaults() {
+        guard let a = adapter, isLive, !readingDtcs else { return }
+        readingDtcs = true
+        udsNote = nil
+        Task {
+            var found: [UDSFault] = []
+            var refused = 0
+            var silent = 0
+            for request in UDS.standardRequestAddresses {
+                if Task.isCancelled { break }
+                guard let value = Int(request, radix: 16) else { continue }
+                let reply = String(format: "%03X", value + 8)
+                let known = respondingECUs.contains(reply)
+                do {
+                    let responses = try await a.exchangeTargeted(
+                        UDS.readByStatusMask, to: request, from: reply, timeout: known ? 5.0 : 1.5)
+                    for r in responses {
+                        found.append(contentsOf: (try? UDS.faults(r.payload, ecu: r.source)) ?? [])
+                    }
+                } catch let e as ObdError {
+                    // A refusal is an answer: the ECU is there and does not offer this service.
+                    if case .negative = e { refused += 1 }
+                } catch {
+                    silent += 1
+                }
+            }
+            udsFaults = found.sorted { ($0.status.isActive ? 0 : 1, $0.code) < ($1.status.isActive ? 0 : 1, $1.code) }
+            udsNote = String(
+                format: String(localized: "UDS_SUMMARY"),
+                UDS.standardRequestAddresses.count, UDS.standardRequestAddresses.count - silent, refused)
+            let stored = found.map {
+                StoredDTC(code: $0.code, raw: $0.raw, kind: $0.status.isActive ? "active" : "archived",
+                          ecu: $0.ecu, statusByte: $0.status.raw, proto: "UDS 0x19")
+            }
+            try? store.recordDTCs(stored, kinds: ["uds"], errors: [], dataSource: "vehicle")
+            log.record(.info, "UDS 0x19: \(found.count) code(s) across the standard address range")
+            readingDtcs = false
+        }
+    }
 
     func readDTCs() {
         guard let a = adapter, isLive, !readingDtcs else { return }

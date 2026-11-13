@@ -122,3 +122,28 @@
 "hybrid, electric and combustion" = "hibrit, elektrik ve içten yanmalı";
 "hybrid, regenerative" = "hibrit, rejeneratif";
 "bi-fuel, running on diesel" = "çift yakıt, dizelle çalışıyor";
+
+/* ISO 14229 servis 0x19 ile okunan arıza kodları. */
+"Scan every ECU" = "Tüm ECU'ları tara";
+"every ecu" = "tüm ecu'lar";
+"UDS_SUMMARY" = "%d adres soruldu, %d cevap verdi, %d tanesi bu servisi sunmuyor";
+"DTC_ACTIVE" = "şu an arızalı";
+"DTC_ARCHIVED" = "arşivli";
+"DTC_PENDING" = "bekleyen";
+"DTC_RECORDED" = "kayıtlı";
+"AREA_FUEL_AIR" = "yakıt ve hava ölçümü";
+"AREA_IGNITION" = "ateşleme veya tekleme";
+"AREA_EMISSION" = "yardımcı emisyon kontrolleri";
+"AREA_SPEED_IDLE" = "araç hızı ve rölanti kontrolü";
+"AREA_COMPUTER" = "bilgisayar ve çıkış devreleri";
+"AREA_TRANSMISSION" = "şanzıman";
+"AREA_HYBRID" = "hibrit tahrik";
+"AREA_P_MANUFACTURER" = "aktarma organları, üreticiye özel";
+"AREA_BODY" = "gövde, genel";
+"AREA_BODY_MANUFACTURER" = "gövde, üreticiye özel";
+"AREA_CHASSIS" = "şasi, genel";
+"AREA_CHASSIS_MANUFACTURER" = "şasi, üreticiye özel";
+"AREA_NETWORK" = "ağ ve haberleşme, genel";
+"AREA_NETWORK_MANUFACTURER" = "ağ, üreticiye özel";
+"UNKNOWN_AREA" = "standardın adlandırmadığı alan";
+"unidentified vehicle" = "tanımlanmamış araç";

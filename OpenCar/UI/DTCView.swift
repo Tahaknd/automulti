@@ -18,7 +18,23 @@ struct DTCView: View {
                         .buttonStyle(PanelButton())
                         .disabled(session.readingDtcs || !session.isLive)
 
+                    Button(session.readingDtcs ? "Reading…" : "Scan every ECU") { session.readUDSFaults() }
+                        .buttonStyle(PanelButton())
+                        .disabled(session.readingDtcs || !session.isLive)
+
                     if let err = session.dtcError { FailureBlock(message: err) }
+
+                    if !session.udsFaults.isEmpty || session.udsNote != nil {
+                        VStack(alignment: .leading, spacing: 10) {
+                            TerminalBlock(label: "every ecu", accessory: "\(session.udsFaults.count)")
+                            if let note = session.udsNote {
+                                Text(note)
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .foregroundStyle(Theme.muted)
+                            }
+                            ForEach(session.udsFaults) { f in UDSFaultRow(fault: f) }
+                        }
+                    }
 
                     if session.dtcs.isEmpty {
                         Text("DTC_NOTE")
@@ -54,5 +70,33 @@ struct DTCView: View {
                 .padding(20)
             }
         }
+    }
+}
+
+/// One fault from ISO 14229 service 0x19. The status byte is shown in full under the summary, so the word
+/// "active" can be checked against the bits it came from rather than taken on trust.
+struct UDSFaultRow: View {
+    let fault: UDSFault
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 12) {
+                StatusLED(color: fault.status.isActive ? Theme.alert : Theme.muted,
+                          lit: fault.status.isActive)
+                Text(fault.code)
+                    .font(.system(size: 19, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Text(LocalizedStringKey(fault.status.summaryKey))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(fault.status.isActive ? Theme.alert : Theme.muted)
+            }
+            Text(LocalizedStringKey(fault.area)).silkscreen()
+            Text("ecu \(fault.ecu) · status 0x\(String(format: "%02X", fault.status.raw)) · \(fault.status.setBits.joined(separator: ", "))")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 8)
     }
 }

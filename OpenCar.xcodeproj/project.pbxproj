@@ -31,6 +31,7 @@
 		C4BEA8467A5F9DB0AAB77CF2 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A91F1042C59894654056EB4 /* SessionStore.swift */; };
 		C8F61BF38274BE1AA89608CA /* OBD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 836EB9A7C02F2AFFB66F20EB /* OBD.swift */; };
 		D76009176E9426617EE23B99 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B64AE8277A0BC6262D7C4D /* Theme.swift */; };
+		E693937A73B6F89782BEA69E /* UDS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7639FC037D7988620ABC3C78 /* UDS.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -46,6 +47,7 @@
 		60E328D16C690AC981A3C98C /* ByteStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ByteStream.swift; sourceTree = "<group>"; };
 		61048B786DEB4392C101691F /* Elm327Adapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Elm327Adapter.swift; sourceTree = "<group>"; };
 		6AB32783865D41A737D9D046 /* VehicleSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleSession.swift; sourceTree = "<group>"; };
+		7639FC037D7988620ABC3C78 /* UDS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UDS.swift; sourceTree = "<group>"; };
 		7B0B990A3B66043CDBD46676 /* TCPStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TCPStream.swift; sourceTree = "<group>"; };
 		7CF640D92F64D44612513AD6 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
 		836EB9A7C02F2AFFB66F20EB /* OBD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OBD.swift; sourceTree = "<group>"; };
@@ -80,6 +82,7 @@
 				5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */,
 				836EB9A7C02F2AFFB66F20EB /* OBD.swift */,
 				31F62A22B27CE9D678C1A604 /* Signals.swift */,
+				7639FC037D7988620ABC3C78 /* UDS.swift */,
 				ECED7B19B210D38AB33F93E5 /* VehicleID.swift */,
 			);
 			path = Core;
@@ -253,6 +256,7 @@
 				54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */,
 				D76009176E9426617EE23B99 /* Theme.swift in Sources */,
 				5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */,
+				E693937A73B6F89782BEA69E /* UDS.swift in Sources */,
 				03C5787095DE54E5371F7ED6 /* VehicleID.swift in Sources */,
 				7B4919A031978F92CD93A72C /* VehicleSession.swift in Sources */,
 			);

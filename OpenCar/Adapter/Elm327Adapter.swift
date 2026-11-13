@@ -13,7 +13,8 @@ actor Elm327Adapter {
     /// Services this app is allowed to send. OBD-II read services only, plus nothing else — a write or an
     /// actuation would need the owner's explicit per-action approval through a logged path, which this
     /// release does not have, so the allowlist is the enforcement.
-    static let readOnlyServices: Set<UInt8> = [0x01, 0x02, 0x03, 0x06, 0x07, 0x09, 0x0a]
+    /// 0x19 is ISO 14229 ReadDTCInformation: it returns fault memory and changes nothing.
+    static let readOnlyServices: Set<UInt8> = [0x01, 0x02, 0x03, 0x06, 0x07, 0x09, 0x0a, 0x19]
 
     private let stream: ByteStream
     private let log: TrafficLog
@@ -61,6 +62,12 @@ actor Elm327Adapter {
     private func cmd(_ command: String, timeout: TimeInterval = 2.0) async throws -> String {
         await acquire()
         defer { release() }
+        return try await cmdRaw(command, timeout: timeout)
+    }
+
+    /// Caller already holds the queue. Used by sequences that must stay together, such as pointing the
+    /// adapter at one ECU and putting it back afterwards.
+    private func cmdRaw(_ command: String, timeout: TimeInterval = 2.0) async throws -> String {
         log.log(.tx, command)
         try await stream.write(Bytes.ascii(command + "\r"))
         let raw = try await stream.readUntil(elmPrompt, timeout: timeout)
@@ -159,6 +166,53 @@ actor Elm327Adapter {
 
         let text = try await cmd(Bytes.hex(payload), timeout: search ? 10.0 : 3.0)
         return try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen)
+    }
+
+    /// Sends one request to a single ECU instead of broadcasting it.
+    ///
+    /// Three things have to change for a physical request, and the third is easy to miss: the request
+    /// header (ATSH), the receive filter (ATCRA), and the flow control header (ATFCSH). A multi-frame
+    /// reply needs a flow control frame sent back to the *request* ID; the ELM default derives it as
+    /// reply-8, which is right for 7E0/7E8 and wrong elsewhere, and the reply then simply stops after the
+    /// first frame.
+    ///
+    /// The whole sequence holds the command queue, because a poll landing between ATSH and ATAR would be
+    /// sent to the targeted ECU — and would leave the adapter filtered to it afterwards.
+    func exchangeTargeted(_ payload: [UInt8], to request: String, from reply: String,
+                          timeout: TimeInterval = 5.0) async throws -> [EcuResponse] {
+        guard let service = payload.first, Self.readOnlyServices.contains(service) else {
+            throw TransportError.failed("service 0x\(Bytes.hx(Int(payload.first ?? 0))) will not be sent")
+        }
+        guard headerLen == 3 else {
+            throw TransportError.failed("targeted requests need 11-bit CAN")
+        }
+        await acquire()
+        defer { release() }
+        // `defer` cannot await, so the restore is written out on both paths: leaving the adapter
+        // filtered to one ECU would break every request after this one.
+        do {
+            _ = try await cmdRaw("ATSH\(request)")
+            _ = try await cmdRaw("ATCRA\(reply)")
+            for at in ["ATFCSH\(request)", "ATFCSD300000", "ATFCSM1"] {
+                if !(try await cmdRaw(at)).contains("OK") {
+                    throw TransportError.failed("the adapter does not support \(at.prefix(6))")
+                }
+            }
+            let text = try await cmdRaw(Bytes.hex(payload), timeout: timeout)
+            let responses = try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen)
+            await restoreBroadcast()
+            return responses
+        } catch {
+            await restoreBroadcast()
+            throw error
+        }
+    }
+
+    /// Restores broadcast addressing. Always called after a targeted request.
+    private func restoreBroadcast() async {
+        _ = try? await cmdRaw("ATFCSM0")
+        _ = try? await cmdRaw("ATSH7DF")
+        _ = try? await cmdRaw("ATAR")
     }
 
     /// Convenience: the first ECU answer, or nil when nobody answered.

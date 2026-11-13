@@ -122,3 +122,28 @@
 "hybrid, electric and combustion" = "hybrid, electric and combustion";
 "hybrid, regenerative" = "hybrid, regenerative";
 "bi-fuel, running on diesel" = "bi-fuel, running on diesel";
+
+/* Fault codes read with ISO 14229 service 0x19. */
+"Scan every ECU" = "Scan every ECU";
+"every ecu" = "every ecu";
+"UDS_SUMMARY" = "%d addresses asked, %d answered, %d do not offer this service";
+"DTC_ACTIVE" = "failing now";
+"DTC_ARCHIVED" = "archived";
+"DTC_PENDING" = "pending";
+"DTC_RECORDED" = "recorded";
+"AREA_FUEL_AIR" = "fuel and air metering";
+"AREA_IGNITION" = "ignition or misfire";
+"AREA_EMISSION" = "auxiliary emission controls";
+"AREA_SPEED_IDLE" = "vehicle speed and idle control";
+"AREA_COMPUTER" = "computer and output circuits";
+"AREA_TRANSMISSION" = "transmission";
+"AREA_HYBRID" = "hybrid propulsion";
+"AREA_P_MANUFACTURER" = "powertrain, manufacturer-defined";
+"AREA_BODY" = "body, generic";
+"AREA_BODY_MANUFACTURER" = "body, manufacturer-defined";
+"AREA_CHASSIS" = "chassis, generic";
+"AREA_CHASSIS_MANUFACTURER" = "chassis, manufacturer-defined";
+"AREA_NETWORK" = "network and communication, generic";
+"AREA_NETWORK_MANUFACTURER" = "network, manufacturer-defined";
+"UNKNOWN_AREA" = "area not named by the standard";
+"unidentified vehicle" = "unidentified vehicle";
