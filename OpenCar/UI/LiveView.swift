@@ -132,6 +132,32 @@ struct LiveView: View {
             } else {
                 Field(label: "vin", value: "—", tone: Theme.muted, note: session.vinNote)
             }
+            // Everything below came from the vehicle's own answers, not from a model database.
+            if let f = session.vehicleFacts.fuelType {
+                Field(label: "fuel type", value: String(localized: String.LocalizationValue(f.label)),
+                      tone: Theme.verified, note: "01 51")
+            }
+            if let std = session.vehicleFacts.obdStandard {
+                Field(label: "obd standard", value: std, tone: Theme.ink, note: "01 1C")
+            }
+            if !session.vehicleFacts.oxygenSensors.isEmpty {
+                Field(label: "oxygen sensors",
+                      value: session.vehicleFacts.oxygenSensors.joined(separator: "  "),
+                      tone: Theme.ink, note: "01 13 / 01 1D")
+            }
+            if let facts = session.vehicleFacts.vinFacts {
+                Field(label: "built by",
+                      value: [facts.manufacturer, facts.region].compactMap { $0 }.joined(separator: ", "),
+                      tone: Theme.ink,
+                      note: "wmi \(facts.wmi)")
+                if let y = facts.modelYearCandidates.first {
+                    Field(label: "model year", value: "\(y)", tone: Theme.muted,
+                          note: String(localized: "MODEL_YEAR_NOTE"))
+                }
+            }
+            if let cal = session.vehicleFacts.calibrationID {
+                Field(label: "ecu calibration", value: cal, tone: Theme.ink, note: "09 04")
+            }
             Field(label: "mode 01 pids reported", value: "\(session.supportedPids.count)", tone: Theme.ink)
             if !session.supportedMids.isEmpty {
                 Field(label: "mode 06 monitors", value: "\(session.supportedMids.count)", tone: Theme.ink)

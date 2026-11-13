@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03C5787095DE54E5371F7ED6 /* VehicleID.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECED7B19B210D38AB33F93E5 /* VehicleID.swift */; };
 		158DBC9172D28AE7212032E6 /* BLEStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8D64628CB20E2BA977293E /* BLEStream.swift */; };
 		32E11C12611B73DFA04F4369 /* Elm327Adapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61048B786DEB4392C101691F /* Elm327Adapter.swift */; };
 		413DEDD04FE09800EC16B47C /* Elm327Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */; };
@@ -50,6 +51,7 @@
 		D871A0BCABACBC692861F1A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E8463F7FA3EB74256B5428CB /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 		E87860687DB1DFA8BBD6EC45 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		ECED7B19B210D38AB33F93E5 /* VehicleID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleID.swift; sourceTree = "<group>"; };
 		F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficLog.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -70,6 +72,7 @@
 				5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */,
 				836EB9A7C02F2AFFB66F20EB /* OBD.swift */,
 				31F62A22B27CE9D678C1A604 /* Signals.swift */,
+				ECED7B19B210D38AB33F93E5 /* VehicleID.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -226,6 +229,7 @@
 				54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */,
 				D76009176E9426617EE23B99 /* Theme.swift in Sources */,
 				5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */,
+				03C5787095DE54E5371F7ED6 /* VehicleID.swift in Sources */,
 				7B4919A031978F92CD93A72C /* VehicleSession.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

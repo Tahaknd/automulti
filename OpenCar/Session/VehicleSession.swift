@@ -48,6 +48,8 @@ final class VehicleSession: ObservableObject {
     @Published var vin: String?
     @Published var vinNote: String?
     @Published var ecuNames: [String: String] = [:]
+    /// What the vehicle said about itself, decoded from standard identifiers only.
+    @Published var vehicleFacts = VehicleIdentity()
     @Published var dtcs: [String: [String]] = [:]
     @Published var dtcError: String?
     @Published var readingDtcs = false
@@ -85,6 +87,7 @@ final class VehicleSession: ObservableObject {
         vin = nil
         vinNote = nil
         ecuNames = [:]
+        vehicleFacts = VehicleIdentity()
         supportedPids = []
         supportedMids = []
         startedAt = Date()
@@ -176,6 +179,52 @@ final class VehicleSession: ObservableObject {
                 }
             }
         }
+
+        await readIdentity(a)
+    }
+
+    /// Asks the vehicle what it is, using only identifiers SAE J1979 defines. Nothing is inferred from a
+    /// model database and nothing is asked of the user: a PID is requested only after the vehicle's own
+    /// support bitmap said it answers that PID.
+    private func readIdentity(_ a: Elm327Adapter) async {
+        var id = VehicleIdentity()
+        id.vin = vin
+        if let v = vin { id.vinFacts = VehicleID.vinFacts(v) }
+
+        if supportedPids.contains(0x51),
+           let r = try? await a.exchangeFirst([0x01, 0x51]),
+           let data = try? OBD.pidData(r.payload, pid: 0x51) {
+            id.fuelType = VehicleID.fuelType(data)
+        }
+
+        if supportedPids.contains(0x1c),
+           let r = try? await a.exchangeFirst([0x01, 0x1c]),
+           let data = try? OBD.pidData(r.payload, pid: 0x1c) {
+            id.obdStandard = VehicleID.obdStandard(data)
+        }
+
+        // Two layouts exist and a vehicle reports one of them: 0x13 for two banks, 0x1D for four.
+        if supportedPids.contains(0x13),
+           let r = try? await a.exchangeFirst([0x01, 0x13]),
+           let data = try? OBD.pidData(r.payload, pid: 0x13) {
+            id.oxygenSensors = VehicleID.oxygenSensorsTwoBanks(data)
+        } else if supportedPids.contains(0x1d),
+                  let r = try? await a.exchangeFirst([0x01, 0x1d]),
+                  let data = try? OBD.pidData(r.payload, pid: 0x1d) {
+            id.oxygenSensors = VehicleID.oxygenSensorsFourBanks(data)
+        }
+
+        if let r = try? await a.exchangeFirst([0x09, 0x04]),
+           let text = try? OBD.vehicleInfoText(r.payload, infoType: 0x04), !text.isEmpty {
+            id.calibrationID = text
+        }
+        if let r = try? await a.exchangeFirst([0x09, 0x06]),
+           let text = try? OBD.vehicleInfoText(r.payload, infoType: 0x06), !text.isEmpty {
+            id.calibrationVerification = text
+        }
+
+        vehicleFacts = id
+        log.record(.info, "vehicle identity: \(id.fuelType?.label ?? "fuel type not reported"), \(id.obdStandard ?? "standard not reported")")
     }
 
     /// Round-robin poll, each signal at its own interval, only what the vehicle said it supports.

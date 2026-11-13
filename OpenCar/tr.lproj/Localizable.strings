@@ -88,3 +88,37 @@
 "Barometric pressure" = "Barometrik basınç";
 "Run time since engine start" = "Motor çalışma süresi";
 "Odometer" = "Kilometre sayacı";
+
+/* Araç kimliği; yalnızca standart tanımlayıcılardan çözülür. */
+"fuel type" = "yakıt tipi";
+"obd standard" = "obd standardı";
+"oxygen sensors" = "oksijen sensörleri";
+"built by" = "üretici";
+"model year" = "model yılı";
+"ecu calibration" = "ecu kalibrasyonu";
+"MODEL_YEAR_NOTE" = "VIN'in 10. hanesinden; bu kod 30 yılda bir tekrar eder ve yalnızca üretici Kuzey Amerika düzenini izliyorsa bağlayıcıdır";
+
+"not reported" = "bildirilmiyor";
+"petrol" = "benzin";
+"methanol" = "metanol";
+"ethanol" = "etanol";
+"diesel" = "dizel";
+"LPG" = "LPG";
+"CNG" = "CNG";
+"propane" = "propan";
+"electric" = "elektrik";
+"bi-fuel, running on petrol" = "çift yakıt, benzinle çalışıyor";
+"bi-fuel, running on methanol" = "çift yakıt, metanolle çalışıyor";
+"bi-fuel, running on ethanol" = "çift yakıt, etanolle çalışıyor";
+"bi-fuel, running on LPG" = "çift yakıt, LPG ile çalışıyor";
+"bi-fuel, running on CNG" = "çift yakıt, CNG ile çalışıyor";
+"bi-fuel, running on propane" = "çift yakıt, propanla çalışıyor";
+"bi-fuel, running on electricity" = "çift yakıt, elektrikle çalışıyor";
+"bi-fuel, electric and combustion" = "çift yakıt, elektrik ve içten yanmalı";
+"hybrid, petrol" = "hibrit, benzin";
+"hybrid, ethanol" = "hibrit, etanol";
+"hybrid, diesel" = "hibrit, dizel";
+"hybrid, electric" = "hibrit, elektrik";
+"hybrid, electric and combustion" = "hibrit, elektrik ve içten yanmalı";
+"hybrid, regenerative" = "hibrit, rejeneratif";
+"bi-fuel, running on diesel" = "çift yakıt, dizelle çalışıyor";

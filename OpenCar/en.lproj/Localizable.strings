@@ -88,3 +88,37 @@
 "Barometric pressure" = "Barometric pressure";
 "Run time since engine start" = "Run time since engine start";
 "Odometer" = "Odometer";
+
+/* Vehicle identity, decoded from standard identifiers only. */
+"fuel type" = "fuel type";
+"obd standard" = "obd standard";
+"oxygen sensors" = "oxygen sensors";
+"built by" = "built by";
+"model year" = "model year";
+"ecu calibration" = "ecu calibration";
+"MODEL_YEAR_NOTE" = "from VIN position 10, which repeats every 30 years and binds only where the maker follows the North American convention";
+
+"not reported" = "not reported";
+"petrol" = "petrol";
+"methanol" = "methanol";
+"ethanol" = "ethanol";
+"diesel" = "diesel";
+"LPG" = "LPG";
+"CNG" = "CNG";
+"propane" = "propane";
+"electric" = "electric";
+"bi-fuel, running on petrol" = "bi-fuel, running on petrol";
+"bi-fuel, running on methanol" = "bi-fuel, running on methanol";
+"bi-fuel, running on ethanol" = "bi-fuel, running on ethanol";
+"bi-fuel, running on LPG" = "bi-fuel, running on LPG";
+"bi-fuel, running on CNG" = "bi-fuel, running on CNG";
+"bi-fuel, running on propane" = "bi-fuel, running on propane";
+"bi-fuel, running on electricity" = "bi-fuel, running on electricity";
+"bi-fuel, electric and combustion" = "bi-fuel, electric and combustion";
+"hybrid, petrol" = "hybrid, petrol";
+"hybrid, ethanol" = "hybrid, ethanol";
+"hybrid, diesel" = "hybrid, diesel";
+"hybrid, electric" = "hybrid, electric";
+"hybrid, electric and combustion" = "hybrid, electric and combustion";
+"hybrid, regenerative" = "hybrid, regenerative";
+"bi-fuel, running on diesel" = "bi-fuel, running on diesel";
