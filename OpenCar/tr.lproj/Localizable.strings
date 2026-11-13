@@ -220,3 +220,8 @@
 "REPORT_READINGS_SESSION" = "Bu oturumdaki ölçümler";
 "REPORTS_EMPTY" = "Henüz hiç okuma yapılmadı. Bir arabaya bağlandığında her oturum burada rapor olarak durur.";
 "All sessions" = "Tüm oturumlar";
+
+"Share as text" = "Metin olarak paylaş";
+"Share as JSON" = "JSON olarak paylaş";
+"N_SAMPLES" = "%d ölçüm";
+"MEAN_IS" = "ort. %@";

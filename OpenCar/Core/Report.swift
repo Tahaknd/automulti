@@ -187,3 +187,104 @@ enum Report {
         return "\(s / 60) min \(s % 60) s"
     }
 }
+
+// MARK: - JSON
+
+extension Report {
+    /// The same report as data rather than prose, for another tool to read.
+    ///
+    /// Self-describing on purpose: every signal carries the identifier it was read from, its unit and the
+    /// number of samples behind the range, and every fault carries its raw status byte alongside the
+    /// decoded bits. Someone receiving this file should not need the app to interpret it — and should not
+    /// be able to mistake a range seen in one session for a property of the car, which is why the limits
+    /// travel with the data instead of being left on the screen.
+    static func json(_ i: ReportInput) -> String {
+        var scope: [String: Any] = [:]
+        switch i.scope {
+        case .session(let started):
+            scope = ["kind": "session", "started_at": iso(started)]
+        case .allSessions:
+            scope = ["kind": "all_sessions"]
+        }
+
+        let doc: [String: Any] = [
+            "format": "automulti.report",
+            "format_version": 1,
+            "generated_at": iso(i.generatedAt),
+            "scope": scope,
+            "disclaimer": String(localized: "REPORT_PREAMBLE"),
+            "vehicle": vehicleJSON(i),
+            "ecus": i.ecus.map { ["address": $0.address, "name": $0.name ?? NSNull()] as [String: Any] },
+            "sessions": i.sessions.map { s -> [String: Any] in
+                [
+                    "started_at": iso(s.startedAt),
+                    "ended_at": s.endedAt.map(iso) ?? NSNull(),
+                    "ended_cleanly": s.endedAt != nil,
+                    "transport": s.transport ?? NSNull(),
+                    "protocol": s.proto ?? NSNull(),
+                    "sample_count": s.sampleCount,
+                ]
+            },
+            "signals": i.signals.map { s -> [String: Any] in
+                [
+                    "key": s.key,
+                    "name": s.name,
+                    "identifier": s.identifier ?? NSNull(),
+                    "unit": s.unit,
+                    "sample_count": s.count,
+                    "min": s.min,
+                    "max": s.max,
+                    "mean": s.mean,
+                ]
+            },
+            "faults": i.faults.map { f -> [String: Any] in
+                var out: [String: Any] = [
+                    "code": f.code,
+                    "ecu": f.ecu.isEmpty ? NSNull() : f.ecu,
+                    "read_at": iso(f.readAt),
+                    "protocol": f.proto,
+                    "kind": f.kind,
+                ]
+                if let b = f.statusByte {
+                    let s = DTCStatus(raw: b)
+                    out["status_byte"] = Int(b)
+                    out["status_bits"] = s.setBits
+                    out["active"] = s.isActive
+                }
+                return out
+            },
+            "limits": ["REPORT_LIMIT_1", "REPORT_LIMIT_2", "REPORT_LIMIT_3", "REPORT_LIMIT_4"]
+                .map { String(localized: String.LocalizationValue($0)) },
+        ]
+
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: doc, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
+            let text = String(data: data, encoding: .utf8)
+        else { return "{}" }
+        return text
+    }
+
+    private static func vehicleJSON(_ i: ReportInput) -> [String: Any] {
+        var v: [String: Any] = [
+            "name": i.vehicle.title,
+            "name_source": i.vehicle.nickname == nil ? "derived" : "entered by owner",
+        ]
+        if let vin = i.vehicle.vin {
+            v["vin"] = vin
+            v["vin_source"] = i.vehicle.vinSource ?? "read"
+        }
+        if !i.vehicle.manufacturer.isEmpty { v["manufacturer"] = i.vehicle.manufacturer }
+        if let f = i.vehicle.fuelType { v["fuel_type"] = f }
+        if let s = i.vehicle.obdStandard { v["obd_standard"] = s }
+        // Absent on purpose, and said so rather than left to be guessed at.
+        v["model"] = NSNull()
+        v["model_note"] = String(localized: "MODEL_NOT_IN_OBD")
+        return v
+    }
+
+    static func iso(_ t: Double) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f.string(from: Date(timeIntervalSince1970: t))
+    }
+}

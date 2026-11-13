@@ -173,19 +173,21 @@ struct SessionReportRow: View {
     }
 }
 
-/// The report itself. Plain monospace rather than styled markdown on purpose: what is shared is exactly
-/// what is on screen, and it stays readable wherever it is pasted.
+/// The report, drawn rather than printed.
+///
+/// It used to be the markdown text shown as-is, which was honest but cramped: a table of eighteen signals
+/// wraps badly at phone width and the reader loses the row. The document is still generated — it is what
+/// gets shared, as text or as JSON — but on screen the same data is laid out in the instrument's own
+/// language, where a reading is a row and a range is read at a glance.
 struct ReportView: View {
     enum Source {
-        /// One visit.
         case session(String)
-        /// Everything this vehicle has ever reported.
         case vehicle(VehicleRecord)
     }
 
     let source: Source
     let title: String
-    @State private var text = ""
+    @State private var input: ReportInput?
     @State private var failure: String?
 
     init(source: Source, title: String) {
@@ -204,13 +206,17 @@ struct ReportView: View {
             ScrollView {
                 if let failure {
                     FailureBlock(message: failure).padding(20)
-                } else {
-                    Text(text)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Theme.ink)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(20)
+                } else if let i = input {
+                    VStack(alignment: .leading, spacing: 24) {
+                        heading(i)
+                        preamble
+                        vehicleSection(i)
+                        if !i.sessions.isEmpty { sessionsSection(i) }
+                        readingsSection(i)
+                        faultsSection(i)
+                        limitsSection
+                    }
+                    .padding(20)
                 }
             }
         }
@@ -218,33 +224,248 @@ struct ReportView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                if !text.isEmpty {
-                    ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
-                }
+                if let i = input { shareMenu(i) }
             }
         }
         .task { load() }
     }
 
+    // MARK: - Sharing
+
+    private func shareMenu(_ i: ReportInput) -> some View {
+        Menu {
+            ShareLink(item: Report.markdown(i)) {
+                Label("Share as text", systemImage: "doc.plaintext")
+            }
+            if let url = jsonFile(i) {
+                ShareLink(item: url) { Label("Share as JSON", systemImage: "curlybraces") }
+            }
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+        }
+    }
+
+    /// Written to a file rather than shared as a string, so it arrives named and typed as JSON instead of
+    /// as a wall of text in a message.
+    private func jsonFile(_ i: ReportInput) -> URL? {
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd-HHmm"
+        let when: Double
+        if case .session(let started) = i.scope { when = started } else { when = i.generatedAt }
+        let safe = i.vehicle.title.replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-",
+                                                        options: .regularExpression)
+        let name = "automulti-\(safe)-\(f.string(from: Date(timeIntervalSince1970: when))).json"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        do {
+            try Report.json(i).write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    // MARK: - Sections
+
+    private func heading(_ i: ReportInput) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            switch i.scope {
+            case .session(let started):
+                Text(stamp(started))
+                    .font(.system(size: 22, weight: .semibold, design: .monospaced))
+                Text("\(i.vehicle.title) · \(String(localized: "REPORT_ONE_SESSION"))").silkscreen()
+            case .allSessions:
+                Text(i.vehicle.title)
+                    .font(.system(size: 22, weight: .semibold, design: .monospaced))
+                Text("REPORT_ALL_SESSIONS").silkscreen()
+            }
+            Text("\(String(localized: "REPORT_GENERATED")) \(stamp(i.generatedAt))").silkscreen()
+        }
+    }
+
+    private var preamble: some View {
+        Text("REPORT_PREAMBLE")
+            .font(.system(size: 12, design: .monospaced))
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, 12)
+            .overlay(Rectangle().fill(Theme.hairline).frame(width: 2), alignment: .leading)
+    }
+
+    private func vehicleSection(_ i: ReportInput) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TerminalBlock(label: "REPORT_VEHICLE")
+            if let vin = i.vehicle.vin {
+                Field(label: "vin", value: vin, tone: Theme.verified,
+                      note: String(localized: "read from the vehicle"))
+            }
+            if !i.vehicle.manufacturer.isEmpty {
+                Field(label: "built by", value: i.vehicle.manufacturer, tone: Theme.ink)
+            }
+            if let f = i.vehicle.fuelType {
+                Field(label: "fuel type", value: String(localized: String.LocalizationValue(f)),
+                      tone: Theme.ink, note: "01 51")
+            }
+            if let std = i.vehicle.obdStandard {
+                Field(label: "obd standard", value: std, tone: Theme.ink, note: "01 1C")
+            }
+            ForEach(i.ecus, id: \.address) { e in
+                Field(label: "ecu \(e.address)", value: e.name ?? "—", tone: Theme.ink)
+            }
+        }
+    }
+
+    private func sessionsSection(_ i: ReportInput) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TerminalBlock(label: "REPORT_SESSIONS", accessory: "\(i.sessions.count)")
+            ForEach(Array(i.sessions.enumerated()), id: \.offset) { _, s in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(stamp(s.startedAt))
+                            .font(.system(size: 13, design: .monospaced))
+                            .foregroundStyle(Theme.ink)
+                        Text(s.transport ?? "—").silkscreen().lineLimit(1)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(s.endedAt.map { duration($0 - s.startedAt) }
+                             ?? String(localized: "REPORT_UNFINISHED"))
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(s.endedAt == nil ? Theme.muted : Theme.ink)
+                        Text(String(format: String(localized: "N_SAMPLES"), s.sampleCount)).silkscreen()
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+        }
+    }
+
+    private func readingsSection(_ i: ReportInput) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TerminalBlock(
+                label: i.scope == .allSessions ? "REPORT_READINGS" : "REPORT_READINGS_SESSION",
+                accessory: "\(i.signals.count)")
+            if i.signals.isEmpty {
+                Text("REPORT_NO_READINGS").font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(Theme.muted)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(i.signals, id: \.key) { s in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(LocalizedStringKey(s.name))
+                                    .font(.system(size: 13, design: .monospaced))
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(1)
+                                Text("\(s.identifier ?? "—") · \(String(format: String(localized: "N_SAMPLES"), s.count))")
+                                    .silkscreen()
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 3) {
+                                Text("\(number(s.min))–\(number(s.max)) \(s.unit)")
+                                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Theme.signal)
+                                // Not silkscreen: that style uppercases, and a unit must not be. "kPa"
+                                // becomes "KPA" and the lambda symbol becomes a different letter.
+                                Text(String(format: String(localized: "MEAN_IS"), "\(number(s.mean)) \(s.unit)"))
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .tracking(0.8)
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        }
+                        .padding(.vertical, 9)
+                        if s.key != i.signals.last?.key {
+                            Rectangle().fill(Theme.hairline).frame(height: 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func faultsSection(_ i: ReportInput) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TerminalBlock(label: "REPORT_FAULTS", accessory: "\(i.faults.count)")
+            if i.faults.isEmpty {
+                Text("REPORT_NO_FAULTS").font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(Theme.muted)
+            } else {
+                ForEach(Array(i.faults.enumerated()), id: \.offset) { _, f in
+                    let active = f.statusByte.map { DTCStatus(raw: $0).isActive } ?? false
+                    HStack(spacing: 12) {
+                        StatusLED(color: active ? Theme.alert : Theme.muted, lit: active)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(f.code)
+                                .font(.system(size: 16, weight: .medium, design: .monospaced))
+                                .foregroundStyle(Theme.ink)
+                            Text(f.ecu.isEmpty ? f.proto : "ecu \(f.ecu) · \(f.proto)").silkscreen()
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text(state(f))
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(active ? Theme.alert : Theme.muted)
+                            Text(stamp(f.readAt)).silkscreen()
+                        }
+                    }
+                    .padding(.vertical, 7)
+                }
+            }
+        }
+    }
+
+    private var limitsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TerminalBlock(label: "REPORT_LIMITS")
+            ForEach(["REPORT_LIMIT_1", "REPORT_LIMIT_2", "REPORT_LIMIT_3", "REPORT_LIMIT_4"], id: \.self) { k in
+                HStack(alignment: .top, spacing: 8) {
+                    Text("—").foregroundStyle(Theme.muted)
+                    Text(LocalizedStringKey(k))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Theme.muted)
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    private func state(_ f: ReportInput.Fault) -> String {
+        if let b = f.statusByte {
+            return String(localized: String.LocalizationValue(DTCStatus(raw: b).summaryKey))
+        }
+        return String(localized: String.LocalizationValue(f.kind))
+    }
+
+    private func number(_ v: Double) -> String {
+        abs(v) >= 100 || v == v.rounded() ? String(format: "%.0f", v) : String(format: "%.2f", v)
+    }
+
+    private func duration(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded())
+        return s < 60 ? "\(s) s" : "\(s / 60) min \(s % 60) s"
+    }
+
+    private func stamp(_ t: Double) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "d MMM yyyy HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: t))
+    }
+
     private func load() {
         do {
             try Database.shared.open()
-            let input: ReportInput?
             switch source {
             case .session(let id): input = try ReportBuilder.build(sessionID: id)
             case .vehicle(let v): input = try ReportBuilder.build(vehicleID: v.id)
             }
-            guard let input else {
-                failure = String(localized: "REPORT_MISSING")
-                return
-            }
-            text = Report.markdown(input)
+            if input == nil { failure = String(localized: "REPORT_MISSING") }
         } catch {
             failure = error.localizedDescription
         }
     }
 }
-
 
 /// The one sentence under a vehicle's name on the home screen. A bare timestamp under a car could be the
 /// last connection, the last reading or when a report was written, so the list says which.

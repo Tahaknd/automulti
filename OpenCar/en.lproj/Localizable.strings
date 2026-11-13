@@ -220,3 +220,8 @@
 "REPORT_READINGS_SESSION" = "Readings in this session";
 "REPORTS_EMPTY" = "No readings have been taken yet. Connect to a car and each session is kept here as a report.";
 "All sessions" = "All sessions";
+
+"Share as text" = "Share as text";
+"Share as JSON" = "Share as JSON";
+"N_SAMPLES" = "%d samples";
+"MEAN_IS" = "mean %@";
