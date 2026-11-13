@@ -112,10 +112,10 @@ final class BLEScanner: NSObject, ObservableObject {
     var stateMessage: String? {
         switch state {
         case .poweredOn: return nil
-        case .poweredOff: return "Bluetooth is off. Turn it on in Settings."
-        case .unauthorized: return "OpenCar is not allowed to use Bluetooth. Enable it in Settings."
-        case .unsupported: return "This device has no Bluetooth LE."
-        default: return "Waiting for Bluetooth…"
+        case .poweredOff: return String(localized: "BT_OFF")
+        case .unauthorized: return String(localized: "BT_DENIED")
+        case .unsupported: return String(localized: "BT_UNSUPPORTED")
+        default: return String(localized: "BT_WAITING")
         }
     }
 

@@ -21,8 +21,7 @@ struct DTCView: View {
                     if let err = session.dtcError { FailureBlock(message: err) }
 
                     if session.dtcs.isEmpty {
-                        Text("Mode 03 (stored), 07 (pending) and 0A (permanent) are read on request, not "
-                             + "continuously — each read costs bus time.")
+                        Text("DTC_NOTE")
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(Theme.muted)
                     }

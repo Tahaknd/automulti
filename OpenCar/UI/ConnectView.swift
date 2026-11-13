@@ -51,10 +51,16 @@ struct ConnectView: View {
                         HStack(spacing: 8) {
                             Image(systemName: scanner.showAll ? "eye.slash" : "eye")
                                 .font(.system(size: 11))
-                            Text(scanner.showAll
-                                 ? "show only adapters"
-                                 : "\(scanner.hiddenCount) other device\(scanner.hiddenCount == 1 ? "" : "s") hidden — show all")
-                                .font(.system(size: 11, design: .monospaced))
+                            if scanner.showAll {
+                                Text("show only adapters")
+                                    .font(.system(size: 11, design: .monospaced))
+                            } else {
+                                // The count leads in both languages, so the rest is one translatable phrase.
+                                Text("\(scanner.hiddenCount)")
+                                    .font(.system(size: 11, design: .monospaced))
+                                Text("SHOW_ALL")
+                                    .font(.system(size: 11, design: .monospaced))
+                            }
                         }
                         .foregroundStyle(Theme.muted)
                     }
@@ -85,8 +91,7 @@ struct ConnectView: View {
                 }
                 .tint(Theme.muted)
 
-                Text("Read-only. OpenCar sends standard OBD-II read requests and nothing else; it never writes "
-                     + "to the vehicle.")
+                Text("READ_ONLY_NOTE")
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.muted)
                     .padding(.top, 8)
@@ -112,14 +117,11 @@ struct ConnectView: View {
                 .font(.system(size: 13, design: .monospaced))
                 .foregroundStyle(Theme.muted)
         } else if scanner.devices.isEmpty {
-            Text("Looking… Plug the adapter into the OBD port — it is powered from the car — and switch the "
-                 + "ignition on.")
+            Text("LOOKING")
                 .font(.system(size: 13, design: .monospaced))
                 .foregroundStyle(Theme.muted)
         } else {
-            Text("\(scanner.devices.count) device\(scanner.devices.count == 1 ? "" : "s") in range, none of "
-                 + "which announces itself as an OBD adapter. If yours is here under an unfamiliar name, "
-                 + "show all and pick it.")
+            Text("NO_ADAPTER_FOUND")
                 .font(.system(size: 13, design: .monospaced))
                 .foregroundStyle(Theme.muted)
         }
@@ -150,7 +152,7 @@ struct DeviceRow: View {
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     // Never "this is an adapter" — always the reason, so a wrong guess is visible.
-                    Text(device.evidence ?? "nothing in its advertisement names an OBD adapter")
+                    Text(device.evidence.map { LocalizedStringKey($0) } ?? "NO_EVIDENCE")
                         .silkscreen()
                         .lineLimit(1)
                 }

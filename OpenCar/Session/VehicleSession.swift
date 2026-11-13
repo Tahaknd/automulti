@@ -88,7 +88,7 @@ final class VehicleSession: ObservableObject {
         supportedPids = []
         supportedMids = []
         startedAt = Date()
-        phase = .connecting("Connecting to \(what)…")
+        phase = .connecting(what)
 
         let a = Elm327Adapter(stream: stream, log: log)
         adapter = a
@@ -113,14 +113,14 @@ final class VehicleSession: ObservableObject {
 
     private func run(_ a: Elm327Adapter) async {
         do {
-            phase = .connecting("Waking the adapter…")
+            phase = .connecting(String(localized: "PHASE_WAKING"))
             try await a.openAdapter()
             identity = await a.currentIdentity()
-            phase = .connecting("Looking for the vehicle…")
+            phase = .connecting(String(localized: "PHASE_LOOKING"))
             try await a.detectVehicle()
             identity = await a.currentIdentity()
 
-            phase = .connecting("Asking what this vehicle reports…")
+            phase = .connecting(String(localized: "PHASE_ASKING"))
             await discover(a)
             phase = .live
             await poll(a)

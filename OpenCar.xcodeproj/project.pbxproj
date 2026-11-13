@@ -18,6 +18,7 @@
 		6D9BF83E8B4C22540EE2D9F6 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8463F7FA3EB74256B5428CB /* ConnectView.swift */; };
 		7B4919A031978F92CD93A72C /* VehicleSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AB32783865D41A737D9D046 /* VehicleSession.swift */; };
 		8E207D20CD197E091F579987 /* Signals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31F62A22B27CE9D678C1A604 /* Signals.swift */; };
+		9A9EC6D7F5A698899653CD79 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D1548916AD934F5CC536DD54 /* Localizable.strings */; };
 		9F6D0776B97470B5D998A459 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D871A0BCABACBC692861F1A6 /* Assets.xcassets */; };
 		AC9BECA066FD8B7A0DB0B7A2 /* Bytes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37B0F98BE4E7D94084334455 /* Bytes.swift */; };
 		B527492ACB9CE5547F6BC084 /* OpenCarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */; };
@@ -31,6 +32,7 @@
 		012F64CED79935A71067F7A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		02B64AE8277A0BC6262D7C4D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		187EBC7CE46E578ED80C05D2 /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveView.swift; sourceTree = "<group>"; };
+		1CC999A76612D4C88568105C /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		31F62A22B27CE9D678C1A604 /* Signals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Signals.swift; sourceTree = "<group>"; };
 		37B0F98BE4E7D94084334455 /* Bytes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bytes.swift; sourceTree = "<group>"; };
 		5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Elm327Protocol.swift; sourceTree = "<group>"; };
@@ -44,6 +46,7 @@
 		A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCarApp.swift; sourceTree = "<group>"; };
 		A689152CD6405FE29E2B67A4 /* OpenCar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenCar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTCView.swift; sourceTree = "<group>"; };
+		B217BE642C633F5A2E6B127E /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		D871A0BCABACBC692861F1A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E8463F7FA3EB74256B5428CB /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 		E87860687DB1DFA8BBD6EC45 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -97,6 +100,7 @@
 				A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */,
 				88645E0FF66DF74048AF2FE7 /* Adapter */,
 				1D98E8250C9158139D4754D3 /* Core */,
+				D1548916AD934F5CC536DD54 /* Localizable.strings */,
 				00F7699AF0EB3FDEE7AAF2BB /* Session */,
 				B37F32025A18B30331BD0F28 /* Transport */,
 				E702C3A67E4D4780238FBA55 /* UI */,
@@ -175,6 +179,7 @@
 			knownRegions = (
 				Base,
 				en,
+				tr,
 			);
 			mainGroup = D6E1E39D405073C349AA2FD3;
 			minimizedProjectReferenceProxies = 1;
@@ -194,6 +199,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9F6D0776B97470B5D998A459 /* Assets.xcassets in Resources */,
+				9A9EC6D7F5A698899653CD79 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -225,6 +231,18 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		D1548916AD934F5CC536DD54 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				1CC999A76612D4C88568105C /* en */,
+				B217BE642C633F5A2E6B127E /* tr */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		1FB71BB00DECFD41B8E189B4 /* Debug */ = {

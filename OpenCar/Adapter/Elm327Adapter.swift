@@ -34,7 +34,33 @@ actor Elm327Adapter {
 
     // MARK: - Raw command
 
+    /// One command at a time, start to finish.
+    ///
+    /// Being an actor is not enough. Swift actors are reentrant: at every `await` inside an actor method
+    /// another call may start running. `cmd` awaits between writing the request and reading the reply, so
+    /// without this a poll and a fault-code read interleave on one serial line and each reads the other's
+    /// answer. That showed up as a vehicle reporting no fault codes while the adapter was plainly sending
+    /// one.
+    private var commandInFlight = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    private func acquire() async {
+        while commandInFlight {
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                waiting.append(c)
+            }
+        }
+        commandInFlight = true
+    }
+
+    private func release() {
+        commandInFlight = false
+        if !waiting.isEmpty { waiting.removeFirst().resume() }
+    }
+
     private func cmd(_ command: String, timeout: TimeInterval = 2.0) async throws -> String {
+        await acquire()
+        defer { release() }
         log.log(.tx, command)
         try await stream.write(Bytes.ascii(command + "\r"))
         let raw = try await stream.readUntil(elmPrompt, timeout: timeout)
@@ -63,11 +89,9 @@ actor Elm327Adapter {
                 // BT clones: link setup plus reset took 3.7 s on the reference hardware, so ATZ gets a long timeout.
                 banner = Elm327.cleanLines(try await cmd("ATZ", timeout: 10.0))
             } catch {
+                // The advice is translated; the underlying error stays as the system reported it.
                 throw TransportError.failed(
-                    "the adapter does not respond (\(error.localizedDescription)). Check that it is plugged into "
-                        + "the car and its light is on, that no other phone app is connected to it (most adapters "
-                        + "accept one connection), and that it is within range; unplugging it for a few seconds "
-                        + "resets it")
+                    String(localized: "ADAPTER_SILENT") + " (\(error.localizedDescription))")
             }
             identity["elm_version"] = banner.first(where: { $0.uppercased().contains("ELM") }) ?? banner.last ?? "unknown"
 
@@ -95,18 +119,16 @@ actor Elm327Adapter {
             } catch let e as ElmError {
                 switch e {
                 case .noData:
-                    throw TransportError.failed("the vehicle did not answer. Is the ignition on? Is it a CAN vehicle?")
+                    throw TransportError.failed(String(localized: "NO_VEHICLE"))
                 case .adapter(let m) where m.contains("UNABLE TO CONNECT"):
-                    throw TransportError.failed("the adapter found no vehicle bus. Plugged in? Ignition on?")
+                    throw TransportError.failed(String(localized: "NO_BUS"))
                 case .adapter:
                     throw e
                 }
             }
             let num = Elm327.parseProtocolNumber(try await cmd("ATDPN"))
             guard let num, let proto = Elm327.canProtocols[num] else {
-                throw TransportError.failed(
-                    "bus protocol \(num.map(String.init) ?? "unknown") is not CAN; only ISO 15765-4 CAN is "
-                        + "supported in this release")
+                throw TransportError.failed(String(localized: "NOT_CAN"))
             }
             identity["protocol"] = proto.0
             headerLen = proto.1

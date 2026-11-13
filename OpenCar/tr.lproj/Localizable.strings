@@ -1,0 +1,90 @@
+/* Türkçe. Ölçü aletinin dili: iddia etmez, ne okuduğunu söyler. */
+
+"vehicle readings, not diagnoses" = "araç ölçümleri, teşhis değil";
+"adapters" = "adaptörler";
+"scanning" = "taranıyor";
+"idle" = "bekliyor";
+"Scan" = "Tara";
+"Stop" = "Durdur";
+"Cancel" = "Vazgeç";
+"Wi-Fi adapter" = "Wi-Fi adaptörü";
+"host" = "adres";
+"tcp port" = "tcp portu";
+"Connect over Wi-Fi" = "Wi-Fi ile bağlan";
+"The phone must be joined to the adapter's own Wi-Fi network." = "Telefonun, adaptörün kendi Wi-Fi ağına bağlı olması gerekiyor.";
+"Tap Scan to look for the adapter." = "Adaptörü aramak için Tara'ya bas.";
+"LOOKING" = "Aranıyor… Adaptörü OBD soketine tak — gücünü arabadan alır — ve kontağı aç.";
+"NO_ADAPTER_FOUND" = "Menzilde cihaz var ama hiçbiri kendini OBD adaptörü olarak tanıtmıyor. Seninki tanımadığım bir isimle buradaysa, hepsini göster ve elle seç.";
+"SHOW_ALL" = "cihaz daha gizlendi — hepsini göster";
+"show only adapters" = "sadece adaptörleri göster";
+"NO_EVIDENCE" = "yayınında OBD adaptörü olduğuna dair bir şey yok";
+"READ_ONLY_NOTE" = "Salt okuma. AutoMulti yalnızca standart OBD-II okuma isteği gönderir; araca hiçbir şey yazmaz.";
+"last attempt failed" = "son deneme başarısız";
+"connecting" = "bağlanıyor";
+
+"live · vehicle data" = "canlı · araç verisi";
+"readings" = "ölçümler";
+"marks" = "işaretler";
+"vehicle" = "araç";
+"stop" = "durdur";
+"MARK" = "İŞARETLE";
+"press when you feel it" = "hissettiğin anda bas";
+"Waiting for the first answer from the vehicle…" = "Araçtan ilk cevap bekleniyor…";
+"vin" = "vin";
+"read from the vehicle" = "araçtan okundu";
+"mode 01 pids reported" = "aracın bildirdiği mode 01 pid";
+"mode 06 monitors" = "mode 06 izleyici";
+"transport" = "bağlantı";
+"elm version" = "elm sürümü";
+"stn version" = "stn sürümü";
+"voltage v" = "gerilim v";
+
+"FAULT CODES" = "ARIZA KODLARI";
+"Read codes" = "Kodları oku";
+"Reading…" = "Okunuyor…";
+"none reported" = "bildirilen yok";
+"Stored" = "Kayıtlı";
+"Pending" = "Bekleyen";
+"Permanent" = "Kalıcı";
+"DTC_NOTE" = "Mode 03 (kayıtlı), 07 (bekleyen) ve 0A (kalıcı) sürekli değil, istek üzerine okunur — her okuma veri yolunda zaman harcar.";
+
+"ADAPTER TRAFFIC" = "ADAPTÖR TRAFİĞİ";
+"copy" = "kopyala";
+"copied" = "kopyalandı";
+"Live" = "Canlı";
+"Codes" = "Kodlar";
+"Traffic" = "Trafik";
+
+"BT_OFF" = "Bluetooth kapalı. Ayarlar'dan aç.";
+"BT_DENIED" = "AutoMulti'nin Bluetooth kullanma izni yok. Ayarlar'dan ver.";
+"BT_UNSUPPORTED" = "Bu cihazda Bluetooth LE yok.";
+"BT_WAITING" = "Bluetooth bekleniyor…";
+"PHASE_WAKING" = "Adaptör uyandırılıyor…";
+"PHASE_LOOKING" = "Araç aranıyor…";
+"PHASE_ASKING" = "Aracın neleri bildirdiği soruluyor…";
+"ADAPTER_SILENT" = "Adaptör cevap vermiyor. Arabaya takılı ve ışığı yanıyor mu, başka bir uygulama ona bağlı değil mi (çoğu adaptör tek bağlantı kabul eder), menzilde mi — kontrol et. Birkaç saniye çıkarıp takmak adaptörü sıfırlar.";
+"NO_VEHICLE" = "Araç cevap vermedi. Kontak açık mı? Araç CAN mı?";
+"NO_BUS" = "Adaptör araç veri yolu bulamadı. Takılı mı? Kontak açık mı?";
+"NOT_CAN" = "Bu aracın veri yolu CAN değil. Bu sürümde yalnızca ISO 15765-4 CAN destekleniyor.";
+
+/* Sinyal isimleri. Teknik adlar; kaynakları SAE J1979. */
+"Engine speed" = "Motor devri";
+"Coolant temperature" = "Soğutma suyu sıcaklığı";
+"Intake air temperature" = "Emme havası sıcaklığı";
+"Calculated engine load" = "Hesaplanan motor yükü";
+"Throttle position" = "Gaz kelebeği konumu";
+"Intake manifold absolute pressure" = "Emme manifoldu mutlak basıncı";
+"Ignition timing advance (cyl 1)" = "Ateşleme avansı (1. silindir)";
+"Mass air flow" = "Hava kütlesi debisi";
+"Fuel rail pressure (gauge)" = "Yakıt rayı basıncı (gösterge)";
+"Short-term fuel trim, bank 1" = "Kısa vadeli yakıt düzeltmesi, bank 1";
+"Long-term fuel trim, bank 1" = "Uzun vadeli yakıt düzeltmesi, bank 1";
+"Commanded equivalence ratio" = "İstenen eşdeğerlik oranı";
+"O2 sensor 1 equivalence ratio (wide-band)" = "O2 sensörü 1 eşdeğerlik oranı (geniş bant)";
+"Control module voltage" = "Kontrol modülü gerilimi";
+"Vehicle speed" = "Araç hızı";
+"Engine oil temperature" = "Motor yağı sıcaklığı";
+"Ambient air temperature" = "Dış hava sıcaklığı";
+"Barometric pressure" = "Barometrik basınç";
+"Run time since engine start" = "Motor çalışma süresi";
+"Odometer" = "Kilometre sayacı";

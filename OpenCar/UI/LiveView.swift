@@ -84,7 +84,7 @@ struct LiveView: View {
             ForEach(session.readings) { r in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(r.name)
+                        Text(LocalizedStringKey(r.name))
                             .font(.system(size: 13, design: .monospaced))
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
@@ -128,7 +128,7 @@ struct LiveView: View {
         VStack(alignment: .leading, spacing: 10) {
             TerminalBlock(label: "vehicle")
             if let vin = session.vin {
-                Field(label: "vin", value: vin, tone: Theme.verified, note: "read from the vehicle")
+                Field(label: "vin", value: vin, tone: Theme.verified, note: String(localized: "read from the vehicle"))
             } else {
                 Field(label: "vin", value: "—", tone: Theme.muted, note: session.vinNote)
             }
@@ -191,7 +191,7 @@ struct Field: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(label).silkscreen()
+                Text(LocalizedStringKey(label)).silkscreen()
                 Spacer()
                 Text(value)
                     .font(.system(size: 13, design: .monospaced))
@@ -214,7 +214,7 @@ struct PrimaryReadout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(reading.name).silkscreen()
+            Text(LocalizedStringKey(reading.name)).silkscreen()
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 Readout(text: reading.display, size: 56)
                 Text(reading.unit)

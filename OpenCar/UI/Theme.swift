@@ -58,9 +58,9 @@ struct TerminalBlock: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(label).silkscreen()
+            Text(LocalizedStringKey(label)).silkscreen()
             Rectangle().fill(Theme.hairline).frame(height: 1)
-            if let accessory { Text(accessory).silkscreen() }
+            if let accessory { Text(LocalizedStringKey(accessory)).silkscreen() }
         }
     }
 }

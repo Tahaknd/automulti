@@ -1,0 +1,90 @@
+/* The English source strings. Keys are the English text itself, so SwiftUI's Text("…") finds them. */
+
+"vehicle readings, not diagnoses" = "vehicle readings, not diagnoses";
+"adapters" = "adapters";
+"scanning" = "scanning";
+"idle" = "idle";
+"Scan" = "Scan";
+"Stop" = "Stop";
+"Cancel" = "Cancel";
+"Wi-Fi adapter" = "Wi-Fi adapter";
+"host" = "host";
+"tcp port" = "tcp port";
+"Connect over Wi-Fi" = "Connect over Wi-Fi";
+"The phone must be joined to the adapter's own Wi-Fi network." = "The phone must be joined to the adapter's own Wi-Fi network.";
+"Tap Scan to look for the adapter." = "Tap Scan to look for the adapter.";
+"LOOKING" = "Looking… Plug the adapter into the OBD port — it is powered from the car — and switch the ignition on.";
+"NO_ADAPTER_FOUND" = "Devices are in range, but none of them announces itself as an OBD adapter. If yours is here under an unfamiliar name, show all and pick it.";
+"SHOW_ALL" = "other devices hidden — show all";
+"show only adapters" = "show only adapters";
+"NO_EVIDENCE" = "nothing in its advertisement names an OBD adapter";
+"READ_ONLY_NOTE" = "Read-only. AutoMulti sends standard OBD-II read requests and nothing else; it never writes to the vehicle.";
+"last attempt failed" = "last attempt failed";
+"connecting" = "connecting";
+
+"live · vehicle data" = "live · vehicle data";
+"readings" = "readings";
+"marks" = "marks";
+"vehicle" = "vehicle";
+"stop" = "stop";
+"MARK" = "MARK";
+"press when you feel it" = "press when you feel it";
+"Waiting for the first answer from the vehicle…" = "Waiting for the first answer from the vehicle…";
+"vin" = "vin";
+"read from the vehicle" = "read from the vehicle";
+"mode 01 pids reported" = "mode 01 pids reported";
+"mode 06 monitors" = "mode 06 monitors";
+"transport" = "transport";
+"elm version" = "elm version";
+"stn version" = "stn version";
+"voltage v" = "voltage v";
+
+"FAULT CODES" = "FAULT CODES";
+"Read codes" = "Read codes";
+"Reading…" = "Reading…";
+"none reported" = "none reported";
+"Stored" = "Stored";
+"Pending" = "Pending";
+"Permanent" = "Permanent";
+"DTC_NOTE" = "Mode 03 (stored), 07 (pending) and 0A (permanent) are read on request, not continuously — each read costs bus time.";
+
+"ADAPTER TRAFFIC" = "ADAPTER TRAFFIC";
+"copy" = "copy";
+"copied" = "copied";
+"Live" = "Live";
+"Codes" = "Codes";
+"Traffic" = "Traffic";
+
+"BT_OFF" = "Bluetooth is off. Turn it on in Settings.";
+"BT_DENIED" = "AutoMulti is not allowed to use Bluetooth. Enable it in Settings.";
+"BT_UNSUPPORTED" = "This device has no Bluetooth LE.";
+"BT_WAITING" = "Waiting for Bluetooth…";
+"PHASE_WAKING" = "Waking the adapter…";
+"PHASE_LOOKING" = "Looking for the vehicle…";
+"PHASE_ASKING" = "Asking what this vehicle reports…";
+"ADAPTER_SILENT" = "The adapter does not respond. Check that it is plugged into the car and its light is on, that no other app is connected to it (most adapters accept one connection), and that it is within range. Unplugging it for a few seconds resets it.";
+"NO_VEHICLE" = "The vehicle did not answer. Is the ignition on? Is it a CAN vehicle?";
+"NO_BUS" = "The adapter found no vehicle bus. Plugged in? Ignition on?";
+"NOT_CAN" = "This vehicle's bus is not CAN. Only ISO 15765-4 CAN is supported in this release.";
+
+/* Signal names, from the registry. */
+"Engine speed" = "Engine speed";
+"Coolant temperature" = "Coolant temperature";
+"Intake air temperature" = "Intake air temperature";
+"Calculated engine load" = "Calculated engine load";
+"Throttle position" = "Throttle position";
+"Intake manifold absolute pressure" = "Intake manifold absolute pressure";
+"Ignition timing advance (cyl 1)" = "Ignition timing advance (cyl 1)";
+"Mass air flow" = "Mass air flow";
+"Fuel rail pressure (gauge)" = "Fuel rail pressure (gauge)";
+"Short-term fuel trim, bank 1" = "Short-term fuel trim, bank 1";
+"Long-term fuel trim, bank 1" = "Long-term fuel trim, bank 1";
+"Commanded equivalence ratio" = "Commanded equivalence ratio";
+"O2 sensor 1 equivalence ratio (wide-band)" = "O2 sensor 1 equivalence ratio (wide-band)";
+"Control module voltage" = "Control module voltage";
+"Vehicle speed" = "Vehicle speed";
+"Engine oil temperature" = "Engine oil temperature";
+"Ambient air temperature" = "Ambient air temperature";
+"Barometric pressure" = "Barometric pressure";
+"Run time since engine start" = "Run time since engine start";
+"Odometer" = "Odometer";
