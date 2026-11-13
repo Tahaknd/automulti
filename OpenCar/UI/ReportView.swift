@@ -5,10 +5,12 @@ import SwiftUI
 @MainActor
 final class GarageList: ObservableObject {
     @Published var vehicles: [VehicleRecord] = []
+    @Published var summaries: [String: VehicleSummary] = [:]
 
     func reload() {
         try? Database.shared.open()
         vehicles = (try? Garage.all()) ?? []
+        summaries = (try? ReportBuilder.summaries()) ?? [:]
     }
 }
 
@@ -29,7 +31,7 @@ struct VehicleListSection: View {
                     .padding(.bottom, 10)
                 ForEach(garage.vehicles) { v in
                     NavigationLink { VehicleDetailView(vehicle: v) } label: {
-                        VehicleRow(vehicle: v, showsChevron: true)
+                        VehicleRow(vehicle: v, subtitle: Subtitles.lastConnected(v), showsChevron: true)
                     }
                     .buttonStyle(.plain)
                     if v.id != garage.vehicles.last?.id {
@@ -43,6 +45,9 @@ struct VehicleListSection: View {
 
 struct VehicleRow: View {
     let vehicle: VehicleRecord
+    /// Said by the list, not by the row: on the home screen this is when it was last connected, in reports
+    /// it is what has been stored. A bare date would mean neither.
+    let subtitle: String
     var showsChevron = false
 
     var body: some View {
@@ -53,7 +58,7 @@ struct VehicleRow: View {
                     .font(.system(size: 15, weight: .medium, design: .monospaced))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                Text(subtitle).silkscreen()
+                Text(subtitle).silkscreen().lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if showsChevron {
@@ -66,17 +71,7 @@ struct VehicleRow: View {
         .contentShape(Rectangle())
     }
 
-    private var subtitle: String {
-        var parts = vehicle.subtitleFacts
-        if let at = vehicle.lastConnectedAt {
-            let f = DateFormatter()
-            f.dateFormat = "yyyy-MM-dd HH:mm"
-            parts.append(f.string(from: Date(timeIntervalSince1970: at)))
-        } else {
-            parts.append(String(localized: "never connected"))
-        }
-        return parts.joined(separator: " · ")
-    }
+
 }
 
 // MARK: - Reports tab
@@ -104,7 +99,9 @@ struct ReportsTab: View {
                                 NavigationLink {
                                     VehicleDetailView(vehicle: v)
                                 } label: {
-                                    VehicleRow(vehicle: v, showsChevron: true)
+                                    VehicleRow(vehicle: v,
+                                               subtitle: Subtitles.stored(garage.summaries[v.id]),
+                                               showsChevron: true)
                                 }
                                 .buttonStyle(.plain)
                                 if v.id != garage.vehicles.last?.id {
@@ -168,5 +165,32 @@ struct ReportView: View {
         } catch {
             failure = error.localizedDescription
         }
+    }
+}
+
+
+/// The one sentence under a vehicle's name. Each list says what its date means, because a bare timestamp
+/// under a car could be the last connection, the last reading, or when a report was written.
+enum Subtitles {
+    static func lastConnected(_ v: VehicleRecord) -> String {
+        guard let at = v.lastConnectedAt else { return String(localized: "never connected") }
+        return String(format: String(localized: "LAST_CONNECTED"), stamp(at))
+    }
+
+    static func stored(_ s: VehicleSummary?) -> String {
+        guard let s, s.sessions > 0 else { return String(localized: "NOTHING_STORED") }
+        var parts = [String(format: String(localized: "N_SESSIONS"), s.sessions),
+                     String(format: String(localized: "N_SIGNALS"), s.signals)]
+        if s.faults > 0 { parts.append(String(format: String(localized: "N_FAULTS"), s.faults)) }
+        if let at = s.lastSampleAt {
+            parts.append(String(format: String(localized: "LAST_READ"), stamp(at)))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private static func stamp(_ t: Double) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "d MMM HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: t))
     }
 }

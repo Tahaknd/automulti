@@ -160,3 +160,43 @@ extension ReportBuilder {
         return VehicleDetail(sessions: sessions, lastReadings: readings, faults: faults, ecus: ecus)
     }
 }
+
+/// What a vehicle holds, for the list rows. A date on its own means nothing — "2026-11-13 13:30" could be
+/// the last connection, the last reading or when a report was written — so each list says which it is, and
+/// this supplies the numbers behind that sentence.
+struct VehicleSummary {
+    let sessions: Int
+    let signals: Int
+    let lastSampleAt: Double?
+    let faults: Int
+}
+
+extension ReportBuilder {
+    static func summaries() throws -> [String: VehicleSummary] {
+        let rows = try Database.shared.query(
+            """
+            SELECT v.id AS vid,
+                   (SELECT count(*) FROM diagnostic_sessions s WHERE s.vehicle_id = v.id) AS sessions,
+                   (SELECT count(DISTINCT t.signal) FROM telemetry_samples t
+                      JOIN diagnostic_sessions s2 ON s2.id = t.session_id
+                      WHERE s2.vehicle_id = v.id) AS signals,
+                   (SELECT max(t2.ts) FROM telemetry_samples t2
+                      JOIN diagnostic_sessions s3 ON s3.id = t2.session_id
+                      WHERE s3.vehicle_id = v.id) AS last_sample,
+                   (SELECT count(*) FROM dtc_records r
+                      JOIN dtc_snapshots d ON d.id = r.snapshot_id
+                      WHERE d.vehicle_id = v.id) AS faults
+            FROM vehicles v
+            """)
+        var out: [String: VehicleSummary] = [:]
+        for r in rows {
+            guard let id = r["vid"]?.stringValue else { continue }
+            out[id] = VehicleSummary(
+                sessions: Int(r["sessions"]?.intValue ?? 0),
+                signals: Int(r["signals"]?.intValue ?? 0),
+                lastSampleAt: r["last_sample"]?.doubleValue,
+                faults: Int(r["faults"]?.intValue ?? 0))
+        }
+        return out
+    }
+}

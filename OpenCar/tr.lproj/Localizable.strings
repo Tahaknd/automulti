@@ -208,3 +208,10 @@
 "NO_FAULTS_YET" = "Bu araçtan hiç arıza kodu okunmadı.";
 "sessions" = "oturumlar";
 "VEHICLE_FALLBACK_NAME" = "Araç";
+
+"LAST_CONNECTED" = "son bağlantı %@";
+"LAST_READ" = "son okuma %@";
+"NOTHING_STORED" = "henüz kayıt yok";
+"N_SESSIONS" = "%d oturum";
+"N_SIGNALS" = "%d sinyal";
+"N_FAULTS" = "%d arıza kodu";

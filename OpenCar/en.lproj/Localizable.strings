@@ -208,3 +208,10 @@
 "NO_FAULTS_YET" = "No fault codes have been read from this vehicle.";
 "sessions" = "sessions";
 "VEHICLE_FALLBACK_NAME" = "Vehicle";
+
+"LAST_CONNECTED" = "last connected %@";
+"LAST_READ" = "last read %@";
+"NOTHING_STORED" = "nothing stored yet";
+"N_SESSIONS" = "%d sessions";
+"N_SIGNALS" = "%d signals";
+"N_FAULTS" = "%d fault codes";
