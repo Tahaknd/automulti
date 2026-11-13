@@ -4,13 +4,14 @@ import SwiftUI
 struct OpenCarApp: App {
     @StateObject private var session = VehicleSession()
 
+    init() {
+        // Synchronously, before any view is built: views read the garage in their initial state.
+        try? Database.shared.open()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
-                .task {
-                    // Opening here, not at first use: a failure should surface before a car is involved.
-                    try? Database.shared.open()
-                }
                 .environmentObject(session)
                 .preferredColorScheme(.dark)
                 .tint(Theme.signal)

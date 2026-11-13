@@ -71,6 +71,8 @@ struct ConnectView: View {
                 }
                 .buttonStyle(PanelButton())
 
+                GarageSection()
+
                 DisclosureGroup(isExpanded: $showWiFi) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("The phone must be joined to the adapter's own Wi-Fi network.")
