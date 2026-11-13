@@ -8,7 +8,7 @@ struct RootView: View {
             Theme.chassis.ignoresSafeArea()
             switch session.phase {
             case .idle, .failed:
-                ConnectView()
+                IdleTabs()
             case .connecting(let what):
                 ConnectingView(message: what)
             case .live:
@@ -41,6 +41,19 @@ struct ConnectingView: View {
                 .font(.system(size: 14, design: .monospaced))
                 .foregroundStyle(Theme.muted)
                 .padding(.bottom, 32)
+        }
+    }
+}
+
+/// What the app is when nothing is connected: the home screen for connecting, and reports — which must be
+/// reachable without a car, since looking at what one said last week should not require plugging in again.
+struct IdleTabs: View {
+    var body: some View {
+        TabView {
+            ConnectView()
+                .tabItem { Label("Home", systemImage: "car") }
+            ReportsTab()
+                .tabItem { Label("Reports", systemImage: "doc.plaintext") }
         }
     }
 }

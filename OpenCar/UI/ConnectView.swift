@@ -71,7 +71,7 @@ struct ConnectView: View {
                 }
                 .buttonStyle(PanelButton())
 
-                GarageSection()
+                VehicleListSection()
 
                 DisclosureGroup(isExpanded: $showWiFi) {
                     VStack(alignment: .leading, spacing: 12) {

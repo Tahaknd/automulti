@@ -188,3 +188,7 @@
 "REPORT_COL_STATE" = "State";
 "REPORT_COL_READ" = "Read";
 "REPORT_COL_SOURCE" = "Source";
+
+"Home" = "Home";
+"Reports" = "Reports";
+"REPORTS_EMPTY" = "No vehicle has been connected yet. Connect to a car and it records itself here.";

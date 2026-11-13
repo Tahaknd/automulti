@@ -188,3 +188,7 @@
 "REPORT_COL_STATE" = "Durum";
 "REPORT_COL_READ" = "Okundu";
 "REPORT_COL_SOURCE" = "Kaynak";
+
+"Home" = "Ana sayfa";
+"Reports" = "Raporlar";
+"REPORTS_EMPTY" = "Henüz hiçbir araca bağlanılmadı. Bir arabaya bağlandığında kendini buraya kaydeder.";
