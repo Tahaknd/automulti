@@ -1,0 +1,133 @@
+/// Everything a connection produced, written where it can be read again.
+///
+/// A session is one connection to one vehicle. Samples are buffered and written in batches because a poll
+/// loop produces ten or more a second and a synchronous insert per sample would stutter the interface; the
+/// cost is that a crash loses the last couple of seconds rather than nothing.
+import Foundation
+
+struct StoredDTC {
+    let code: String
+    let raw: String
+    /// stored | pending | permanent, or a UDS status description.
+    let kind: String
+    let ecu: String
+    let statusByte: UInt8?
+    let proto: String
+}
+
+final class SessionStore {
+    private(set) var sessionID: String?
+    private(set) var vehicleID: String?
+
+    private var buffer: [(signal: String, ts: Double, value: Double?, error: String?)] = []
+    private let lock = NSLock()
+    private var lastFlush = Date.distantPast
+    private let flushEvery: TimeInterval = 2.0
+    private let flushAt = 100
+
+    // MARK: - Session lifecycle
+
+    func begin(vehicleID: String, dataSource: String, transport: String?, proto: String?,
+               identity: [String: String]) throws {
+        let id = DB.uuid()
+        let json = (try? JSONSerialization.data(withJSONObject: identity))
+            .flatMap { String(data: $0, encoding: .utf8) }
+        try Database.shared.run(
+            """
+            INSERT INTO diagnostic_sessions (id, vehicle_id, started_at, data_source, transport, protocol,
+              adapter_identity) VALUES (?,?,?,?,?,?,?)
+            """,
+            [.text(id), .text(vehicleID), .real(DB.now()), .text(dataSource),
+             DB.text(transport), DB.text(proto), DB.text(json)])
+        sessionID = id
+        self.vehicleID = vehicleID
+    }
+
+    func end() {
+        flush()
+        guard let id = sessionID else { return }
+        try? Database.shared.run(
+            "UPDATE diagnostic_sessions SET ended_at = ? WHERE id = ? AND ended_at IS NULL",
+            [.real(DB.now()), .text(id)])
+        sessionID = nil
+    }
+
+    // MARK: - Samples
+
+    func record(signal: String, value: Double?, error: String? = nil) {
+        guard sessionID != nil else { return }
+        lock.lock()
+        buffer.append((signal, DB.now(), value, error))
+        let due = buffer.count >= flushAt || Date().timeIntervalSince(lastFlush) >= flushEvery
+        lock.unlock()
+        if due { flush() }
+    }
+
+    func flush() {
+        lock.lock()
+        guard !buffer.isEmpty, let id = sessionID else { lock.unlock(); return }
+        let batch = buffer
+        buffer.removeAll(keepingCapacity: true)
+        lastFlush = Date()
+        lock.unlock()
+
+        let db = Database.shared
+        try? db.run("BEGIN")
+        for s in batch {
+            try? db.run(
+                "INSERT INTO telemetry_samples (session_id, signal, ts, value, error) VALUES (?,?,?,?,?)",
+                [.text(id), .text(s.signal), .real(s.ts), DB.real(s.value), DB.text(s.error)])
+        }
+        try? db.run("COMMIT")
+    }
+
+    // MARK: - Fault codes
+
+    @discardableResult
+    func recordDTCs(_ codes: [StoredDTC], kinds: [String], errors: [String],
+                    dataSource: String) throws -> String? {
+        guard let vehicleID else { return nil }
+        let snapshot = DB.uuid()
+        let json: ([String]) -> String = { list in
+            (try? JSONSerialization.data(withJSONObject: list))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        }
+        try Database.shared.run(
+            """
+            INSERT INTO dtc_snapshots (id, vehicle_id, session_id, read_at, data_source, kinds, errors)
+            VALUES (?,?,?,?,?,?,?)
+            """,
+            [.text(snapshot), .text(vehicleID), DB.text(sessionID), .real(DB.now()),
+             .text(dataSource), .text(json(kinds)), .text(json(errors))])
+
+        for c in codes {
+            try Database.shared.run(
+                """
+                INSERT INTO dtc_records (id, snapshot_id, code, raw, kind, ecu, status_byte, protocol)
+                VALUES (?,?,?,?,?,?,?,?)
+                """,
+                [.text(DB.uuid()), .text(snapshot), .text(c.code), .text(c.raw), .text(c.kind),
+                 .text(c.ecu), DB.int(c.statusByte.map(Int.init)), .text(c.proto)])
+        }
+        return snapshot
+    }
+
+    // MARK: - ECUs
+
+    func recordECUs(_ ecus: [(address: String, name: String?, pids: [UInt8], mids: [UInt8])]) {
+        guard let vehicleID else { return }
+        let hex: ([UInt8]) -> String = { list in
+            (try? JSONSerialization.data(withJSONObject: list.map { Int($0) }))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        }
+        for e in ecus {
+            try? Database.shared.run(
+                """
+                INSERT INTO ecu_snapshots (id, vehicle_id, session_id, read_at, address, name,
+                  supported_pids, supported_mids) VALUES (?,?,?,?,?,?,?,?)
+                """,
+                [.text(DB.uuid()), .text(vehicleID), DB.text(sessionID), .real(DB.now()),
+                 .text(e.address), DB.text(e.name), .text(hex(e.pids)), .text(hex(e.mids))])
+        }
+    }
+}

@@ -1,0 +1,107 @@
+/// The tables, kept column-for-column with the desktop engine and the React Native app.
+///
+/// Only the tables this app actually writes are here. The names, types and meanings are the shared ones, so
+/// an export from this phone lines up with one from the laptop and a later sync service does not have to
+/// translate between two designs.
+enum Schema {
+    static let statements: [String] = [
+        """
+        CREATE TABLE IF NOT EXISTS vehicles (
+          id TEXT PRIMARY KEY,
+          created_at REAL NOT NULL,
+          updated_at REAL NOT NULL,
+          is_simulated INTEGER NOT NULL DEFAULT 0,
+          nickname TEXT,
+          manufacturer TEXT NOT NULL,
+          model TEXT NOT NULL,
+          model_year INTEGER,
+          engine TEXT,
+          fuel_type TEXT,
+          vin TEXT,
+          vin_source TEXT,
+          vin_verified_at REAL,
+          obd_standard TEXT,
+          last_known_mileage_km REAL,
+          last_connected_at REAL,
+          last_diag_status TEXT,
+          notes TEXT
+        );
+        """,
+        "CREATE UNIQUE INDEX IF NOT EXISTS vehicles_vin ON vehicles(vin) WHERE vin IS NOT NULL;",
+
+        """
+        CREATE TABLE IF NOT EXISTS diagnostic_sessions (
+          id TEXT PRIMARY KEY,
+          vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          started_at REAL NOT NULL,
+          ended_at REAL,
+          data_source TEXT NOT NULL,
+          transport TEXT,
+          protocol TEXT,
+          adapter_identity TEXT,
+          note TEXT
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS sessions_vehicle ON diagnostic_sessions(vehicle_id, started_at DESC);",
+
+        """
+        CREATE TABLE IF NOT EXISTS telemetry_samples (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL REFERENCES diagnostic_sessions(id) ON DELETE CASCADE,
+          signal TEXT NOT NULL,
+          ts REAL NOT NULL,
+          value REAL,
+          latency_ms REAL,
+          error TEXT
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS samples_session ON telemetry_samples(session_id, signal, ts);",
+
+        """
+        CREATE TABLE IF NOT EXISTS dtc_snapshots (
+          id TEXT PRIMARY KEY,
+          vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          session_id TEXT REFERENCES diagnostic_sessions(id) ON DELETE SET NULL,
+          read_at REAL NOT NULL,
+          data_source TEXT NOT NULL,
+          kinds TEXT NOT NULL DEFAULT '[]',
+          errors TEXT NOT NULL DEFAULT '[]'
+        );
+        """,
+
+        """
+        CREATE TABLE IF NOT EXISTS dtc_records (
+          id TEXT PRIMARY KEY,
+          snapshot_id TEXT NOT NULL REFERENCES dtc_snapshots(id) ON DELETE CASCADE,
+          code TEXT NOT NULL,
+          raw TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          ecu TEXT NOT NULL,
+          status_byte INTEGER,
+          protocol TEXT NOT NULL
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS dtc_records_snapshot ON dtc_records(snapshot_id);",
+
+        """
+        CREATE TABLE IF NOT EXISTS ecu_snapshots (
+          id TEXT PRIMARY KEY,
+          vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          session_id TEXT REFERENCES diagnostic_sessions(id) ON DELETE SET NULL,
+          read_at REAL NOT NULL,
+          address TEXT NOT NULL,
+          name TEXT,
+          supported_pids TEXT NOT NULL DEFAULT '[]',
+          supported_mids TEXT NOT NULL DEFAULT '[]'
+        );
+        """,
+
+        """
+        CREATE TABLE IF NOT EXISTS app_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL,
+          updated_at REAL NOT NULL
+        );
+        """,
+    ]
+}

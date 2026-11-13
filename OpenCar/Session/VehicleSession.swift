@@ -56,6 +56,9 @@ final class VehicleSession: ObservableObject {
     @Published var marks: [ShakeMark] = []
 
     let log = TrafficLog()
+    let store = SessionStore()
+    /// The vehicle this connection belongs to, recognised from what it reported.
+    @Published var vehicle: VehicleRecord?
 
     private var adapter: Elm327Adapter?
     private var loop: Task<Void, Never>?
@@ -88,6 +91,7 @@ final class VehicleSession: ObservableObject {
         vinNote = nil
         ecuNames = [:]
         vehicleFacts = VehicleIdentity()
+        vehicle = nil
         supportedPids = []
         supportedMids = []
         startedAt = Date()
@@ -104,6 +108,7 @@ final class VehicleSession: ObservableObject {
     }
 
     func disconnect() {
+        store.end()
         loop?.cancel()
         loop = nil
         let a = adapter
@@ -125,12 +130,14 @@ final class VehicleSession: ObservableObject {
 
             phase = .connecting(String(localized: "PHASE_ASKING"))
             await discover(a)
+            registerVehicle()
             phase = .live
             await poll(a)
         } catch {
             if Task.isCancelled { return }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             log.record(.error, message)
+            store.end()
             phase = .failed(message)
             await a.disconnect()
             adapter = nil
@@ -227,6 +234,24 @@ final class VehicleSession: ObservableObject {
         log.record(.info, "vehicle identity: \(id.fuelType?.label ?? "fuel type not reported"), \(id.obdStandard ?? "standard not reported")")
     }
 
+    /// Recognises the car from what it just told us and opens a session against it. A failure here must
+    /// never stop the diagnosis: the readings are the point, storing them is a convenience.
+    private func registerVehicle() {
+        do {
+            try Database.shared.open()
+            let (record, isNew) = try Garage.recognise(
+                vin: vin, facts: vehicleFacts, ecus: Array(ecuNames.keys).sorted(), pids: supportedPids)
+            vehicle = record
+            log.record(.info, isNew ? "new vehicle recorded: \(record.title)" : "known vehicle: \(record.title)")
+            try store.begin(
+                vehicleID: record.id, dataSource: "vehicle",
+                transport: identity["transport"], proto: identity["protocol"], identity: identity)
+            store.recordECUs(ecuNames.map { ($0.key, $0.value, [], []) })
+        } catch {
+            log.record(.error, "could not record this vehicle: \(error.localizedDescription)")
+        }
+    }
+
     /// Round-robin poll, each signal at its own interval, only what the vehicle said it supports.
     private func poll(_ a: Elm327Adapter) async {
         let plan = Signals.pollable.filter { s in
@@ -253,6 +278,7 @@ final class VehicleSession: ObservableObject {
                     values[s.key] = Reading(
                         key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date())
                     readings = Signals.pollable.compactMap { values[$0.key] }
+                    store.record(signal: s.key, value: v)
                 } catch let e as ElmError {
                     if case .adapter(let m) = e {
                         log.record(.error, "\(s.key): \(m)")
@@ -301,6 +327,11 @@ final class VehicleSession: ObservableObject {
             }
             dtcs = found
             dtcError = problems.isEmpty ? nil : problems.joined(separator: "\n")
+            let stored = found.flatMap { kind, codes in
+                codes.map { StoredDTC(code: $0, raw: $0, kind: kind, ecu: "", statusByte: nil,
+                                      proto: identity["protocol"] ?? "OBD-II") }
+            }
+            try? store.recordDTCs(stored, kinds: Array(found.keys), errors: problems, dataSource: "vehicle")
             readingDtcs = false
         }
     }
