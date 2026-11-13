@@ -180,15 +180,46 @@ enum VehicleID {
         }
     }
 
-    /// A deliberately short list: the manufacturers whose cars this app has actually been pointed at.
-    /// A long half-remembered table would produce confident wrong answers, which is the one thing to avoid.
+    /// World manufacturer identifiers, the first three characters of a VIN.
+    ///
+    /// ISO 3780 assigns these and they do not change, so this is a lookup of published facts rather than a
+    /// guess. It is still a hand-kept table: an identifier that is not here falls back to the region, and a
+    /// vehicle is never named after a region, because a region is not a manufacturer.
+    ///
+    /// Weighted towards what is on the road in Turkey — Ford Otosan, Tofaş, Oyak-Renault, Toyota Sakarya and
+    /// Hyundai Assan build here, and their codes would otherwise be the ones most often missing.
     private static let knownWMI: [String: String] = [
-        "VF1": "Renault", "VF6": "Renault Trucks", "VF7": "Citroën", "VF3": "Peugeot",
-        "UU1": "Dacia", "UU5": "Dacia", "VSS": "SEAT", "TMB": "Škoda",
+        // Turkey
+        "NM0": "Ford Otosan", "NM4": "Tofaş", "NMT": "Toyota", "NLH": "Hyundai Assan",
+        // France
+        "VF1": "Renault", "VF2": "Renault", "VF6": "Renault Trucks", "VF3": "Peugeot", "VF7": "Citroën",
+        "VF8": "Matra", "VNK": "Toyota",
+        // Romania and Czechia
+        "UU1": "Dacia", "UU5": "Dacia", "TMB": "Škoda",
+        // Germany
+        "WVW": "Volkswagen", "WV1": "Volkswagen", "WV2": "Volkswagen", "WAU": "Audi", "WUA": "Audi Sport",
         "WBA": "BMW", "WBS": "BMW M", "WBY": "BMW i", "WDB": "Mercedes-Benz", "WDD": "Mercedes-Benz",
-        "WVW": "Volkswagen", "WV1": "Volkswagen commercial", "WAU": "Audi", "WP0": "Porsche",
-        "ZFA": "Fiat", "TMA": "Hyundai", "NMT": "Toyota", "SB1": "Toyota", "JTD": "Toyota",
-        "VNK": "Toyota", "SJN": "Nissan", "VSK": "Nissan",
+        "WDC": "Mercedes-Benz", "WME": "smart", "WMW": "MINI", "WP0": "Porsche", "WP1": "Porsche",
+        "W0L": "Opel", "W0V": "Opel",
+        // Spain and Italy
+        "VSS": "SEAT", "ZFA": "Fiat", "ZFF": "Ferrari", "ZAR": "Alfa Romeo", "ZLA": "Lancia",
+        // Sweden
+        "YV1": "Volvo", "YS3": "Saab",
+        // United Kingdom
+        "SAL": "Land Rover", "SAJ": "Jaguar", "SCA": "Rolls-Royce", "SCC": "Lotus",
+        "SHS": "Honda", "SJN": "Nissan", "SB1": "Toyota",
+        // Japan
+        "JHM": "Honda", "JH4": "Acura", "JN1": "Nissan", "JN8": "Nissan", "JM1": "Mazda",
+        "JF1": "Subaru", "JA3": "Mitsubishi", "JA4": "Mitsubishi", "JS2": "Suzuki", "JS3": "Suzuki",
+        "JTD": "Toyota", "JTE": "Toyota", "JTH": "Lexus", "JTM": "Toyota", "JTN": "Toyota",
+        // Korea
+        "KMH": "Hyundai", "KNA": "Kia", "KND": "Kia", "KNM": "Renault Korea", "KPT": "SsangYong",
+        // India
+        "MAL": "Hyundai", "MA3": "Maruti Suzuki", "MAT": "Tata",
+        // North America
+        "1FA": "Ford", "1FM": "Ford", "1FT": "Ford", "1G1": "Chevrolet", "1GC": "Chevrolet",
+        "1HG": "Honda", "2HG": "Honda", "1N4": "Nissan", "4T1": "Toyota", "2T1": "Toyota",
+        "3VW": "Volkswagen", "5YJ": "Tesla",
     ]
 
     /// ISO 3780 position 10. The code repeats every 30 years, so a code always names two possible years and
