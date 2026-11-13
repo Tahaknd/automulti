@@ -76,10 +76,11 @@ struct VehicleRow: View {
 
 // MARK: - Reports tab
 
-/// Reports have a tab of their own, reachable whether or not anything is connected: looking at what a car
-/// said last week should not require plugging into it again.
+/// Reports are of visits, not of cars. Plug in on Thursday and again on Sunday and that is two reports,
+/// each a record of what was read while connected — which is what gets handed to someone who asks what you
+/// measured. The whole history of a car is a different document, and it lives on that car's own screen.
 struct ReportsTab: View {
-    @StateObject private var garage = GarageList()
+    @State private var items: [ReportListItem] = []
 
     var body: some View {
         NavigationStack {
@@ -87,24 +88,22 @@ struct ReportsTab: View {
                 Theme.chassis.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        Color.clear.frame(height: 0).onAppear { garage.reload() }
+                        Color.clear.frame(height: 0).onAppear { reload() }
 
-                        if garage.vehicles.isEmpty {
+                        if items.isEmpty {
                             Text("REPORTS_EMPTY")
                                 .font(.system(size: 13, design: .monospaced))
                                 .foregroundStyle(Theme.muted)
                                 .padding(.top, 8)
                         } else {
-                            ForEach(garage.vehicles) { v in
+                            ForEach(items) { item in
                                 NavigationLink {
-                                    VehicleDetailView(vehicle: v)
+                                    ReportView(source: .session(item.id), title: stamp(item.startedAt))
                                 } label: {
-                                    VehicleRow(vehicle: v,
-                                               subtitle: Subtitles.stored(garage.summaries[v.id]),
-                                               showsChevron: true)
+                                    SessionReportRow(item: item)
                                 }
                                 .buttonStyle(.plain)
-                                if v.id != garage.vehicles.last?.id {
+                                if item.id != items.last?.id {
                                     Rectangle().fill(Theme.hairline).frame(height: 1)
                                 }
                             }
@@ -117,14 +116,87 @@ struct ReportsTab: View {
             .navigationBarTitleDisplayMode(.inline)
         }
     }
+
+    private func reload() {
+        try? Database.shared.open()
+        items = (try? ReportBuilder.reportList()) ?? []
+    }
+
+    private func stamp(_ t: Double) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "d MMM yyyy HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: t))
+    }
+}
+
+/// The date leads, because in a list of reports the one thing that tells them apart is when each was taken.
+/// The car is the second line: you usually know which car, you are looking for which visit.
+struct SessionReportRow: View {
+    let item: ReportListItem
+
+    var body: some View {
+        HStack(spacing: 12) {
+            StatusLED(color: item.faults > 0 ? Theme.alert : Theme.verified, lit: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(when)
+                    .font(.system(size: 15, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.ink)
+                Text(summary)
+                    .silkscreen()
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(Theme.muted)
+        }
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
+    }
+
+    private var when: String {
+        let f = DateFormatter()
+        f.dateFormat = "d MMM yyyy HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: item.startedAt))
+    }
+
+    private var summary: String {
+        var parts = [item.vehicleTitle]
+        if let end = item.endedAt {
+            let s = Int((end - item.startedAt).rounded())
+            parts.append(s < 60 ? "\(s) s" : "\(s / 60) min")
+        }
+        parts.append(String(format: String(localized: "N_SIGNALS"), item.signals))
+        if item.faults > 0 {
+            parts.append(String(format: String(localized: "N_FAULTS"), item.faults))
+        }
+        return parts.joined(separator: " · ")
+    }
 }
 
 /// The report itself. Plain monospace rather than styled markdown on purpose: what is shared is exactly
 /// what is on screen, and it stays readable wherever it is pasted.
 struct ReportView: View {
-    let vehicle: VehicleRecord
+    enum Source {
+        /// One visit.
+        case session(String)
+        /// Everything this vehicle has ever reported.
+        case vehicle(VehicleRecord)
+    }
+
+    let source: Source
+    let title: String
     @State private var text = ""
     @State private var failure: String?
+
+    init(source: Source, title: String) {
+        self.source = source
+        self.title = title
+    }
+
+    init(vehicle: VehicleRecord) {
+        self.source = .vehicle(vehicle)
+        self.title = vehicle.title
+    }
 
     var body: some View {
         ZStack {
@@ -142,7 +214,7 @@ struct ReportView: View {
                 }
             }
         }
-        .navigationTitle(vehicle.title)
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -157,7 +229,12 @@ struct ReportView: View {
     private func load() {
         do {
             try Database.shared.open()
-            guard let input = try ReportBuilder.build(vehicleID: vehicle.id) else {
+            let input: ReportInput?
+            switch source {
+            case .session(let id): input = try ReportBuilder.build(sessionID: id)
+            case .vehicle(let v): input = try ReportBuilder.build(vehicleID: v.id)
+            }
+            guard let input else {
                 failure = String(localized: "REPORT_MISSING")
                 return
             }
@@ -169,28 +246,14 @@ struct ReportView: View {
 }
 
 
-/// The one sentence under a vehicle's name. Each list says what its date means, because a bare timestamp
-/// under a car could be the last connection, the last reading, or when a report was written.
+/// The one sentence under a vehicle's name on the home screen. A bare timestamp under a car could be the
+/// last connection, the last reading or when a report was written, so the list says which.
 enum Subtitles {
     static func lastConnected(_ v: VehicleRecord) -> String {
         guard let at = v.lastConnectedAt else { return String(localized: "never connected") }
-        return String(format: String(localized: "LAST_CONNECTED"), stamp(at))
-    }
-
-    static func stored(_ s: VehicleSummary?) -> String {
-        guard let s, s.sessions > 0 else { return String(localized: "NOTHING_STORED") }
-        var parts = [String(format: String(localized: "N_SESSIONS"), s.sessions),
-                     String(format: String(localized: "N_SIGNALS"), s.signals)]
-        if s.faults > 0 { parts.append(String(format: String(localized: "N_FAULTS"), s.faults)) }
-        if let at = s.lastSampleAt {
-            parts.append(String(format: String(localized: "LAST_READ"), stamp(at)))
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    private static func stamp(_ t: Double) -> String {
         let f = DateFormatter()
         f.dateFormat = "d MMM HH:mm"
-        return f.string(from: Date(timeIntervalSince1970: t))
+        return String(format: String(localized: "LAST_CONNECTED"),
+                      f.string(from: Date(timeIntervalSince1970: at)))
     }
 }

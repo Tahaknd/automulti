@@ -5,6 +5,7 @@
 import Foundation
 
 enum ReportBuilder {
+    /// Everything a vehicle has ever reported.
     static func build(vehicleID: String) throws -> ReportInput? {
         let db = Database.shared
         guard let vehicle = try Garage.get(vehicleID) else { return nil }
@@ -74,8 +75,113 @@ enum ReportBuilder {
         let ecus = ecuRows.map { (address: $0["address"]?.stringValue ?? "", name: $0["name"]?.stringValue) }
 
         return ReportInput(
-            vehicle: vehicle, facts: nil, sessions: sessions, signals: signals,
+            vehicle: vehicle, scope: .allSessions, facts: nil, sessions: sessions, signals: signals,
             faults: faults, ecus: ecus, generatedAt: DB.now())
+    }
+
+    /// One visit: what was read between plugging in and unplugging. This is what gets shared with someone
+    /// who asks "what did you measure on Thursday".
+    static func build(sessionID: String) throws -> ReportInput? {
+        let db = Database.shared
+        guard let head = try db.first(
+            "SELECT * FROM diagnostic_sessions WHERE id = ?", [.text(sessionID)]),
+            let vehicleID = head["vehicle_id"]?.stringValue,
+            let vehicle = try Garage.get(vehicleID)
+        else { return nil }
+
+        let samples = Int(try db.first(
+            "SELECT count(*) AS n FROM telemetry_samples WHERE session_id = ?",
+            [.text(sessionID)])?["n"]?.intValue ?? 0)
+        let session = ReportInput.Session(
+            startedAt: head["started_at"]?.doubleValue ?? 0,
+            endedAt: head["ended_at"]?.doubleValue,
+            transport: head["transport"]?.stringValue,
+            proto: head["protocol"]?.stringValue,
+            sampleCount: samples)
+
+        let signalRows = try db.query(
+            """
+            SELECT signal, count(*) AS n, min(value) AS lo, max(value) AS hi, avg(value) AS mean
+            FROM telemetry_samples WHERE session_id = ? AND value IS NOT NULL
+            GROUP BY signal ORDER BY n DESC
+            """, [.text(sessionID)])
+        let signals: [ReportInput.SignalSummary] = signalRows.compactMap { row in
+            guard let key = row["signal"]?.stringValue else { return nil }
+            let def = Signals.byKey[key]
+            return ReportInput.SignalSummary(
+                key: key, name: def?.name ?? key, unit: def?.unit ?? "", identifier: def?.identifier,
+                count: Int(row["n"]?.intValue ?? 0), min: row["lo"]?.doubleValue ?? 0,
+                max: row["hi"]?.doubleValue ?? 0, mean: row["mean"]?.doubleValue ?? 0)
+        }
+
+        let faultRows = try db.query(
+            """
+            SELECT r.code, r.kind, r.ecu, r.status_byte, r.protocol, s.read_at
+            FROM dtc_records r JOIN dtc_snapshots s ON s.id = r.snapshot_id
+            WHERE s.session_id = ? ORDER BY s.read_at DESC, r.code
+            """, [.text(sessionID)])
+        let faults = faultRows.map {
+            ReportInput.Fault(
+                code: $0["code"]?.stringValue ?? "", kind: $0["kind"]?.stringValue ?? "",
+                ecu: $0["ecu"]?.stringValue ?? "",
+                statusByte: $0["status_byte"]?.intValue.map { UInt8(truncatingIfNeeded: $0) },
+                readAt: $0["read_at"]?.doubleValue ?? 0,
+                proto: $0["protocol"]?.stringValue ?? "")
+        }
+
+        let ecuRows = try db.query(
+            "SELECT address, max(name) AS name FROM ecu_snapshots WHERE session_id = ? GROUP BY address ORDER BY address",
+            [.text(sessionID)])
+        let ecus = ecuRows.map { (address: $0["address"]?.stringValue ?? "", name: $0["name"]?.stringValue) }
+
+        return ReportInput(
+            vehicle: vehicle, scope: .session(startedAt: session.startedAt), facts: nil,
+            sessions: [session], signals: signals, faults: faults, ecus: ecus, generatedAt: DB.now())
+    }
+}
+
+/// One row in the reports list: a session, with enough of its vehicle to recognise it.
+struct ReportListItem: Identifiable {
+    let id: String
+    let vehicleID: String
+    let vehicleTitle: String
+    let startedAt: Double
+    let endedAt: Double?
+    let samples: Int
+    let signals: Int
+    let faults: Int
+}
+
+extension ReportBuilder {
+    static func reportList() throws -> [ReportListItem] {
+        let rows = try Database.shared.query(
+            """
+            SELECT s.id, s.vehicle_id, s.started_at, s.ended_at,
+                   v.nickname, v.manufacturer, v.model, v.model_year, v.vin,
+                   (SELECT count(*) FROM telemetry_samples t WHERE t.session_id = s.id) AS samples,
+                   (SELECT count(DISTINCT t.signal) FROM telemetry_samples t WHERE t.session_id = s.id) AS signals,
+                   (SELECT count(*) FROM dtc_records r JOIN dtc_snapshots d ON d.id = r.snapshot_id
+                      WHERE d.session_id = s.id) AS faults
+            FROM diagnostic_sessions s JOIN vehicles v ON v.id = s.vehicle_id
+            ORDER BY s.started_at DESC
+            """)
+        return rows.compactMap { r in
+            guard let id = r["id"]?.stringValue, let vid = r["vehicle_id"]?.stringValue else { return nil }
+            let record = VehicleRecord(
+                id: vid, nickname: r["nickname"]?.stringValue,
+                manufacturer: r["manufacturer"]?.stringValue ?? "",
+                model: r["model"]?.stringValue ?? "",
+                modelYear: r["model_year"]?.intValue.map(Int.init), fuelType: nil,
+                vin: r["vin"]?.stringValue, vinSource: nil, obdStandard: nil,
+                lastConnectedAt: nil, createdAt: 0)
+            return ReportListItem(
+                id: id, vehicleID: vid, vehicleTitle: record.title,
+                startedAt: r["started_at"]?.doubleValue ?? 0,
+                endedAt: r["ended_at"]?.doubleValue,
+                samples: Int(r["samples"]?.intValue ?? 0),
+                signals: Int(r["signals"]?.intValue ?? 0),
+                faults: Int(r["faults"]?.intValue ?? 0))
+        }
     }
 }
 

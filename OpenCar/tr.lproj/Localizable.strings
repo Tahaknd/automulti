@@ -191,7 +191,6 @@
 
 "Home" = "Ana sayfa";
 "Reports" = "Raporlar";
-"REPORTS_EMPTY" = "Henüz hiçbir araca bağlanılmadı. Bir arabaya bağlandığında kendini buraya kaydeder.";
 
 "vin read" = "VIN okundu";
 "Open the report" = "Raporu aç";
@@ -215,3 +214,9 @@
 "N_SESSIONS" = "%d oturum";
 "N_SIGNALS" = "%d sinyal";
 "N_FAULTS" = "%d arıza kodu";
+
+"REPORT_ONE_SESSION" = "tek oturum";
+"REPORT_ALL_SESSIONS" = "Bu aracın bütün oturumları.";
+"REPORT_READINGS_SESSION" = "Bu oturumdaki ölçümler";
+"REPORTS_EMPTY" = "Henüz hiç okuma yapılmadı. Bir arabaya bağlandığında her oturum burada rapor olarak durur.";
+"All sessions" = "Tüm oturumlar";

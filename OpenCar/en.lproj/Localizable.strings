@@ -191,7 +191,6 @@
 
 "Home" = "Home";
 "Reports" = "Reports";
-"REPORTS_EMPTY" = "No vehicle has been connected yet. Connect to a car and it records itself here.";
 
 "vin read" = "VIN read";
 "Open the report" = "Open the report";
@@ -215,3 +214,9 @@
 "N_SESSIONS" = "%d sessions";
 "N_SIGNALS" = "%d signals";
 "N_FAULTS" = "%d fault codes";
+
+"REPORT_ONE_SESSION" = "one session";
+"REPORT_ALL_SESSIONS" = "Every session this vehicle has had.";
+"REPORT_READINGS_SESSION" = "Readings in this session";
+"REPORTS_EMPTY" = "No readings have been taken yet. Connect to a car and each session is kept here as a report.";
+"All sessions" = "All sessions";

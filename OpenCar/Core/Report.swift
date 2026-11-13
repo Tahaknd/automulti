@@ -37,7 +37,14 @@ struct ReportInput {
         let proto: String
     }
 
+    /// A report is of a moment or of a history, and it has to say which.
+    enum Scope: Equatable {
+        case session(startedAt: Double)
+        case allSessions
+    }
+
     let vehicle: VehicleRecord
+    let scope: Scope
     let facts: VehicleIdentity?
     let sessions: [Session]
     let signals: [SignalSummary]
@@ -54,7 +61,16 @@ enum Report {
         f.dateFormat = "yyyy-MM-dd HH:mm"
         let when: (Double) -> String = { f.string(from: Date(timeIntervalSince1970: $0)) }
 
-        out.append("# \(i.vehicle.title)")
+        switch i.scope {
+        case .session(let started):
+            out.append("# \(when(started))")
+            out.append("")
+            out.append("\(i.vehicle.title) — \(String(localized: "REPORT_ONE_SESSION"))")
+        case .allSessions:
+            out.append("# \(i.vehicle.title)")
+            out.append("")
+            out.append(String(localized: "REPORT_ALL_SESSIONS"))
+        }
         out.append("")
         out.append("\(String(localized: "REPORT_GENERATED")) \(when(i.generatedAt))")
         out.append("")
@@ -113,7 +129,10 @@ enum Report {
         out.append("")
 
         // MARK: Readings
-        out.append("## \(String(localized: "REPORT_READINGS"))")
+        let readingsHeading = i.scope == .allSessions
+            ? String(localized: "REPORT_READINGS")
+            : String(localized: "REPORT_READINGS_SESSION")
+        out.append("## \(readingsHeading)")
         out.append("")
         if i.signals.isEmpty {
             out.append(String(localized: "REPORT_NO_READINGS"))

@@ -23,7 +23,7 @@ struct VehicleDetailView: View {
                     NavigationLink {
                         ReportView(vehicle: vehicle)
                     } label: {
-                        Text("Open the report")
+                        Text("All sessions")
                             .font(.system(size: 14, weight: .medium, design: .monospaced))
                             .tracking(1)
                             .textCase(.uppercase)
