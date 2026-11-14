@@ -110,6 +110,45 @@ enum Signals {
             return Double(Bytes.uint(d, 0, 4)) / 10
         }, "uint32", "(A..D)/10", "km", 30.0, 0, 429_496_729,
             "PID A6 was added in later J1979 revisions; many vehicles do not report it."),
+        // --- The rest of the standard Mode 01 set ---
+        //
+        // Twenty PIDs was too few. SAE J1979 defines around a hundred and a modern car supports forty to
+        // sixty of them, so a vehicle would report far more than this app ever asked for. Every formula
+        // below is from J1979 / ISO 15031-5 and is written next to the signal, because a wrong conversion
+        // produces a confident wrong number, which is the one failure this app must not have.
+        pidSignal("fuel_pressure", "Fuel pressure (gauge)", "fuel", 0x0a, a { $0 * 3 }, "uint8", "A*3", "kPa", 2.0, 0, 765),
+        pidSignal("stft_b2", "Short-term fuel trim, bank 2", "fuel", 0x08, a { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 0.5, -100, 99.2),
+        pidSignal("ltft_b2", "Long-term fuel trim, bank 2", "fuel", 0x09, a { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 2.0, -100, 99.2),
+        pidSignal("distance_mil", "Distance travelled with the warning light on", "other", 0x21, ab { $0 }, "uint16", "256A+B", "km", 10.0, 0, 65535),
+        pidSignal("fuel_rail_gauge", "Fuel rail pressure (relative to manifold)", "fuel", 0x22, ab { $0 * 0.079 }, "uint16", "0.079*(256A+B)", "kPa", 1.0, 0, 5177),
+        pidSignal("egr_commanded", "Commanded EGR", "engine", 0x2c, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 1.0, 0, 100),
+        pidSignal("egr_error", "EGR error", "engine", 0x2d, a { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 1.0, -100, 99.2),
+        pidSignal("evap_purge", "Commanded evaporative purge", "fuel", 0x2e, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 2.0, 0, 100),
+        pidSignal("fuel_level", "Fuel tank level", "other", 0x2f, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 10.0, 0, 100),
+        pidSignal("warmups_since_clear", "Warm-ups since codes were cleared", "other", 0x30, a { $0 }, "uint8", "A", "count", 30.0, 0, 255),
+        pidSignal("distance_since_clear", "Distance since codes were cleared", "other", 0x31, ab { $0 }, "uint16", "256A+B", "km", 30.0, 0, 65535),
+        pidSignal("catalyst_t_b1s1", "Catalyst temperature, bank 1 sensor 1", "engine", 0x3c, ab { $0 / 10 - 40 }, "uint16", "(256A+B)/10-40", "°C", 5.0, -40, 6513),
+        pidSignal("catalyst_t_b2s1", "Catalyst temperature, bank 2 sensor 1", "engine", 0x3d, ab { $0 / 10 - 40 }, "uint16", "(256A+B)/10-40", "°C", 5.0, -40, 6513),
+        pidSignal("catalyst_t_b1s2", "Catalyst temperature, bank 1 sensor 2", "engine", 0x3e, ab { $0 / 10 - 40 }, "uint16", "(256A+B)/10-40", "°C", 5.0, -40, 6513),
+        pidSignal("catalyst_t_b2s2", "Catalyst temperature, bank 2 sensor 2", "engine", 0x3f, ab { $0 / 10 - 40 }, "uint16", "(256A+B)/10-40", "°C", 5.0, -40, 6513),
+        pidSignal("absolute_load", "Absolute load value", "engine", 0x43, ab { $0 * 100 / 255 }, "uint16", "(256A+B)*100/255", "%", 1.0, 0, 25700),
+        pidSignal("throttle_relative", "Relative throttle position", "engine", 0x45, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 0.5, 0, 100),
+        pidSignal("throttle_b", "Absolute throttle position B", "engine", 0x47, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 1.0, 0, 100),
+        pidSignal("throttle_c", "Absolute throttle position C", "engine", 0x48, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 1.0, 0, 100),
+        pidSignal("pedal_d", "Accelerator pedal position D", "engine", 0x49, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 0.5, 0, 100),
+        pidSignal("pedal_e", "Accelerator pedal position E", "engine", 0x4a, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 0.5, 0, 100),
+        pidSignal("pedal_f", "Accelerator pedal position F", "engine", 0x4b, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 1.0, 0, 100),
+        pidSignal("throttle_actuator", "Commanded throttle actuator", "engine", 0x4c, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 1.0, 0, 100),
+        pidSignal("time_mil_on", "Time run with the warning light on", "other", 0x4d, ab { $0 }, "uint16", "256A+B", "min", 30.0, 0, 65535),
+        pidSignal("time_since_clear", "Time since codes were cleared", "other", 0x4e, ab { $0 }, "uint16", "256A+B", "min", 30.0, 0, 65535),
+        pidSignal("ethanol_percent", "Ethanol fuel percentage", "fuel", 0x52, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 30.0, 0, 100),
+        pidSignal("pedal_relative", "Relative accelerator pedal position", "engine", 0x5a, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 0.5, 0, 100),
+        pidSignal("hybrid_battery_life", "Hybrid battery pack remaining life", "electrical", 0x5b, a { $0 * 100 / 255 }, "uint8", "A*100/255", "%", 30.0, 0, 100),
+        pidSignal("injection_timing", "Fuel injection timing", "engine", 0x5d, ab { $0 / 128 - 210 }, "uint16", "(256A+B)/128-210", "°", 1.0, -210, 302),
+        pidSignal("fuel_rate", "Engine fuel rate", "fuel", 0x5e, ab { $0 / 20 }, "uint16", "(256A+B)/20", "L/h", 1.0, 0, 3277),
+        pidSignal("torque_demanded", "Driver's demanded engine torque", "engine", 0x61, a { $0 - 125 }, "uint8", "A-125", "%", 1.0, -125, 130),
+        pidSignal("torque_actual", "Actual engine torque", "engine", 0x62, a { $0 - 125 }, "uint8", "A-125", "%", 1.0, -125, 130),
+        pidSignal("torque_reference", "Engine reference torque", "engine", 0x63, ab { $0 }, "uint16", "256A+B", "N·m", 30.0, 0, 65535),
         misfire(1), misfire(2), misfire(3), misfire(4),
         SignalDef(
             key: "rough_running", name: "Cylinder-specific rough-running values (BMW DME)", category: "fuel",
