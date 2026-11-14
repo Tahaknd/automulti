@@ -260,3 +260,6 @@
 "Driver's demanded engine torque" = "Driver's demanded engine torque";
 "Actual engine torque" = "Actual engine torque";
 "Engine reference torque" = "Engine reference torque";
+
+"DTC_NO_ANSWER" = "The vehicle did not answer this request. That is not the same as having no codes — this ECU may not offer this service.";
+"DTC_ZERO_REPORTED" = "The vehicle answered: no codes of this kind.";

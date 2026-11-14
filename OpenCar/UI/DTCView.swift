@@ -5,6 +5,11 @@ import SwiftUI
 struct DTCView: View {
     @EnvironmentObject var session: VehicleSession
 
+    private func count(_ o: VehicleSession.DTCOutcome) -> String {
+        if case .answered(let codes) = o { return "\(codes.count)" }
+        return "—"
+    }
+
     var body: some View {
         ZStack {
             Theme.chassis.ignoresSafeArea()
@@ -36,20 +41,35 @@ struct DTCView: View {
                         }
                     }
 
-                    if session.dtcs.isEmpty {
+                    if session.dtcResults.isEmpty {
                         Text("DTC_NOTE")
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(Theme.muted)
                     }
 
                     ForEach(DTCKind.allCases) { kind in
-                        if let codes = session.dtcs[kind.rawValue] {
+                        if let outcome = session.dtcResults[kind.rawValue] {
                             VStack(alignment: .leading, spacing: 10) {
-                                TerminalBlock(label: kind.title, accessory: "\(codes.count)")
-                                if codes.isEmpty {
-                                    Text("none reported")
+                                TerminalBlock(label: kind.title, accessory: count(outcome))
+                                switch outcome {
+                                case .noAnswer:
+                                    // Said plainly, because "none reported" would be a claim the vehicle
+                                    // never made.
+                                    Text("DTC_NO_ANSWER")
                                         .font(.system(size: 13, design: .monospaced))
                                         .foregroundStyle(Theme.muted)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                case .failed(let why):
+                                    Text(why)
+                                        .font(.system(size: 13, design: .monospaced))
+                                        .foregroundStyle(Theme.alert)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                case .answered(let codes):
+                                if codes.isEmpty {
+                                    Text("DTC_ZERO_REPORTED")
+                                        .font(.system(size: 13, design: .monospaced))
+                                        .foregroundStyle(Theme.verified)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 } else {
                                     ForEach(codes, id: \.self) { code in
                                         HStack(spacing: 12) {
@@ -62,6 +82,7 @@ struct DTCView: View {
                                         }
                                         .padding(.vertical, 8)
                                     }
+                                }
                                 }
                             }
                         }

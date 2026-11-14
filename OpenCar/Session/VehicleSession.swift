@@ -50,7 +50,18 @@ final class VehicleSession: ObservableObject {
     @Published var ecuNames: [String: String] = [:]
     /// What the vehicle said about itself, decoded from standard identifiers only.
     @Published var vehicleFacts = VehicleIdentity()
-    @Published var dtcs: [String: [String]] = [:]
+    /// Silence is not zero. A vehicle that answers "no codes" and a vehicle that does not answer at all
+    /// are different facts, and showing both as "none reported" hides the one that matters when a scanner
+    /// elsewhere is finding codes.
+    enum DTCOutcome: Equatable {
+        /// The ECU answered. The list may be empty, which is a real answer.
+        case answered([String])
+        /// The request went out and nothing came back.
+        case noAnswer
+        case failed(String)
+    }
+
+    @Published var dtcResults: [String: DTCOutcome] = [:]
     @Published var dtcError: String?
     @Published var readingDtcs = false
     /// Fault codes read with ISO 14229 service 0x19, which says whether each one is failing now.
@@ -90,7 +101,7 @@ final class VehicleSession: ObservableObject {
         readings = []
         lastPoll = [:]
         marks = []
-        dtcs = [:]
+        dtcResults = [:]
         dtcError = nil
         vin = nil
         vinNote = nil
@@ -359,7 +370,7 @@ final class VehicleSession: ObservableObject {
         readingDtcs = true
         dtcError = nil
         Task {
-            var found: [String: [String]] = [:]
+            var results: [String: DTCOutcome] = [:]
             var problems: [String] = []
             for kind in DTCKind.allCases {
                 do {
@@ -368,24 +379,37 @@ final class VehicleSession: ObservableObject {
                     for r in responses {
                         codes.append(contentsOf: (try? OBD.dtcs(r.payload, kind: kind)) ?? [])
                     }
-                    found[kind.rawValue] = codes
+                    results[kind.rawValue] = .answered(codes)
+                    log.record(.info, "\(kind.rawValue): the vehicle answered with \(codes.count) code(s)")
                 } catch let e as ElmError {
                     if case .noData = e {
-                        found[kind.rawValue] = []
+                        // The request went out and nothing came back. Not the same as a zero count.
+                        results[kind.rawValue] = .noAnswer
+                        log.record(.info, "\(kind.rawValue): no answer from the vehicle")
                     } else {
-                        problems.append("\(kind.title): \(e.errorDescription ?? "failed")")
+                        let m = e.errorDescription ?? "failed"
+                        results[kind.rawValue] = .failed(m)
+                        problems.append("\(kind.title): \(m)")
                     }
                 } catch {
+                    results[kind.rawValue] = .failed(error.localizedDescription)
                     problems.append("\(kind.title): \(error.localizedDescription)")
                 }
             }
-            dtcs = found
+            dtcResults = results
             dtcError = problems.isEmpty ? nil : problems.joined(separator: "\n")
-            let stored = found.flatMap { kind, codes in
-                codes.map { StoredDTC(code: $0, raw: $0, kind: kind, ecu: "", statusByte: nil,
-                                      proto: identity["protocol"] ?? "OBD-II") }
+            let stored = results.flatMap { kind, outcome -> [StoredDTC] in
+                guard case .answered(let codes) = outcome else { return [] }
+                return codes.map {
+                    StoredDTC(code: $0, raw: $0, kind: kind, ecu: "", statusByte: nil,
+                              proto: identity["protocol"] ?? "OBD-II")
+                }
             }
-            try? store.recordDTCs(stored, kinds: Array(found.keys), errors: problems, dataSource: "vehicle")
+            // The kinds that actually answered, so a snapshot of nothing is not read later as a clean car.
+            let answered = results.compactMap { k, v -> String? in
+                if case .answered = v { return k } else { return nil }
+            }
+            try? store.recordDTCs(stored, kinds: answered, errors: problems, dataSource: "vehicle")
             readingDtcs = false
         }
     }

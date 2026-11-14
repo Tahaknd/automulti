@@ -260,3 +260,6 @@
 "Driver's demanded engine torque" = "Sürücünün istediği motor torku";
 "Actual engine torque" = "Gerçek motor torku";
 "Engine reference torque" = "Motor referans torku";
+
+"DTC_NO_ANSWER" = "Araç bu isteğe cevap vermedi. Bu, kod olmadığı anlamına gelmez — bu ECU bu servisi sunmuyor olabilir.";
+"DTC_ZERO_REPORTED" = "Araç cevap verdi: bu türden kod yok.";
