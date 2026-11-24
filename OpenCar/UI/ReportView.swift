@@ -21,17 +21,20 @@ struct VehicleListSection: View {
     @ObservedObject var garage: GarageList
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Theme.row) {
             if !garage.vehicles.isEmpty {
-                TerminalBlock(label: "vehicles", accessory: "\(garage.vehicles.count)")
-                    .padding(.bottom, 10)
-                ForEach(garage.vehicles) { v in
-                    NavigationLink { VehicleDetailView(vehicle: v) } label: {
-                        VehicleRow(vehicle: v, subtitle: Subtitles.lastConnected(v), showsChevron: true)
-                    }
-                    .buttonStyle(.plain)
-                    if v.id != garage.vehicles.last?.id {
-                        Rectangle().fill(Theme.hairline).frame(height: 1)
+                SectionHeader(title: "vehicles", count: garage.vehicles.count)
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(garage.vehicles) { v in
+                            NavigationLink { VehicleDetailView(vehicle: v) } label: {
+                                VehicleRow(vehicle: v,
+                                           subtitle: Subtitles.lastConnected(v),
+                                           showsChevron: true)
+                            }
+                            .buttonStyle(.plain)
+                            if v.id != garage.vehicles.last?.id { Hairline() }
+                        }
                     }
                 }
             }
@@ -48,26 +51,32 @@ struct VehicleRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            StatusLED(color: vehicle.vin != nil ? Theme.verified : Theme.muted, lit: vehicle.vin != nil)
+            StatusLED(color: vehicle.vin != nil ? Theme.verified : Theme.inkTertiary,
+                      lit: vehicle.vin != nil)
             VStack(alignment: .leading, spacing: 3) {
+                // A vehicle's name is a name, not a measurement, even when we derived it from the VIN.
                 Text(vehicle.title)
-                    .font(.system(size: 15, weight: .medium, design: .monospaced))
+                    .font(.text(.headline))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                Text(subtitle).silkscreen().lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(subtitle)
+                    .font(.text(.footnote))
+                    .foregroundStyle(Theme.inkTertiary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: 8)
             if showsChevron {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.muted)
+                    .font(.text(.footnote, .semibold))
+                    .foregroundStyle(Theme.inkTertiary)
             }
         }
-        .padding(.vertical, 11)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .frame(minHeight: Theme.tapTarget)
         .contentShape(Rectangle())
     }
-
-
 }
 
 // MARK: - Reports tab
@@ -88,12 +97,17 @@ struct ReportsTab: View {
             // content instead of the bottom of the window, so the empty case fills the space itself.
             Group {
                 if items.isEmpty {
-                    Text("REPORTS_EMPTY")
-                        .font(.system(size: 13, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 40)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 14) {
+                        Image(systemName: "doc.plaintext")
+                            .font(.text(.largeTitle))
+                            .foregroundStyle(Theme.inkTertiary)
+                        Text("REPORTS_EMPTY")
+                            .font(.text(.subheadline))
+                            .foregroundStyle(Theme.inkSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 44)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(items) { item in
                         NavigationLink {
@@ -109,12 +123,11 @@ struct ReportsTab: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .background(Theme.chassis)
+            .background(Theme.base)
             .task { reload() }
             .navigationTitle(Text("Reports"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.chassis, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.large)
+            .toolbarBackground(Theme.base, for: .navigationBar)
         }
     }
 
@@ -140,16 +153,18 @@ struct SessionReportRow: View {
             StatusLED(color: item.faults > 0 ? Theme.alert : Theme.verified, lit: true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(when)
-                    .font(.system(size: 15, weight: .medium, design: .monospaced))
+                    .font(.data(.callout, .medium))
                     .foregroundStyle(Theme.ink)
                 Text(summary)
-                    .silkscreen()
+                    .font(.text(.footnote))
+                    .foregroundStyle(Theme.inkTertiary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: 8)
         }
-        .padding(.vertical, 11)
+        .padding(.vertical, 12)
+        .frame(minHeight: Theme.tapTarget)
         .contentShape(Rectangle())
     }
 
@@ -203,9 +218,9 @@ struct ReportView: View {
     var body: some View {
         ScrollView {
             if let failure {
-                FailureBlock(message: failure).padding(20)
+                Banner(message: failure).padding(20)
             } else if let i = input {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: Theme.section) {
                     heading(i)
                     preamble
                     vehicleSection(i)
@@ -214,10 +229,11 @@ struct ReportView: View {
                     faultsSection(i)
                     limitsSection
                 }
-                .padding(20)
+                .padding(.horizontal, Theme.page)
+                .padding(.vertical, 24)
             }
         }
-        .background(Theme.chassis)
+        .background(Theme.base)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -265,115 +281,137 @@ struct ReportView: View {
     // MARK: - Sections
 
     private func heading(_ i: ReportInput) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             switch i.scope {
             case .session(let started):
                 Text(stamp(started))
-                    .font(.system(size: 22, weight: .semibold, design: .monospaced))
-                Text("\(i.vehicle.title) · \(String(localized: "REPORT_ONE_SESSION"))").silkscreen()
+                    .font(.text(.title, .bold))
+                    .foregroundStyle(Theme.ink)
+                Text("\(i.vehicle.title) · \(String(localized: "REPORT_ONE_SESSION"))")
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
             case .allSessions:
                 Text(i.vehicle.title)
-                    .font(.system(size: 22, weight: .semibold, design: .monospaced))
-                Text("REPORT_ALL_SESSIONS").silkscreen()
+                    .font(.text(.title, .bold))
+                    .foregroundStyle(Theme.ink)
+                Text("REPORT_ALL_SESSIONS")
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
             }
-            Text("\(String(localized: "REPORT_GENERATED")) \(stamp(i.generatedAt))").silkscreen()
+            Text("\(String(localized: "REPORT_GENERATED")) \(stamp(i.generatedAt))")
+                .font(.text(.footnote))
+                .foregroundStyle(Theme.inkTertiary)
         }
     }
 
     private var preamble: some View {
-        Text("REPORT_PREAMBLE")
-            .font(.system(size: 12, design: .monospaced))
-            .foregroundStyle(Theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.leading, 12)
-            .overlay(Rectangle().fill(Theme.hairline).frame(width: 2), alignment: .leading)
+        Banner(message: String(localized: "REPORT_PREAMBLE"),
+               tone: Theme.inkSecondary,
+               icon: "info.circle.fill")
     }
 
     private func vehicleSection(_ i: ReportInput) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "REPORT_VEHICLE")
-            if let vin = i.vehicle.vin {
-                Field(label: "vin", value: vin, tone: Theme.verified,
-                      note: String(localized: "read from the vehicle"))
-            }
-            if !i.vehicle.manufacturer.isEmpty {
-                Field(label: "built by", value: i.vehicle.manufacturer, tone: Theme.ink)
-            }
-            if let f = i.vehicle.fuelType {
-                Field(label: "fuel type", value: String(localized: String.LocalizationValue(f)),
-                      tone: Theme.ink, note: "01 51")
-            }
-            if let std = i.vehicle.obdStandard {
-                Field(label: "obd standard", value: std, tone: Theme.ink, note: "01 1C")
-            }
-            ForEach(i.ecus, id: \.address) { e in
-                Field(label: "ecu \(e.address)", value: e.name ?? "—", tone: Theme.ink)
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "REPORT_VEHICLE")
+            Card {
+                VStack(spacing: 0) {
+                    if let vin = i.vehicle.vin {
+                        DataRow(label: "vin", value: vin, tone: Theme.verified,
+                                note: String(localized: "read from the vehicle"))
+                    }
+                    if !i.vehicle.manufacturer.isEmpty {
+                        Hairline()
+                        DataRow(label: "built by", value: i.vehicle.manufacturer, source: "WMI")
+                    }
+                    if let f = i.vehicle.fuelType {
+                        Hairline()
+                        DataRow(label: "fuel type",
+                                value: String(localized: String.LocalizationValue(f)), source: "01 51")
+                    }
+                    if let std = i.vehicle.obdStandard {
+                        Hairline()
+                        DataRow(label: "obd standard", value: std, source: "01 1C")
+                    }
+                    ForEach(i.ecus, id: \.address) { e in
+                        Hairline()
+                        DataRow(label: "ECU \(e.address)", value: e.name ?? "—")
+                    }
+                }
             }
         }
     }
 
     private func sessionsSection(_ i: ReportInput) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "REPORT_SESSIONS", accessory: "\(i.sessions.count)")
-            ForEach(Array(i.sessions.enumerated()), id: \.offset) { _, s in
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(stamp(s.startedAt))
-                            .font(.system(size: 13, design: .monospaced))
-                            .foregroundStyle(Theme.ink)
-                        Text(s.transport ?? "—").silkscreen().lineLimit(1)
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Text(s.endedAt.map { duration($0 - s.startedAt) }
-                             ?? String(localized: "REPORT_UNFINISHED"))
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(s.endedAt == nil ? Theme.muted : Theme.ink)
-                        Text(String(format: String(localized: "N_SAMPLES"), s.sampleCount)).silkscreen()
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "REPORT_SESSIONS", count: i.sessions.count)
+            Card(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(Array(i.sessions.enumerated()), id: \.offset) { n, s in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(stamp(s.startedAt))
+                                    .font(.data(.subheadline))
+                                    .foregroundStyle(Theme.ink)
+                                Text(s.transport ?? "—").provenance().lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            VStack(alignment: .trailing, spacing: 3) {
+                                Text(s.endedAt.map { duration($0 - s.startedAt) }
+                                     ?? String(localized: "REPORT_UNFINISHED"))
+                                    .font(.data(.subheadline, .medium))
+                                    .foregroundStyle(s.endedAt == nil ? Theme.inkSecondary : Theme.ink)
+                                Text(String(format: String(localized: "N_SAMPLES"), s.sampleCount))
+                                    .font(.text(.footnote))
+                                    .foregroundStyle(Theme.inkTertiary)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .accessibilityElement(children: .combine)
+                        if n != i.sessions.count - 1 { Hairline() }
                     }
                 }
-                .padding(.vertical, 6)
             }
         }
     }
 
     private func readingsSection(_ i: ReportInput) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(
-                label: i.scope == .allSessions ? "REPORT_READINGS" : "REPORT_READINGS_SESSION",
-                accessory: "\(i.signals.count)")
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(
+                title: i.scope == .allSessions ? "REPORT_READINGS" : "REPORT_READINGS_SESSION",
+                count: i.signals.count)
             if i.signals.isEmpty {
-                Text("REPORT_NO_READINGS").font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.muted)
+                Text("REPORT_NO_READINGS")
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(i.signals, id: \.key) { s in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(LocalizedStringKey(s.name))
-                                    .font(.system(size: 13, design: .monospaced))
-                                    .foregroundStyle(Theme.ink)
-                                    .lineLimit(1)
-                                Text("\(s.identifier ?? "—") · \(String(format: String(localized: "N_SAMPLES"), s.count))")
-                                    .silkscreen()
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(i.signals, id: \.key) { s in
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(LocalizedStringKey(s.name))
+                                        .font(.text(.subheadline))
+                                        .foregroundStyle(Theme.ink)
+                                        .lineLimit(2)
+                                    Text("\(s.identifier ?? "—") · \(String(format: String(localized: "N_SAMPLES"), s.count))")
+                                        .provenance()
+                                }
+                                Spacer(minLength: 8)
+                                VStack(alignment: .trailing, spacing: 3) {
+                                    Text("\(number(s.min))–\(number(s.max)) \(s.unit)")
+                                        .font(.data(.subheadline, .medium))
+                                        .monospacedDigit()
+                                        .foregroundStyle(Theme.signal)
+                                    Text(String(format: String(localized: "MEAN_IS"), "\(number(s.mean)) \(s.unit)"))
+                                        .font(.data(.caption))
+                                        .foregroundStyle(Theme.inkSecondary)
+                                }
                             }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 3) {
-                                Text("\(number(s.min))–\(number(s.max)) \(s.unit)")
-                                    .font(.system(size: 13, weight: .medium, design: .monospaced))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Theme.signal)
-                                // Not silkscreen: that style uppercases, and a unit must not be. "kPa"
-                                // becomes "KPA" and the lambda symbol becomes a different letter.
-                                Text(String(format: String(localized: "MEAN_IS"), "\(number(s.mean)) \(s.unit)"))
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(Theme.muted)
-                            }
-                        }
-                        .padding(.vertical, 9)
-                        if s.key != i.signals.last?.key {
-                            Rectangle().fill(Theme.hairline).frame(height: 1)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 11)
+                            .accessibilityElement(children: .combine)
+                            if s.key != i.signals.last?.key { Hairline() }
                         }
                     }
                 }
@@ -382,47 +420,64 @@ struct ReportView: View {
     }
 
     private func faultsSection(_ i: ReportInput) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "REPORT_FAULTS", accessory: "\(i.faults.count)")
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "REPORT_FAULTS", count: i.faults.count)
             if i.faults.isEmpty {
-                Text("REPORT_NO_FAULTS").font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.muted)
+                Text("REPORT_NO_FAULTS")
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
             } else {
-                ForEach(Array(i.faults.enumerated()), id: \.offset) { _, f in
-                    let active = f.statusByte.map { DTCStatus(raw: $0).isActive } ?? false
-                    HStack(spacing: 12) {
-                        StatusLED(color: active ? Theme.alert : Theme.muted, lit: active)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(f.code)
-                                .font(.system(size: 16, weight: .medium, design: .monospaced))
-                                .foregroundStyle(Theme.ink)
-                            Text(f.ecu.isEmpty ? f.proto : "ecu \(f.ecu) · \(f.proto)").silkscreen()
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text(state(f))
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(active ? Theme.alert : Theme.muted)
-                            Text(stamp(f.readAt)).silkscreen()
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(i.faults.enumerated()), id: \.offset) { n, f in
+                            let active = f.statusByte.map { DTCStatus(raw: $0).isActive } ?? false
+                            HStack(spacing: 12) {
+                                StatusLED(color: active ? Theme.alert : Theme.inkTertiary, lit: active)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(f.code)
+                                        .font(.data(.title3, .medium))
+                                        .foregroundStyle(Theme.ink)
+                                    Text(f.ecu.isEmpty ? f.proto : "ECU \(f.ecu) · \(f.proto)")
+                                        .provenance()
+                                }
+                                Spacer(minLength: 8)
+                                VStack(alignment: .trailing, spacing: 3) {
+                                    Text(state(f))
+                                        .font(.text(.subheadline, .medium))
+                                        .foregroundStyle(active ? Theme.alert : Theme.inkSecondary)
+                                    Text(stamp(f.readAt))
+                                        .font(.text(.footnote))
+                                        .foregroundStyle(Theme.inkTertiary)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .accessibilityElement(children: .combine)
+                            if n != i.faults.count - 1 { Hairline() }
                         }
                     }
-                    .padding(.vertical, 7)
                 }
             }
         }
     }
 
     private var limitsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "REPORT_LIMITS")
-            ForEach(["REPORT_LIMIT_1", "REPORT_LIMIT_2", "REPORT_LIMIT_3", "REPORT_LIMIT_4"], id: \.self) { k in
-                HStack(alignment: .top, spacing: 8) {
-                    Text("—").foregroundStyle(Theme.muted)
-                    Text(LocalizedStringKey(k))
-                        .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "REPORT_LIMITS")
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(["REPORT_LIMIT_1", "REPORT_LIMIT_2", "REPORT_LIMIT_3", "REPORT_LIMIT_4"],
+                        id: \.self) { k in
+                    HStack(alignment: .top, spacing: 9) {
+                        Circle()
+                            .fill(Theme.inkTertiary)
+                            .frame(width: 4, height: 4)
+                            .padding(.top, 7)
+                        Text(LocalizedStringKey(k))
+                            .font(.text(.footnote))
+                            .foregroundStyle(Theme.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(Theme.muted)
             }
         }
     }

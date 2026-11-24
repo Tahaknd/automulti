@@ -24,7 +24,7 @@ struct RootView: View {
         // A ZStack sibling that ignores the safe area stretches the stack itself, and the bars were
         // then laid out against the wrong edges — the tab bar came out drawn a second time, part way
         // up a short screen.
-        .background(Theme.chassis.ignoresSafeArea())
+        .background(Theme.base.ignoresSafeArea())
         .foregroundStyle(Theme.ink)
     }
 }
@@ -47,23 +47,31 @@ struct ConnectingView: View {
     @EnvironmentObject var session: VehicleSession
 
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 22) {
             Spacer()
-            HStack(spacing: 10) {
-                StatusLED(color: Theme.signal)
-                Text("connecting").silkscreen()
+            ConnectorMark()
+                .scaleEffect(1.6)
+                .frame(height: 54)
+            VStack(spacing: 8) {
+                HStack(spacing: 9) {
+                    StatusLED(color: Theme.signal)
+                    Text("connecting")
+                        .font(.text(.headline))
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(message)
+                    .font(.text(.subheadline))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Theme.inkSecondary)
+                    .padding(.horizontal, 36)
             }
-            Text(message)
-                .font(.system(size: 15, design: .monospaced))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 32)
             ProgressView().tint(Theme.signal)
             Spacer()
             Button("Cancel") { session.disconnect() }
-                .font(.system(size: 14, design: .monospaced))
-                .foregroundStyle(Theme.muted)
-                .padding(.bottom, 32)
+                .font(.text(.headline))
+                .foregroundStyle(Theme.inkSecondary)
+                .frame(minHeight: Theme.tapTarget)
+                .padding(.bottom, 24)
         }
     }
 }

@@ -20,7 +20,7 @@ struct ProfileView: View {
             List {
                 Group {
                     identity
-                    if let failure { FailureBlock(message: failure) }
+                    if let failure { Banner(message: failure) }
                     dataSection
                     canDo
                     cannotDo
@@ -28,15 +28,15 @@ struct ProfileView: View {
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 13, leading: 20, bottom: 13, trailing: 20))
+                .listRowInsets(EdgeInsets(top: 14, leading: Theme.page,
+                                          bottom: 14, trailing: Theme.page))
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Theme.chassis)
+            .background(Theme.base)
             .navigationTitle(Text("Profile"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.chassis, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .navigationBarTitleDisplayMode(.large)
+            .toolbarBackground(Theme.base, for: .navigationBar)
             .task { reload() }
         }
         .alert("DELETE_TITLE", isPresented: $confirmingDelete) {
@@ -50,36 +50,57 @@ struct ProfileView: View {
     // MARK: - Sections
 
     private var identity: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("AUTOMULTI")
-                .font(.system(size: 22, weight: .semibold, design: .monospaced))
-                .tracking(3)
-            Text("vehicle readings, not diagnoses").silkscreen()
-            Text(versionLine).silkscreen()
+        VStack(alignment: .leading, spacing: 5) {
+            // The product's own name is a name, not a measurement, so it is set in the text face. The
+            // mark beside it is the OBD-II connector: what the app reads through, and nothing else.
+            HStack(spacing: 12) {
+                ConnectorMark()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("AUTOMULTI")
+                        .font(.text(.title2, .bold))
+                        .foregroundStyle(Theme.ink)
+                    Text("vehicle readings, not diagnoses")
+                        .font(.text(.subheadline))
+                        .foregroundStyle(Theme.inkSecondary)
+                }
+            }
+            Text(versionLine)
+                .font(.text(.footnote))
+                .foregroundStyle(Theme.inkTertiary)
+                .padding(.top, 2)
         }
     }
 
     private var dataSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "your data")
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "your data")
             if let s = stats {
-                Field(label: "vehicles", value: "\(s.vehicles)", tone: Theme.ink)
-                Field(label: "REPORT_SESSIONS", value: "\(s.sessions)", tone: Theme.ink)
-                Field(label: "READING_COUNT", value: "\(s.samples)", tone: Theme.ink)
-                Field(label: "fault codes", value: "\(s.faults)", tone: Theme.ink)
-                if let o = s.oldest {
-                    Field(label: "since", value: stamp(o), tone: Theme.muted)
+                Card {
+                    VStack(spacing: 0) {
+                        DataRow(label: "vehicles", value: "\(s.vehicles)")
+                        Hairline()
+                        DataRow(label: "REPORT_SESSIONS", value: "\(s.sessions)")
+                        Hairline()
+                        DataRow(label: "READING_COUNT", value: "\(s.samples)")
+                        Hairline()
+                        DataRow(label: "fault codes", value: "\(s.faults)")
+                        if let o = s.oldest {
+                            Hairline()
+                            DataRow(label: "since", value: stamp(o), tone: Theme.inkSecondary)
+                        }
+                        Hairline()
+                        DataRow(label: "on this phone", value: size(s.bytes), tone: Theme.inkSecondary,
+                                note: String(localized: "STORED_LOCALLY"))
+                    }
                 }
-                Field(label: "on this phone", value: size(s.bytes), tone: Theme.muted,
-                      note: String(localized: "STORED_LOCALLY"))
             }
 
             if let url = exportURL {
                 ShareLink(item: url) {
-                    Text("Export everything")
+                    Label("Export everything", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PanelButton())
+                .buttonStyle(SecondaryButton())
             }
 
             Button("DELETE_ALL") { confirmingDelete = true }
@@ -89,34 +110,47 @@ struct ProfileView: View {
     }
 
     private var canDo: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "what this app does")
-            ForEach(["CAP_1", "CAP_2", "CAP_3"], id: \.self) { bullet($0, Theme.verified) }
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "what this app does")
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(["CAP_1", "CAP_2", "CAP_3"], id: \.self) {
+                    bullet($0, "checkmark", Theme.verified)
+                }
+            }
         }
     }
 
     private var cannotDo: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "what it cannot do")
-            ForEach(["CANT_1", "CANT_2", "CANT_3"], id: \.self) { bullet($0, Theme.muted) }
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "what it cannot do")
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(["CANT_1", "CANT_2", "CANT_3"], id: \.self) {
+                    bullet($0, "xmark", Theme.inkTertiary)
+                }
+            }
         }
     }
 
     private var privacy: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "privacy")
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "privacy")
             Text("PRIVACY_BODY")
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(Theme.muted)
+                .font(.text(.subheadline))
+                .foregroundStyle(Theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func bullet(_ key: String, _ tone: Color) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Rectangle().fill(tone).frame(width: 5, height: 5).padding(.top, 5)
+    /// A tick or a cross, not two shades of the same dot: what the app can and cannot do should be
+    /// readable without relying on colour.
+    private func bullet(_ key: String, _ icon: String, _ tone: Color) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.text(.caption, .bold))
+                .foregroundStyle(tone)
+                .frame(width: 16, height: 20)
             Text(LocalizedStringKey(key))
-                .font(.system(size: 12, design: .monospaced))
+                .font(.text(.subheadline))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -175,18 +209,33 @@ struct ProfileView: View {
     }
 }
 
-/// Red, outlined, never filled: a destructive action should look like a decision rather than a default.
-struct DestructiveButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14, weight: .medium, design: .monospaced))
-            .tracking(1)
-            .textCase(.uppercase)
-            .foregroundStyle(Theme.alert)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(configuration.isPressed ? Theme.alert.opacity(0.18) : Color.clear)
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.alert.opacity(0.6), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
+
+/// The app's mark, drawn rather than shipped as an image so it scales with the type around it: the
+/// OBD-II connector, which is the only thing this app ever looks through.
+struct ConnectorMark: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            Path { p in
+                p.move(to: CGPoint(x: w * 0.04, y: h * 0.12))
+                p.addLine(to: CGPoint(x: w * 0.96, y: h * 0.12))
+                p.addLine(to: CGPoint(x: w * 0.84, y: h * 0.88))
+                p.addLine(to: CGPoint(x: w * 0.16, y: h * 0.88))
+                p.closeSubpath()
+            }
+            .stroke(Theme.signal, lineWidth: max(1.5, w * 0.075))
+            ForEach(0..<2, id: \.self) { row in
+                ForEach(0..<4, id: \.self) { col in
+                    Rectangle()
+                        .fill(Theme.signal)
+                        .frame(width: w * 0.08, height: h * 0.1)
+                        .position(x: w * (0.265 + Double(col) * 0.157),
+                                  y: h * (0.37 + Double(row) * 0.26))
+                }
+            }
+        }
+        .frame(width: 34, height: 34)
+        .accessibilityHidden(true)
     }
 }

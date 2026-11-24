@@ -1,9 +1,9 @@
 /* The English source strings. Keys are the English text itself, so SwiftUI's Text("…") finds them. */
 
-"vehicle readings, not diagnoses" = "vehicle readings, not diagnoses";
-"adapters" = "adapters";
-"scanning" = "scanning";
-"idle" = "idle";
+"vehicle readings, not diagnoses" = "Vehicle readings, not diagnoses";
+"adapters" = "Adapters";
+"scanning" = "Scanning";
+"idle" = "Idle";
 "Scan" = "Scan";
 "Stop" = "Stop";
 "Cancel" = "Cancel";
@@ -16,30 +16,30 @@
 "LOOKING" = "Looking… Plug the adapter into the OBD port — it is powered from the car — and switch the ignition on.";
 "NO_ADAPTER_FOUND" = "Devices are in range, but none of them announces itself as an OBD adapter. If yours is here under an unfamiliar name, show all and pick it.";
 "SHOW_ALL" = "other devices hidden — show all";
-"show only adapters" = "show only adapters";
+"show only adapters" = "Show only adapters";
 "NO_EVIDENCE" = "nothing in its advertisement names an OBD adapter";
 "READ_ONLY_NOTE" = "Read-only. AutoMulti sends standard OBD-II read requests and nothing else; it never writes to the vehicle.";
 "last attempt failed" = "last attempt failed";
-"connecting" = "connecting";
+"connecting" = "Connecting";
 
-"live · vehicle data" = "live · vehicle data";
-"readings" = "readings";
-"marks" = "marks";
-"vehicle" = "vehicle";
-"stop" = "stop";
+"live · vehicle data" = "Live · vehicle data";
+"readings" = "Readings";
+"marks" = "Marks";
+"vehicle" = "Vehicle";
+"stop" = "Stop";
 "MARK" = "MARK";
-"press when you feel it" = "press when you feel it";
+"press when you feel it" = "Press when you feel it";
 "Waiting for the first answer from the vehicle…" = "Waiting for the first answer from the vehicle…";
-"vin" = "vin";
+"vin" = "VIN";
 "read from the vehicle" = "read from the vehicle";
-"mode 01 pids reported" = "mode 01 pids reported";
-"mode 06 monitors" = "mode 06 monitors";
+"mode 01 pids reported" = "Mode 01 PIDs reported";
+"mode 06 monitors" = "Mode 06 monitors";
 "transport" = "transport";
 "elm version" = "elm version";
 "stn version" = "stn version";
 "voltage v" = "voltage v";
 
-"FAULT CODES" = "FAULT CODES";
+"FAULT CODES" = "Fault codes";
 "Read codes" = "Read codes";
 "Reading…" = "Reading…";
 "none reported" = "none reported";
@@ -48,9 +48,9 @@
 "Permanent" = "Permanent";
 "DTC_NOTE" = "Mode 03 (stored), 07 (pending) and 0A (permanent) are read on request, not continuously — each read costs bus time.";
 
-"ADAPTER TRAFFIC" = "ADAPTER TRAFFIC";
-"copy" = "copy";
-"copied" = "copied";
+"ADAPTER TRAFFIC" = "Adapter traffic";
+"copy" = "Copy";
+"copied" = "Copied";
 "Live" = "Live";
 "Codes" = "Codes";
 "Traffic" = "Traffic";
@@ -90,12 +90,12 @@
 "Odometer" = "Odometer";
 
 /* Vehicle identity, decoded from standard identifiers only. */
-"fuel type" = "fuel type";
-"obd standard" = "obd standard";
-"oxygen sensors" = "oxygen sensors";
-"built by" = "built by";
-"model year" = "model year";
-"ecu calibration" = "ecu calibration";
+"fuel type" = "Fuel type";
+"obd standard" = "OBD standard";
+"oxygen sensors" = "Oxygen sensors";
+"built by" = "Built by";
+"model year" = "Model year";
+"ecu calibration" = "ECU calibration";
 "MODEL_YEAR_NOTE" = "from VIN position 10, which repeats every 30 years and binds only where the maker follows the North American convention";
 
 "not reported" = "not reported";
@@ -125,7 +125,7 @@
 
 /* Fault codes read with ISO 14229 service 0x19. */
 "Scan every ECU" = "Scan every ECU";
-"every ecu" = "every ecu";
+"every ecu" = "Every ECU";
 "UDS_SUMMARY" = "%d addresses asked, %d answered, %d do not offer this service";
 "DTC_ACTIVE" = "failing now";
 "DTC_ARCHIVED" = "archived";
@@ -149,7 +149,7 @@
 "unidentified vehicle" = "unidentified vehicle";
 
 /* Garage and reports. */
-"vehicles" = "vehicles";
+"vehicles" = "Vehicles";
 "never connected" = "never connected";
 "Close" = "Close";
 "stored" = "stored";
@@ -200,12 +200,12 @@
 "RENAME_NOTE" = "OBD does not carry the model, so this is the only way a name like Duster can appear. It is yours, not something the vehicle said.";
 "VIN_NOT_GIVEN" = "this vehicle did not give a VIN; it is recognised by the ECUs and PIDs it answers with";
 "MODEL_NOT_IN_OBD" = "The model and engine are not in OBD. Rename this vehicle to give it a name of your own.";
-"last readings" = "last readings";
+"last readings" = "Last readings";
 "NO_READINGS_YET" = "Nothing has been read from this vehicle yet.";
 "READ_AT" = "most recent reading %@";
-"fault codes" = "fault codes";
+"fault codes" = "Fault codes";
 "NO_FAULTS_YET" = "No fault codes have been read from this vehicle.";
-"sessions" = "sessions";
+"sessions" = "Sessions";
 "VEHICLE_FALLBACK_NAME" = "Vehicle";
 
 "LAST_CONNECTED" = "last connected %@";
@@ -266,28 +266,31 @@
 
 "Garage" = "Garage";
 "Profile" = "Profile";
-"your data" = "your data";
-"since" = "since";
-"on this phone" = "on this phone";
-"version" = "version";
+"your data" = "Your data";
+"since" = "Since";
+"on this phone" = "On this phone";
+"version" = "Version";
 "STORED_LOCALLY" = "kept on this phone only";
 "Export everything" = "Export everything";
 "DELETE_ALL" = "Delete all data";
 "DELETE_TITLE" = "Delete everything?";
 "DELETE_BODY" = "Every vehicle, session, reading and fault code on this phone is removed. There is no copy anywhere else, so this cannot be undone. Export first if you want to keep it.";
 "DELETE_CONFIRM" = "Delete";
-"what this app does" = "what this app does";
-"what it cannot do" = "what it cannot do";
+"what this app does" = "What this app does";
+"what it cannot do" = "What it cannot do";
 "CAP_1" = "Reads what the vehicle reports over standard OBD-II and says which identifier each value came from.";
 "CAP_2" = "Recognises a car from what it says about itself and keeps its sessions together.";
 "CAP_3" = "Reads fault memory from the control units in the standard OBD address range, and says whether each fault is failing now or only remembered.";
 "CANT_1" = "Reach ABS, airbag, body or comfort modules. Those sit at manufacturer-specific addresses this app does not guess at.";
 "CANT_2" = "Name a specific fault code. The descriptions are licensed manufacturer data; codes are named by area instead.";
 "CANT_3" = "Write to the vehicle, clear a code, or tell you what is wrong with the car. It reports; it does not diagnose.";
-"privacy" = "privacy";
+"privacy" = "Privacy";
 "PRIVACY_BODY" = "There is no account and no server. Everything the app records stays in its own storage on this phone, goes nowhere on its own, and is gone when the app is deleted. Sharing a report is the only way anything leaves, and you choose when.";
-"getting started" = "getting started";
+"getting started" = "Getting started";
 "STEP_1" = "Plug the adapter into the car's OBD socket. It is powered from the car.";
 "STEP_2" = "Switch the ignition on. The engine does not have to be running.";
 "STEP_3" = "Tap Scan and pick the adapter. The car records itself here afterwards.";
-"READING_COUNT" = "readings taken";
+"READING_COUNT" = "Readings taken";
+
+/* Spoken by VoiceOver for the signal-strength bars. */
+"signal" = "Signal";

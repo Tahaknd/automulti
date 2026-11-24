@@ -10,19 +10,23 @@ struct LogView: View {
         VStack(spacing: 0) {
             HStack {
                 Text("ADAPTER TRAFFIC")
-                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                    .tracking(2)
+                    .font(.text(.headline))
+                    .foregroundStyle(Theme.ink)
                 Spacer()
                 Button {
                     UIPasteboard.general.string = session.log.asText
                     copied = true
                 } label: {
-                    Text(copied ? "copied" : "copy").silkscreen()
+                    Label(copied ? "copied" : "copy",
+                          systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .font(.text(.subheadline))
+                        .foregroundStyle(copied ? Theme.verified : Theme.signal)
                 }
+                .frame(minHeight: 36)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Theme.panel)
+            .padding(.vertical, 11)
+            .background(Theme.surface)
             .overlay(Rectangle().fill(Theme.hairline).frame(height: 1), alignment: .bottom)
 
             ScrollViewReader { proxy in
@@ -31,11 +35,11 @@ struct LogView: View {
                         ForEach(session.log.lines) { line in
                             HStack(alignment: .top, spacing: 8) {
                                 Text(line.direction.rawValue)
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .font(.data(.caption2, .medium))
                                     .foregroundStyle(tone(line.direction))
-                                    .frame(width: 32, alignment: .leading)
+                                    .frame(width: 34, alignment: .leading)
                                 Text(line.text)
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(.data(.caption))
                                     .foregroundStyle(line.direction == .error ? Theme.alert : Theme.ink)
                                     .textSelection(.enabled)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -51,14 +55,14 @@ struct LogView: View {
                 }
             }
         }
-        .background(Theme.chassis)
+        .background(Theme.base)
     }
 
     private func tone(_ d: TrafficLine.Direction) -> Color {
         switch d {
         case .tx: return Theme.signal
         case .rx: return Theme.verified
-        case .info: return Theme.muted
+        case .info: return Theme.inkSecondary
         case .error: return Theme.alert
         }
     }

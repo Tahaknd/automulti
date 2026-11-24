@@ -12,83 +12,101 @@ struct DTCView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("FAULT CODES")
-                    .font(.system(size: 18, weight: .semibold, design: .monospaced))
-                    .tracking(2)
-
-                Button(session.readingDtcs ? "Reading…" : "Read codes") { session.readDTCs() }
-                    .buttonStyle(PanelButton())
-                    .disabled(session.readingDtcs || !session.isLive)
-
-                Button(session.readingDtcs ? "Reading…" : "Scan every ECU") { session.readUDSFaults() }
-                    .buttonStyle(PanelButton())
-                    .disabled(session.readingDtcs || !session.isLive)
-
-                if let err = session.dtcError { FailureBlock(message: err) }
-
-                if !session.udsFaults.isEmpty || session.udsNote != nil {
-                    VStack(alignment: .leading, spacing: 10) {
-                        TerminalBlock(label: "every ecu", accessory: "\(session.udsFaults.count)")
-                        if let note = session.udsNote {
-                            Text(note)
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(Theme.muted)
-                        }
-                        ForEach(session.udsFaults) { f in UDSFaultRow(fault: f) }
-                    }
+            VStack(alignment: .leading, spacing: Theme.section) {
+                // Reading the fault memory is why you opened this screen, so it is the filled button;
+                // sweeping every ECU costs real bus time and is the deliberate second choice.
+                VStack(spacing: 10) {
+                    Button(session.readingDtcs ? "Reading…" : "Read codes") { session.readDTCs() }
+                        .buttonStyle(PrimaryButton())
+                        .disabled(session.readingDtcs || !session.isLive)
+                    Button(session.readingDtcs ? "Reading…" : "Scan every ECU") { session.readUDSFaults() }
+                        .buttonStyle(SecondaryButton())
+                        .disabled(session.readingDtcs || !session.isLive)
                 }
 
-                if session.dtcResults.isEmpty {
-                    Text("DTC_NOTE")
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
+                if let err = session.dtcError { Banner(message: err) }
+
+                if session.dtcResults.isEmpty && session.udsFaults.isEmpty && session.udsNote == nil {
+                    Banner(message: String(localized: "DTC_NOTE"),
+                           tone: Theme.inkSecondary,
+                           icon: "info.circle.fill")
+                }
+
+                if !session.udsFaults.isEmpty || session.udsNote != nil {
+                    VStack(alignment: .leading, spacing: Theme.row) {
+                        SectionHeader(title: "every ecu", count: session.udsFaults.count)
+                        if let note = session.udsNote {
+                            Text(note)
+                                .font(.text(.footnote))
+                                .foregroundStyle(Theme.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if !session.udsFaults.isEmpty {
+                            Card(padding: 0) {
+                                VStack(spacing: 0) {
+                                    ForEach(Array(session.udsFaults.enumerated()), id: \.element.id) { n, f in
+                                        UDSFaultRow(fault: f)
+                                        if n != session.udsFaults.count - 1 { Hairline() }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 ForEach(DTCKind.allCases) { kind in
                     if let outcome = session.dtcResults[kind.rawValue] {
-                        VStack(alignment: .leading, spacing: 10) {
-                            TerminalBlock(label: kind.title, accessory: count(outcome))
+                        VStack(alignment: .leading, spacing: Theme.row) {
+                            SectionHeader(title: kind.title, note: count(outcome))
                             switch outcome {
                             case .noAnswer:
                                 // Said plainly, because "none reported" would be a claim the vehicle
                                 // never made.
                                 Text("DTC_NO_ANSWER")
-                                    .font(.system(size: 13, design: .monospaced))
-                                    .foregroundStyle(Theme.muted)
+                                    .font(.text(.subheadline))
+                                    .foregroundStyle(Theme.inkSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             case .failed(let why):
-                                Text(why)
-                                    .font(.system(size: 13, design: .monospaced))
-                                    .foregroundStyle(Theme.alert)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                Banner(message: why)
                             case .answered(let codes):
-                            if codes.isEmpty {
-                                Text("DTC_ZERO_REPORTED")
-                                    .font(.system(size: 13, design: .monospaced))
-                                    .foregroundStyle(Theme.verified)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            } else {
-                                ForEach(codes, id: \.self) { code in
-                                    HStack(spacing: 12) {
-                                        StatusLED(color: Theme.alert)
-                                        Text(code)
-                                            .font(.system(size: 20, weight: .medium, design: .monospaced))
+                                if codes.isEmpty {
+                                    HStack(spacing: 9) {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(Theme.verified)
+                                        Text("DTC_ZERO_REPORTED")
                                             .foregroundStyle(Theme.ink)
-                                        Spacer()
-                                        Text("SAE J2012").silkscreen()
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
-                                    .padding(.vertical, 8)
+                                    .font(.text(.subheadline))
+                                } else {
+                                    Card(padding: 0) {
+                                        VStack(spacing: 0) {
+                                            ForEach(Array(codes.enumerated()), id: \.offset) { n, code in
+                                                HStack(spacing: 12) {
+                                                    StatusLED(color: Theme.alert)
+                                                    Text(code)
+                                                        .font(.data(.title2, .medium))
+                                                        .foregroundStyle(Theme.ink)
+                                                    Spacer(minLength: 8)
+                                                    Chip(text: "SAE J2012")
+                                                }
+                                                .padding(.horizontal, 16)
+                                                .padding(.vertical, 12)
+                                                if n != codes.count - 1 { Hairline() }
+                                            }
+                                        }
+                                    }
                                 }
-                            }
                             }
                         }
                     }
                 }
             }
-            .padding(20)
+            .padding(.horizontal, Theme.page)
+            .padding(.vertical, 24)
         }
-        .background(Theme.chassis)
+        .background(Theme.base)
+        .navigationTitle(Text("FAULT CODES"))
     }
 }
 
@@ -100,22 +118,26 @@ struct UDSFaultRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 12) {
-                StatusLED(color: fault.status.isActive ? Theme.alert : Theme.muted,
+                StatusLED(color: fault.status.isActive ? Theme.alert : Theme.inkTertiary,
                           lit: fault.status.isActive)
                 Text(fault.code)
-                    .font(.system(size: 19, weight: .medium, design: .monospaced))
+                    .font(.data(.title2, .medium))
                     .foregroundStyle(Theme.ink)
-                Spacer()
+                Spacer(minLength: 8)
                 Text(LocalizedStringKey(fault.status.summaryKey))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(fault.status.isActive ? Theme.alert : Theme.muted)
+                    .font(.text(.subheadline, .medium))
+                    .foregroundStyle(fault.status.isActive ? Theme.alert : Theme.inkSecondary)
             }
-            Text(LocalizedStringKey(fault.area)).silkscreen()
-            Text("ecu \(fault.ecu) · status 0x\(String(format: "%02X", fault.status.raw)) · \(fault.status.setBits.joined(separator: ", "))")
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(Theme.muted)
+            Text(LocalizedStringKey(fault.area))
+                .font(.text(.subheadline))
+                .foregroundStyle(Theme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("ECU \(fault.ecu) · status 0x\(String(format: "%02X", fault.status.raw)) · \(fault.status.setBits.joined(separator: ", "))")
+                .provenance()
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
     }
 }

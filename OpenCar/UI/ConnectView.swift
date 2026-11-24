@@ -14,10 +14,11 @@ struct ConnectView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: Theme.section) {
                 // An onAppear on a view that renders nothing is never called, so this hangs off something
                 // that always exists.
                 Color.clear.frame(height: 0).onAppear { garage.reload() }
+
                 if garage.vehicles.isEmpty {
                     firstRun
                 } else {
@@ -28,139 +29,159 @@ struct ConnectView: View {
                 }
 
                 if case .failed(let why) = session.phase {
-                    FailureBlock(message: why)
+                    Banner(message: why)
                 }
 
-                TerminalBlock(
-                    label: "adapters",
-                    accessory: scanner.scanning ? "scanning" : (scanner.devices.isEmpty ? nil : "idle"))
-
-                if let message = scanner.stateMessage {
-                    Text(message)
-                        .font(.system(size: 13, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                } else if scanner.visible.isEmpty {
-                    emptyState
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(scanner.visible) { d in
-                            DeviceRow(device: d) { connect(d) }
-                            if d.id != scanner.visible.last?.id {
-                                Rectangle().fill(Theme.hairline).frame(height: 1)
-                            }
-                        }
-                    }
-                    .background(Theme.panel)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
-                }
-
-                // The filter is a guess, so it must never be a dead end: whatever it hid stays reachable.
-                if scanner.hiddenCount > 0 {
-                    Button {
-                        scanner.showAll.toggle()
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: scanner.showAll ? "eye.slash" : "eye")
-                                .font(.system(size: 11))
-                            if scanner.showAll {
-                                Text("show only adapters")
-                                    .font(.system(size: 11, design: .monospaced))
-                            } else {
-                                // The count leads in both languages, so the rest is one translatable phrase.
-                                Text("\(scanner.hiddenCount)")
-                                    .font(.system(size: 11, design: .monospaced))
-                                Text("SHOW_ALL")
-                                    .font(.system(size: 11, design: .monospaced))
-                            }
-                        }
-                        .foregroundStyle(Theme.muted)
-                    }
-                }
-
-                Button(scanner.scanning ? "Stop" : "Scan") {
-                    scanner.scanning ? scanner.stop() : scanner.start()
-                }
-                .buttonStyle(PanelButton())
-
-                DisclosureGroup(isExpanded: $showWiFi) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("The phone must be joined to the adapter's own Wi-Fi network.")
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(Theme.muted)
-                        LabeledField(label: "host", text: $host)
-                        LabeledField(label: "tcp port", text: $port)
-                        Button("Connect over Wi-Fi") {
-                            session.connect(host: host.trimmingCharacters(in: .whitespaces),
-                                            port: UInt16(port) ?? 35000)
-                        }
-                        .buttonStyle(PanelButton())
-                        .disabled(host.isEmpty)
-                    }
-                    .padding(.top, 12)
-                } label: {
-                    Text("Wi-Fi adapter").silkscreen()
-                }
-                .tint(Theme.muted)
-
-                Text("READ_ONLY_NOTE")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.top, 8)
+                adapters
+                wifi
+                readOnlyNote
             }
-            .padding(20)
+            .padding(.horizontal, Theme.page)
+            .padding(.vertical, 24)
         }
+        .background(Theme.base)
         .navigationTitle(Text("Garage"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.chassis, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.large)
+        .toolbarBackground(Theme.base, for: .navigationBar)
         .onAppear { scanner.start() }
         .onDisappear { scanner.stop() }
     }
 
-    private func connect(_ d: BLEDevice) {
-        scanner.remember(d)
-        scanner.stop()
-        session.connect(ble: d)
+    // MARK: - Sections
+
+    /// Finding the adapter is what this screen is for, so Scan is the one filled button on it.
+    private var adapters: some View {
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(
+                title: "adapters",
+                note: scanner.scanning ? "scanning" : (scanner.devices.isEmpty ? nil : "idle"))
+
+            if let message = scanner.stateMessage {
+                Text(message)
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if scanner.visible.isEmpty {
+                emptyState
+            } else {
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(scanner.visible) { d in
+                            DeviceRow(device: d) { connect(d) }
+                            if d.id != scanner.visible.last?.id { Hairline() }
+                        }
+                    }
+                }
+            }
+
+            Button(scanner.scanning ? "Stop" : "Scan") {
+                scanner.scanning ? scanner.stop() : scanner.start()
+            }
+            .buttonStyle(PrimaryButton())
+
+            // The filter is a guess, so it must never be a dead end: whatever it hid stays reachable.
+            if scanner.hiddenCount > 0 {
+                Button {
+                    scanner.showAll.toggle()
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: scanner.showAll ? "eye.slash" : "eye")
+                        if scanner.showAll {
+                            Text("show only adapters")
+                        } else {
+                            // The count leads in both languages, so the rest is one translatable phrase.
+                            Text("\(scanner.hiddenCount)").font(.data(.subheadline))
+                            Text("SHOW_ALL")
+                        }
+                    }
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
+                    .frame(minHeight: Theme.tapTarget, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private var wifi: some View {
+        DisclosureGroup(isExpanded: $showWiFi) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("The phone must be joined to the adapter's own Wi-Fi network.")
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                LabeledField(label: "host", text: $host)
+                LabeledField(label: "tcp port", text: $port)
+                Button("Connect over Wi-Fi") {
+                    session.connect(host: host.trimmingCharacters(in: .whitespaces),
+                                    port: UInt16(port) ?? 35000)
+                }
+                .buttonStyle(SecondaryButton())
+                .disabled(host.isEmpty)
+            }
+            .padding(.top, 14)
+        } label: {
+            Text("Wi-Fi adapter")
+                .font(.text(.headline))
+                .foregroundStyle(Theme.ink)
+                .frame(minHeight: Theme.tapTarget, alignment: .leading)
+        }
+        .tint(Theme.inkSecondary)
+    }
+
+    /// The promise the whole product rests on, kept in sight on the screen where you connect.
+    private var readOnlyNote: some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: "lock.fill")
+                .font(.text(.footnote))
+                .foregroundStyle(Theme.verified)
+            Text("READ_ONLY_NOTE")
+                .font(.text(.footnote))
+                .foregroundStyle(Theme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// Says which of the two situations the empty list is: nothing in range at all, or nothing that looks
     /// like an adapter. They need different things from the user.
     @ViewBuilder
     private var emptyState: some View {
-        if !scanner.scanning && scanner.devices.isEmpty {
-            Text("Tap Scan to look for the adapter.")
-                .font(.system(size: 13, design: .monospaced))
-                .foregroundStyle(Theme.muted)
-        } else if scanner.devices.isEmpty {
-            Text("LOOKING")
-                .font(.system(size: 13, design: .monospaced))
-                .foregroundStyle(Theme.muted)
-        } else {
-            Text("NO_ADAPTER_FOUND")
-                .font(.system(size: 13, design: .monospaced))
-                .foregroundStyle(Theme.muted)
-        }
+        Text(scanner.devices.isEmpty
+             ? (scanner.scanning ? "LOOKING" : "Tap Scan to look for the adapter.")
+             : "NO_ADAPTER_FOUND")
+            .font(.text(.subheadline))
+            .foregroundStyle(Theme.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Shown only until the first car is read. Three sentences, in the order they happen: the app is
     /// useless without an adapter in the car, and saying so once is kinder than an empty list.
     private var firstRun: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "getting started")
-            ForEach(Array(["STEP_1", "STEP_2", "STEP_3"].enumerated()), id: \.offset) { i, key in
-                HStack(alignment: .top, spacing: 10) {
-                    Text("\(i + 1)")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Theme.signal)
-                        .frame(width: 14, alignment: .leading)
-                    Text(LocalizedStringKey(key))
-                        .font(.system(size: 13, design: .monospaced))
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "getting started")
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(["STEP_1", "STEP_2", "STEP_3"].enumerated()), id: \.offset) { i, key in
+                    HStack(alignment: .top, spacing: 12) {
+                        Text("\(i + 1)")
+                            .font(.data(.subheadline, .semibold))
+                            .foregroundStyle(Theme.signal)
+                            .frame(width: 26, height: 26)
+                            .background(Theme.signal.opacity(0.14))
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.chipRadius, style: .continuous))
+                        Text(LocalizedStringKey(key))
+                            .font(.text(.body))
+                            .foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 26, alignment: .center)
+                    }
                 }
             }
         }
-        .padding(.bottom, 2)
+    }
+
+    private func connect(_ d: BLEDevice) {
+        scanner.remember(d)
+        scanner.stop()
+        session.connect(ble: d)
     }
 }
 
@@ -171,23 +192,29 @@ struct DeviceRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                StatusLED(color: device.isOBD ? Theme.verified : Theme.muted, lit: device.isOBD)
+                StatusLED(color: device.isOBD ? Theme.verified : Theme.inkTertiary, lit: device.isOBD)
                 VStack(alignment: .leading, spacing: 3) {
+                    // The advertised name is whatever the adapter calls itself over the air, so it is
+                    // set as data rather than as a name we chose.
                     Text(device.name)
-                        .font(.system(size: 15, weight: .medium, design: .monospaced))
+                        .font(.data(.callout, .medium))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     // Never "this is an adapter" — always the reason, so a wrong guess is visible.
                     Text(device.evidence.map { LocalizedStringKey($0) } ?? "NO_EVIDENCE")
-                        .silkscreen()
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkTertiary)
                         .lineLimit(1)
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 SignalBars(bars: device.bars)
-                Image(systemName: "chevron.right").foregroundStyle(Theme.muted).font(.system(size: 11))
+                Image(systemName: "chevron.right")
+                    .font(.text(.footnote, .semibold))
+                    .foregroundStyle(Theme.inkTertiary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .frame(minHeight: Theme.tapTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -201,66 +228,12 @@ struct SignalBars: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(1...4, id: \.self) { i in
-                Rectangle()
-                    .fill(i <= bars ? Theme.signal : Theme.muted.opacity(0.25))
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(i <= bars ? Theme.signal : Theme.inkTertiary.opacity(0.3))
                     .frame(width: 3, height: CGFloat(4 + i * 3))
             }
         }
-    }
-}
-
-struct FailureBlock: View {
-    let message: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                StatusLED(color: Theme.alert)
-                Text("last attempt failed").silkscreen()
-            }
-            Text(message)
-                .font(.system(size: 13, design: .monospaced))
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(14)
-        .background(Theme.alert.opacity(0.08))
-        .overlay(Rectangle().fill(Theme.alert).frame(width: 2), alignment: .leading)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
-    }
-}
-
-struct LabeledField: View {
-    let label: String
-    @Binding var text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label).silkscreen()
-            TextField("", text: $text)
-                .font(.system(size: 15, design: .monospaced))
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .keyboardType(.numbersAndPunctuation)
-                .padding(10)
-                .background(Theme.raised)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
-        }
-    }
-}
-
-struct PanelButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14, weight: .medium, design: .monospaced))
-            .tracking(1)
-            .textCase(.uppercase)
-            .foregroundStyle(Theme.ink)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(configuration.isPressed ? Theme.signal.opacity(0.22) : Theme.raised)
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.hairline, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
+        .accessibilityLabel(Text("signal"))
+        .accessibilityValue(Text("\(bars)"))
     }
 }

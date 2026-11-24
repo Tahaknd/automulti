@@ -1,9 +1,9 @@
 /* Türkçe. Ölçü aletinin dili: iddia etmez, ne okuduğunu söyler. */
 
-"vehicle readings, not diagnoses" = "araç ölçümleri, teşhis değil";
-"adapters" = "adaptörler";
-"scanning" = "taranıyor";
-"idle" = "bekliyor";
+"vehicle readings, not diagnoses" = "Araç ölçümleri, teşhis değil";
+"adapters" = "Adaptörler";
+"scanning" = "Taranıyor";
+"idle" = "Bekliyor";
 "Scan" = "Tara";
 "Stop" = "Durdur";
 "Cancel" = "Vazgeç";
@@ -16,30 +16,30 @@
 "LOOKING" = "Aranıyor… Adaptörü OBD soketine tak — gücünü arabadan alır — ve kontağı aç.";
 "NO_ADAPTER_FOUND" = "Menzilde cihaz var ama hiçbiri kendini OBD adaptörü olarak tanıtmıyor. Seninki tanımadığım bir isimle buradaysa, hepsini göster ve elle seç.";
 "SHOW_ALL" = "cihaz daha gizlendi — hepsini göster";
-"show only adapters" = "sadece adaptörleri göster";
+"show only adapters" = "Sadece adaptörleri göster";
 "NO_EVIDENCE" = "yayınında OBD adaptörü olduğuna dair bir şey yok";
 "READ_ONLY_NOTE" = "Salt okuma. AutoMulti yalnızca standart OBD-II okuma isteği gönderir; araca hiçbir şey yazmaz.";
 "last attempt failed" = "son deneme başarısız";
-"connecting" = "bağlanıyor";
+"connecting" = "Bağlanıyor";
 
-"live · vehicle data" = "canlı · araç verisi";
-"readings" = "ölçümler";
-"marks" = "işaretler";
-"vehicle" = "araç";
-"stop" = "durdur";
+"live · vehicle data" = "Canlı · araç verisi";
+"readings" = "Ölçümler";
+"marks" = "İşaretler";
+"vehicle" = "Araç";
+"stop" = "Durdur";
 "MARK" = "İŞARETLE";
-"press when you feel it" = "hissettiğin anda bas";
+"press when you feel it" = "Hissettiğin anda bas";
 "Waiting for the first answer from the vehicle…" = "Araçtan ilk cevap bekleniyor…";
-"vin" = "vin";
+"vin" = "VIN";
 "read from the vehicle" = "araçtan okundu";
-"mode 01 pids reported" = "aracın bildirdiği mode 01 pid";
-"mode 06 monitors" = "mode 06 izleyici";
+"mode 01 pids reported" = "Aracın bildirdiği Mode 01 PID'leri";
+"mode 06 monitors" = "Mode 06 izleyicileri";
 "transport" = "bağlantı";
 "elm version" = "elm sürümü";
 "stn version" = "stn sürümü";
 "voltage v" = "gerilim v";
 
-"FAULT CODES" = "ARIZA KODLARI";
+"FAULT CODES" = "Arıza kodları";
 "Read codes" = "Kodları oku";
 "Reading…" = "Okunuyor…";
 "none reported" = "bildirilen yok";
@@ -48,9 +48,9 @@
 "Permanent" = "Kalıcı";
 "DTC_NOTE" = "Mode 03 (kayıtlı), 07 (bekleyen) ve 0A (kalıcı) sürekli değil, istek üzerine okunur — her okuma veri yolunda zaman harcar.";
 
-"ADAPTER TRAFFIC" = "ADAPTÖR TRAFİĞİ";
-"copy" = "kopyala";
-"copied" = "kopyalandı";
+"ADAPTER TRAFFIC" = "Adaptör trafiği";
+"copy" = "Kopyala";
+"copied" = "Kopyalandı";
 "Live" = "Canlı";
 "Codes" = "Kodlar";
 "Traffic" = "Trafik";
@@ -90,12 +90,12 @@
 "Odometer" = "Kilometre sayacı";
 
 /* Araç kimliği; yalnızca standart tanımlayıcılardan çözülür. */
-"fuel type" = "yakıt tipi";
-"obd standard" = "obd standardı";
-"oxygen sensors" = "oksijen sensörleri";
-"built by" = "üretici";
-"model year" = "model yılı";
-"ecu calibration" = "ecu kalibrasyonu";
+"fuel type" = "Yakıt tipi";
+"obd standard" = "OBD standardı";
+"oxygen sensors" = "Oksijen sensörleri";
+"built by" = "Üretici";
+"model year" = "Model yılı";
+"ecu calibration" = "ECU kalibrasyonu";
 "MODEL_YEAR_NOTE" = "VIN'in 10. hanesinden; bu kod 30 yılda bir tekrar eder ve yalnızca üretici Kuzey Amerika düzenini izliyorsa bağlayıcıdır";
 
 "not reported" = "bildirilmiyor";
@@ -125,7 +125,7 @@
 
 /* ISO 14229 servis 0x19 ile okunan arıza kodları. */
 "Scan every ECU" = "Tüm ECU'ları tara";
-"every ecu" = "tüm ecu'lar";
+"every ecu" = "Tüm ECU'lar";
 "UDS_SUMMARY" = "%d adres soruldu, %d cevap verdi, %d tanesi bu servisi sunmuyor";
 "DTC_ACTIVE" = "şu an arızalı";
 "DTC_ARCHIVED" = "arşivli";
@@ -149,7 +149,7 @@
 "unidentified vehicle" = "tanımlanmamış araç";
 
 /* Garaj ve raporlar. */
-"vehicles" = "araçlar";
+"vehicles" = "Araçlar";
 "never connected" = "hiç bağlanılmadı";
 "Close" = "Kapat";
 "stored" = "kayıtlı";
@@ -200,12 +200,12 @@
 "RENAME_NOTE" = "Model bilgisi OBD'de yok, bu yüzden Duster gibi bir isim ancak böyle görünebilir. Bu senin verdiğin isimdir, aracın söylediği değil.";
 "VIN_NOT_GIVEN" = "bu araç VIN vermedi; cevap verdiği ECU'lar ve PID'lerden tanınıyor";
 "MODEL_NOT_IN_OBD" = "Model ve motor OBD'de yoktur. Kendi vereceğin bir isim için yeniden adlandır.";
-"last readings" = "son okunan değerler";
+"last readings" = "Son okunan değerler";
 "NO_READINGS_YET" = "Bu araçtan henüz hiçbir şey okunmadı.";
 "READ_AT" = "en son okuma %@";
-"fault codes" = "arıza kodları";
+"fault codes" = "Arıza kodları";
 "NO_FAULTS_YET" = "Bu araçtan hiç arıza kodu okunmadı.";
-"sessions" = "oturumlar";
+"sessions" = "Oturumlar";
 "VEHICLE_FALLBACK_NAME" = "Araç";
 
 "LAST_CONNECTED" = "son bağlantı %@";
@@ -266,28 +266,31 @@
 
 "Garage" = "Garaj";
 "Profile" = "Profil";
-"your data" = "verilerin";
-"since" = "başlangıç";
-"on this phone" = "bu telefonda";
-"version" = "sürüm";
+"your data" = "Verilerin";
+"since" = "Başlangıç";
+"on this phone" = "Bu telefonda";
+"version" = "Sürüm";
 "STORED_LOCALLY" = "yalnızca bu telefonda tutuluyor";
 "Export everything" = "Hepsini dışa aktar";
 "DELETE_ALL" = "Tüm veriyi sil";
 "DELETE_TITLE" = "Her şey silinsin mi?";
 "DELETE_BODY" = "Bu telefondaki her araç, oturum, ölçüm ve arıza kodu silinir. Başka hiçbir yerde kopyası yok, yani geri alınamaz. Saklamak istiyorsan önce dışa aktar.";
 "DELETE_CONFIRM" = "Sil";
-"what this app does" = "bu uygulama ne yapar";
-"what it cannot do" = "ne yapamaz";
+"what this app does" = "Bu uygulama ne yapar";
+"what it cannot do" = "Ne yapamaz";
 "CAP_1" = "Aracın standart OBD-II üzerinden bildirdiklerini okur ve her değerin hangi tanımlayıcıdan geldiğini yazar.";
 "CAP_2" = "Aracı kendi söylediklerinden tanır ve o araca ait oturumları bir arada tutar.";
 "CAP_3" = "Standart OBD adres aralığındaki kontrol ünitelerinin arıza hafızasını okur; her arızanın şu an mı olduğunu yoksa sadece hatırlandığını mı söyler.";
 "CANT_1" = "ABS, airbag, gövde veya konfor modüllerine ulaşamaz. Onlar üreticiye özel adreslerde durur ve bu uygulama adres tahmin etmez.";
 "CANT_2" = "Belirli bir arıza kodunu adlandıramaz. Açıklamalar lisanslı üretici verisidir; kodlar bunun yerine alanıyla adlandırılır.";
 "CANT_3" = "Araca yazamaz, kod silemez, arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz.";
-"privacy" = "gizlilik";
+"privacy" = "Gizlilik";
 "PRIVACY_BODY" = "Hesap yok, sunucu yok. Uygulamanın kaydettiği her şey bu telefondaki kendi alanında kalır, kendiliğinden hiçbir yere gitmez ve uygulama silinince yok olur. Dışarı çıkmasının tek yolu bir raporu paylaşmandır, onu da sen seçersin.";
-"getting started" = "nasıl başlanır";
+"getting started" = "Nasıl başlanır";
 "STEP_1" = "Adaptörü arabanın OBD soketine tak. Gücünü arabadan alır.";
 "STEP_2" = "Kontağı aç. Motorun çalışıyor olması gerekmez.";
 "STEP_3" = "Tara'ya basıp adaptörü seç. Araba sonrasında kendini buraya kaydeder.";
-"READING_COUNT" = "alınan ölçüm";
+"READING_COUNT" = "Alınan ölçüm";
+
+/* Spoken by VoiceOver for the signal-strength bars. */
+"signal" = "Sinyal";

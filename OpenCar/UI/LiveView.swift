@@ -11,15 +11,16 @@ struct LiveView: View {
         VStack(spacing: 0) {
             statusBar
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: Theme.section) {
                     if let primary = session.readings.first(where: { $0.key == "rpm" }) {
                         PrimaryReadout(reading: primary)
                     }
-                    TerminalBlock(label: "readings", accessory: "\(session.readings.count)")
+                    SectionHeader(title: "readings", count: session.readings.count)
+                        .padding(.bottom, -Theme.section + Theme.row)
                     if session.readings.isEmpty {
                         Text("Waiting for the first answer from the vehicle…")
-                            .font(.system(size: 13, design: .monospaced))
-                            .foregroundStyle(Theme.muted)
+                            .font(.text(.subheadline))
+                            .foregroundStyle(Theme.inkSecondary)
                     } else {
                         readingRows
                     }
@@ -34,7 +35,7 @@ struct LiveView: View {
             Spacer()
             markButton
         }
-        .background(Theme.chassis)
+        .background(Theme.base)
         .onReceive(tick) { now = $0 }
     }
 
@@ -42,33 +43,34 @@ struct LiveView: View {
         HStack(spacing: 12) {
             StatusLED(color: Theme.verified)
             VStack(alignment: .leading, spacing: 2) {
-                Text("live · vehicle data").silkscreen()
+                Text("live · vehicle data")
+                    .font(.text(.subheadline, .medium))
+                    .foregroundStyle(Theme.ink)
                 Text(session.identity["protocol"] ?? "connected")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Theme.muted)
+                    .provenance()
                     .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 8)
             Text(elapsedText)
-                .font(.system(size: 13, design: .monospaced))
+                .font(.data(.callout))
                 .monospacedDigit()
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(Theme.inkSecondary)
             Button {
                 session.disconnect()
             } label: {
                 Text("stop")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .tracking(1)
-                    .textCase(.uppercase)
+                    .font(.text(.subheadline, .semibold))
                     .foregroundStyle(Theme.alert)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.alert.opacity(0.5), lineWidth: 1))
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 36)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                            .stroke(Theme.alert.opacity(0.55), lineWidth: 1))
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Theme.panel)
+        .padding(.vertical, 11)
+        .background(Theme.surface)
         .overlay(Rectangle().fill(Theme.hairline).frame(height: 1), alignment: .bottom)
     }
 
@@ -78,95 +80,106 @@ struct LiveView: View {
     }
 
     private var readingRows: some View {
-        VStack(spacing: 0) {
-            ForEach(session.readings) { r in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(LocalizedStringKey(r.name))
-                            .font(.system(size: 13, design: .monospaced))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                        Text("\(Signals.byKey[r.key]?.identifier ?? "—") · ecu \(r.ecu)").silkscreen()
+        Card(padding: 0) {
+            VStack(spacing: 0) {
+                ForEach(session.readings) { r in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(LocalizedStringKey(r.name))
+                                .font(.text(.subheadline))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(2)
+                            Text("\(Signals.byKey[r.key]?.identifier ?? "—") · ECU \(r.ecu)")
+                                .provenance()
+                        }
+                        Spacer(minLength: 8)
+                        Readout(text: r.display, unit: r.unit)
                     }
-                    Spacer()
-                    Readout(text: r.display, size: 19)
-                    Text(r.unit)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                        .frame(width: 42, alignment: .leading)
-                }
-                .padding(.vertical, 11)
-                if r.id != session.readings.last?.id {
-                    Rectangle().fill(Theme.hairline).frame(height: 1)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+                    .accessibilityElement(children: .combine)
+                    if r.id != session.readings.last?.id { Hairline() }
                 }
             }
         }
     }
 
     private var marksSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "marks", accessory: "\(session.marks.count)")
-            ForEach(session.marks.reversed()) { m in
-                HStack(spacing: 12) {
-                    StatusLED(color: Theme.alert)
-                    Text("+\(String(format: "%.1f", m.elapsed)) s")
-                        .font(.system(size: 13, design: .monospaced))
-                        .monospacedDigit()
-                    Text(m.snapshot["rpm"].map { "rpm \($0)" } ?? "")
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                    Spacer()
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "marks", count: session.marks.count)
+            Card(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(Array(session.marks.reversed().enumerated()), id: \.element.id) { n, m in
+                        HStack(spacing: 12) {
+                            StatusLED(color: Theme.alert)
+                            Text("+\(String(format: "%.1f", m.elapsed)) s")
+                                .font(.data(.subheadline, .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.ink)
+                            Text(m.snapshot["rpm"].map { "rpm \($0)" } ?? "")
+                                .font(.data(.subheadline))
+                                .foregroundStyle(Theme.inkSecondary)
+                            Spacer(minLength: 8)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        if n != session.marks.count - 1 { Hairline() }
+                    }
                 }
-                .padding(.vertical, 6)
             }
         }
     }
 
     private var identitySection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TerminalBlock(label: "vehicle")
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "vehicle")
+            Card {
+              VStack(spacing: 0) {
             if let vin = session.vin {
-                Field(label: "vin", value: vin, tone: Theme.verified, note: String(localized: "read from the vehicle"))
+                DataRow(label: "vin", value: vin, tone: Theme.verified, note: String(localized: "read from the vehicle"))
             } else {
-                Field(label: "vin", value: "—", tone: Theme.muted, note: session.vinNote)
+                DataRow(label: "vin", value: "—", tone: Theme.inkTertiary, note: session.vinNote)
             }
             // Everything below came from the vehicle's own answers, not from a model database.
             if let f = session.vehicleFacts.fuelType {
-                Field(label: "fuel type", value: String(localized: String.LocalizationValue(f.label)),
-                      tone: Theme.verified, note: "01 51")
+                DataRow(label: "fuel type", value: String(localized: String.LocalizationValue(f.label)),
+                      tone: Theme.verified, source: "01 51")
             }
             if let std = session.vehicleFacts.obdStandard {
-                Field(label: "obd standard", value: std, tone: Theme.ink, note: "01 1C")
+                DataRow(label: "obd standard", value: std, tone: Theme.ink, source: "01 1C")
             }
             if !session.vehicleFacts.oxygenSensors.isEmpty {
-                Field(label: "oxygen sensors",
+                DataRow(label: "oxygen sensors",
                       value: session.vehicleFacts.oxygenSensors.joined(separator: "  "),
-                      tone: Theme.ink, note: "01 13 / 01 1D")
+                      tone: Theme.ink, source: "01 13 / 01 1D")
             }
             if let facts = session.vehicleFacts.vinFacts {
-                Field(label: "built by",
+                DataRow(label: "built by",
                       value: [facts.manufacturer, facts.region].compactMap { $0 }.joined(separator: ", "),
                       tone: Theme.ink,
-                      note: "wmi \(facts.wmi)")
+                      source: "WMI \(facts.wmi)")
                 if let y = facts.modelYearCandidates.first {
-                    Field(label: "model year", value: "\(y)", tone: Theme.muted,
+                    DataRow(label: "model year", value: "\(y)", tone: Theme.inkSecondary,
                           note: String(localized: "MODEL_YEAR_NOTE"))
                 }
             }
             if let cal = session.vehicleFacts.calibrationID {
-                Field(label: "ecu calibration", value: cal, tone: Theme.ink, note: "09 04")
+                DataRow(label: "ecu calibration", value: cal, tone: Theme.ink, source: "09 04")
             }
-            Field(label: "mode 01 pids reported", value: "\(session.supportedPids.count)", tone: Theme.ink)
+            DataRow(label: "mode 01 pids reported", value: "\(session.supportedPids.count)", tone: Theme.ink)
             if !session.supportedMids.isEmpty {
-                Field(label: "mode 06 monitors", value: "\(session.supportedMids.count)", tone: Theme.ink)
+                DataRow(label: "mode 06 monitors", value: "\(session.supportedMids.count)", tone: Theme.ink)
             }
             ForEach(session.ecuNames.sorted(by: { $0.key < $1.key }), id: \.key) { header, name in
-                Field(label: "ecu \(header)", value: name, tone: Theme.ink)
+                DataRow(label: "ECU \(header)", value: name, tone: Theme.ink)
             }
             ForEach(["transport", "elm_version", "stn_version", "voltage_v"], id: \.self) { k in
                 if let v = session.identity[k] {
-                    Field(label: k.replacingOccurrences(of: "_", with: " "), value: v, tone: Theme.muted)
+                    DataRow(label: k.replacingOccurrences(of: "_", with: " "), value: v,
+                            tone: Theme.inkSecondary)
                 }
+            }
+              }
             }
         }
     }
@@ -177,58 +190,35 @@ struct LiveView: View {
         VStack(spacing: 0) {
             // The readings must not appear to run through the control: fade them out, then sit on solid chassis.
             LinearGradient(
-                colors: [Theme.chassis.opacity(0), Theme.chassis],
+                colors: [Theme.base.opacity(0), Theme.base],
                 startPoint: .top, endPoint: .bottom)
                 .frame(height: 32)
             Button {
                 session.mark()
                 UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
             } label: {
-                VStack(spacing: 2) {
+                VStack(spacing: 3) {
                     Text("MARK")
-                        .font(.system(size: 26, weight: .bold, design: .monospaced))
-                        .tracking(4)
-                    Text("press when you feel it").silkscreen()
+                        .font(.text(.title, .bold))
+                        .tracking(3)
+                    Text("press when you feel it")
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.alert.opacity(0.85))
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 18)
+                .padding(.vertical, 19)
                 .background(Theme.alert.opacity(0.16))
-                .background(Theme.panel)
-                .overlay(RoundedRectangle(cornerRadius: Theme.markRadius).stroke(Theme.alert, lineWidth: 1.5))
-                .clipShape(RoundedRectangle(cornerRadius: Theme.markRadius))
+                .background(Theme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                        .stroke(Theme.alert, lineWidth: 1.5))
                 .foregroundStyle(Theme.alert)
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 20)
             .padding(.bottom, 10)
-            .background(Theme.chassis)
-        }
-    }
-}
-
-struct Field: View {
-    let label: String
-    let value: String
-    var tone: Color = Theme.ink
-    var note: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(LocalizedStringKey(label)).silkscreen()
-                Spacer()
-                Text(value)
-                    .font(.system(size: 13, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(tone)
-                    .multilineTextAlignment(.trailing)
-            }
-            if let note {
-                Text(note)
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            .background(Theme.base)
         }
     }
 }
@@ -237,18 +227,19 @@ struct PrimaryReadout: View {
     let reading: Reading
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(LocalizedStringKey(reading.name)).silkscreen()
-            HStack(alignment: .lastTextBaseline, spacing: 8) {
-                Readout(text: reading.display, size: 56)
-                Text(reading.unit)
-                    .font(.system(size: 15, design: .monospaced))
-                    .foregroundStyle(Theme.muted)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(LocalizedStringKey(reading.name))
+                .font(.text(.subheadline))
+                .foregroundStyle(Theme.inkSecondary)
+            Readout(text: reading.display, unit: reading.unit, prominent: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Theme.panel)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
+        .padding(18)
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .stroke(Theme.signal.opacity(0.25), lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 }
