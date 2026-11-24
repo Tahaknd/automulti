@@ -1,0 +1,4 @@
+/* Shown by iOS itself, outside the app: the home screen name and the permission prompts. */
+"CFBundleDisplayName" = "AutoMulti";
+"NSBluetoothAlwaysUsageDescription" = "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle.";
+"NSLocalNetworkUsageDescription" = "AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle.";

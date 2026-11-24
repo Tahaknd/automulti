@@ -1,0 +1,4 @@
+/* iOS'un uygulama dışında gösterdikleri: ana ekrandaki ad ve izin soruları. */
+"CFBundleDisplayName" = "AutoMulti";
+"NSBluetoothAlwaysUsageDescription" = "AutoMulti, aracının kendi arıza ve ölçüm verilerini okumak için Bluetooth LE OBD adaptörüne bağlanır. Yalnızca okur; araca hiçbir şey yazmaz.";
+"NSLocalNetworkUsageDescription" = "AutoMulti, aracının kendi arıza ve ölçüm verilerini okumak için yerel ağdaki Wi-Fi OBD adaptörüne bağlanır. Yalnızca okur; araca hiçbir şey yazmaz.";

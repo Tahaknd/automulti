@@ -18,14 +18,10 @@ final class GarageList: ObservableObject {
 /// answered, so the list is a record of what was actually connected to. It is informational — reports are
 /// a tab of their own.
 struct VehicleListSection: View {
-    @StateObject private var garage = GarageList()
+    @ObservedObject var garage: GarageList
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // An `onAppear` attached to a view that renders nothing is never called, so the reload hangs
-            // off something that always exists. Without this the list stays empty forever.
-            Color.clear.frame(height: 0).onAppear { garage.reload() }
-
             if !garage.vehicles.isEmpty {
                 TerminalBlock(label: "vehicles", accessory: "\(garage.vehicles.count)")
                     .padding(.bottom, 10)
@@ -84,36 +80,41 @@ struct ReportsTab: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Theme.chassis.ignoresSafeArea()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Color.clear.frame(height: 0).onAppear { reload() }
-
-                        if items.isEmpty {
-                            Text("REPORTS_EMPTY")
-                                .font(.system(size: 13, design: .monospaced))
-                                .foregroundStyle(Theme.muted)
-                                .padding(.top, 8)
-                        } else {
-                            ForEach(items) { item in
-                                NavigationLink {
-                                    ReportView(source: .session(item.id), title: stamp(item.startedAt))
-                                } label: {
-                                    SessionReportRow(item: item)
-                                }
-                                .buttonStyle(.plain)
-                                if item.id != items.last?.id {
-                                    Rectangle().fill(Theme.hairline).frame(height: 1)
-                                }
-                            }
+            // A List, not a ScrollView of a VStack. The rows are a list, so the system container is the
+            // honest one: it gives the separators, the disclosure chevron and the VoiceOver semantics,
+            // and it lays out correctly against the tab bar where the hand-rolled version did not.
+            // The empty state is its own full-height view rather than a row or an overlay. Scrollable
+            // content shorter than the screen made the tab bar draw a second time at the bottom of the
+            // content instead of the bottom of the window, so the empty case fills the space itself.
+            Group {
+                if items.isEmpty {
+                    Text("REPORTS_EMPTY")
+                        .font(.system(size: 13, design: .monospaced))
+                        .foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 40)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    List(items) { item in
+                        NavigationLink {
+                            ReportView(source: .session(item.id), title: stamp(item.startedAt))
+                        } label: {
+                            SessionReportRow(item: item)
                         }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparatorTint(Theme.hairline)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                     }
-                    .padding(20)
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
             }
+            .background(Theme.chassis)
+            .task { reload() }
             .navigationTitle(Text("Reports"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.chassis, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
         }
     }
 
@@ -147,7 +148,6 @@ struct SessionReportRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(Theme.muted)
         }
         .padding(.vertical, 11)
         .contentShape(Rectangle())
@@ -201,25 +201,23 @@ struct ReportView: View {
     }
 
     var body: some View {
-        ZStack {
-            Theme.chassis.ignoresSafeArea()
-            ScrollView {
-                if let failure {
-                    FailureBlock(message: failure).padding(20)
-                } else if let i = input {
-                    VStack(alignment: .leading, spacing: 24) {
-                        heading(i)
-                        preamble
-                        vehicleSection(i)
-                        if !i.sessions.isEmpty { sessionsSection(i) }
-                        readingsSection(i)
-                        faultsSection(i)
-                        limitsSection
-                    }
-                    .padding(20)
+        ScrollView {
+            if let failure {
+                FailureBlock(message: failure).padding(20)
+            } else if let i = input {
+                VStack(alignment: .leading, spacing: 24) {
+                    heading(i)
+                    preamble
+                    vehicleSection(i)
+                    if !i.sessions.isEmpty { sessionsSection(i) }
+                    readingsSection(i)
+                    faultsSection(i)
+                    limitsSection
                 }
+                .padding(20)
             }
         }
+        .background(Theme.chassis)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

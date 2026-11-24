@@ -306,3 +306,67 @@ extension ReportBuilder {
         return out
     }
 }
+
+/// What this phone holds, for the profile screen. Someone should be able to see the size of what the app
+/// has collected about them without opening a database.
+struct StorageStats {
+    let vehicles: Int
+    let sessions: Int
+    let samples: Int
+    let faults: Int
+    let oldest: Double?
+    let bytes: Int64
+}
+
+extension ReportBuilder {
+    static func stats() throws -> StorageStats {
+        let db = Database.shared
+        func count(_ table: String) -> Int {
+            Int((try? db.first("SELECT count(*) AS n FROM \(table)"))??["n"]?.intValue ?? 0)
+        }
+        let oldest = (try? db.first("SELECT min(started_at) AS t FROM diagnostic_sessions"))??["t"]?.doubleValue
+        var bytes: Int64 = 0
+        // The write-ahead log can be larger than the database itself, so it counts too.
+        for suffix in ["", "-wal", "-shm"] {
+            let path = db.path + suffix
+            if let a = try? FileManager.default.attributesOfItem(atPath: path),
+               let n = a[.size] as? Int64 { bytes += n }
+        }
+        return StorageStats(
+            vehicles: count("vehicles"), sessions: count("diagnostic_sessions"),
+            samples: count("telemetry_samples"), faults: count("dtc_records"),
+            oldest: oldest, bytes: bytes)
+    }
+
+    /// Every vehicle this phone holds, as one JSON document. The person's own data, in a form they can
+    /// keep: not a feature of the app so much as a condition of storing anything in the first place.
+    static func exportEverything() throws -> String {
+        var docs: [Any] = []
+        for v in try Garage.all() {
+            if let input = try build(vehicleID: v.id),
+               let data = Report.json(input).data(using: .utf8),
+               let obj = try? JSONSerialization.jsonObject(with: data) {
+                docs.append(obj)
+            }
+        }
+        let wrapper: [String: Any] = [
+            "format": "automulti.export",
+            "format_version": 1,
+            "exported_at": Report.iso(DB.now()),
+            "vehicles": docs,
+        ]
+        guard let data = try? JSONSerialization.data(
+            withJSONObject: wrapper, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
+            let text = String(data: data, encoding: .utf8) else { return "{}" }
+        return text
+    }
+
+    /// Removes everything. The rows cascade from vehicles, but app_settings holds the fingerprints that
+    /// recognise a car with no VIN, so those go too or a wiped app would still claim to know the car.
+    static func deleteEverything() throws {
+        let db = Database.shared
+        try db.run("DELETE FROM vehicles")
+        try db.run("DELETE FROM app_settings")
+        try db.run("VACUUM")
+    }
+}

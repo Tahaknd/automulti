@@ -10,43 +10,45 @@ struct VehicleDetailView: View {
     @State private var draftName = ""
 
     var body: some View {
-        ZStack {
-            Theme.chassis.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    identity
-                    if let d = detail {
-                        lastReadings(d)
-                        faults(d)
-                        sessions(d)
-                    }
-                    NavigationLink {
-                        ReportView(vehicle: vehicle)
-                    } label: {
-                        Text("All sessions")
-                            .font(.system(size: 14, weight: .medium, design: .monospaced))
-                            .tracking(1)
-                            .textCase(.uppercase)
-                            .foregroundStyle(Theme.ink)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(Theme.raised)
-                            .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.hairline, lineWidth: 1))
-                            .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                identity
+                if let d = detail {
+                    lastReadings(d)
+                    faults(d)
+                    sessions(d)
                 }
-                .padding(20)
+                NavigationLink {
+                    ReportView(vehicle: vehicle)
+                } label: {
+                    Text("All sessions")
+                        .font(.system(size: 14, weight: .medium, design: .monospaced))
+                        .tracking(1)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Theme.ink)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(Theme.raised)
+                        .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.hairline, lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.radius))
+                }
             }
+            .padding(20)
         }
+        .background(Theme.chassis)
         .navigationTitle(vehicle.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Rename") {
+                // An icon, not the word: "Yeniden adlandır" is wide enough in Turkish to crowd the
+                // vehicle's name out of the title.
+                Button {
                     draftName = vehicle.nickname ?? ""
                     renaming = true
+                } label: {
+                    Image(systemName: "pencil")
                 }
-                .font(.system(size: 13, design: .monospaced))
+                .accessibilityLabel(Text("Rename"))
             }
         }
         .alert("Rename", isPresented: $renaming) {

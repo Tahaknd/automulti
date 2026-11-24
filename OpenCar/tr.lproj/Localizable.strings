@@ -263,3 +263,31 @@
 
 "DTC_NO_ANSWER" = "Araç bu isteğe cevap vermedi. Bu, kod olmadığı anlamına gelmez — bu ECU bu servisi sunmuyor olabilir.";
 "DTC_ZERO_REPORTED" = "Araç cevap verdi: bu türden kod yok.";
+
+"Garage" = "Garaj";
+"Profile" = "Profil";
+"your data" = "verilerin";
+"since" = "başlangıç";
+"on this phone" = "bu telefonda";
+"version" = "sürüm";
+"STORED_LOCALLY" = "yalnızca bu telefonda tutuluyor";
+"Export everything" = "Hepsini dışa aktar";
+"DELETE_ALL" = "Tüm veriyi sil";
+"DELETE_TITLE" = "Her şey silinsin mi?";
+"DELETE_BODY" = "Bu telefondaki her araç, oturum, ölçüm ve arıza kodu silinir. Başka hiçbir yerde kopyası yok, yani geri alınamaz. Saklamak istiyorsan önce dışa aktar.";
+"DELETE_CONFIRM" = "Sil";
+"what this app does" = "bu uygulama ne yapar";
+"what it cannot do" = "ne yapamaz";
+"CAP_1" = "Aracın standart OBD-II üzerinden bildirdiklerini okur ve her değerin hangi tanımlayıcıdan geldiğini yazar.";
+"CAP_2" = "Aracı kendi söylediklerinden tanır ve o araca ait oturumları bir arada tutar.";
+"CAP_3" = "Standart OBD adres aralığındaki kontrol ünitelerinin arıza hafızasını okur; her arızanın şu an mı olduğunu yoksa sadece hatırlandığını mı söyler.";
+"CANT_1" = "ABS, airbag, gövde veya konfor modüllerine ulaşamaz. Onlar üreticiye özel adreslerde durur ve bu uygulama adres tahmin etmez.";
+"CANT_2" = "Belirli bir arıza kodunu adlandıramaz. Açıklamalar lisanslı üretici verisidir; kodlar bunun yerine alanıyla adlandırılır.";
+"CANT_3" = "Araca yazamaz, kod silemez, arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz.";
+"privacy" = "gizlilik";
+"PRIVACY_BODY" = "Hesap yok, sunucu yok. Uygulamanın kaydettiği her şey bu telefondaki kendi alanında kalır, kendiliğinden hiçbir yere gitmez ve uygulama silinince yok olur. Dışarı çıkmasının tek yolu bir raporu paylaşmandır, onu da sen seçersin.";
+"getting started" = "nasıl başlanır";
+"STEP_1" = "Adaptörü arabanın OBD soketine tak. Gücünü arabadan alır.";
+"STEP_2" = "Kontağı aç. Motorun çalışıyor olması gerekmez.";
+"STEP_3" = "Tara'ya basıp adaptörü seç. Araba sonrasında kendini buraya kaydeder.";
+"READING_COUNT" = "alınan ölçüm";

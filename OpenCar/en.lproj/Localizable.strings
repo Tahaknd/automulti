@@ -263,3 +263,31 @@
 
 "DTC_NO_ANSWER" = "The vehicle did not answer this request. That is not the same as having no codes — this ECU may not offer this service.";
 "DTC_ZERO_REPORTED" = "The vehicle answered: no codes of this kind.";
+
+"Garage" = "Garage";
+"Profile" = "Profile";
+"your data" = "your data";
+"since" = "since";
+"on this phone" = "on this phone";
+"version" = "version";
+"STORED_LOCALLY" = "kept on this phone only";
+"Export everything" = "Export everything";
+"DELETE_ALL" = "Delete all data";
+"DELETE_TITLE" = "Delete everything?";
+"DELETE_BODY" = "Every vehicle, session, reading and fault code on this phone is removed. There is no copy anywhere else, so this cannot be undone. Export first if you want to keep it.";
+"DELETE_CONFIRM" = "Delete";
+"what this app does" = "what this app does";
+"what it cannot do" = "what it cannot do";
+"CAP_1" = "Reads what the vehicle reports over standard OBD-II and says which identifier each value came from.";
+"CAP_2" = "Recognises a car from what it says about itself and keeps its sessions together.";
+"CAP_3" = "Reads fault memory from the control units in the standard OBD address range, and says whether each fault is failing now or only remembered.";
+"CANT_1" = "Reach ABS, airbag, body or comfort modules. Those sit at manufacturer-specific addresses this app does not guess at.";
+"CANT_2" = "Name a specific fault code. The descriptions are licensed manufacturer data; codes are named by area instead.";
+"CANT_3" = "Write to the vehicle, clear a code, or tell you what is wrong with the car. It reports; it does not diagnose.";
+"privacy" = "privacy";
+"PRIVACY_BODY" = "There is no account and no server. Everything the app records stays in its own storage on this phone, goes nowhere on its own, and is gone when the app is deleted. Sharing a report is the only way anything leaves, and you choose when.";
+"getting started" = "getting started";
+"STEP_1" = "Plug the adapter into the car's OBD socket. It is powered from the car.";
+"STEP_2" = "Switch the ignition on. The engine does not have to be running.";
+"STEP_3" = "Tap Scan and pick the adapter. The car records itself here afterwards.";
+"READING_COUNT" = "readings taken";

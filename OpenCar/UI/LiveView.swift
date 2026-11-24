@@ -8,35 +8,33 @@ struct LiveView: View {
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        ZStack {
-            Theme.chassis.ignoresSafeArea()
-            VStack(spacing: 0) {
-                statusBar
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if let primary = session.readings.first(where: { $0.key == "rpm" }) {
-                            PrimaryReadout(reading: primary)
-                        }
-                        TerminalBlock(label: "readings", accessory: "\(session.readings.count)")
-                        if session.readings.isEmpty {
-                            Text("Waiting for the first answer from the vehicle…")
-                                .font(.system(size: 13, design: .monospaced))
-                                .foregroundStyle(Theme.muted)
-                        } else {
-                            readingRows
-                        }
-                        if !session.marks.isEmpty { marksSection }
-                        identitySection
+        VStack(spacing: 0) {
+            statusBar
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let primary = session.readings.first(where: { $0.key == "rpm" }) {
+                        PrimaryReadout(reading: primary)
                     }
-                    .padding(20)
-                    .padding(.bottom, 120)
+                    TerminalBlock(label: "readings", accessory: "\(session.readings.count)")
+                    if session.readings.isEmpty {
+                        Text("Waiting for the first answer from the vehicle…")
+                            .font(.system(size: 13, design: .monospaced))
+                            .foregroundStyle(Theme.muted)
+                    } else {
+                        readingRows
+                    }
+                    if !session.marks.isEmpty { marksSection }
+                    identitySection
                 }
-            }
-            VStack {
-                Spacer()
-                markButton
+                .padding(20)
+                .padding(.bottom, 120)
             }
         }
+        VStack {
+            Spacer()
+            markButton
+        }
+        .background(Theme.chassis)
         .onReceive(tick) { now = $0 }
     }
 

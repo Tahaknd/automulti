@@ -7,6 +7,7 @@ import SwiftUI
 struct ConnectView: View {
     @EnvironmentObject var session: VehicleSession
     @StateObject private var scanner = BLEScanner()
+    @StateObject private var garage = GarageList()
     @State private var host = "192.168.0.10"
     @State private var port = "35000"
     @State private var showWiFi = false
@@ -14,7 +15,17 @@ struct ConnectView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                header
+                // An onAppear on a view that renders nothing is never called, so this hangs off something
+                // that always exists.
+                Color.clear.frame(height: 0).onAppear { garage.reload() }
+                if garage.vehicles.isEmpty {
+                    firstRun
+                } else {
+                    // Your cars come before the scanner once there are any. On a first run the garage is
+                    // empty and the instructions lead; on every visit after that the garage is what you
+                    // came back for, and connecting is the step below it.
+                    VehicleListSection(garage: garage)
+                }
 
                 if case .failed(let why) = session.phase {
                     FailureBlock(message: why)
@@ -71,8 +82,6 @@ struct ConnectView: View {
                 }
                 .buttonStyle(PanelButton())
 
-                VehicleListSection()
-
                 DisclosureGroup(isExpanded: $showWiFi) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("The phone must be joined to the adapter's own Wi-Fi network.")
@@ -100,6 +109,10 @@ struct ConnectView: View {
             }
             .padding(20)
         }
+        .navigationTitle(Text("Garage"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.chassis, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .onAppear { scanner.start() }
         .onDisappear { scanner.stop() }
     }
@@ -129,14 +142,25 @@ struct ConnectView: View {
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("AUTOMULTI")
-                .font(.system(size: 22, weight: .semibold, design: .monospaced))
-                .tracking(3)
-            Text("vehicle readings, not diagnoses").silkscreen()
+    /// Shown only until the first car is read. Three sentences, in the order they happen: the app is
+    /// useless without an adapter in the car, and saying so once is kinder than an empty list.
+    private var firstRun: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TerminalBlock(label: "getting started")
+            ForEach(Array(["STEP_1", "STEP_2", "STEP_3"].enumerated()), id: \.offset) { i, key in
+                HStack(alignment: .top, spacing: 10) {
+                    Text("\(i + 1)")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Theme.signal)
+                        .frame(width: 14, alignment: .leading)
+                    Text(LocalizedStringKey(key))
+                        .font(.system(size: 13, design: .monospaced))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
-        .padding(.bottom, 4)
+        .padding(.bottom, 2)
     }
 }
 

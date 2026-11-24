@@ -11,7 +11,7 @@ settings:
     DEVELOPMENT_TEAM: ZB2L72NPRS
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "4"
+    CURRENT_PROJECT_VERSION: "5"
 
 targets:
   OpenCar:
@@ -39,5 +39,5 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        NSBluetoothAlwaysUsageDescription: "OpenCar connects to your Bluetooth LE OBD adapter to read diagnostic data from your vehicle. It never writes to the vehicle."
-        NSLocalNetworkUsageDescription: "OpenCar connects to Wi-Fi OBD adapters on your local network to read diagnostic data from your vehicle."
+        NSBluetoothAlwaysUsageDescription: "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle."
+        NSLocalNetworkUsageDescription: "AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle."

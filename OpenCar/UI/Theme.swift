@@ -93,3 +93,4 @@ struct Readout: View {
             .minimumScaleFactor(0.6)
     }
 }
+

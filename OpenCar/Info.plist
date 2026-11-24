@@ -28,9 +28,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>OpenCar connects to your Bluetooth LE OBD adapter to read diagnostic data from your vehicle. It never writes to the vehicle.</string>
+	<string>AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>OpenCar connects to Wi-Fi OBD adapters on your local network to read diagnostic data from your vehicle.</string>
+	<string>AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
