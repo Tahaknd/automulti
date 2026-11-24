@@ -26,40 +26,60 @@ extension Color {
             blue: Double(hex & 0xff) / 255,
             opacity: 1)
     }
+
+    /// One token, two appearances, resolved by the system at draw time.
+    init(dark: UInt32, light: UInt32) {
+        self.init(uiColor: UIColor { trait in
+            UIColor(Color(hex: trait.userInterfaceStyle == .dark ? dark : light))
+        })
+    }
 }
 
 enum Theme {
 
     // MARK: - Surfaces
     //
-    // Three layers: the case, a panel resting on it, a control resting on the panel. Near-black, because
-    // the app is used in a dark car, but lifted off pure black so a panel reads as a panel instead of
-    // floating in a void.
+    // Three layers: the case, a panel resting on it, a control resting on the panel. In the dark it is
+    // near-black, because the app is used in a dark car, but lifted off pure black so a panel reads as a
+    // panel instead of floating in a void. In the light it is an off-white case with white panels on it,
+    // for the same reason in reverse.
 
-    static let base = Color(hex: 0x0E0F11)
-    static let surface = Color(hex: 0x17181C)
-    static let raised = Color(hex: 0x202126)
-    static let hairline = Color.white.opacity(0.09)
+    static let base = Color(dark: 0x0E0F11, light: 0xF4F4F7)
+    static let surface = Color(dark: 0x17181C, light: 0xFFFFFF)
+    static let raised = Color(dark: 0x202126, light: 0xE9E9ED)
+    static let hairline = Color(dark: 0x2A2B30, light: 0xDCDCE2)
 
     // MARK: - Ink
     //
-    // Three weights, all of which clear 4.5:1 against `base`. Tertiary is for provenance only — the
-    // identifier a value came from — and never for anything a person has to read to use the app.
+    // Three weights, all of which clear 4.5:1 against `base` in both appearances. Tertiary is for
+    // provenance only — the identifier a value came from — and never for anything a person has to read
+    // to use the app.
 
-    static let ink = Color(hex: 0xF4F4F6)
-    static let inkSecondary = Color(hex: 0xA8A8B2)
-    static let inkTertiary = Color(hex: 0x82828D)
+    static let ink = Color(dark: 0xF4F4F6, light: 0x16171A)
+    static let inkSecondary = Color(dark: 0xA8A8B2, light: 0x53545C)
+    static let inkTertiary = Color(dark: 0x888893, light: 0x64656E)
 
     // MARK: - Meaning
+    //
+    // Each of these is read twice: as text, where it must clear 4.5:1 against the surface behind it, and
+    // as a fill, where the text sits on top of it instead. On black, amber does both. On white it cannot
+    // — #F2A33C against white is about 2:1 — so the text role darkens in the light appearance while the
+    // fill role keeps the vivid amber and puts dark ink on top of it. The hue is the identity; the
+    // lightness is whatever the contrast demands.
 
-    /// A live reading, and the app's accent.
-    static let signal = Color(hex: 0xF2A33C)
+    /// A live reading, and the app's accent, used as text.
+    static let signal = Color(dark: 0xF2A33C, light: 0x9C5700)
+    /// The same accent used as a fill, with `onSignal` on top of it.
+    static let signalFill = Color(hex: 0xF2A33C)
+    /// Ink for text sitting on `signalFill`, in either appearance.
+    static let onSignal = Color(hex: 0x1A1205)
+
     /// A fact the vehicle confirmed: a VIN it reported, a value it answered with.
-    static let verified = Color(hex: 0x56CE95)
+    static let verified = Color(dark: 0x56CE95, light: 0x0C7445)
     /// A fault, a stop, a destructive control. Nothing else.
-    static let alert = Color(hex: 0xFF5F65)
+    static let alert = Color(dark: 0xFF5F65, light: 0xC22329)
     /// Simulated or synthetic data. Never used for anything the car actually said.
-    static let synthetic = Color(hex: 0xA893FF)
+    static let synthetic = Color(dark: 0xA893FF, light: 0x5340C4)
 
     // MARK: - Shape
     //
@@ -248,11 +268,15 @@ struct StatusLED: View {
     let color: Color
     var lit: Bool = true
 
+    /// The glow is what makes it read as lit rather than printed, and it only works against a dark
+    /// case. In the light appearance it would be a smudge, so there it is simply a solid square.
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         RoundedRectangle(cornerRadius: 1.5)
             .fill(lit ? color : Theme.inkTertiary.opacity(0.4))
             .frame(width: 9, height: 9)
-            .shadow(color: lit ? color.opacity(0.65) : .clear, radius: 4)
+            .shadow(color: lit && scheme == .dark ? color.opacity(0.65) : .clear, radius: 4)
             .accessibilityHidden(true)
     }
 }
@@ -312,9 +336,9 @@ struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.text(.headline))
-            .foregroundStyle(enabled ? Theme.base : Theme.inkTertiary)
+            .foregroundStyle(enabled ? Theme.onSignal : Theme.inkTertiary)
             .frame(maxWidth: .infinity, minHeight: Theme.tapTarget)
-            .background(enabled ? Theme.signal : Theme.raised)
+            .background(enabled ? Theme.signalFill : Theme.raised)
             .opacity(configuration.isPressed ? 0.82 : 1)
             .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
     }

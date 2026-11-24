@@ -13,7 +13,9 @@ struct OpenCarApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(session)
-                .preferredColorScheme(.dark)
+                // No preferredColorScheme: the app follows the phone. The instrument's character is
+                // the mono rule and the amber accent, not the darkness, and in daylight a dark-only
+                // app is simply harder to read.
                 .tint(Theme.signal)
         }
     }

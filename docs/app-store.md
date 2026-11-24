@@ -116,7 +116,8 @@ Planned five, in this order:
 4. A report.
 5. Profile: what the app can and cannot do.
 
-Take them on the 6.9" simulator with real-looking data, not an empty install.
+Take them on the 6.9" simulator with real-looking data, not an empty install. The app follows
+the phone's appearance, so take the set in dark and check the same screens in light before submitting.
 
 ## Open
 
