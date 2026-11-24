@@ -168,6 +168,73 @@ actor Elm327Adapter {
         return try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen)
     }
 
+    // MARK: - Adapter check
+
+    /// Measures the adapter itself: how fast it answers, whether it drops requests, whether a reply
+    /// longer than one frame survives, and whether a single ECU can be addressed.
+    ///
+    /// Read-only throughout. The latency loop asks for the mode 01 support bitmap, which every OBD
+    /// vehicle answers and which costs one frame; the multi-frame test asks for the VIN, which does not
+    /// fit in one; the targeted test goes through the same path a per-ECU read would.
+    func check(samples: Int = 12) async -> AdapterCheck {
+        var device: String?
+        var claimed: String?
+        if let t = try? await cmd("ATI") { device = Elm327.cleanLines(t).first }
+        if let t = try? await cmd("ATDP") { claimed = Elm327.cleanLines(t).first }
+
+        var times: [TimeInterval] = []
+        var unanswered = 0
+        for _ in 0..<samples {
+            // The pacing wait happens before the clock starts, so it measures the adapter and not our
+            // own politeness towards it.
+            let wait = minInterval - Date().timeIntervalSince(lastRequest)
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            lastRequest = Date()
+            let started = Date()
+            do {
+                let text = try await cmd(Bytes.hex([0x01, 0x00]), timeout: 3.0)
+                let replies = try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen)
+                if replies.isEmpty { unanswered += 1 } else { times.append(Date().timeIntervalSince(started)) }
+            } catch {
+                unanswered += 1
+            }
+        }
+
+        var multiFrame: AdapterCheck.Outcome
+        do {
+            let replies = try await exchange([0x09, 0x02])
+            let text = replies.first.flatMap { try? OBD.vehicleInfoText($0.payload, infoType: 0x02) }
+            if let vin = text, OBD.isPlausibleVin(vin) {
+                multiFrame = .worked(String(format: String(localized: "ADAPTER_MF_OK"), vin.count))
+            } else if replies.isEmpty {
+                multiFrame = .failed(String(localized: "ADAPTER_MF_SILENT"))
+            } else if let vin = text, vin.count < 17 {
+                // The classic single-frame truncation: the first frame arrived and the rest never did.
+                multiFrame = .failed(String(format: String(localized: "ADAPTER_MF_PARTIAL"), vin.count))
+            } else {
+                // Full length but not a valid VIN, which means the bytes themselves came through wrong.
+                multiFrame = .failed(String(localized: "ADAPTER_MF_CORRUPT"))
+            }
+        } catch {
+            multiFrame = .failed(error.localizedDescription)
+        }
+
+        var targeted: AdapterCheck.Outcome
+        do {
+            let replies = try await exchangeTargeted([0x01, 0x00], to: "7E0", from: "7E8", timeout: 4.0)
+            targeted = replies.isEmpty
+                ? .failed(String(localized: "ADAPTER_TARGETED_SILENT"))
+                : .worked(String(localized: "ADAPTER_TARGETED_OK"))
+        } catch {
+            targeted = .failed(error.localizedDescription)
+        }
+
+        return AdapterCheck(
+            device: device, claimedProtocol: claimed,
+            latency: AdapterCheck.Latency(samples: times, unanswered: unanswered),
+            multiFrame: multiFrame, targeted: targeted, at: Date())
+    }
+
     /// Sends one request to a single ECU instead of broadcasting it.
     ///
     /// Three things have to change for a physical request, and the third is easy to miss: the request

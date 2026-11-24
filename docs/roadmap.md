@@ -69,7 +69,7 @@ safety rule. **Manufacturer-specific code descriptions** are licensed data and a
    the car reports — no diagnosis, no claim. No competitor localises it for Turkey. This is the strongest
    single feature on the list.
 
-3. **An adapter quality test.** Round-trip latency, whether multi-frame replies survive, which protocol
+3. ~~**An adapter quality test.**~~ *Done — its own tab in a session.* Round-trip latency, whether multi-frame replies survive, which protocol
    was negotiated, how many requests went unanswered. Every one of those numbers already passes through
    the traffic log. It tells a person whether their cheap clone is the reason something did not work —
    which is exactly the question left open on both the Duster and the Mégane — and it is the honest
@@ -104,7 +104,14 @@ rather than reported. 12. A big-number driving mode. 13. A Live Activity while a
 Clearing codes, actuating anything, guessed manufacturer identifiers, and any sentence that tells a
 person what is wrong with their car.
 
-## 4. Fault codes, for now
+## 4. Still in English
+
+Two user-facing strings are not translated and show in English in a Turkish app: the note when a vehicle
+does not answer the VIN request, and the connection failure messages from the transport layer. They are
+built in code rather than taken from the strings files, which is why the key-parity check never caught
+them.
+
+## 5. Fault codes, for now
 
 Switched off in `Features.faultCodes`. The code is complete and compiled; it has simply never been shown
 to work on a real vehicle, and an app that offers to read your fault codes and then quietly finds none is

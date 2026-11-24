@@ -55,6 +55,12 @@ final class VehicleSession: ObservableObject {
     /// The same, for the current drive cycle only (mode 01 PID 41). Not every vehicle answers it.
     @Published var readinessThisCycle: MonitorStatus?
     @Published var readingReadiness = false
+    /// What the adapter between the phone and the car can actually do.
+    @Published var adapterCheck: AdapterCheck?
+    @Published var checkingAdapter = false
+    /// Set while the adapter check runs. The poll would otherwise sit in front of every timed request
+    /// and the measurement would be of our own queue rather than of the adapter.
+    private var pollPaused = false
     /// Silence is not zero. A vehicle that answers "no codes" and a vehicle that does not answer at all
     /// are different facts, and showing both as "none reported" hides the one that matters when a scanner
     /// elsewhere is finding codes.
@@ -115,6 +121,11 @@ final class VehicleSession: ObservableObject {
         udsNote = nil
         respondingECUs = []
         vehicleFacts = VehicleIdentity()
+        // Both of these describe the thing just unplugged, and a result from the last adapter shown
+        // beside a different one is worse than no result at all.
+        readiness = nil
+        readinessThisCycle = nil
+        adapterCheck = nil
         vehicle = nil
         supportedPids = []
         supportedMids = []
@@ -305,9 +316,14 @@ final class VehicleSession: ObservableObject {
         }
 
         while !Task.isCancelled {
+            if pollPaused {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                continue
+            }
             var didWork = false
             for request in order {
                 if Task.isCancelled { return }
+                if pollPaused { break }
                 let fields = groups[request] ?? []
                 // The request goes out when the soonest of its fields is due.
                 let due = fields.contains { s in
@@ -370,6 +386,19 @@ final class VehicleSession: ObservableObject {
            let r = try? await a.exchangeFirst([0x01, 0x41]),
            let data = try? OBD.pidData(r.payload, pid: 0x41) {
             readinessThisCycle = try? MonitorStatus(data: data, sinceCleared: false)
+        }
+    }
+
+    /// Measures the adapter rather than the car: latency, dropped requests, whether a multi-frame reply
+    /// survives, whether one ECU can be addressed. Polling pauses so the numbers are the adapter's own.
+    func runAdapterCheck() {
+        guard let a = adapter, isLive, !checkingAdapter else { return }
+        checkingAdapter = true
+        pollPaused = true
+        Task { @MainActor in
+            adapterCheck = await a.check()
+            pollPaused = false
+            checkingAdapter = false
         }
     }
 

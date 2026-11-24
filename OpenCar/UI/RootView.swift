@@ -89,6 +89,8 @@ struct SessionView: View {
                 DTCView()
                     .tabItem { Label("Codes", systemImage: "exclamationmark.triangle") }
             }
+            AdapterCheckView()
+                .tabItem { Label("ADAPTER_TAB", systemImage: "cable.connector") }
             LogView()
                 .tabItem { Label("Traffic", systemImage: "list.bullet.rectangle") }
         }

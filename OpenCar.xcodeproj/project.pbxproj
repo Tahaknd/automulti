@@ -12,6 +12,7 @@
 		2D02A12105B09B504C418C29 /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06454490BF8E9727BE8316EB /* ReportBuilder.swift */; };
 		2F1A4C2BD721D4FBE3F1B309 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4B5E1AD530587E5305FA82 /* Report.swift */; };
 		32E11C12611B73DFA04F4369 /* Elm327Adapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61048B786DEB4392C101691F /* Elm327Adapter.swift */; };
+		40189BC0C5380A36F264D7C8 /* AdapterCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8FBE033FD30E48369CF16D3 /* AdapterCheckView.swift */; };
 		413DEDD04FE09800EC16B47C /* Elm327Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */; };
 		4BF6D55602D4EA43A03F23A3 /* VehicleDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E910C0089F17FB3A2E2DBF56 /* VehicleDetailView.swift */; };
 		51AEC2E282B09DD4A76267D0 /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CF640D92F64D44612513AD6 /* LogView.swift */; };
@@ -25,6 +26,7 @@
 		6D9BF83E8B4C22540EE2D9F6 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8463F7FA3EB74256B5428CB /* ConnectView.swift */; };
 		7046AFC14BFBF57E17E0050E /* Schema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3985128904030BA07A853432 /* Schema.swift */; };
 		7B4919A031978F92CD93A72C /* VehicleSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AB32783865D41A737D9D046 /* VehicleSession.swift */; };
+		871FD0009DB55EE9D5ACB166 /* AdapterCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = B653BEA678A633691710BEC1 /* AdapterCheck.swift */; };
 		8E207D20CD197E091F579987 /* Signals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31F62A22B27CE9D678C1A604 /* Signals.swift */; };
 		9A9EC6D7F5A698899653CD79 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D1548916AD934F5CC536DD54 /* Localizable.strings */; };
 		9B83E8A95EB76D78ECB789BD /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D524AB8F0B7908F6F8E20A75 /* ProfileView.swift */; };
@@ -73,9 +75,11 @@
 		A689152CD6405FE29E2B67A4 /* OpenCar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenCar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTCView.swift; sourceTree = "<group>"; };
 		B217BE642C633F5A2E6B127E /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B653BEA678A633691710BEC1 /* AdapterCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterCheck.swift; sourceTree = "<group>"; };
 		C8FF98CA0CAAEB00E1BA5AD7 /* Readiness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Readiness.swift; sourceTree = "<group>"; };
 		D524AB8F0B7908F6F8E20A75 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		D871A0BCABACBC692861F1A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D8FBE033FD30E48369CF16D3 /* AdapterCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterCheckView.swift; sourceTree = "<group>"; };
 		E25019957A69B9B8897ED9F5 /* Garage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Garage.swift; sourceTree = "<group>"; };
 		E8463F7FA3EB74256B5428CB /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 		E87860687DB1DFA8BBD6EC45 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -97,6 +101,7 @@
 		1D98E8250C9158139D4754D3 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				B653BEA678A633691710BEC1 /* AdapterCheck.swift */,
 				37B0F98BE4E7D94084334455 /* Bytes.swift */,
 				5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */,
 				989C93786022C06FCB0296D3 /* Features.swift */,
@@ -169,6 +174,7 @@
 		E702C3A67E4D4780238FBA55 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				D8FBE033FD30E48369CF16D3 /* AdapterCheckView.swift */,
 				E8463F7FA3EB74256B5428CB /* ConnectView.swift */,
 				ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */,
 				187EBC7CE46E578ED80C05D2 /* LiveView.swift */,
@@ -265,6 +271,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				871FD0009DB55EE9D5ACB166 /* AdapterCheck.swift in Sources */,
+				40189BC0C5380A36F264D7C8 /* AdapterCheckView.swift in Sources */,
 				158DBC9172D28AE7212032E6 /* BLEStream.swift in Sources */,
 				663AD0705F46782CAA81A65F /* ByteStream.swift in Sources */,
 				AC9BECA066FD8B7A0DB0B7A2 /* Bytes.swift in Sources */,
