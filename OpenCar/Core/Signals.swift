@@ -59,6 +59,44 @@ enum Signals {
         }
     }
 
+    /// One byte at a fixed offset.
+    private static func at(_ i: Int, _ f: @escaping (Double) -> Double) -> ([UInt8]) throws -> Double {
+        { d in
+            guard d.count > i else { throw ObdError.unexpected("expected \(i + 1) data bytes") }
+            return f(Double(d[i]))
+        }
+    }
+
+    /// Two big-endian bytes at a fixed offset.
+    private static func u16at(_ i: Int, _ f: @escaping (Double) -> Double) -> ([UInt8]) throws -> Double {
+        { d in
+            guard d.count > i + 1 else { throw ObdError.unexpected("expected \(i + 2) data bytes") }
+            return f(Double(Int(d[i]) << 8 | Int(d[i + 1])))
+        }
+    }
+
+    /// Two big-endian bytes at a fixed offset, read as signed.
+    private static func s16at(_ i: Int, _ f: @escaping (Double) -> Double) -> ([UInt8]) throws -> Double {
+        { d in
+            guard d.count > i + 1 else { throw ObdError.unexpected("expected \(i + 2) data bytes") }
+            let raw = Int(d[i]) << 8 | Int(d[i + 1])
+            return f(Double(raw >= 0x8000 ? raw - 0x10000 : raw))
+        }
+    }
+
+    /// Several of the later PIDs put a support bitmask in byte A and only then the fields it announces.
+    /// A field whose bit is clear was not reported, which is not the same as a field that read zero, so
+    /// it throws and the poll loop simply records nothing for it.
+    private static func gated(_ mask: UInt8, _ inner: @escaping ([UInt8]) throws -> Double) -> ([UInt8]) throws -> Double {
+        { d in
+            guard let support = d.first else { throw ObdError.unexpected("expected a support byte") }
+            guard support & mask != 0 else { throw ObdError.unexpected("field not supported by this ECU") }
+            return try inner(d)
+        }
+    }
+
+    /// A field that shares its PID with other fields. The poll loop asks for each PID once and hands the
+    /// same payload to every signal that reads from it.
     private static func pidSignal(
         _ key: String, _ name: String, _ cat: String, _ pid: UInt8,
         _ decoder: @escaping ([UInt8]) throws -> Double,
@@ -85,7 +123,7 @@ enum Signals {
             notes: "Accumulated by the ECU's misfire monitor. Not every ECU reports Mode 06 on every cylinder.")
     }
 
-    static let all: [SignalDef] = [
+    private static let core: [SignalDef] = [
         pidSignal("rpm", "Engine speed", "engine", 0x0c, ab { $0 / 4 }, "uint16", "(256A+B)/4", "rpm", 0.25, 0, 8000),
         pidSignal("coolant_temp", "Coolant temperature", "engine", 0x05, a { $0 - 40 }, "uint8", "A-40", "°C", 2.0, -40, 215),
         pidSignal("intake_air_temp", "Intake air temperature", "engine", 0x0f, a { $0 - 40 }, "uint8", "A-40", "°C", 2.0, -40, 215),
@@ -98,7 +136,6 @@ enum Signals {
         pidSignal("stft_b1", "Short-term fuel trim, bank 1", "fuel", 0x06, a { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 0.5, -100, 99.2),
         pidSignal("ltft_b1", "Long-term fuel trim, bank 1", "fuel", 0x07, a { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 2.0, -100, 99.2),
         pidSignal("lambda_commanded", "Commanded equivalence ratio", "fuel", 0x44, ab { $0 * 2 / 65536 }, "uint16", "2/65536*(256A+B)", "λ", 1.0, 0, 2),
-        pidSignal("o2s1_lambda", "O2 sensor 1 equivalence ratio (wide-band)", "fuel", 0x34, ab { $0 * 2 / 65536 }, "uint16", "2/65536*(256A+B)", "λ", 0.5, 0, 2, "Bytes C-D carry sensor current; only the ratio is decoded."),
         pidSignal("module_voltage", "Control module voltage", "electrical", 0x42, ab { $0 / 1000 }, "uint16", "(256A+B)/1000", "V", 1.0, 0, 65.5),
         pidSignal("vehicle_speed", "Vehicle speed", "other", 0x0d, a { $0 }, "uint8", "A", "km/h", 1.0, 0, 255),
         pidSignal("oil_temp", "Engine oil temperature", "engine", 0x5c, a { $0 - 40 }, "uint8", "A-40", "°C", 5.0, -40, 210),
@@ -158,6 +195,185 @@ enum Signals {
             lo: nil, hi: nil, decoder: nil,
             notes: "Would require a verified BMW DID and conversion. Never polled until verified on a vehicle."),
     ]
+
+    // MARK: - Oxygen sensors
+    //
+    // Three blocks of eight, one per sensor. Which of them a vehicle answers is discovered from the
+    // support bitmaps as usual; a four-cylinder with two sensors answers two of the twenty-four.
+
+    /// PIDs 0x14-0x1B: voltage in byte A, and the short-term trim that goes with it in byte B. A trim
+    /// byte of 0xFF means the sensor is not used in trim, so it is reported as absent rather than as
+    /// the -100% that the formula would otherwise produce.
+    private static let o2Narrow: [SignalDef] = (1...8).flatMap { n -> [SignalDef] in
+        let pid = UInt8(0x13 + n)
+        return [
+            pidSignal("o2s\(n)_voltage", "O2 sensor \(n) voltage", "fuel", pid,
+                      at(0) { $0 / 200 }, "uint8", "A/200", "V", 1.0, 0, 1.275),
+            pidSignal("o2s\(n)_stft", "O2 sensor \(n) short-term fuel trim", "fuel", pid,
+                      { d in
+                          guard d.count > 1 else { throw ObdError.unexpected("expected 2 data bytes") }
+                          guard d[1] != 0xFF else { throw ObdError.unexpected("sensor not used in trim") }
+                          return Double(d[1]) * 100 / 128 - 100
+                      },
+                      "uint8", "B*100/128-100", "%", 1.0, -100, 99.2,
+                      "B = 0xFF means this sensor does not take part in trim."),
+        ]
+    }
+
+    /// PIDs 0x24-0x2B: wide-band sensors reporting equivalence ratio and voltage.
+    private static let o2WideVoltage: [SignalDef] = (1...8).flatMap { n -> [SignalDef] in
+        let pid = UInt8(0x23 + n)
+        return [
+            pidSignal("o2s\(n)_wr_lambda", "O2 sensor \(n) equivalence ratio (wide-band)", "fuel", pid,
+                      u16at(0) { $0 * 2 / 65536 }, "uint16", "2/65536*(256A+B)", "λ", 0.5, 0, 2),
+            pidSignal("o2s\(n)_wr_voltage", "O2 sensor \(n) voltage (wide-band)", "fuel", pid,
+                      u16at(2) { $0 * 8 / 65536 }, "uint16", "8/65536*(256C+D)", "V", 0.5, 0, 8),
+        ]
+    }
+
+    /// PIDs 0x34-0x3B: the same sensors reporting ratio and current instead of voltage.
+    private static let o2WideCurrent: [SignalDef] = (1...8).flatMap { n -> [SignalDef] in
+        let pid = UInt8(0x33 + n)
+        return [
+            pidSignal("o2s\(n)_lambda", "O2 sensor \(n) equivalence ratio (wide-band)", "fuel", pid,
+                      u16at(0) { $0 * 2 / 65536 }, "uint16", "2/65536*(256A+B)", "λ", 0.5, 0, 2),
+            pidSignal("o2s\(n)_current", "O2 sensor \(n) current (wide-band)", "fuel", pid,
+                      u16at(2) { $0 / 256 - 128 }, "uint16", "(256C+D)/256-128", "mA", 0.5, -128, 128),
+        ]
+    }
+
+    // MARK: - Later PIDs
+    //
+    // Ported from the desktop engine's J1979 decoders so the two apps read the same things the same way.
+
+    private static let extended: [SignalDef] = [
+        pidSignal("evap_vapor_pressure", "Evaporative system vapour pressure", "fuel", 0x32,
+                  s16at(0) { $0 / 4 }, "int16", "(256A+B signed)/4", "Pa", 4.0, -8192, 8192),
+        pidSignal("evap_abs_pressure", "Absolute evaporative vapour pressure", "fuel", 0x53,
+                  u16at(0) { $0 / 200 }, "uint16", "(256A+B)/200", "kPa", 4.0, 0, 328),
+        pidSignal("evap_vapor_pressure_wide", "Evaporative vapour pressure (wide range)", "fuel", 0x54,
+                  s16at(0) { $0 }, "int16", "256A+B signed", "Pa", 4.0, -32767, 32768),
+        pidSignal("fuel_rail_abs_pressure", "Fuel rail absolute pressure", "fuel", 0x59,
+                  u16at(0) { $0 * 10 }, "uint16", "10*(256A+B)", "kPa", 4.0, 0, 655350),
+        pidSignal("exhaust_flow", "Engine exhaust flow rate", "engine", 0x9e,
+                  u16at(0) { $0 * 0.2 }, "uint16", "0.2*(256A+B)", "kg/h", 1.0, 0, 13107),
+        pidSignal("cylinder_fuel_rate", "Cylinder fuel rate", "fuel", 0xa2,
+                  u16at(0) { $0 / 32 }, "uint16", "(256A+B)/32", "mg/stroke", 1.0, 0, 2048),
+        pidSignal("torque_friction", "Engine friction percent torque", "engine", 0x8e,
+                  a { $0 - 125 }, "uint8", "A-125", "%", 4.0, -125, 130),
+
+        // Secondary oxygen sensor trims. Two banks per PID.
+        pidSignal("o2s2_stft_b1", "Secondary O2 short-term trim, bank 1", "fuel", 0x55,
+                  at(0) { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 4.0, -100, 99.2),
+        pidSignal("o2s2_stft_b3", "Secondary O2 short-term trim, bank 3", "fuel", 0x55,
+                  at(1) { $0 * 100 / 128 - 100 }, "uint8", "B*100/128-100", "%", 4.0, -100, 99.2),
+        pidSignal("o2s2_ltft_b1", "Secondary O2 long-term trim, bank 1", "fuel", 0x56,
+                  at(0) { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 4.0, -100, 99.2),
+        pidSignal("o2s2_ltft_b3", "Secondary O2 long-term trim, bank 3", "fuel", 0x56,
+                  at(1) { $0 * 100 / 128 - 100 }, "uint8", "B*100/128-100", "%", 4.0, -100, 99.2),
+        pidSignal("o2s2_stft_b2", "Secondary O2 short-term trim, bank 2", "fuel", 0x57,
+                  at(0) { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 4.0, -100, 99.2),
+        pidSignal("o2s2_stft_b4", "Secondary O2 short-term trim, bank 4", "fuel", 0x57,
+                  at(1) { $0 * 100 / 128 - 100 }, "uint8", "B*100/128-100", "%", 4.0, -100, 99.2),
+        pidSignal("o2s2_ltft_b2", "Secondary O2 long-term trim, bank 2", "fuel", 0x58,
+                  at(0) { $0 * 100 / 128 - 100 }, "uint8", "A*100/128-100", "%", 4.0, -100, 99.2),
+        pidSignal("o2s2_ltft_b4", "Secondary O2 long-term trim, bank 4", "fuel", 0x58,
+                  at(1) { $0 * 100 / 128 - 100 }, "uint8", "B*100/128-100", "%", 4.0, -100, 99.2),
+
+        // Sensor pairs. Byte A says which of the pair the ECU is reporting.
+        pidSignal("maf_a", "Mass air flow sensor A", "engine", 0x66,
+                  gated(0x01, u16at(1) { $0 / 32 }), "uint16", "(256B+C)/32", "g/s", 1.0, 0, 2048),
+        pidSignal("maf_b", "Mass air flow sensor B", "engine", 0x66,
+                  gated(0x02, u16at(3) { $0 / 32 }), "uint16", "(256D+E)/32", "g/s", 1.0, 0, 2048),
+        pidSignal("coolant_temp_a", "Coolant temperature sensor A", "engine", 0x67,
+                  gated(0x01, at(1) { $0 - 40 }), "uint8", "B-40", "°C", 4.0, -40, 215),
+        pidSignal("coolant_temp_b", "Coolant temperature sensor B", "engine", 0x67,
+                  gated(0x02, at(2) { $0 - 40 }), "uint8", "C-40", "°C", 4.0, -40, 215),
+        pidSignal("iat_a", "Intake air temperature sensor A", "engine", 0x68,
+                  gated(0x01, at(1) { $0 - 40 }), "uint8", "B-40", "°C", 4.0, -40, 215),
+        pidSignal("iat_b", "Intake air temperature sensor B", "engine", 0x68,
+                  gated(0x02, at(2) { $0 - 40 }), "uint8", "C-40", "°C", 4.0, -40, 215),
+
+        // Fuel pressure control.
+        pidSignal("rail_pressure_commanded", "Commanded fuel rail pressure", "fuel", 0x6d,
+                  gated(0x01, u16at(1) { $0 * 10 }), "uint16", "10*(256B+C)", "kPa", 4.0, 0, 655350),
+        pidSignal("rail_pressure_actual", "Actual fuel rail pressure", "fuel", 0x6d,
+                  gated(0x02, u16at(3) { $0 * 10 }), "uint16", "10*(256D+E)", "kPa", 4.0, 0, 655350),
+        pidSignal("fuel_temp", "Fuel temperature", "fuel", 0x6d,
+                  gated(0x04, at(5) { $0 - 40 }), "uint8", "F-40", "°C", 4.0, -40, 215),
+
+        // Forced induction.
+        pidSignal("turbo_inlet_pressure_a", "Turbocharger compressor inlet pressure A", "engine", 0x6f,
+                  gated(0x01, at(1) { $0 }), "uint8", "B", "kPa", 1.0, 0, 255),
+        pidSignal("turbo_inlet_pressure_b", "Turbocharger compressor inlet pressure B", "engine", 0x6f,
+                  gated(0x02, at(2) { $0 }), "uint8", "C", "kPa", 1.0, 0, 255),
+        pidSignal("boost_commanded_a", "Commanded boost pressure A", "engine", 0x70,
+                  gated(0x01, u16at(1) { $0 * 0.03125 }), "uint16", "0.03125*(256B+C)", "kPa", 1.0, 0, 2048),
+        pidSignal("boost_actual_a", "Actual boost pressure A", "engine", 0x70,
+                  gated(0x02, u16at(3) { $0 * 0.03125 }), "uint16", "0.03125*(256D+E)", "kPa", 1.0, 0, 2048),
+        pidSignal("wastegate_commanded", "Commanded wastegate position", "engine", 0x72,
+                  gated(0x01, at(1) { $0 * 100 / 255 }), "uint8", "B*100/255", "%", 1.0, 0, 100),
+        pidSignal("wastegate_actual", "Actual wastegate position", "engine", 0x72,
+                  gated(0x02, at(2) { $0 * 100 / 255 }), "uint8", "C*100/255", "%", 1.0, 0, 100),
+
+        // Particulate filter.
+        pidSignal("pf_delta_pressure", "Particulate filter differential pressure, bank 1", "engine", 0x7a,
+                  gated(0x01, s16at(1) { $0 * 0.01 }), "int16", "0.01*(256B+C signed)", "kPa", 4.0, -327, 327),
+        pidSignal("pf_inlet_temp", "Particulate filter inlet temperature", "engine", 0x7c,
+                  gated(0x01, u16at(1) { $0 / 10 - 40 }), "uint16", "(256B+C)/10-40", "°C", 4.0, -40, 6513),
+        pidSignal("pf_outlet_temp", "Particulate filter outlet temperature", "engine", 0x7c,
+                  gated(0x02, u16at(3) { $0 / 10 - 40 }), "uint16", "(256D+E)/10-40", "°C", 4.0, -40, 6513),
+
+        // Run time, in seconds, as four bytes each.
+        pidSignal("engine_total_run_time", "Total engine run time", "other", 0x7f,
+                  gated(0x01, { d in
+                      guard d.count >= 5 else { throw ObdError.unexpected("expected 5 data bytes") }
+                      return Double(Int(d[1]) << 24 | Int(d[2]) << 16 | Int(d[3]) << 8 | Int(d[4]))
+                  }), "uint32", "256^3*B+256^2*C+256*D+E", "s", 20.0, 0, 4294967295),
+        pidSignal("engine_idle_run_time", "Engine run time at idle", "other", 0x7f,
+                  gated(0x02, { d in
+                      guard d.count >= 9 else { throw ObdError.unexpected("expected 9 data bytes") }
+                      return Double(Int(d[5]) << 24 | Int(d[6]) << 16 | Int(d[7]) << 8 | Int(d[8]))
+                  }), "uint32", "256^3*F+256^2*G+256*H+I", "s", 20.0, 0, 4294967295),
+
+        // Mass fuel rate, engine and vehicle.
+        pidSignal("engine_fuel_rate_mass", "Engine fuel rate (mass)", "fuel", 0x9d,
+                  u16at(0) { $0 * 0.02 }, "uint16", "0.02*(256A+B)", "g/s", 1.0, 0, 1311),
+        pidSignal("vehicle_fuel_rate_mass", "Vehicle fuel rate (mass)", "fuel", 0x9d,
+                  u16at(2) { $0 * 0.02 }, "uint16", "0.02*(256C+D)", "g/s", 1.0, 0, 1311),
+
+        // Transmission.
+        pidSignal("transmission_gear", "Transmission actual gear", "other", 0xa4,
+                  gated(0x02, at(1) { Double(UInt8($0) >> 4) }), "uint8", "B>>4", "gear", 1.0, 0, 15),
+        pidSignal("transmission_gear_ratio", "Transmission gear ratio", "other", 0xa4,
+                  gated(0x01, u16at(2) { $0 / 1000 }), "uint16", "(256C+D)/1000", "ratio", 1.0, 0, 65),
+
+        // Static maxima the ECU reports once.
+        pidSignal("max_lambda", "Maximum equivalence ratio", "fuel", 0x4f,
+                  at(0) { $0 }, "uint8", "A", "λ", 300.0, 0, 255),
+        pidSignal("max_o2_voltage", "Maximum oxygen sensor voltage", "fuel", 0x4f,
+                  at(1) { $0 }, "uint8", "B", "V", 300.0, 0, 255),
+        pidSignal("max_o2_current", "Maximum oxygen sensor current", "fuel", 0x4f,
+                  at(2) { $0 }, "uint8", "C", "mA", 300.0, 0, 255),
+        pidSignal("max_map", "Maximum manifold absolute pressure", "engine", 0x4f,
+                  at(3) { $0 * 10 }, "uint8", "10D", "kPa", 300.0, 0, 2550),
+        pidSignal("max_maf", "Maximum mass air flow", "engine", 0x50,
+                  at(0) { $0 * 10 }, "uint8", "10A", "g/s", 300.0, 0, 2550),
+
+        // Percent torque at five defined points.
+        pidSignal("torque_idle", "Engine percent torque at idle", "engine", 0x64,
+                  at(0) { $0 - 125 }, "uint8", "A-125", "%", 20.0, -125, 130),
+        pidSignal("torque_point1", "Engine percent torque, point 1", "engine", 0x64,
+                  at(1) { $0 - 125 }, "uint8", "B-125", "%", 20.0, -125, 130),
+        pidSignal("torque_point2", "Engine percent torque, point 2", "engine", 0x64,
+                  at(2) { $0 - 125 }, "uint8", "C-125", "%", 20.0, -125, 130),
+        pidSignal("torque_point3", "Engine percent torque, point 3", "engine", 0x64,
+                  at(3) { $0 - 125 }, "uint8", "D-125", "%", 20.0, -125, 130),
+        pidSignal("torque_point4", "Engine percent torque, point 4", "engine", 0x64,
+                  at(4) { $0 - 125 }, "uint8", "E-125", "%", 20.0, -125, 130),
+    ]
+
+    static let all: [SignalDef] = core + o2Narrow + o2WideVoltage + o2WideCurrent + extended
 
     static let byKey: [String: SignalDef] = Dictionary(uniqueKeysWithValues: all.map { ($0.key, $0) })
 

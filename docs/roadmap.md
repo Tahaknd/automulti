@@ -58,12 +58,12 @@ safety rule. **Manufacturer-specific code descriptions** are licensed data and a
 
 ### First — the ones that are both standard and evidence
 
-1. **The other 39 PIDs.** The desktop engine already decodes 93 mode 01 PIDs where this app decodes 54:
+1. ~~**The other 39 PIDs.**~~ *Done — 149 signals now, from 58.* The desktop engine already decodes 93 mode 01 PIDs where this app decodes 54:
    DPF pressure and temperature, turbo inlet and boost, wastegate, wide-range oxygen sensors, torque
    points, fuel rate, engine runtime. The formulas are written and in use. This is a port, not research,
    and it is the direct answer to "we read far too little".
 
-2. **Readiness — "will it pass inspection?"** Mode 01 PID 01 carries the MIL state, the stored-fault
+2. ~~**Readiness — "will it pass inspection?"**~~ *Done — its own tab in a session.* Mode 01 PID 01 carries the MIL state, the stored-fault
    count and which monitors have completed; PID 41 carries the same for this drive cycle. In Turkey that
    maps onto a question everyone actually asks before TÜVTÜRK, and it is answerable *purely* from what
    the car reports — no diagnosis, no claim. No competitor localises it for Turkey. This is the strongest

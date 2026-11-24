@@ -83,6 +83,8 @@ struct SessionView: View {
         TabView {
             LiveView()
                 .tabItem { Label("Live", systemImage: "waveform.path.ecg") }
+            ReadinessView()
+                .tabItem { Label("READINESS", systemImage: "checkmark.seal") }
             if Features.faultCodes {
                 DTCView()
                     .tabItem { Label("Codes", systemImage: "exclamationmark.triangle") }

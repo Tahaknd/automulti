@@ -50,6 +50,11 @@ final class VehicleSession: ObservableObject {
     @Published var ecuNames: [String: String] = [:]
     /// What the vehicle said about itself, decoded from standard identifiers only.
     @Published var vehicleFacts = VehicleIdentity()
+    /// Emissions self-test status since codes were last cleared (mode 01 PID 01).
+    @Published var readiness: MonitorStatus?
+    /// The same, for the current drive cycle only (mode 01 PID 41). Not every vehicle answers it.
+    @Published var readinessThisCycle: MonitorStatus?
+    @Published var readingReadiness = false
     /// Silence is not zero. A vehicle that answers "no codes" and a vehicle that does not answer at all
     /// are different facts, and showing both as "none reported" hides the one that matters when a scanner
     /// elsewhere is finding codes.
@@ -230,6 +235,8 @@ final class VehicleSession: ObservableObject {
             id.obdStandard = VehicleID.obdStandard(data)
         }
 
+        await readMonitorStatus(a)
+
         // Two layouts exist and a vehicle reports one of them: 0x13 for two banks, 0x1D for four.
         if supportedPids.contains(0x13),
            let r = try? await a.exchangeFirst([0x01, 0x13]),
@@ -273,6 +280,11 @@ final class VehicleSession: ObservableObject {
     }
 
     /// Round-robin poll, each signal at its own interval, only what the vehicle said it supports.
+    ///
+    /// Signals are grouped by the request that produces them. Several of the later PIDs carry more than
+    /// one field — boost commanded and actual, both particulate filter temperatures, the two mass-flow
+    /// sensors — and asking the same PID once per field would multiply the traffic on a link that is
+    /// already the slow part. One request, every field that reads from it decoded off the same answer.
     private func poll(_ a: Elm327Adapter) async {
         let plan = Signals.pollable.filter { s in
             if let pid = s.pid { return supportedPids.contains(pid) }
@@ -283,42 +295,95 @@ final class VehicleSession: ObservableObject {
             log.record(.error, "the vehicle reported no signal this app knows how to read")
         }
 
+        // Grouped by request, in the order the signals were defined, so the poll stays predictable.
+        var order: [[UInt8]] = []
+        var groups: [[UInt8]: [SignalDef]] = [:]
+        for s in plan {
+            let request: [UInt8] = s.pid != nil ? [0x01, s.pid!] : [0x06, s.mid!]
+            if groups[request] == nil { order.append(request) }
+            groups[request, default: []].append(s)
+        }
+
         while !Task.isCancelled {
             var didWork = false
-            for s in plan {
+            for request in order {
                 if Task.isCancelled { return }
-                let due = lastPoll[s.key].map { Date().timeIntervalSince($0) >= s.defaultInterval } ?? true
+                let fields = groups[request] ?? []
+                // The request goes out when the soonest of its fields is due.
+                let due = fields.contains { s in
+                    lastPoll[s.key].map { Date().timeIntervalSince($0) >= s.defaultInterval } ?? true
+                }
                 guard due else { continue }
                 didWork = true
-                lastPoll[s.key] = Date()
+
+                let answer: EcuResponse?
                 do {
-                    let request: [UInt8] = s.pid != nil ? [0x01, s.pid!] : [0x06, s.mid!]
-                    guard let r = try await a.exchangeFirst(request) else { continue }
-                    let v = try Signals.decode(s, r.payload)
-                    values[s.key] = Reading(
-                        key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date())
-                    readings = Signals.pollable.compactMap { values[$0.key] }
-                    store.record(signal: s.key, value: v)
+                    answer = try await a.exchangeFirst(request)
                 } catch let e as ElmError {
                     if case .adapter(let m) = e {
-                        log.record(.error, "\(s.key): \(m)")
+                        log.record(.error, "\(Bytes.hex(request)): \(m)")
                         // A transport-level fault means the link is gone; stop rather than spin.
                         if m.contains("disconnected") || m.contains("closed") { phase = .failed(m); return }
                     }
+                    continue
                 } catch let e as TransportError {
                     let m = e.errorDescription ?? "link failure"
                     log.record(.error, m)
                     phase = .failed(m)
                     return
                 } catch {
-                    log.record(.error, "\(s.key): \(error.localizedDescription)")
+                    log.record(.error, "\(Bytes.hex(request)): \(error.localizedDescription)")
+                    continue
                 }
+                guard let r = answer else { continue }
+
+                for s in fields {
+                    lastPoll[s.key] = Date()
+                    do {
+                        let v = try Signals.decode(s, r.payload)
+                        values[s.key] = Reading(
+                            key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date())
+                        store.record(signal: s.key, value: v)
+                    } catch {
+                        // A field the ECU did not announce in its support byte is absent, not zero, and
+                        // absent is the honest thing to record: nothing.
+                        continue
+                    }
+                }
+                readings = Signals.pollable.compactMap { values[$0.key] }
             }
             if !didWork { try? await Task.sleep(nanoseconds: 50_000_000) }
         }
     }
 
     // MARK: - On demand
+
+    /// Reads the emissions self-test status: PID 01 since codes were cleared, PID 41 for this drive
+    /// cycle. Both are plain mode 01 reads, so they are safe at any speed.
+    private func readMonitorStatus(_ a: Elm327Adapter) async {
+        if supportedPids.contains(0x01),
+           let r = try? await a.exchangeFirst([0x01, 0x01]),
+           let data = try? OBD.pidData(r.payload, pid: 0x01) {
+            readiness = try? MonitorStatus(data: data, sinceCleared: true)
+        }
+        if supportedPids.contains(0x41),
+           let r = try? await a.exchangeFirst([0x01, 0x41]),
+           let data = try? OBD.pidData(r.payload, pid: 0x41) {
+            readinessThisCycle = try? MonitorStatus(data: data, sinceCleared: false)
+        }
+    }
+
+    /// Re-reads it on request. A monitor finishing is exactly the thing a person sits in the car
+    /// waiting for, so the screen has to be able to ask again without reconnecting.
+    func refreshReadiness() {
+        guard let a = adapter, isLive, !readingReadiness else { return }
+        readingReadiness = true
+        Task { @MainActor in
+            await readMonitorStatus(a)
+            readingReadiness = false
+        }
+    }
+
 
     /// Asks every ECU in the standard OBD address range for its fault memory.
     ///

@@ -36,15 +36,18 @@
 		C095D20E23E21361599C9C13 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E87860687DB1DFA8BBD6EC45 /* RootView.swift */; };
 		C4BEA8467A5F9DB0AAB77CF2 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A91F1042C59894654056EB4 /* SessionStore.swift */; };
 		C8F61BF38274BE1AA89608CA /* OBD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 836EB9A7C02F2AFFB66F20EB /* OBD.swift */; };
+		D2BF354DDB21A5C4119BA674 /* Readiness.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8FF98CA0CAAEB00E1BA5AD7 /* Readiness.swift */; };
 		D3F07CC0A857C9D21A1DBBFD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5AB1EE3143A3A46F0BBE1573 /* InfoPlist.strings */; };
 		D76009176E9426617EE23B99 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B64AE8277A0BC6262D7C4D /* Theme.swift */; };
 		E693937A73B6F89782BEA69E /* UDS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7639FC037D7988620ABC3C78 /* UDS.swift */; };
+		F95E75FE2884905D7B726ACF /* ReadinessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B0D216A6D56DC38798E29B2 /* ReadinessView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		012F64CED79935A71067F7A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		02B64AE8277A0BC6262D7C4D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		06454490BF8E9727BE8316EB /* ReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportBuilder.swift; sourceTree = "<group>"; };
+		0B0D216A6D56DC38798E29B2 /* ReadinessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadinessView.swift; sourceTree = "<group>"; };
 		187EBC7CE46E578ED80C05D2 /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveView.swift; sourceTree = "<group>"; };
 		1CC999A76612D4C88568105C /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		26289C99932AF807E655EC62 /* Database.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Database.swift; sourceTree = "<group>"; };
@@ -70,6 +73,7 @@
 		A689152CD6405FE29E2B67A4 /* OpenCar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenCar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTCView.swift; sourceTree = "<group>"; };
 		B217BE642C633F5A2E6B127E /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C8FF98CA0CAAEB00E1BA5AD7 /* Readiness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Readiness.swift; sourceTree = "<group>"; };
 		D524AB8F0B7908F6F8E20A75 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		D871A0BCABACBC692861F1A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E25019957A69B9B8897ED9F5 /* Garage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Garage.swift; sourceTree = "<group>"; };
@@ -97,6 +101,7 @@
 				5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */,
 				989C93786022C06FCB0296D3 /* Features.swift */,
 				836EB9A7C02F2AFFB66F20EB /* OBD.swift */,
+				C8FF98CA0CAAEB00E1BA5AD7 /* Readiness.swift */,
 				9B4B5E1AD530587E5305FA82 /* Report.swift */,
 				31F62A22B27CE9D678C1A604 /* Signals.swift */,
 				7639FC037D7988620ABC3C78 /* UDS.swift */,
@@ -169,6 +174,7 @@
 				187EBC7CE46E578ED80C05D2 /* LiveView.swift */,
 				7CF640D92F64D44612513AD6 /* LogView.swift */,
 				D524AB8F0B7908F6F8E20A75 /* ProfileView.swift */,
+				0B0D216A6D56DC38798E29B2 /* ReadinessView.swift */,
 				6B0873D880AC044BF5718B02 /* ReportView.swift */,
 				E87860687DB1DFA8BBD6EC45 /* RootView.swift */,
 				02B64AE8277A0BC6262D7C4D /* Theme.swift */,
@@ -274,6 +280,8 @@
 				C8F61BF38274BE1AA89608CA /* OBD.swift in Sources */,
 				B527492ACB9CE5547F6BC084 /* OpenCarApp.swift in Sources */,
 				9B83E8A95EB76D78ECB789BD /* ProfileView.swift in Sources */,
+				D2BF354DDB21A5C4119BA674 /* Readiness.swift in Sources */,
+				F95E75FE2884905D7B726ACF /* ReadinessView.swift in Sources */,
 				2F1A4C2BD721D4FBE3F1B309 /* Report.swift in Sources */,
 				2D02A12105B09B504C418C29 /* ReportBuilder.swift in Sources */,
 				63969141C8FAA40A36C2A3BA /* ReportView.swift in Sources */,

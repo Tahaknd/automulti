@@ -27,15 +27,15 @@ struct LiveView: View {
                     if !session.marks.isEmpty { marksSection }
                     identitySection
                 }
-                .padding(20)
-                .padding(.bottom, 120)
+                .padding(.horizontal, Theme.page)
+                .padding(.vertical, 24)
             }
         }
-        VStack {
-            Spacer()
-            markButton
-        }
         .background(Theme.base)
+        // An inset, not a sibling. Two sibling views in a body make a tuple, which TabView counted as a
+        // second tab — and a floating overlay would have needed the scroll content padded by hand to
+        // stop the last reading hiding under the control. The inset reserves its own space.
+        .safeAreaInset(edge: .bottom, spacing: 0) { markButton }
         .onReceive(tick) { now = $0 }
     }
 
