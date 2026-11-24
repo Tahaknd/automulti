@@ -113,7 +113,8 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "what this app does")
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(["CAP_1", "CAP_2", "CAP_3"], id: \.self) {
+                ForEach(Features.faultCodes ? ["CAP_1", "CAP_2", "CAP_3"] : ["CAP_1", "CAP_2"],
+                        id: \.self) {
                     bullet($0, "checkmark", Theme.verified)
                 }
             }

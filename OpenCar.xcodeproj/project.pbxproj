@@ -18,6 +18,7 @@
 		54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0B990A3B66043CDBD46676 /* TCPStream.swift */; };
 		5EA75688F15114FDA384F425 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26289C99932AF807E655EC62 /* Database.swift */; };
 		5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */; };
+		61E464B21CE071E5C8C48DD1 /* Features.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989C93786022C06FCB0296D3 /* Features.swift */; };
 		6380D855B820B9660FE06475 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 187EBC7CE46E578ED80C05D2 /* LiveView.swift */; };
 		63969141C8FAA40A36C2A3BA /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B0873D880AC044BF5718B02 /* ReportView.swift */; };
 		663AD0705F46782CAA81A65F /* ByteStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60E328D16C690AC981A3C98C /* ByteStream.swift */; };
@@ -62,6 +63,7 @@
 		82B988872FED51D4D7FA6837 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		836EB9A7C02F2AFFB66F20EB /* OBD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OBD.swift; sourceTree = "<group>"; };
 		8D8D64628CB20E2BA977293E /* BLEStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEStream.swift; sourceTree = "<group>"; };
+		989C93786022C06FCB0296D3 /* Features.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features.swift; sourceTree = "<group>"; };
 		9A91F1042C59894654056EB4 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		9B4B5E1AD530587E5305FA82 /* Report.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Report.swift; sourceTree = "<group>"; };
 		A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCarApp.swift; sourceTree = "<group>"; };
@@ -93,6 +95,7 @@
 			children = (
 				37B0F98BE4E7D94084334455 /* Bytes.swift */,
 				5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */,
+				989C93786022C06FCB0296D3 /* Features.swift */,
 				836EB9A7C02F2AFFB66F20EB /* OBD.swift */,
 				9B4B5E1AD530587E5305FA82 /* Report.swift */,
 				31F62A22B27CE9D678C1A604 /* Signals.swift */,
@@ -264,6 +267,7 @@
 				5EA75688F15114FDA384F425 /* Database.swift in Sources */,
 				32E11C12611B73DFA04F4369 /* Elm327Adapter.swift in Sources */,
 				413DEDD04FE09800EC16B47C /* Elm327Protocol.swift in Sources */,
+				61E464B21CE071E5C8C48DD1 /* Features.swift in Sources */,
 				9C2B7F496FF4A6BDE92160DB /* Garage.swift in Sources */,
 				6380D855B820B9660FE06475 /* LiveView.swift in Sources */,
 				51AEC2E282B09DD4A76267D0 /* LogView.swift in Sources */,
