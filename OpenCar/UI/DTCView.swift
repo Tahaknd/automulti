@@ -23,13 +23,15 @@ struct DTCView: View {
                         .buttonStyle(SecondaryButton())
                         .disabled(session.readingDtcs || !session.isLive)
                 }
+                .inset()
 
-                if let err = session.dtcError { Banner(message: err) }
+                if let err = session.dtcError { Banner(message: err).inset() }
 
                 if session.dtcResults.isEmpty && session.udsFaults.isEmpty && session.udsNote == nil {
                     Banner(message: String(localized: "DTC_NOTE"),
                            tone: Theme.inkSecondary,
                            icon: "info.circle.fill")
+                        .inset()
                 }
 
                 if !session.udsFaults.isEmpty || session.udsNote != nil {
@@ -40,9 +42,10 @@ struct DTCView: View {
                                 .font(.text(.footnote))
                                 .foregroundStyle(Theme.inkSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .inset()
                         }
                         if !session.udsFaults.isEmpty {
-                            Card(padding: 0) {
+                            Panel(inset: false) {
                                 VStack(spacing: 0) {
                                     ForEach(Array(session.udsFaults.enumerated()), id: \.element.id) { n, f in
                                         UDSFaultRow(fault: f)
@@ -66,8 +69,9 @@ struct DTCView: View {
                                     .font(.text(.subheadline))
                                     .foregroundStyle(Theme.inkSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .inset()
                             case .failed(let why):
-                                Banner(message: why)
+                                Banner(message: why).inset()
                             case .answered(let codes):
                                 if codes.isEmpty {
                                     HStack(spacing: 9) {
@@ -78,8 +82,9 @@ struct DTCView: View {
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
                                     .font(.text(.subheadline))
+                                    .inset()
                                 } else {
-                                    Card(padding: 0) {
+                                    Panel(inset: false) {
                                         VStack(spacing: 0) {
                                             ForEach(Array(codes.enumerated()), id: \.offset) { n, code in
                                                 HStack(spacing: 12) {
@@ -90,7 +95,7 @@ struct DTCView: View {
                                                     Spacer(minLength: 8)
                                                     Chip(text: "SAE J2012")
                                                 }
-                                                .padding(.horizontal, 16)
+                                                .padding(.horizontal, Theme.page)
                                                 .padding(.vertical, 12)
                                                 if n != codes.count - 1 { Hairline() }
                                             }
@@ -102,11 +107,14 @@ struct DTCView: View {
                     }
                 }
             }
-            .padding(.horizontal, Theme.page)
             .padding(.vertical, 24)
         }
         .background(Theme.base)
-        .navigationTitle(Text("FAULT CODES"))
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ScreenHeader(title: "FAULT CODES", detail: "03 / 07 / 0A")
+                .background(Theme.base)
+        }
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
@@ -136,7 +144,7 @@ struct UDSFaultRow: View {
                 .provenance()
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.page)
         .padding(.vertical, 13)
         .accessibilityElement(children: .combine)
     }

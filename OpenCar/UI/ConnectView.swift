@@ -15,10 +15,6 @@ struct ConnectView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.section) {
-                // An onAppear on a view that renders nothing is never called, so this hangs off something
-                // that always exists.
-                Color.clear.frame(height: 0).onAppear { garage.reload() }
-
                 if garage.vehicles.isEmpty {
                     firstRun
                 } else {
@@ -29,20 +25,29 @@ struct ConnectView: View {
                 }
 
                 if case .failed(let why) = session.phase {
-                    Banner(message: why)
+                    Banner(message: why).inset()
                 }
 
                 adapters
                 wifi
                 readOnlyNote
             }
-            .padding(.horizontal, Theme.page)
-            .padding(.vertical, 24)
+            .padding(.top, 14)
+            .padding(.bottom, 24)
+            // An onAppear on a view that renders nothing is never called, so this hangs off the stack
+            // itself rather than off a zero-height spacer, which was costing a whole section gap.
+            .onAppear { garage.reload() }
         }
         .background(Theme.base)
-        .navigationTitle(Text("Garage"))
-        .navigationBarTitleDisplayMode(.large)
-        .toolbarBackground(Theme.base, for: .navigationBar)
+        // A dense strip instead of the system's large title, which spent a third of the screen
+        // repeating a word already printed on the tab underneath it.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // No count here: the band below is headed "vehicles" with the same number beside it, and
+            // printing it twice made the strip look like a second section header.
+            ScreenHeader(title: "Garage")
+                .background(Theme.base)
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear { scanner.start() }
         .onDisappear { scanner.stop() }
     }
@@ -61,10 +66,11 @@ struct ConnectView: View {
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .inset()
             } else if scanner.visible.isEmpty {
                 emptyState
             } else {
-                Card(padding: 0) {
+                Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(scanner.visible) { d in
                             DeviceRow(device: d) { connect(d) }
@@ -78,6 +84,7 @@ struct ConnectView: View {
                 scanner.scanning ? scanner.stop() : scanner.start()
             }
             .buttonStyle(PrimaryButton())
+            .inset()
 
             // The filter is a guess, so it must never be a dead end: whatever it hid stays reachable.
             if scanner.hiddenCount > 0 {
@@ -98,6 +105,7 @@ struct ConnectView: View {
                     .foregroundStyle(Theme.inkSecondary)
                     .frame(minHeight: Theme.tapTarget, alignment: .leading)
                 }
+                .inset()
             }
         }
     }
@@ -126,6 +134,7 @@ struct ConnectView: View {
                 .frame(minHeight: Theme.tapTarget, alignment: .leading)
         }
         .tint(Theme.inkSecondary)
+        .inset()
     }
 
     /// The promise the whole product rests on, kept in sight on the screen where you connect.
@@ -139,6 +148,7 @@ struct ConnectView: View {
                 .foregroundStyle(Theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .inset()
     }
 
     /// Says which of the two situations the empty list is: nothing in range at all, or nothing that looks
@@ -151,6 +161,7 @@ struct ConnectView: View {
             .font(.text(.subheadline))
             .foregroundStyle(Theme.inkSecondary)
             .fixedSize(horizontal: false, vertical: true)
+            .inset()
     }
 
     /// Shown only until the first car is read. Three sentences, in the order they happen: the app is
@@ -175,6 +186,7 @@ struct ConnectView: View {
                     }
                 }
             }
+            .inset()
         }
     }
 
@@ -212,7 +224,7 @@ struct DeviceRow: View {
                     .font(.text(.footnote, .semibold))
                     .foregroundStyle(Theme.inkTertiary)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.page)
             .padding(.vertical, 13)
             .frame(minHeight: Theme.tapTarget)
             .contentShape(Rectangle())

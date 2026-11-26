@@ -23,6 +23,7 @@ struct AdapterCheckView: View {
                                                                      : "ADAPTER_CHECK_OFFLINE"),
                            tone: Theme.inkSecondary,
                            icon: "info.circle.fill")
+                        .inset()
                 }
 
                 Button(session.checkingAdapter ? "ADAPTER_CHECK_RUNNING" : "ADAPTER_CHECK_RUN") {
@@ -30,16 +31,22 @@ struct AdapterCheckView: View {
                 }
                 .buttonStyle(PrimaryButton())
                 .disabled(session.checkingAdapter || !session.isLive)
+                .inset()
 
                 Text("ADAPTER_CHECK_NOTE")
                     .font(.text(.footnote))
                     .foregroundStyle(Theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .inset()
             }
-            .padding(.horizontal, Theme.page)
             .padding(.vertical, 24)
         }
         .background(Theme.base)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ScreenHeader(title: "ADAPTER_TAB",
+                         detail: session.adapterCheck?.device)
+                .background(Theme.base)
+        }
     }
 
     // MARK: - Sections
@@ -62,7 +69,7 @@ struct AdapterCheckView: View {
     private func identity(_ c: AdapterCheck) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "ADAPTER_IDENTITY")
-            Card {
+            Panel {
                 VStack(spacing: 0) {
                     // What it calls itself, which is a claim and not a measurement. Clones routinely
                     // report a version they do not implement, so the tests below are what counts.
@@ -78,7 +85,7 @@ struct AdapterCheckView: View {
     private func speed(_ l: AdapterCheck.Latency) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "ADAPTER_SPEED")
-            Card {
+            Panel {
                 VStack(spacing: 0) {
                     DataRow(label: "ADAPTER_MEDIAN", value: ms(l.median),
                             tone: (l.median ?? 0) > 0.25 ? Theme.signal : Theme.ink)
@@ -104,7 +111,7 @@ struct AdapterCheckView: View {
     private func capabilities(_ c: AdapterCheck) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "ADAPTER_CAPABILITIES")
-            Card(padding: 0) {
+            Panel(inset: false) {
                 VStack(spacing: 0) {
                     capability("ADAPTER_MULTIFRAME", "ADAPTER_MULTIFRAME_WHY", c.multiFrame)
                     Hairline()
@@ -138,7 +145,7 @@ struct AdapterCheckView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.page)
         .padding(.vertical, 13)
         .accessibilityElement(children: .combine)
     }

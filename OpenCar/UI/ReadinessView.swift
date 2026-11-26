@@ -24,6 +24,7 @@ struct ReadinessView: View {
                                                                      : "READINESS_OFFLINE"),
                            tone: Theme.inkSecondary,
                            icon: "info.circle.fill")
+                        .inset()
                 }
 
                 Button(session.readingReadiness ? "Reading…" : "Refresh") {
@@ -31,11 +32,15 @@ struct ReadinessView: View {
                 }
                 .buttonStyle(SecondaryButton())
                 .disabled(session.readingReadiness || !session.isLive)
+                .inset()
             }
-            .padding(.horizontal, Theme.page)
             .padding(.vertical, 24)
         }
         .background(Theme.base)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ScreenHeader(title: "READINESS", detail: "01 01 / 01 41")
+                .background(Theme.base)
+        }
     }
 
     // MARK: - Sections
@@ -44,7 +49,7 @@ struct ReadinessView: View {
     private func lamp(_ r: MonitorStatus) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "READINESS_LAMP")
-            Card {
+            Panel {
                 VStack(spacing: 0) {
                     HStack(spacing: 12) {
                         StatusLED(color: r.milOn == true ? Theme.alert : Theme.verified,
@@ -78,7 +83,7 @@ struct ReadinessView: View {
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
             } else {
-                Card(padding: 0) {
+                Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(Array(r.supported.enumerated()), id: \.element.id) { n, m in
                             HStack(spacing: 12) {
@@ -96,7 +101,7 @@ struct ReadinessView: View {
                                     .font(.text(.footnote))
                                     .foregroundStyle(m.complete ? Theme.inkSecondary : Theme.signal)
                             }
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Theme.page)
                             .padding(.vertical, 12)
                             .accessibilityElement(children: .combine)
                             if n != r.supported.count - 1 { Hairline() }
@@ -112,7 +117,7 @@ struct ReadinessView: View {
     private func thisCycle(_ r: MonitorStatus) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "READINESS_THIS_CYCLE")
-            Card {
+            Panel {
                 DataRow(label: "READINESS_MONITORS",
                         value: "\(r.supported.count - r.incomplete.count) / \(r.supported.count)",
                         source: "01 41")

@@ -14,29 +14,22 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            // A List rather than a ScrollView of a VStack: this screen is a list of sections, the system
-            // container handles Dynamic Type and the bars correctly, and a hand-rolled ScrollView here
-            // painted the last section a second time in the strip below the navigation bar.
-            List {
-                Group {
-                    identity
-                    if let failure { Banner(message: failure) }
-                    dataSection
-                    canDo
-                    cannotDo
-                    privacy
+            VStack(spacing: 0) {
+                ScreenHeader(title: "Profile", detail: versionLine)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.section) {
+                        identity
+                        if let failure { Banner(message: failure).inset() }
+                        dataSection
+                        canDo
+                        cannotDo
+                        privacy
+                    }
+                    .padding(.bottom, 28)
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 14, leading: Theme.page,
-                                          bottom: 14, trailing: Theme.page))
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
             .background(Theme.base)
-            .navigationTitle(Text("Profile"))
-            .navigationBarTitleDisplayMode(.large)
-            .toolbarBackground(Theme.base, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
             .task { reload() }
         }
         .alert("DELETE_TITLE", isPresented: $confirmingDelete) {
@@ -49,96 +42,101 @@ struct ProfileView: View {
 
     // MARK: - Sections
 
+    /// The product's own name is a name, not a measurement, so it is set in the text face. The mark
+    /// beside it is the OBD-II connector: what the app reads through, and nothing else.
     private var identity: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            // The product's own name is a name, not a measurement, so it is set in the text face. The
-            // mark beside it is the OBD-II connector: what the app reads through, and nothing else.
-            HStack(spacing: 12) {
-                ConnectorMark()
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("AUTOMULTI")
-                        .font(.text(.title2, .bold))
-                        .foregroundStyle(Theme.ink)
-                    Text("vehicle readings, not diagnoses")
-                        .font(.text(.subheadline))
-                        .foregroundStyle(Theme.inkSecondary)
-                }
+        HStack(spacing: 13) {
+            ConnectorMark()
+            VStack(alignment: .leading, spacing: 1) {
+                Text("AUTOMULTI")
+                    .font(.text(.title3, .bold))
+                    .tracking(1.5)
+                    .foregroundStyle(Theme.ink)
+                Text("vehicle readings, not diagnoses")
+                    .font(.text(.footnote))
+                    .foregroundStyle(Theme.inkSecondary)
             }
-            Text(versionLine)
-                .font(.text(.footnote))
-                .foregroundStyle(Theme.inkTertiary)
-                .padding(.top, 2)
+            Spacer(minLength: 0)
         }
+        .inset()
+        .padding(.top, 18)
     }
 
     private var dataSection: some View {
-        VStack(alignment: .leading, spacing: Theme.row) {
+        VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "your data")
             if let s = stats {
-                Card {
+                Panel {
                     VStack(spacing: 0) {
-                        DataRow(label: "vehicles", value: "\(s.vehicles)")
-                        Hairline()
-                        DataRow(label: "REPORT_SESSIONS", value: "\(s.sessions)")
-                        Hairline()
-                        DataRow(label: "READING_COUNT", value: "\(s.samples)")
-                        Hairline()
-                        DataRow(label: "fault codes", value: "\(s.faults)")
+                        DataRow(label: "vehicles", value: "\(s.vehicles)", ours: true)
+                        Rule()
+                        DataRow(label: "REPORT_SESSIONS", value: "\(s.sessions)", ours: true)
+                        Rule()
+                        DataRow(label: "READING_COUNT", value: "\(s.samples)", ours: true)
+                        Rule()
+                        DataRow(label: "fault codes", value: "\(s.faults)", ours: true)
                         if let o = s.oldest {
-                            Hairline()
-                            DataRow(label: "since", value: stamp(o), tone: Theme.inkSecondary)
+                            Rule()
+                            DataRow(label: "since", value: stamp(o), tone: Theme.inkSecondary,
+                                    ours: true)
                         }
-                        Hairline()
+                        Rule()
                         DataRow(label: "on this phone", value: size(s.bytes), tone: Theme.inkSecondary,
-                                note: String(localized: "STORED_LOCALLY"))
+                                note: String(localized: "STORED_LOCALLY"), ours: true)
                     }
                 }
             }
 
-            if let url = exportURL {
-                ShareLink(item: url) {
-                    Label("Export everything", systemImage: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity)
+            VStack(spacing: 9) {
+                if let url = exportURL {
+                    ShareLink(item: url) {
+                        Label("Export everything", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButton())
                 }
-                .buttonStyle(SecondaryButton())
+                Button("DELETE_ALL") { confirmingDelete = true }
+                    .buttonStyle(DestructiveButton())
+                    .disabled((stats?.vehicles ?? 0) == 0)
             }
-
-            Button("DELETE_ALL") { confirmingDelete = true }
-                .buttonStyle(DestructiveButton())
-                .disabled((stats?.vehicles ?? 0) == 0)
+            .inset()
+            .padding(.top, 16)
         }
     }
 
     private var canDo: some View {
-        VStack(alignment: .leading, spacing: Theme.row) {
+        VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "what this app does")
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 11) {
                 ForEach(Features.faultCodes ? ["CAP_1", "CAP_2", "CAP_3"] : ["CAP_1", "CAP_2"],
                         id: \.self) {
                     bullet($0, "checkmark", Theme.verified)
                 }
             }
+            .inset()
         }
     }
 
     private var cannotDo: some View {
-        VStack(alignment: .leading, spacing: Theme.row) {
+        VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "what it cannot do")
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 11) {
                 ForEach(["CANT_1", "CANT_2", "CANT_3"], id: \.self) {
                     bullet($0, "xmark", Theme.inkTertiary)
                 }
             }
+            .inset()
         }
     }
 
     private var privacy: some View {
-        VStack(alignment: .leading, spacing: Theme.row) {
+        VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "privacy")
             Text("PRIVACY_BODY")
                 .font(.text(.subheadline))
                 .foregroundStyle(Theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .inset()
         }
     }
 
@@ -163,7 +161,7 @@ struct ProfileView: View {
         let info = Bundle.main.infoDictionary
         let v = info?["CFBundleShortVersionString"] as? String ?? "?"
         let b = info?["CFBundleVersion"] as? String ?? "?"
-        return "\(String(localized: "version")) \(v) (\(b))"
+        return "v\(v) (\(b))"
     }
 
     private func size(_ bytes: Int64) -> String {
@@ -236,7 +234,7 @@ struct ConnectorMark: View {
                 }
             }
         }
-        .frame(width: 34, height: 34)
+        .frame(width: 30, height: 30)
         .accessibilityHidden(true)
     }
 }

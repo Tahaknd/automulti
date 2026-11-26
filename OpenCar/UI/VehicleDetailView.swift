@@ -22,17 +22,15 @@ struct VehicleDetailView: View {
                     ReportView(vehicle: vehicle)
                 } label: {
                     Text("All sessions")
-                        .font(.text(.headline))
+                        .font(.text(.subheadline, .semibold))
                         .foregroundStyle(Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: Theme.tapTarget)
-                        .background(Theme.raised)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-                                .stroke(Theme.hairline, lineWidth: 1))
+                            RoundedRectangle(cornerRadius: Theme.controlRadius)
+                                .stroke(Theme.rule, lineWidth: 1))
                 }
+                .inset()
             }
-            .padding(.horizontal, Theme.page)
             .padding(.vertical, 24)
         }
         .background(Theme.base)
@@ -66,7 +64,7 @@ struct VehicleDetailView: View {
     private var identity: some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "vehicle")
-            Card {
+            Panel {
                 VStack(spacing: 0) {
                     if let vin = vehicle.vin {
                         DataRow(label: "vin", value: vin, tone: Theme.verified,
@@ -101,6 +99,7 @@ struct VehicleDetailView: View {
                     .font(.text(.footnote))
                     .foregroundStyle(Theme.inkTertiary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .inset()
             }
         }
     }
@@ -116,7 +115,7 @@ struct VehicleDetailView: View {
                 Text(String(format: String(localized: "READ_AT"), when(d.lastReadings[0].at)))
                     .font(.text(.footnote))
                     .foregroundStyle(Theme.inkTertiary)
-                Card(padding: 0) {
+                Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(d.lastReadings, id: \.key) { r in
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -130,7 +129,7 @@ struct VehicleDetailView: View {
                                 Spacer(minLength: 8)
                                 Readout(text: number(r.value), unit: r.unit)
                             }
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Theme.page)
                             .padding(.vertical, 11)
                             .accessibilityElement(children: .combine)
                             if r.key != d.lastReadings.last?.key { Hairline() }
@@ -149,7 +148,7 @@ struct VehicleDetailView: View {
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
             } else {
-                Card(padding: 0) {
+                Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(Array(d.faults.enumerated()), id: \.offset) { n, f in
                             HStack(spacing: 12) {
@@ -166,7 +165,7 @@ struct VehicleDetailView: View {
                                     Text(when(f.readAt)).provenance()
                                 }
                             }
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Theme.page)
                             .padding(.vertical, 12)
                             .accessibilityElement(children: .combine)
                             if n != d.faults.count - 1 { Hairline() }
@@ -180,7 +179,7 @@ struct VehicleDetailView: View {
     private func sessions(_ d: VehicleDetail) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "sessions", count: d.sessions.count)
-            Card(padding: 0) {
+            Panel(inset: false) {
                 VStack(spacing: 0) {
                     ForEach(Array(d.sessions.enumerated()), id: \.offset) { n, s in
                         HStack {
@@ -192,7 +191,7 @@ struct VehicleDetailView: View {
                                 .font(.text(.footnote))
                                 .foregroundStyle(Theme.inkTertiary)
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Theme.page)
                         .padding(.vertical, 12)
                         .accessibilityElement(children: .combine)
                         if n != d.sessions.count - 1 { Hairline() }

@@ -1,34 +1,43 @@
 import SwiftUI
 
 /// The instrument face. Everything on it was reported by the vehicle in this session; nothing is inferred.
+///
+/// The screen is laid out as a panel rather than a feed: a status strip across the top, one large reading
+/// under it, then the rest of the readings in a ruled two-column grid — a table of values, which is what
+/// they are. A list of label-and-number rows was legible but said nothing about what this app is; a grid
+/// of engraved labels over big tabular numerals reads as an instrument from across the car.
 struct LiveView: View {
     @EnvironmentObject var session: VehicleSession
     @State private var now = Date()
 
+    /// Big enough to read from the passenger seat, and still tied to the system text-size setting.
+    @ScaledMetric(relativeTo: .largeTitle) private var hugeSize: CGFloat = 56
+
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    /// The one reading that gets the large face. Engine speed if the car reports it; otherwise whatever
+    /// came back first, because an empty hero block on a car that answers is worse than a different number.
+    private var primary: Reading? {
+        session.readings.first { $0.key == "rpm" } ?? session.readings.first
+    }
+
+    private var secondary: [Reading] {
+        guard let primary else { return session.readings }
+        return session.readings.filter { $0.id != primary.id }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            statusBar
+            statusStrip
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    if let primary = session.readings.first(where: { $0.key == "rpm" }) {
-                        PrimaryReadout(reading: primary)
-                    }
-                    SectionHeader(title: "readings", count: session.readings.count)
-                        .padding(.bottom, -Theme.section + Theme.row)
-                    if session.readings.isEmpty {
-                        Text("Waiting for the first answer from the vehicle…")
-                            .font(.text(.subheadline))
-                            .foregroundStyle(Theme.inkSecondary)
-                    } else {
-                        readingRows
-                    }
+                    if let primary { hero(primary) }
+                    grid
                     if !session.marks.isEmpty { marksSection }
                     identitySection
                 }
-                .padding(.horizontal, Theme.page)
-                .padding(.vertical, 24)
+                .padding(.top, session.readings.isEmpty ? 0 : 0)
+                .padding(.bottom, 24)
             }
         }
         .background(Theme.base)
@@ -39,39 +48,43 @@ struct LiveView: View {
         .onReceive(tick) { now = $0 }
     }
 
-    private var statusBar: some View {
-        HStack(spacing: 12) {
-            StatusLED(color: Theme.verified)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("live · vehicle data")
-                    .font(.text(.subheadline, .medium))
-                    .foregroundStyle(Theme.ink)
-                Text(session.identity["protocol"] ?? "connected")
-                    .provenance()
-                    .lineLimit(1)
+    // MARK: - Status
+
+    /// The bezel strip: it is live, this is the protocol, this is how long we have been reading, and this
+    /// is how you stop. Fixed above the scroll, because all four stay true while you scroll past readings.
+    private var statusStrip: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                StatusLED(color: Theme.verified)
+                VStack(alignment: .leading, spacing: 2) {
+                    FieldLabel(text: "live · vehicle data", tone: Theme.ink)
+                    Text(session.identity["protocol"] ?? "connected")
+                        .provenance()
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Text(elapsedText)
+                    .font(.data(.callout, .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.inkSecondary)
+                Button {
+                    session.disconnect()
+                } label: {
+                    Text("stop")
+                        .font(.text(.footnote, .semibold))
+                        .foregroundStyle(Theme.alert)
+                        .padding(.horizontal, 13)
+                        .frame(minHeight: 34)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Theme.controlRadius)
+                                .stroke(Theme.alert.opacity(0.6), lineWidth: 1))
+                }
             }
-            Spacer(minLength: 8)
-            Text(elapsedText)
-                .font(.data(.callout))
-                .monospacedDigit()
-                .foregroundStyle(Theme.inkSecondary)
-            Button {
-                session.disconnect()
-            } label: {
-                Text("stop")
-                    .font(.text(.subheadline, .semibold))
-                    .foregroundStyle(Theme.alert)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 36)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-                            .stroke(Theme.alert.opacity(0.55), lineWidth: 1))
-            }
+            .inset()
+            .padding(.vertical, 9)
+            .background(Theme.surface)
+            Rule(strong: true)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
-        .background(Theme.surface)
-        .overlay(Rectangle().fill(Theme.hairline).frame(height: 1), alignment: .bottom)
     }
 
     private var elapsedText: String {
@@ -79,167 +92,226 @@ struct LiveView: View {
         return String(format: "%02d:%02d", s / 60, s % 60)
     }
 
-    private var readingRows: some View {
-        Card(padding: 0) {
-            VStack(spacing: 0) {
-                ForEach(session.readings) { r in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(LocalizedStringKey(r.name))
-                                .font(.text(.subheadline))
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(2)
-                            Text("\(Signals.byKey[r.key]?.identifier ?? "—") · ECU \(r.ecu)")
-                                .provenance()
-                        }
-                        Spacer(minLength: 8)
-                        Readout(text: r.display, unit: r.unit)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 11)
-                    .accessibilityElement(children: .combine)
-                    if r.id != session.readings.last?.id { Hairline() }
+    // MARK: - The one large reading
+
+    /// Corner ticks instead of a border: it marks the instrument without boxing it in, which is the
+    /// difference between a panel and a card.
+    private func hero(_ r: Reading) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            FieldLabel(text: r.name, tone: Theme.inkSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(r.display)
+                    .font(.system(size: hugeSize, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.signal)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                if !r.unit.isEmpty {
+                    Text(r.unit)
+                        .font(.data(.title3))
+                        .foregroundStyle(Theme.inkSecondary)
                 }
+                Spacer(minLength: 0)
+            }
+            Text("\(Signals.byKey[r.key]?.identifier ?? "—") · ECU \(r.ecu)")
+                .provenance()
+        }
+        .padding(.vertical, 18)
+        .inset()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(CornerTicks(tone: Theme.signal.opacity(0.55)).padding(.horizontal, 7))
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - The grid
+
+    /// Two columns, ruled between and below, so the readings read as a table of values. Pairs are built
+    /// by hand rather than with a LazyVGrid because the rules between cells are the whole point and a
+    /// grid gives you no place to draw them.
+    private var grid: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "readings", count: session.readings.count)
+            if session.readings.isEmpty {
+                Text("Waiting for the first answer from the vehicle…")
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
+                    .inset()
+                    .padding(.bottom, 4)
+            } else {
+                Rule()
+                ForEach(Array(rows.enumerated()), id: \.offset) { n, pair in
+                    HStack(spacing: 0) {
+                        cell(pair.0)
+                        Rectangle().fill(Theme.hairline).frame(width: 1)
+                        if let right = pair.1 {
+                            cell(right)
+                        } else {
+                            // Keeps the last odd reading in its own column instead of letting it
+                            // stretch across the full width and look like a different kind of thing.
+                            Color.clear.frame(maxWidth: .infinity)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(Theme.surface)
+                    if n != rows.count - 1 { Rule() }
+                }
+                Rule()
             }
         }
     }
 
+    private var rows: [(Reading, Reading?)] {
+        let list = secondary
+        return stride(from: 0, to: list.count, by: 2).map { i in
+            (list[i], i + 1 < list.count ? list[i + 1] : nil)
+        }
+    }
+
+    private func cell(_ r: Reading) -> some View {
+        Tile(label: r.name,
+             value: r.display,
+             unit: r.unit,
+             source: Signals.byKey[r.key]?.identifier)
+            .padding(.horizontal, Theme.page)
+            .padding(.vertical, 13)
+    }
+
+    // MARK: - Marks
+
     private var marksSection: some View {
-        VStack(alignment: .leading, spacing: Theme.row) {
+        VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "marks", count: session.marks.count)
-            Card(padding: 0) {
+            Panel(inset: false) {
                 VStack(spacing: 0) {
                     ForEach(Array(session.marks.reversed().enumerated()), id: \.element.id) { n, m in
-                        HStack(spacing: 12) {
+                        HStack(spacing: 11) {
                             StatusLED(color: Theme.alert)
                             Text("+\(String(format: "%.1f", m.elapsed)) s")
-                                .font(.data(.subheadline, .medium))
+                                .font(.data(.callout, .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.ink)
                             Text(m.snapshot["rpm"].map { "rpm \($0)" } ?? "")
-                                .font(.data(.subheadline))
+                                .font(.data(.footnote))
                                 .foregroundStyle(Theme.inkSecondary)
                             Spacer(minLength: 8)
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Theme.page)
                         .padding(.vertical, 11)
-                        if n != session.marks.count - 1 { Hairline() }
+                        if n != session.marks.count - 1 { Rule() }
                     }
                 }
             }
         }
     }
 
+    // MARK: - Vehicle
+
     private var identitySection: some View {
-        VStack(alignment: .leading, spacing: Theme.row) {
+        VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "vehicle")
-            Card {
-              VStack(spacing: 0) {
-            if let vin = session.vin {
-                DataRow(label: "vin", value: vin, tone: Theme.verified, note: String(localized: "read from the vehicle"))
-            } else {
-                DataRow(label: "vin", value: "—", tone: Theme.inkTertiary, note: session.vinNote)
-            }
-            // Everything below came from the vehicle's own answers, not from a model database.
-            if let f = session.vehicleFacts.fuelType {
-                DataRow(label: "fuel type", value: String(localized: String.LocalizationValue(f.label)),
-                      tone: Theme.verified, source: "01 51")
-            }
-            if let std = session.vehicleFacts.obdStandard {
-                DataRow(label: "obd standard", value: std, tone: Theme.ink, source: "01 1C")
-            }
-            if !session.vehicleFacts.oxygenSensors.isEmpty {
-                DataRow(label: "oxygen sensors",
-                      value: session.vehicleFacts.oxygenSensors.joined(separator: "  "),
-                      tone: Theme.ink, source: "01 13 / 01 1D")
-            }
-            if let facts = session.vehicleFacts.vinFacts {
-                DataRow(label: "built by",
-                      value: [facts.manufacturer, facts.region].compactMap { $0 }.joined(separator: ", "),
-                      tone: Theme.ink,
-                      source: "WMI \(facts.wmi)")
-                if let y = facts.modelYearCandidates.first {
-                    DataRow(label: "model year", value: "\(y)", tone: Theme.inkSecondary,
-                          note: String(localized: "MODEL_YEAR_NOTE"))
+            Panel {
+                VStack(spacing: 0) {
+                    if let vin = session.vin {
+                        DataRow(label: "vin", value: vin, tone: Theme.verified,
+                                note: String(localized: "read from the vehicle"))
+                    } else {
+                        DataRow(label: "vin", value: "—", tone: Theme.inkTertiary, note: session.vinNote)
+                    }
+                    // Everything below came from the vehicle's own answers, not from a model database.
+                    if let f = session.vehicleFacts.fuelType {
+                        Rule()
+                        DataRow(label: "fuel type",
+                                value: String(localized: String.LocalizationValue(f.label)),
+                                tone: Theme.verified, source: "01 51")
+                    }
+                    if let std = session.vehicleFacts.obdStandard {
+                        Rule()
+                        DataRow(label: "obd standard", value: std, tone: Theme.ink, source: "01 1C")
+                    }
+                    if !session.vehicleFacts.oxygenSensors.isEmpty {
+                        Rule()
+                        DataRow(label: "oxygen sensors",
+                                value: session.vehicleFacts.oxygenSensors.joined(separator: "  "),
+                                tone: Theme.ink, source: "01 13 / 01 1D")
+                    }
+                    if let facts = session.vehicleFacts.vinFacts {
+                        Rule()
+                        DataRow(label: "built by",
+                                value: [facts.manufacturer, facts.region]
+                                    .compactMap { $0 }.joined(separator: ", "),
+                                tone: Theme.ink,
+                                source: "WMI \(facts.wmi)")
+                        if let y = facts.modelYearCandidates.first {
+                            Rule()
+                            DataRow(label: "model year", value: "\(y)", tone: Theme.inkSecondary,
+                                    note: String(localized: "MODEL_YEAR_NOTE"))
+                        }
+                    }
+                    if let cal = session.vehicleFacts.calibrationID {
+                        Rule()
+                        DataRow(label: "ecu calibration", value: cal, tone: Theme.ink, source: "09 04")
+                    }
+                    Rule()
+                    DataRow(label: "mode 01 pids reported",
+                            value: "\(session.supportedPids.count)", tone: Theme.ink)
+                    if !session.supportedMids.isEmpty {
+                        Rule()
+                        DataRow(label: "mode 06 monitors",
+                                value: "\(session.supportedMids.count)", tone: Theme.ink)
+                    }
+                    ForEach(session.ecuNames.sorted(by: { $0.key < $1.key }), id: \.key) { header, name in
+                        Rule()
+                        DataRow(label: "ECU \(header)", value: name, tone: Theme.ink)
+                    }
+                    ForEach(["transport", "elm_version", "stn_version", "voltage_v"], id: \.self) { k in
+                        if let v = session.identity[k] {
+                            Rule()
+                            DataRow(label: k.replacingOccurrences(of: "_", with: " "), value: v,
+                                    tone: Theme.inkSecondary)
+                        }
+                    }
                 }
-            }
-            if let cal = session.vehicleFacts.calibrationID {
-                DataRow(label: "ecu calibration", value: cal, tone: Theme.ink, source: "09 04")
-            }
-            DataRow(label: "mode 01 pids reported", value: "\(session.supportedPids.count)", tone: Theme.ink)
-            if !session.supportedMids.isEmpty {
-                DataRow(label: "mode 06 monitors", value: "\(session.supportedMids.count)", tone: Theme.ink)
-            }
-            ForEach(session.ecuNames.sorted(by: { $0.key < $1.key }), id: \.key) { header, name in
-                DataRow(label: "ECU \(header)", value: name, tone: Theme.ink)
-            }
-            ForEach(["transport", "elm_version", "stn_version", "voltage_v"], id: \.self) { k in
-                if let v = session.identity[k] {
-                    DataRow(label: k.replacingOccurrences(of: "_", with: " "), value: v,
-                            tone: Theme.inkSecondary)
-                }
-            }
-              }
             }
         }
     }
 
+    // MARK: - The key
+
     /// The signature moment: you feel the shake, you press. Findable without looking, and the only red
-    /// block on the screen.
+    /// block on the screen. Squared and corner-ticked, like a key on a panel rather than a pill in a feed.
     private var markButton: some View {
         VStack(spacing: 0) {
-            // The readings must not appear to run through the control: fade them out, then sit on solid chassis.
+            // The readings must not appear to run through the control: fade them out, then sit on solid case.
             LinearGradient(
                 colors: [Theme.base.opacity(0), Theme.base],
                 startPoint: .top, endPoint: .bottom)
-                .frame(height: 32)
+                .frame(height: 44)
             Button {
                 session.mark()
                 UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
             } label: {
-                VStack(spacing: 3) {
+                VStack(spacing: 2) {
                     Text("MARK")
-                        .font(.text(.title, .bold))
-                        .tracking(3)
+                        .font(.text(.title2, .bold))
+                        .tracking(6)
                     Text("press when you feel it")
-                        .font(.text(.footnote))
-                        .foregroundStyle(Theme.alert.opacity(0.85))
+                        .font(.text(.caption))
+                        .foregroundStyle(Theme.alert.opacity(0.9))
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 19)
-                .background(Theme.alert.opacity(0.16))
-                .background(Theme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                .padding(.vertical, 17)
+                .background(Theme.alert.opacity(0.13))
                 .overlay(
-                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius)
                         .stroke(Theme.alert, lineWidth: 1.5))
+                .overlay(CornerTicks(tone: Theme.alert, length: 9).padding(4))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
                 .foregroundStyle(Theme.alert)
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 10)
+            .inset()
+            .padding(.bottom, 8)
             .background(Theme.base)
         }
-    }
-}
-
-struct PrimaryReadout: View {
-    let reading: Reading
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(LocalizedStringKey(reading.name))
-                .font(.text(.subheadline))
-                .foregroundStyle(Theme.inkSecondary)
-            Readout(text: reading.display, unit: reading.unit, prominent: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(Theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .stroke(Theme.signal.opacity(0.25), lineWidth: 1))
-        .accessibilityElement(children: .combine)
     }
 }

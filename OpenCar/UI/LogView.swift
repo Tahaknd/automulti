@@ -9,9 +9,7 @@ struct LogView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("ADAPTER TRAFFIC")
-                    .font(.text(.headline))
-                    .foregroundStyle(Theme.ink)
+                FieldLabel(text: "ADAPTER TRAFFIC", tone: Theme.ink)
                 Spacer()
                 Button {
                     UIPasteboard.general.string = session.log.asText
@@ -19,15 +17,15 @@ struct LogView: View {
                 } label: {
                     Label(copied ? "copied" : "copy",
                           systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .font(.text(.subheadline))
+                        .font(.text(.footnote, .semibold))
                         .foregroundStyle(copied ? Theme.verified : Theme.signal)
                 }
                 .frame(minHeight: 36)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.page)
             .padding(.vertical, 11)
             .background(Theme.surface)
-            .overlay(Rectangle().fill(Theme.hairline).frame(height: 1), alignment: .bottom)
+            .overlay(Rule(strong: true), alignment: .bottom)
 
             ScrollViewReader { proxy in
                 ScrollView {

@@ -14,12 +14,21 @@ struct Reading: Identifiable {
     let at: Date
     var id: String { key }
 
+    /// Never pad a value with precision it does not have.
+    ///
+    /// The old rule guessed the number of decimals from the unit, so coolant temperature — which PID 05
+    /// reports in whole degrees, as `A - 40` — came back as "99.00 °C". Two decimal places on a sensor
+    /// with one-degree resolution is the app inventing certainty the vehicle never claimed, which is the
+    /// one thing it is not allowed to do. So: a value that decoded to a whole number is printed as one,
+    /// and anything else keeps its decimals with the trailing zeros stripped. Small values keep a third
+    /// decimal, because an oxygen-sensor current of a few thousandths of a milliamp is a real reading and
+    /// rounding it to "0" would report a dead sensor.
     var display: String {
-        let magnitude = abs(value)
-        if unit == "rpm" || unit == "km/h" || unit == "count" || unit == "s" || unit == "kPa" {
-            return String(format: "%.0f", value)
-        }
-        return String(format: magnitude >= 100 ? "%.0f" : "%.2f", value)
+        if abs(value - value.rounded()) < 0.0005 { return String(format: "%.0f", value) }
+        var s = String(format: abs(value) < 1 ? "%.3f" : "%.2f", value)
+        while s.hasSuffix("0") { s.removeLast() }
+        if s.hasSuffix(".") { s.removeLast() }
+        return s
     }
 }
 

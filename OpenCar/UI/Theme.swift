@@ -1,15 +1,17 @@
 /// The design language.
 ///
-/// One rule holds the whole thing together: **monospace means the vehicle said it.** Values, units,
-/// identifiers, fault codes, VINs, ECU addresses and raw frames are set in the mono face. Everything that
-/// is us talking to the person — titles, labels, explanations, buttons — is set in the system text face.
-/// You can tell a measurement from a remark without reading either. That is this product's whole claim,
-/// made visible: it reports what the car said, and it never dresses its own words up as evidence.
+/// Two rules hold the whole thing together.
 ///
-/// The previous language set everything in mono, uppercase, at ten or twelve points. That read as costume
-/// rather than instrument: nothing led, the smallest type was the most common, and the system text-size
-/// setting did nothing at all. Here every size is a semantic text style, so the whole app grows when the
-/// person makes type bigger, and nothing sits below a footnote.
+/// **Monospace means the vehicle said it.** Values, units, identifiers, fault codes, VINs, ECU addresses
+/// and raw frames are set in the mono face. Everything that is us talking to the person — titles, labels,
+/// explanations, buttons — is set in the system text face. You can tell a measurement from a remark
+/// without reading either.
+///
+/// **Structure comes from rules and alignment, not from boxes.** There is no rounded card anywhere in
+/// this app. A group of related readings is a band that runs the full width of the screen, closed off by
+/// a hairline above and below, the way a row is closed off on a spec sheet or a panel is closed off on an
+/// instrument. Rounded cards floating on a dark background is what every app looks like; a ruled sheet of
+/// measurements is what this one is. The page margin lives inside the band, so the rules reach the glass.
 ///
 /// Colour carries meaning and nothing else. Amber is a live reading — not mint, because at night at
 /// arm's length blue-white light destroys dark adaptation. Green is a fact the vehicle itself confirmed.
@@ -39,21 +41,22 @@ enum Theme {
 
     // MARK: - Surfaces
     //
-    // Three layers: the case, a panel resting on it, a control resting on the panel. In the dark it is
-    // near-black, because the app is used in a dark car, but lifted off pure black so a panel reads as a
-    // panel instead of floating in a void. In the light it is an off-white case with white panels on it,
-    // for the same reason in reverse.
+    // The case, a panel resting on it, a control resting on the panel. Darker than before: a band only
+    // reads as a band if the case behind it is clearly further back, and at night less light out of the
+    // screen is better for the eyes of someone who keeps looking back at an engine bay.
 
-    static let base = Color(dark: 0x0E0F11, light: 0xF4F4F7)
-    static let surface = Color(dark: 0x17181C, light: 0xFFFFFF)
-    static let raised = Color(dark: 0x202126, light: 0xE9E9ED)
-    static let hairline = Color(dark: 0x2A2B30, light: 0xDCDCE2)
+    static let base = Color(dark: 0x090A0B, light: 0xF1F1EF)
+    static let surface = Color(dark: 0x15171A, light: 0xFFFFFF)
+    static let raised = Color(dark: 0x1C1E21, light: 0xE7E7E5)
+    static let hairline = Color(dark: 0x2E3034, light: 0xD4D4D0)
+    /// A rule that closes a section rather than separating two rows inside one.
+    static let rule = Color(dark: 0x3A3D43, light: 0xB2B2AC)
 
     // MARK: - Ink
     //
-    // Three weights, all of which clear 4.5:1 against `base` in both appearances. Tertiary is for
-    // provenance only — the identifier a value came from — and never for anything a person has to read
-    // to use the app.
+    // Three weights, all of which clear 4.5:1 against every surface above in both appearances. Tertiary
+    // is for provenance only — the identifier a value came from — and never for anything a person has to
+    // read to use the app.
 
     static let ink = Color(dark: 0xF4F4F6, light: 0x16171A)
     static let inkSecondary = Color(dark: 0xA8A8B2, light: 0x53545C)
@@ -68,7 +71,7 @@ enum Theme {
     // lightness is whatever the contrast demands.
 
     /// A live reading, and the app's accent, used as text.
-    static let signal = Color(dark: 0xF2A33C, light: 0x9C5700)
+    static let signal = Color(dark: 0xF2A33C, light: 0x9A5500)
     /// The same accent used as a fill, with `onSignal` on top of it.
     static let signalFill = Color(hex: 0xF2A33C)
     /// Ink for text sitting on `signalFill`, in either appearance.
@@ -83,21 +86,20 @@ enum Theme {
 
     // MARK: - Shape
     //
-    // Crisp, not pillowy — but the old three-point radius read as a cheap bevel at this size rather than
-    // as something machined.
+    // Panels are not rounded at all — they are bands with ruled edges. Only controls are rounded, and
+    // only just enough to read as machined rather than cut.
 
-    static let cardRadius: CGFloat = 14
-    static let controlRadius: CGFloat = 11
-    static let chipRadius: CGFloat = 5
+    static let controlRadius: CGFloat = 6
+    static let chipRadius: CGFloat = 3
 
     // MARK: - Space
 
-    /// Side margin for a screen's content.
-    static let page: CGFloat = 20
+    /// Side margin for a screen's content. Applied inside a band, never outside it.
+    static let page: CGFloat = 18
     /// Between two sections.
-    static let section: CGFloat = 28
+    static let section: CGFloat = 22
     /// Between rows inside a section.
-    static let row: CGFloat = 12
+    static let row: CGFloat = 10
     /// Nothing you can tap is smaller than this.
     static let tapTarget: CGFloat = 44
 }
@@ -117,96 +119,162 @@ extension Font {
     }
 }
 
+/// A field name on a panel: small, uppercase, letterspaced. These are the engraved labels around an
+/// instrument's dials — never a sentence, never more than three words, and never carrying information of
+/// their own beyond naming the thing beside them.
+///
+/// It stays a semantic text style, so it still grows with the system text-size setting.
+struct FieldLabel: View {
+    let text: String
+    var tone: Color = Theme.inkSecondary
+
+    var body: some View {
+        Text(LocalizedStringKey(text))
+            .font(.text(.caption2, .semibold))
+            .tracking(0.9)
+            .textCase(.uppercase)
+            .foregroundStyle(tone)
+    }
+}
+
 /// Provenance: the identifier a value came from, or how we know something. Quiet, small, always present.
 /// This is the house style of the app — every number on screen can be traced back to the request that
 /// produced it, and this is what does the tracing.
 struct ProvenanceStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.data(.footnote))
+            .font(.data(.caption))
             .foregroundStyle(Theme.inkTertiary)
     }
 }
 
 extension View {
     func provenance() -> some View { modifier(ProvenanceStyle()) }
+
+    /// Pulls loose content — prose, a heading, a button — in to the page margin. Bands do this for
+    /// themselves, so a screen's outer stack carries no horizontal padding at all.
+    func inset() -> some View { padding(.horizontal, Theme.page) }
 }
 
 // MARK: - Structure
 
-/// A section heading. Sentence case in the text face, with an optional count on the right.
+/// The strip at the top of a screen: what you are looking at, and one fact about it. It replaces the
+/// system's large title, which spent a third of a phone screen saying a word you already knew.
+struct ScreenHeader: View {
+    let title: String
+    var detail: String?
+    var tone: Color = Theme.inkSecondary
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                FieldLabel(text: title, tone: Theme.ink)
+                Spacer(minLength: 8)
+                if let detail {
+                    Text(detail)
+                        .font(.data(.caption))
+                        .foregroundStyle(tone)
+                        .lineLimit(1)
+                }
+            }
+            .inset()
+            .padding(.top, 6)
+            .padding(.bottom, 9)
+            Rule(strong: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A section heading: the engraved label over a band of readings, with an optional count or note.
 ///
-/// The old header ran a hairline rule from the label to the screen edge, which drew the eye along the
-/// rule and away from the words. A heading that is simply bigger than what follows does the same job
-/// without the decoration.
+/// It sits directly on the case, above the band it names, with nothing between them — which is what tells
+/// you it belongs to the band rather than to the one before it.
 struct SectionHeader: View {
     let title: String
     var count: Int?
     var note: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(LocalizedStringKey(title))
-                .font(.text(.title3, .semibold))
-                .foregroundStyle(Theme.ink)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            FieldLabel(text: title, tone: Theme.inkSecondary)
             Spacer(minLength: 8)
             if let note {
                 Text(LocalizedStringKey(note))
-                    .font(.text(.subheadline))
-                    .foregroundStyle(Theme.inkSecondary)
+                    .font(.data(.caption))
+                    .foregroundStyle(Theme.inkTertiary)
             }
             if let count {
                 Text("\(count)")
-                    .font(.data(.subheadline, .medium))
-                    .foregroundStyle(Theme.inkSecondary)
+                    .font(.data(.caption, .medium))
+                    .foregroundStyle(Theme.inkTertiary)
             }
         }
+        .inset()
+        .padding(.bottom, 7)
         .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// A panel: the surface a group of related things sits on.
-struct Card<Content: View>: View {
-    var padding: CGFloat = 16
+/// A band: a group of related things, running the full width of the screen and closed off by a rule above
+/// and below. This is what a card used to be. The page margin is applied inside it, so the rules reach
+/// the edge of the glass and the band reads as part of the instrument rather than as a tile on top of it.
+struct Panel<Content: View>: View {
+    var padding: CGFloat = Theme.page
+    var inset: Bool = true
     @ViewBuilder var content: Content
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(padding)
-            .background(Theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .stroke(Theme.hairline, lineWidth: 1))
+        VStack(spacing: 0) {
+            Rule()
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, inset ? padding : 0)
+                .padding(.vertical, inset ? 2 : 0)
+                .background(Theme.surface)
+            Rule()
+        }
     }
 }
 
-/// A hairline between rows.
-struct Hairline: View {
+/// A hairline. `strong` closes a section; the plain one separates two rows inside one.
+struct Rule: View {
+    var strong: Bool = false
+
     var body: some View {
-        Rectangle().fill(Theme.hairline).frame(height: 1)
+        Rectangle()
+            .fill(strong ? Theme.rule : Theme.hairline)
+            .frame(height: 1)
     }
 }
+
+/// Kept so the hundred existing row separators still compile; it is the plain rule.
+typealias Hairline = Rule
 
 // MARK: - Data
 
 /// One measured or reported thing: what it is, what it said, and where that came from.
 ///
-/// The label is our word for it and is set in the text face; the value came from the car and is set in
-/// mono. Underneath goes either `source` — the identifier the value came from, in mono, the whole reason
-/// to trust it — or `note`, a remark of ours about the value, in the text face. The rule holds inside the
-/// component as well: if it is monospaced, the vehicle said it.
+/// The label is our word for it and is engraved; the value came from the car and is set in mono, on a
+/// tabular baseline so a column of them lines up down the page. Underneath goes either `source` — the
+/// identifier the value came from, in mono, the whole reason to trust it — or `note`, a remark of ours
+/// about the value, in the text face. The rule holds inside the component as well: if it is monospaced,
+/// the vehicle said it.
 struct DataRow: View {
     let label: String
     let value: String
     var tone: Color = Theme.ink
     var source: String?
     var note: String?
+    /// Set when the value is ours rather than the vehicle's — a count out of our own database, a file
+    /// size, a date we stamped. Then it is set in the text face, because the mono face is a claim that
+    /// the car said it and nothing on this screen is allowed to make that claim falsely.
+    var ours: Bool = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(LocalizedStringKey(label))
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
@@ -222,14 +290,52 @@ struct DataRow: View {
             }
             Spacer(minLength: 8)
             Text(value)
-                .font(.data(.body, .medium))
+                .font(ours ? .text(.callout, .medium) : .data(.callout, .medium))
                 .monospacedDigit()
                 .foregroundStyle(tone)
                 .multilineTextAlignment(.trailing)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One reading in the measurement grid: the engraved name, the number at a size you can read from the
+/// passenger seat, and the request it came from. Everything is left-aligned on a single column so the
+/// grid reads as a table of values rather than as a row of widgets.
+struct Tile: View {
+    let label: String
+    let value: String
+    var unit: String?
+    var tone: Color = Theme.signal
+    var source: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            FieldLabel(text: label)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value)
+                    .font(.data(.title2, .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(tone)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                if let unit, !unit.isEmpty {
+                    Text(unit)
+                        .font(.data(.caption2))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .lineLimit(1)
+                }
+            }
+            if let source {
+                Text(source).provenance().lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -245,18 +351,43 @@ struct Readout: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(text)
-                .font(.data(prominent ? .largeTitle : .title3, .medium))
+                .font(.data(prominent ? .largeTitle : .callout, .medium))
                 .monospacedDigit()
                 .foregroundStyle(tone)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             if let unit, !unit.isEmpty {
                 Text(unit)
-                    .font(.data(prominent ? .body : .caption))
+                    .font(.data(prominent ? .body : .caption2))
                     .foregroundStyle(Theme.inkSecondary)
                     .lineLimit(1)
             }
         }
+    }
+}
+
+/// Four corner ticks: the bezel of the one instrument on the screen that matters. Drawn rather than
+/// bordered, because a full border would make it a card again.
+struct CornerTicks: View {
+    var tone: Color = Theme.signal
+    var length: CGFloat = 13
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            Path { p in
+                for x in [0.0, w] {
+                    for y in [0.0, h] {
+                        p.move(to: CGPoint(x: x, y: y))
+                        p.addLine(to: CGPoint(x: x == 0 ? length : w - length, y: y))
+                        p.move(to: CGPoint(x: x, y: y))
+                        p.addLine(to: CGPoint(x: x, y: y == 0 ? length : h - length))
+                    }
+                }
+            }
+            .stroke(tone, style: StrokeStyle(lineWidth: 1.5, lineCap: .square))
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -273,15 +404,16 @@ struct StatusLED: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 1.5)
+        Rectangle()
             .fill(lit ? color : Theme.inkTertiary.opacity(0.4))
-            .frame(width: 9, height: 9)
-            .shadow(color: lit && scheme == .dark ? color.opacity(0.65) : .clear, radius: 4)
+            .frame(width: 8, height: 8)
+            .shadow(color: lit && scheme == .dark ? color.opacity(0.7) : .clear, radius: 4)
             .accessibilityHidden(true)
     }
 }
 
 /// A short stamp: a protocol name, an ECU address, a state. Mono, because all of them came from the car.
+/// Outlined rather than filled — a filled pill is a tag on a blog.
 struct Chip: View {
     let text: String
     var tone: Color = Theme.inkSecondary
@@ -290,57 +422,58 @@ struct Chip: View {
         Text(text)
             .font(.data(.caption2, .medium))
             .foregroundStyle(tone)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(tone.opacity(0.13))
-            .clipShape(RoundedRectangle(cornerRadius: Theme.chipRadius, style: .continuous))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.chipRadius)
+                    .stroke(tone.opacity(0.45), lineWidth: 1))
     }
 }
 
 // MARK: - Messages
 
 /// Something went wrong, or something needs saying before the person acts. Never a bare red string.
+/// A bar down the left edge rather than a tinted box: it marks the text without turning it into a card.
 struct Banner: View {
     let message: String
     var tone: Color = Theme.alert
     var icon: String = "exclamationmark.triangle.fill"
 
     var body: some View {
-        HStack(alignment: .top, spacing: 11) {
+        HStack(alignment: .top, spacing: 10) {
+            Rectangle().fill(tone).frame(width: 2)
             Image(systemName: icon)
-                .font(.text(.subheadline))
+                .font(.text(.footnote))
                 .foregroundStyle(tone)
+                .padding(.top, 2)
             Text(message)
                 .font(.text(.subheadline))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(13)
-        .background(tone.opacity(0.11))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-                .stroke(tone.opacity(0.3), lineWidth: 1))
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 // MARK: - Controls
 //
 // Three weights of button and no more, each at least a 44-point target: the one thing this screen is
-// for, the things it also offers, and the one you cannot undo.
+// for, the things it also offers, and the one you cannot undo. Squared off, because every control on the
+// rest of the screen is.
 
 struct PrimaryButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.text(.headline))
+            .font(.text(.subheadline, .semibold))
             .foregroundStyle(enabled ? Theme.onSignal : Theme.inkTertiary)
             .frame(maxWidth: .infinity, minHeight: Theme.tapTarget)
             .background(enabled ? Theme.signalFill : Theme.raised)
             .opacity(configuration.isPressed ? 0.82 : 1)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
     }
 }
 
@@ -349,14 +482,14 @@ struct SecondaryButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.text(.headline))
+            .font(.text(.subheadline, .semibold))
             .foregroundStyle(enabled ? Theme.ink : Theme.inkTertiary)
             .frame(maxWidth: .infinity, minHeight: Theme.tapTarget)
-            .background(configuration.isPressed ? Theme.surface : Theme.raised)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .background(configuration.isPressed ? Theme.raised : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
             .overlay(
-                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-                    .stroke(Theme.hairline, lineWidth: 1))
+                RoundedRectangle(cornerRadius: Theme.controlRadius)
+                    .stroke(enabled ? Theme.rule : Theme.hairline, lineWidth: 1))
     }
 }
 
@@ -366,14 +499,14 @@ struct DestructiveButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.text(.headline))
+            .font(.text(.subheadline, .semibold))
             .foregroundStyle(enabled ? Theme.alert : Theme.inkTertiary)
             .frame(maxWidth: .infinity, minHeight: Theme.tapTarget)
             .background(configuration.isPressed ? Theme.alert.opacity(0.16) : Color.clear)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
             .overlay(
-                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-                    .stroke((enabled ? Theme.alert : Theme.inkTertiary).opacity(0.55), lineWidth: 1))
+                RoundedRectangle(cornerRadius: Theme.controlRadius)
+                    .stroke((enabled ? Theme.alert : Theme.inkTertiary).opacity(0.6), lineWidth: 1))
     }
 }
 
@@ -384,9 +517,7 @@ struct LabeledField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(LocalizedStringKey(label))
-                .font(.text(.subheadline))
-                .foregroundStyle(Theme.inkSecondary)
+            FieldLabel(text: label)
             TextField("", text: $text)
                 .font(.data(.body))
                 .textInputAutocapitalization(.never)
@@ -395,9 +526,9 @@ struct LabeledField: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: Theme.tapTarget)
                 .background(Theme.raised)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
                 .overlay(
-                    RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.controlRadius)
                         .stroke(Theme.hairline, lineWidth: 1))
         }
     }

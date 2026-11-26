@@ -24,7 +24,7 @@ struct VehicleListSection: View {
         VStack(alignment: .leading, spacing: Theme.row) {
             if !garage.vehicles.isEmpty {
                 SectionHeader(title: "vehicles", count: garage.vehicles.count)
-                Card(padding: 0) {
+                Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(garage.vehicles) { v in
                             NavigationLink { VehicleDetailView(vehicle: v) } label: {
@@ -56,7 +56,7 @@ struct VehicleRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 // A vehicle's name is a name, not a measurement, even when we derived it from the VIN.
                 Text(vehicle.title)
-                    .font(.text(.headline))
+                    .font(.text(.subheadline, .semibold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                 Text(subtitle)
@@ -72,8 +72,8 @@ struct VehicleRow: View {
                     .foregroundStyle(Theme.inkTertiary)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
+        .padding(.horizontal, Theme.page)
+        .padding(.vertical, 11)
         .frame(minHeight: Theme.tapTarget)
         .contentShape(Rectangle())
     }
@@ -109,25 +109,33 @@ struct ReportsTab: View {
                     .padding(.horizontal, 44)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List(items) { item in
-                        NavigationLink {
-                            ReportView(source: .session(item.id), title: stamp(item.startedAt))
-                        } label: {
-                            SessionReportRow(item: item)
+                    ScrollView {
+                        Panel(inset: false) {
+                            VStack(spacing: 0) {
+                                ForEach(items) { item in
+                                    NavigationLink {
+                                        ReportView(source: .session(item.id),
+                                                   title: stamp(item.startedAt))
+                                    } label: {
+                                        SessionReportRow(item: item)
+                                    }
+                                    .buttonStyle(.plain)
+                                    if item.id != items.last?.id { Rule() }
+                                }
+                            }
                         }
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(Theme.hairline)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                        .padding(.vertical, 16)
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
                 }
             }
             .background(Theme.base)
             .task { reload() }
-            .navigationTitle(Text("Reports"))
-            .navigationBarTitleDisplayMode(.large)
-            .toolbarBackground(Theme.base, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                ScreenHeader(title: "Reports",
+                             detail: items.isEmpty ? nil : "\(items.count)")
+                    .background(Theme.base)
+            }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
@@ -163,6 +171,7 @@ struct SessionReportRow: View {
             }
             Spacer(minLength: 8)
         }
+        .padding(.horizontal, Theme.page)
         .padding(.vertical, 12)
         .frame(minHeight: Theme.tapTarget)
         .contentShape(Rectangle())
@@ -218,7 +227,7 @@ struct ReportView: View {
     var body: some View {
         ScrollView {
             if let failure {
-                Banner(message: failure).padding(20)
+                Banner(message: failure).padding(20).inset()
             } else if let i = input {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     heading(i)
@@ -229,7 +238,6 @@ struct ReportView: View {
                     faultsSection(i)
                     limitsSection
                 }
-                .padding(.horizontal, Theme.page)
                 .padding(.vertical, 24)
             }
         }
@@ -302,18 +310,20 @@ struct ReportView: View {
                 .font(.text(.footnote))
                 .foregroundStyle(Theme.inkTertiary)
         }
+        .inset()
     }
 
     private var preamble: some View {
         Banner(message: String(localized: "REPORT_PREAMBLE"),
                tone: Theme.inkSecondary,
                icon: "info.circle.fill")
+            .inset()
     }
 
     private func vehicleSection(_ i: ReportInput) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "REPORT_VEHICLE")
-            Card {
+            Panel {
                 VStack(spacing: 0) {
                     if let vin = i.vehicle.vin {
                         DataRow(label: "vin", value: vin, tone: Theme.verified,
@@ -344,7 +354,7 @@ struct ReportView: View {
     private func sessionsSection(_ i: ReportInput) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "REPORT_SESSIONS", count: i.sessions.count)
-            Card(padding: 0) {
+            Panel(inset: false) {
                 VStack(spacing: 0) {
                     ForEach(Array(i.sessions.enumerated()), id: \.offset) { n, s in
                         HStack(alignment: .firstTextBaseline) {
@@ -365,7 +375,7 @@ struct ReportView: View {
                                     .foregroundStyle(Theme.inkTertiary)
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Theme.page)
                         .padding(.vertical, 12)
                         .accessibilityElement(children: .combine)
                         if n != i.sessions.count - 1 { Hairline() }
@@ -384,8 +394,9 @@ struct ReportView: View {
                 Text("REPORT_NO_READINGS")
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
+                    .inset()
             } else {
-                Card(padding: 0) {
+                Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(i.signals, id: \.key) { s in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -408,7 +419,7 @@ struct ReportView: View {
                                         .foregroundStyle(Theme.inkSecondary)
                                 }
                             }
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Theme.page)
                             .padding(.vertical, 11)
                             .accessibilityElement(children: .combine)
                             if s.key != i.signals.last?.key { Hairline() }
@@ -427,7 +438,7 @@ struct ReportView: View {
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
             } else {
-                Card(padding: 0) {
+                Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(Array(i.faults.enumerated()), id: \.offset) { n, f in
                             let active = f.statusByte.map { DTCStatus(raw: $0).isActive } ?? false
@@ -450,7 +461,7 @@ struct ReportView: View {
                                         .foregroundStyle(Theme.inkTertiary)
                                 }
                             }
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Theme.page)
                             .padding(.vertical, 12)
                             .accessibilityElement(children: .combine)
                             if n != i.faults.count - 1 { Hairline() }
@@ -479,6 +490,7 @@ struct ReportView: View {
                     }
                 }
             }
+            .inset()
         }
     }
 
