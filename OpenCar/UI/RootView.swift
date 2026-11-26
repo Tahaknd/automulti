@@ -34,7 +34,7 @@ struct MainTabs: View {
         TabView {
             NavigationStack { ConnectView() }
                 .tabItem { Label("Garage", systemImage: "car.2") }
-            ReportsTab()
+            NavigationStack { ReportsTab() }
                 .tabItem { Label("Reports", systemImage: "doc.plaintext") }
             ProfileView()
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }

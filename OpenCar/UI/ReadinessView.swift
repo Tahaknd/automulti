@@ -82,6 +82,7 @@ struct ReadinessView: View {
                 Text("READINESS_NONE_SUPPORTED")
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
+                    .inset()
             } else {
                 Panel(inset: false) {
                     VStack(spacing: 0) {
@@ -135,5 +136,6 @@ struct ReadinessView: View {
                 .foregroundStyle(Theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .inset()
     }
 }

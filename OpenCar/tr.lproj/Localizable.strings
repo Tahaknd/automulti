@@ -452,3 +452,9 @@
 "ADAPTER_VERDICT_NO_TARGETED" = "Bu adaptör tek bir kontrol ünitesine soru soramıyor; yalnızca toplu istekler çalışır.";
 "ADAPTER_VERDICT_NO_MULTIFRAME" = "Bu adaptör bir çerçeveden uzun cevabı taşıyamadı. Daha uzun olan her şey — VIN, kontrol ünitesi adları, arıza kodlarının çoğu — araba bildiriyor olsa bile yokmuş gibi görünecek.";
 "ADAPTER_MF_CORRUPT" = "Doğru uzunlukta bir cevap geldi ama geçerli bir VIN değildi; yani baytlar bozuk ulaştı.";
+
+/* Report summary strip */
+"REPORT_FIG_LISTENED" = "dinlendi";
+"REPORT_FIG_SAMPLES" = "ölçüm";
+"REPORT_FIG_SIGNALS" = "sinyal";
+"REPORT_FIG_FAULTS" = "kod";

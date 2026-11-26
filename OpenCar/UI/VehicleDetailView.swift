@@ -111,10 +111,12 @@ struct VehicleDetailView: View {
                 Text("NO_READINGS_YET")
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
+                    .inset()
             } else {
                 Text(String(format: String(localized: "READ_AT"), when(d.lastReadings[0].at)))
                     .font(.text(.footnote))
                     .foregroundStyle(Theme.inkTertiary)
+                    .inset()
                 Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(d.lastReadings, id: \.key) { r in
@@ -147,6 +149,7 @@ struct VehicleDetailView: View {
                 Text("NO_FAULTS_YET")
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
+                    .inset()
             } else {
                 Panel(inset: false) {
                     VStack(spacing: 0) {
@@ -215,8 +218,17 @@ struct VehicleDetailView: View {
         return String(localized: String.LocalizationValue(f.kind))
     }
 
+    /// Two decimals at most, and none that are only zeros.
+    ///
+    /// The old rule padded every fractional value to exactly two places, so a scale that ends at 63.5
+    /// printed as "63.50" and a fuel rate of 1.5 g/s as "1.50" — precision neither the vehicle nor the
+    /// arithmetic ever claimed.
     private func number(_ v: Double) -> String {
-        abs(v) >= 100 || v == v.rounded() ? String(format: "%.0f", v) : String(format: "%.2f", v)
+        if abs(v) >= 100 || abs(v - v.rounded()) < 0.005 { return String(format: "%.0f", v) }
+        var s = String(format: "%.2f", v)
+        while s.hasSuffix("0") { s.removeLast() }
+        if s.hasSuffix(".") { s.removeLast() }
+        return s
     }
 
     private func when(_ t: Double) -> String {

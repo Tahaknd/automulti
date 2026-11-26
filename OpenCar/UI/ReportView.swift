@@ -88,55 +88,54 @@ struct ReportsTab: View {
     @State private var items: [ReportListItem] = []
 
     var body: some View {
-        NavigationStack {
-            // A List, not a ScrollView of a VStack. The rows are a list, so the system container is the
-            // honest one: it gives the separators, the disclosure chevron and the VoiceOver semantics,
-            // and it lays out correctly against the tab bar where the hand-rolled version did not.
-            // The empty state is its own full-height view rather than a row or an overlay. Scrollable
-            // content shorter than the screen made the tab bar draw a second time at the bottom of the
-            // content instead of the bottom of the window, so the empty case fills the space itself.
-            Group {
-                if items.isEmpty {
-                    VStack(spacing: 14) {
-                        Image(systemName: "doc.plaintext")
-                            .font(.text(.largeTitle))
-                            .foregroundStyle(Theme.inkTertiary)
-                        Text("REPORTS_EMPTY")
-                            .font(.text(.subheadline))
-                            .foregroundStyle(Theme.inkSecondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.horizontal, 44)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ScrollView {
-                        Panel(inset: false) {
-                            VStack(spacing: 0) {
-                                ForEach(items) { item in
-                                    NavigationLink {
-                                        ReportView(source: .session(item.id),
-                                                   title: stamp(item.startedAt))
-                                    } label: {
-                                        SessionReportRow(item: item)
-                                    }
-                                    .buttonStyle(.plain)
-                                    if item.id != items.last?.id { Rule() }
+        // No NavigationStack of its own: MainTabs supplies it, the way it does for the garage.
+        //
+        // Known artifact on this tab, and not ours: a second tab bar is drawn faintly a couple of
+        // hundred points up the screen. Replacing this whole screen with `Color(Theme.base)` and a
+        // `Text("PROBE")` reproduces it unchanged, so nothing below is the cause — and nothing below
+        // fixed it either (List or ScrollView, header as an inset or as a stacked sibling, content
+        // padded out to fill the viewport). It is a TabView bug on this runtime. Left alone on
+        // purpose: work around it only once it is seen on a real phone.
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Reports",
+                         detail: items.isEmpty ? nil : "\(items.count)")
+            if items.isEmpty {
+                VStack(spacing: 14) {
+                    Image(systemName: "doc.plaintext")
+                        .font(.text(.largeTitle))
+                        .foregroundStyle(Theme.inkTertiary)
+                    Text("REPORTS_EMPTY")
+                        .font(.text(.subheadline))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 44)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    Panel(inset: false) {
+                        VStack(spacing: 0) {
+                            ForEach(items) { item in
+                                NavigationLink {
+                                    // The bar says which car, the heading inside says when: printing
+                                    // the date in both put the same line on screen twice.
+                                    ReportView(source: .session(item.id),
+                                               title: item.vehicleTitle)
+                                } label: {
+                                    SessionReportRow(item: item)
                                 }
+                                .buttonStyle(.plain)
+                                if item.id != items.last?.id { Rule() }
                             }
                         }
-                        .padding(.vertical, 16)
                     }
+                    .padding(.vertical, 16)
                 }
             }
-            .background(Theme.base)
-            .task { reload() }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                ScreenHeader(title: "Reports",
-                             detail: items.isEmpty ? nil : "\(items.count)")
-                    .background(Theme.base)
-            }
-            .toolbar(.hidden, for: .navigationBar)
         }
+        .background(Theme.base)
+        .task { reload() }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func reload() {
@@ -231,6 +230,7 @@ struct ReportView: View {
             } else if let i = input {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     heading(i)
+                    summary(i)
                     preamble
                     vehicleSection(i)
                     if !i.sessions.isEmpty { sessionsSection(i) }
@@ -320,6 +320,74 @@ struct ReportView: View {
             .inset()
     }
 
+    /// The report opens with the figures a person checks first: how long the car was listened to, how
+    /// much came back, and whether anything is stored. They are counts of our own records, so they are
+    /// set in the text face — the mono face in this app means the vehicle said it.
+    private func summary(_ i: ReportInput) -> some View {
+        let samples = i.sessions.reduce(0) { $0 + $1.sampleCount }
+        let listened = i.sessions.reduce(0.0) { total, s in
+            total + (s.endedAt.map { $0 - s.startedAt } ?? 0)
+        }
+        return FigureStrip {
+            Figure(value: listened > 0 ? duration(listened) : "—",
+                   label: "REPORT_FIG_LISTENED")
+            CellRule()
+            Figure(value: "\(samples)", label: "REPORT_FIG_SAMPLES")
+            CellRule()
+            Figure(value: "\(i.signals.count)", label: "REPORT_FIG_SIGNALS")
+            CellRule()
+            Figure(value: "\(i.faults.count)",
+                   label: "REPORT_FIG_FAULTS",
+                   tone: i.faults.isEmpty ? Theme.ink : Theme.alert)
+        }
+    }
+
+    /// A signal gets a number and a picture of where that number sat.
+    ///
+    /// The range the readings covered is drawn inside the signal's own declared range, so a coolant
+    /// temperature that moved between 87 and 99 reads as a short bar well up a long scale rather than
+    /// as a bar that fills the width — which is what plotting a span against its own extremes would do.
+    private func signalRow(_ s: ReportInput.SignalSummary) -> some View {
+        let def = Signals.byKey[s.key]
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(LocalizedStringKey(s.name))
+                        .font(.text(.subheadline))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(2)
+                    Text("\(s.identifier ?? "—") · \(String(format: String(localized: "N_SAMPLES"), s.count))")
+                        .provenance()
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(s.min == s.max
+                         ? "\(number(s.min)) \(s.unit)"
+                         : "\(number(s.min))–\(number(s.max)) \(s.unit)")
+                        .font(.data(.subheadline, .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.signal)
+                    Text(String(format: String(localized: "MEAN_IS"), "\(number(s.mean)) \(s.unit)"))
+                        .font(.data(.caption))
+                        .foregroundStyle(Theme.inkSecondary)
+                }
+            }
+            if let lo = def?.lo, let hi = def?.hi, hi > lo {
+                VStack(spacing: 3) {
+                    RangeBar(lo: lo, hi: hi, low: s.min, high: s.max, mean: s.mean)
+                    HStack {
+                        Text(number(lo)).font(.data(.caption2)).foregroundStyle(Theme.inkTertiary)
+                        Spacer(minLength: 8)
+                        Text(number(hi)).font(.data(.caption2)).foregroundStyle(Theme.inkTertiary)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Theme.page)
+        .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
+    }
+
     private func vehicleSection(_ i: ReportInput) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "REPORT_VEHICLE")
@@ -399,29 +467,7 @@ struct ReportView: View {
                 Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(i.signals, id: \.key) { s in
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(LocalizedStringKey(s.name))
-                                        .font(.text(.subheadline))
-                                        .foregroundStyle(Theme.ink)
-                                        .lineLimit(2)
-                                    Text("\(s.identifier ?? "—") · \(String(format: String(localized: "N_SAMPLES"), s.count))")
-                                        .provenance()
-                                }
-                                Spacer(minLength: 8)
-                                VStack(alignment: .trailing, spacing: 3) {
-                                    Text("\(number(s.min))–\(number(s.max)) \(s.unit)")
-                                        .font(.data(.subheadline, .medium))
-                                        .monospacedDigit()
-                                        .foregroundStyle(Theme.signal)
-                                    Text(String(format: String(localized: "MEAN_IS"), "\(number(s.mean)) \(s.unit)"))
-                                        .font(.data(.caption))
-                                        .foregroundStyle(Theme.inkSecondary)
-                                }
-                            }
-                            .padding(.horizontal, Theme.page)
-                            .padding(.vertical, 11)
-                            .accessibilityElement(children: .combine)
+                            signalRow(s)
                             if s.key != i.signals.last?.key { Hairline() }
                         }
                     }
@@ -437,6 +483,7 @@ struct ReportView: View {
                 Text("REPORT_NO_FAULTS")
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
+                    .inset()
             } else {
                 Panel(inset: false) {
                     VStack(spacing: 0) {
@@ -503,8 +550,17 @@ struct ReportView: View {
         return String(localized: String.LocalizationValue(f.kind))
     }
 
+    /// Two decimals at most, and none that are only zeros.
+    ///
+    /// The old rule padded every fractional value to exactly two places, so a scale that ends at 63.5
+    /// printed as "63.50" and a fuel rate of 1.5 g/s as "1.50" — precision neither the vehicle nor the
+    /// arithmetic ever claimed.
     private func number(_ v: Double) -> String {
-        abs(v) >= 100 || v == v.rounded() ? String(format: "%.0f", v) : String(format: "%.2f", v)
+        if abs(v) >= 100 || abs(v - v.rounded()) < 0.005 { return String(format: "%.0f", v) }
+        var s = String(format: "%.2f", v)
+        while s.hasSuffix("0") { s.removeLast() }
+        if s.hasSuffix(".") { s.removeLast() }
+        return s
     }
 
     private func duration(_ seconds: Double) -> String {

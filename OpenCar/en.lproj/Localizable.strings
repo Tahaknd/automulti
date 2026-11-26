@@ -452,3 +452,9 @@
 "ADAPTER_VERDICT_NO_TARGETED" = "This adapter cannot address a single control unit, so only broadcast requests will work.";
 "ADAPTER_VERDICT_NO_MULTIFRAME" = "This adapter could not carry a reply longer than one frame. Anything longer — the VIN, control unit names, most fault codes — will appear to be missing even when the car is reporting it.";
 "ADAPTER_MF_CORRUPT" = "An answer of the right length came back but it was not a valid VIN, so the bytes themselves arrived wrong.";
+
+/* Report summary strip */
+"REPORT_FIG_LISTENED" = "listened";
+"REPORT_FIG_SAMPLES" = "samples";
+"REPORT_FIG_SIGNALS" = "signals";
+"REPORT_FIG_FAULTS" = "codes";

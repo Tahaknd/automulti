@@ -533,3 +533,86 @@ struct LabeledField: View {
         }
     }
 }
+
+// MARK: - Report components
+
+/// One cell of a summary strip: a figure read at a glance, with what it counts engraved under it.
+struct Figure: View {
+    let value: String
+    let label: String
+    var tone: Color = Theme.ink
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value)
+                .font(.data(.title3, .medium))
+                .monospacedDigit()
+                .foregroundStyle(tone)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            FieldLabel(text: label, tone: Theme.inkTertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A row of figures, ruled apart like the cells of the live grid.
+struct FigureStrip<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Panel(inset: false) {
+            HStack(spacing: 0) { content }
+        }
+    }
+}
+
+/// A divider between two figures in a strip.
+struct CellRule: View {
+    var body: some View {
+        Rectangle().fill(Theme.hairline).frame(width: 1)
+    }
+}
+
+/// Where the vehicle actually went, inside what the signal is able to report.
+///
+/// The track is the signal's own plausible range, which is declared beside the signal in `SignalDef`
+/// rather than invented here; the bar is the span the readings covered, and the notch is their mean.
+/// A signal with no declared range gets no bar: a span drawn against its own extremes would fill the
+/// width whatever the car did, which is a picture that says nothing.
+struct RangeBar: View {
+    let lo: Double
+    let hi: Double
+    let low: Double
+    let high: Double
+    var mean: Double?
+    var tone: Color = Theme.signalFill
+
+    var body: some View {
+        GeometryReader { p in
+            let span = max(hi - lo, 0.000_1)
+            let x = { (v: Double) in
+                CGFloat((Swift.min(Swift.max(v, lo), hi) - lo) / span) * p.size.width
+            }
+            let start = x(low)
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Theme.raised)
+                // At least two points wide, so a signal that never moved is still visible as a mark
+                // rather than disappearing into the track.
+                Rectangle().fill(tone)
+                    .frame(width: Swift.max(x(high) - start, 2))
+                    .offset(x: start)
+                if let mean {
+                    Rectangle().fill(Theme.ink)
+                        .frame(width: 2)
+                        .offset(x: Swift.min(Swift.max(x(mean) - 1, 0), p.size.width - 2))
+                }
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+}

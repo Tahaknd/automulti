@@ -116,3 +116,13 @@ them.
 Switched off in `Features.faultCodes`. The code is complete and compiled; it has simply never been shown
 to work on a real vehicle, and an app that offers to read your fault codes and then quietly finds none is
 worse than one that does not offer. Item 3 above is what will produce the evidence to turn it back on.
+
+## 6. Known artifact: a second tab bar on the Reports tab
+
+On iOS 26 in the simulator the Reports tab draws a faint second tab bar a couple of hundred points up
+the screen, under the content. It is not the report code: replacing that whole screen with
+`Color(Theme.base)` and a `Text("PROBE")` reproduces it unchanged. Nothing structural moved it either —
+`List` or `ScrollView`, header as a `safeAreaInset` or as a stacked sibling, the `NavigationStack` owned
+by the screen or supplied by `MainTabs`, content padded out to fill the viewport. The Garage and Profile
+tabs never show it. Treated as a TabView bug on this runtime and left alone; check it on a real phone
+before working around it.

@@ -8,8 +8,10 @@ struct ConnectView: View {
     @EnvironmentObject var session: VehicleSession
     @StateObject private var scanner = BLEScanner()
     @StateObject private var garage = GarageList()
-    @State private var host = "192.168.0.10"
-    @State private var port = "35000"
+    // Remembered between launches. A Wi-Fi adapter keeps the same address for as long as you own it,
+    // so typing it in again every time the app is opened was work the app could have saved.
+    @AppStorage("wifi.host") private var host = "192.168.0.10"
+    @AppStorage("wifi.port") private var port = "35000"
     @State private var showWiFi = false
 
     var body: some View {
