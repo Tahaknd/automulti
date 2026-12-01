@@ -10,7 +10,12 @@ aid = app_id()
 app = call("GET", f"/v1/apps/{aid}")["data"]["attributes"]
 check("Content rights declared", app.get("contentRightsDeclaration") is not None,
       app.get("contentRightsDeclaration"))
-check("Pricing", bool(call("GET", f"/v1/apps/{aid}/appPriceSchedule")["data"]))
+# Only that a price schedule exists, which it does for every app, free or paid. Whether it is free
+# is not readable here: manualPrices 404s on this key, so an empty answer and no permission look the
+# same. Saying "pricing ok" off this call would be claiming something unchecked.
+sched = call("GET", f"/v1/apps/{aid}/appPriceSchedule")["data"]
+base = call("GET", f"/v1/appPriceSchedules/{sched['id']}/relationships/baseTerritory")["data"]
+check("Price schedule exists", bool(sched), f"base territory {base['id']}; free or paid not readable here")
 
 info = call("GET", f"/v1/apps/{aid}/appInfos")["data"][0]["id"]
 prim = call("GET", f"/v1/appInfos/{info}/primaryCategory")["data"]
@@ -48,5 +53,7 @@ for x in ok: print("  ok  ", x)
 if missing:
     print(f"\nMISSING ({len(missing)}):")
     for x in missing: print("  --  ", x)
-print("\nNot visible to this API, do it in the browser: App Privacy (Data Not Collected).")
+print("\nNot visible to this API, check in the browser:")
+print("  - App Privacy (answer Data Not Collected)")
+print("  - Pricing and Availability (confirm the price is the one you want)")
 print("version state:", ver["attributes"]["appStoreState"])
