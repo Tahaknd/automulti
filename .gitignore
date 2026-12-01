@@ -5,3 +5,6 @@ DerivedData/
 .DS_Store
 xcuserdata/
 *.xcworkspace/xcuserdata/
+
+# App Store Connect private keys never belong here.
+*.p8
