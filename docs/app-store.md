@@ -7,6 +7,7 @@ this file changes the build.
 
 | Field | Value |
 |---|---|
+| Version | 1.0 (build 6) |
 | Name | AutoMulti |
 | Subtitle (EN) | Read what your car reports |
 | Subtitle (TR) | Arabanın söylediğini oku |
@@ -18,25 +19,30 @@ this file changes the build.
 
 ### Description — English
 
-AutoMulti reads your car through a standard OBD-II adapter and shows you what the car itself reported.
-Nothing more.
+AutoMulti reads your car through a standard OBD-II adapter and shows you what the car itself reported. Nothing
+more.
 
-It reads live values over OBD-II — engine speed, coolant temperature, load, fuel trims, oxygen sensors,
-intake and throttle readings — and writes the identifier each value came from next to it, so you can
-trace any number back to the request that produced it.
-
-It reads the fault memory of the control units in the standard OBD address range, and says for each code
-whether the fault is happening now or is only remembered from an earlier drive.
+It reads live values over OBD-II — engine speed, coolant temperature, calculated load, fuel trims, oxygen
+sensors, intake and throttle readings, and well over a hundred more — and writes the identifier each value
+came from next to it, so you can trace any number back to the request that produced it.
 
 It recognises the car from what the car says about itself. There is no make and model to pick from a list.
 Connect, and AutoMulti files the session under that vehicle.
 
-Every session becomes a report you can read on the phone or export as Markdown or JSON. Each report states
-what it could not see, because a reader who does not know the limits cannot judge the findings.
+It reads the emissions readiness your annual inspection looks at: whether the warning light is commanded on,
+how many faults are stored, and which of the car's own self-tests have finished since the codes were last
+cleared. It never says passed or failed — the rules differ by country and by station, and a verdict would be
+this app claiming something no OBD request ever told it.
 
-What it does not do: it does not reach the ABS, airbag, body or comfort modules, which live at
-manufacturer-specific addresses this app does not guess at. It does not give you a repair diagnosis. It
-does not clear codes or write anything to the car. It reports; it does not conclude.
+It measures the adapter too. A cheap clone that drops multi-frame replies will make any app look broken, so
+AutoMulti times the link, counts what came back, and shows you every byte that went over the wire.
+
+Every session becomes a report you can read on the phone or share as Markdown or JSON. Each report states what
+it could not see, because a reader who does not know the limits cannot judge the findings.
+
+What it does not do: it does not reach the ABS, airbag, body or comfort modules, which live at manufacturer-
+specific addresses this app does not guess at. It does not give you a repair diagnosis. It does not clear
+codes or write anything to the car. It reports; it does not conclude.
 
 No account. No server. Everything stays on your phone.
 
@@ -44,21 +50,26 @@ Requires a separate OBD-II adapter (Bluetooth LE or Wi-Fi). Not included.
 
 ### Description — Turkish
 
-AutoMulti, arabanı standart bir OBD-II adaptörüyle okur ve sana yalnızca arabanın kendi söylediğini
-gösterir. Fazlasını değil.
+AutoMulti, arabanı standart bir OBD-II adaptörüyle okur ve sana yalnızca arabanın kendi söylediğini gösterir.
+Fazlasını değil.
 
-Canlı değerleri OBD-II üzerinden okur — motor devri, soğutma suyu sıcaklığı, motor yükü, yakıt düzeltmeleri,
-oksijen sensörleri, emme ve gaz kelebeği değerleri — ve her değerin yanına hangi tanımlayıcıdan geldiğini
-yazar; böylece her sayıyı onu üreten isteğe kadar geri takip edebilirsin.
-
-Standart OBD adres aralığındaki kontrol ünitelerinin arıza hafızasını okur ve her kod için arızanın şu an mı
-olduğunu yoksa önceki bir sürüşten mi hatırlandığını söyler.
+Canlı değerleri OBD-II üzerinden okur — motor devri, soğutma suyu sıcaklığı, hesaplanan motor yükü, yakıt
+düzeltmeleri, oksijen sensörleri, emme ve gaz kelebeği değerleri ve yüzü aşkın başkası — ve her değerin yanına
+hangi tanımlayıcıdan geldiğini yazar; böylece her sayıyı onu üreten isteğe kadar geri takip edebilirsin.
 
 Aracı, aracın kendi söylediklerinden tanır. Listeden marka model seçmek yok. Bağlan, AutoMulti oturumu o
 aracın altına kaydeder.
 
-Her oturum bir rapora dönüşür; telefonda okuyabilir, Markdown veya JSON olarak dışa aktarabilirsin. Her
-rapor neyi göremediğini de yazar, çünkü sınırları bilmeyen biri bulguları değerlendiremez.
+Muayenenin baktığı emisyon hazırlığını okur: arıza lambasının yanması isteniyor mu, kaç arıza saklı, ve aracın
+kendi öz testlerinden hangileri kodlar silindiğinden beri tamamlanmış. Geçti ya da kaldı demez — kurallar
+ülkeye ve istasyona göre değişir, karar vermek bu uygulamanın hiçbir OBD isteğinin söylemediği bir şeyi iddia
+etmesi olurdu.
+
+Adaptörü de ölçer. Çok çerçeveli cevapları düşüren ucuz bir klon her uygulamayı bozuk gösterir; bu yüzden
+AutoMulti bağlantıyı süreler, ne döndüğünü sayar ve hat üzerinden geçen her baytı sana gösterir.
+
+Her oturum bir rapora dönüşür; telefonda okuyabilir, Markdown veya JSON olarak paylaşabilirsin. Her rapor neyi
+göremediğini de yazar, çünkü sınırları bilmeyen biri bulguları değerlendiremez.
 
 Yapmadıkları: ABS, airbag, gövde ve konfor modüllerine ulaşmaz — onlar üreticiye özel adreslerde durur ve bu
 uygulama adres tahmin etmez. Arıza teşhisi koymaz. Kod silmez, araca hiçbir şey yazmaz. Bildirir, karar
@@ -70,7 +81,13 @@ Ayrı bir OBD-II adaptörü gerekir (Bluetooth LE veya Wi-Fi). Dâhil değildir.
 
 ### Keywords
 
-`obd2,obd,elm327,arıza kodu,dtc,araç,diagnostic,can bus,motor,scan tool,araba,ecu`
+- English: `obd2,obd,elm327,diagnostic,can bus,engine,scan tool,car,ecu,vehicle,sensor,inspection`
+- Turkish: `obd2,obd,elm327,araç,teşhis,can bus,motor,tarayıcı,araba,ecu,sensör,muayene`
+
+### Promotional text
+
+- English: Every number carries the OBD request that produced it. No account, no server, no diagnosis — only what the vehicle reported.
+- Turkish: Her sayının yanında onu üreten OBD isteği yazar. Hesap yok, sunucu yok, teşhis yok — yalnızca aracın bildirdiği.
 
 ## App Privacy
 
@@ -87,42 +104,63 @@ traffic is plain text over Bluetooth LE or TCP.
 
 ## Review notes — the part that matters
 
-The reviewer will not have an OBD adapter. State this plainly rather than hoping it goes unnoticed:
+The reviewer will not have an OBD adapter. State this plainly rather than hoping it goes unnoticed.
+This is the text in App Store Connect, word for word:
 
-> AutoMulti reads a car through a separate OBD-II adapter (Bluetooth LE or Wi-Fi) plugged into the car's
-> diagnostic port. The adapter is third-party hardware and is not included with the app.
+> AutoMulti reads a car through a separate OBD-II adapter (Bluetooth LE or Wi-Fi) plugged into the car's diagnostic port. The adapter is third-party hardware and is not included with the app. Hardware is required to see live vehicle data.
 >
-> Without an adapter and a vehicle, the app opens to the Garage tab and shows how to begin; Scan finds no
-> adapters because none is present. The Reports and Profile tabs work without hardware.
+> WITHOUT AN ADAPTER, which is how you will see the app:
+> - The app opens to the Garage tab and shows three steps explaining how to begin.
+> - "Scan" starts a real Bluetooth LE scan. It finds no OBD adapter because none is present; any other BLE device in range is listed with the reason it is not considered an adapter.
+> - The Reports and Profile tabs work fully. Profile states in the app itself what the app can and cannot do.
+> - Wi-Fi adapter: tapping "Wi-Fi adapter" in the Garage tab opens a host and port field. Any TCP endpoint speaking the ELM327 command set will connect.
 >
-> The app only reads. It sends standard OBD-II read requests (SAE J1979 modes 01, 03, 06, 07, 09, 0A and
-> ISO 14229 service 0x19 ReadDTCInformation) and never writes to the vehicle, clears codes or actuates
-> anything.
+> WHAT IT SENDS TO THE VEHICLE:
+> Standard SAE J1979 / ISO 15031-5 requests only — mode 01 (current data), mode 09 (vehicle information), and the readiness bytes at 01 01 and 01 41. The app never writes to the vehicle, never clears fault codes, and never actuates anything. It is read-only by design and there is no code path that sends a write.
 >
-> There is no account and no server. All data stays on the device.
+> PRIVACY:
+> There is no account and no server. Everything stays on the device. The only way data leaves the phone is if the user shares a report themselves.
+>
+> This is version 1.0. Fault-code reading is built but switched off, because it has not yet been verified against a real vehicle; it is not offered anywhere in the UI and the app does not claim it.
 
-If review rejects it under guideline 2.1 for not being exercisable, the fix is a demo mode that replays a
-recorded session — see "Open" below.
+If review rejects it under guideline 2.1 for not being exercisable, the fix is a demo mode that
+replays a recorded session — see "Open" below.
 
 ## Screenshots
 
-Required: 6.9" (1320 × 2868). One set covers all iPhone sizes.
+6.9" (1320 × 2868), which one set covers for all iPhone sizes. Nine per language, taken on the
+iPhone 17 Pro Max simulator with `tools/fake-elm` driving a live session, in this order:
 
-Planned five, in this order:
+1. A live session: readings with their identifiers.
+2. Readiness: the self-tests an inspection looks at.
+3. The adapter measured — speed, drops, what it can carry.
+4. Adapter traffic, every byte that went over the wire.
+5. Garage with a vehicle and the scan control.
+6. The vehicle: what it said it is, and its last readings.
+7. A report: the summary strip and what the vehicle said it is.
+8. The report's range bars.
+9. Profile: what the app can and cannot do.
 
-1. Garage with a vehicle and the scan control.
-2. A live session: readings with their identifiers.
-3. Fault codes, showing the now/remembered distinction.
-4. A report.
-5. Profile: what the app can and cannot do.
+They live in `docs/store/screenshots/<language>/<appearance>/`. The App Store set is the dark one in
+each language; the Turkish light set is kept for checking the app, not for the listing. The language
+has to match the localisation it is uploaded to, so the English set is taken by launching the app with
+`-AppleLanguages "(en)"`.
 
-Take them on the 6.9" simulator with real-looking data, not an empty install. The app follows
-the phone's appearance, so take the set in dark and check the same screens in light before submitting.
+## Fault codes are not claimed
+
+`Features.faultCodes` is `false` in this build, so the Codes tab does not exist and the app cannot read
+fault memory. Nothing in the listing, the screenshots or the review notes may say otherwise: a feature
+the reviewer cannot find is a rejection under guideline 2.3.1, and a claim the app does not keep is
+worse than a shorter description. When the flag goes back on, the paragraph comes back with it.
 
 ## Open
 
-- **Privacy policy hosting.** The repository is private, so GitHub Pages will not serve it as-is. Needs a
-  public page somewhere.
+- **Privacy policy and support hosting.** The pages are written, in `docs/site/`. The repository is
+  private, so they need a public home: a separate public repository with GitHub Pages turned on.
+  Both URLs are required before the version can be submitted.
+- **App Review contact phone.** A required field that the App Store Connect API does not carry on the
+  account, so it has to be supplied by hand.
+- **App Privacy declaration.** "Data Not Collected" for every category. The API has no endpoint for the
+  questionnaire, so this one is done in the App Store Connect web interface.
 - **Demo mode.** The strongest answer to guideline 2.1, and useful to anyone deciding whether to buy an
   adapter: ship one recorded session the app can replay. Not built.
-- **Support URL and marketing contact e-mail** are required fields and are not decided yet.

@@ -1,0 +1,51 @@
+/* The app's own language on a page: one accent, hairline rules, mono for anything the vehicle said. */
+:root {
+  --base: #0b0b0c;
+  --surface: #121214;
+  --ink: #ececed;
+  --ink-2: #a0a0a6;
+  --ink-3: #6c6c74;
+  --rule: #26262b;
+  --signal: #f0912d;
+  --verified: #3ec98a;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --base: #f6f6f4;
+    --surface: #ffffff;
+    --ink: #17171a;
+    --ink-2: #4a4a52;
+    --ink-3: #85858f;
+    --rule: #dededa;
+    --signal: #b8651a;
+    --verified: #1f7f55;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--ink);
+  font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 42rem; margin: 0 auto; padding: 0 16px 72px; }
+header { border-bottom: 1px solid var(--rule); margin-bottom: 40px; padding: 56px 0 24px; }
+.mark {
+  font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .18em; text-transform: uppercase; color: var(--signal);
+}
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 14px 0 6px; letter-spacing: -.02em; }
+.tagline { color: var(--ink-2); margin: 0; }
+h2 { font-size: 1.15rem; margin: 40px 0 10px; letter-spacing: -.01em; }
+h3 { font-size: .95rem; margin: 26px 0 8px; color: var(--ink); }
+p, li { color: var(--ink-2); }
+li { margin-bottom: 6px; }
+a { color: var(--signal); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+code, .data { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; color: var(--ink); }
+.updated { color: var(--ink-3); font-size: .85rem; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px; margin: 18px 0; }
+.lang { border-top: 1px solid var(--rule); margin-top: 56px; padding-top: 10px; }
+nav { display: flex; gap: 18px; font-size: .9rem; margin-top: 18px; }
+footer { border-top: 1px solid var(--rule); margin-top: 56px; padding-top: 18px; color: var(--ink-3); font-size: .85rem; }

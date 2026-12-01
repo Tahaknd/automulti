@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoMulti — Support</title>
+<meta name="description" content="Support for AutoMulti, an iPhone app that reads a car over a standard OBD-II adapter and reports only what the vehicle said.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="mark">AutoMulti</div>
+  <h1>Support</h1>
+  <p class="tagline">An iPhone app that reads your car over a standard OBD-II adapter and reports only what the car itself said.</p>
+  <nav><a href="privacy.html">Privacy policy</a></nav>
+</header>
+
+<h2>What you need</h2>
+<p>AutoMulti does not talk to a car on its own. You need a separate OBD-II adapter plugged into the car's diagnostic port, and it has to be one of these two kinds:</p>
+<ul>
+  <li><strong>Bluetooth LE</strong> — appears in the app's scan.</li>
+  <li><strong>Wi-Fi</strong> — the phone joins the network the adapter creates; you enter its address and port.</li>
+</ul>
+<div class="panel">
+  <p style="margin:0"><strong>A Bluetooth <em>Classic</em> adapter will not work on iPhone.</strong> This is an iOS limitation, not an AutoMulti one: a normal app cannot open a Bluetooth Classic serial port. Many of the cheapest ELM327 clones are Classic-only. If the adapter pairs in the iPhone's Settings → Bluetooth screen like a headset does, it is Classic and no iPhone diagnostic app can use it.</p>
+</div>
+
+<h2>Getting started</h2>
+<ol>
+  <li>Plug the adapter into the OBD-II port. On most cars it is under the dashboard on the driver's side.</li>
+  <li>Turn the ignition to the position where the dashboard lights up. The engine does not have to be running, but some values only appear when it is.</li>
+  <li>Open AutoMulti and tap <span class="data">Scan</span>, or open <span class="data">Wi-Fi adapter</span> and enter the address.</li>
+</ol>
+
+<h2>Common problems</h2>
+<h3>The scan finds nothing</h3>
+<p>Every device in range is listed with the reason it is or is not considered an adapter, so an empty list means nothing was advertising at all. Check that the adapter has power — most have an LED — and that it is a Bluetooth LE model.</p>
+<h3>It connects, then values stop</h3>
+<p>Cheap adapters drop multi-frame replies. The <span class="data">Adapter</span> tab times the link and counts what came back, and the <span class="data">Traffic</span> tab shows every byte that went over the wire. If the traffic shows requests going out and nothing coming back, the adapter is the problem, not the car.</p>
+<h3>A value I expected is missing</h3>
+<p>The app asks the car which values it supports and shows only those. A car that does not report a value cannot be made to.</p>
+<h3>Fault codes</h3>
+<p>Version 1.0 does not read fault codes. The code is written but switched off, because it has not yet been shown to work against a real vehicle, and an app that offers to read your fault codes and then quietly finds none is worse than one that does not offer.</p>
+
+<h2>Contact</h2>
+<p>Questions, bug reports and adapters that misbehave: <a href="https://github.com/Tahaknd/automulti-support/issues">open an issue</a>. Include the car, the adapter, and — if you can — the text from the Traffic tab, which is what actually says where it went wrong.</p>
+
+<div class="lang"></div>
+<header style="border:0;padding-top:16px">
+  <div class="mark">AutoMulti</div>
+  <h1>Destek</h1>
+  <p class="tagline">Arabanı standart bir OBD-II adaptörüyle okuyan ve yalnızca arabanın kendi söylediğini bildiren bir iPhone uygulaması.</p>
+</header>
+
+<h2>Neye ihtiyacın var</h2>
+<p>AutoMulti arabayla kendi başına konuşmaz. Aracın teşhis portuna takılan ayrı bir OBD-II adaptörü gerekir ve şu iki türden biri olmalı:</p>
+<ul>
+  <li><strong>Bluetooth LE</strong> — uygulamanın taramasında görünür.</li>
+  <li><strong>Wi-Fi</strong> — telefon adaptörün kurduğu ağa katılır; adresini ve portunu yazarsın.</li>
+</ul>
+<div class="panel">
+  <p style="margin:0"><strong>Bluetooth <em>Classic</em> adaptör iPhone'da çalışmaz.</strong> Bu AutoMulti'nin değil iOS'un sınırı: normal bir uygulama Bluetooth Classic seri portu açamaz. En ucuz ELM327 klonlarının çoğu yalnızca Classic'tir. Adaptör iPhone'un Ayarlar → Bluetooth ekranında kulaklık gibi eşleşiyorsa Classic'tir ve hiçbir iPhone teşhis uygulaması onu kullanamaz.</p>
+</div>
+
+<h2>Başlarken</h2>
+<ol>
+  <li>Adaptörü OBD-II portuna tak. Çoğu araçta sürücü tarafında, torpidonun altındadır.</li>
+  <li>Kontağı gösterge paneli yanacak konuma getir. Motorun çalışması şart değil ama bazı değerler yalnızca çalışırken görünür.</li>
+  <li>AutoMulti'yi aç ve <span class="data">Tara</span>'ya bas, ya da <span class="data">Wi-Fi adaptör</span>'ü açıp adresi gir.</li>
+</ol>
+
+<h2>Sık karşılaşılanlar</h2>
+<h3>Tarama hiçbir şey bulmuyor</h3>
+<p>Menzildeki her cihaz, adaptör sayılıp sayılmadığının gerekçesiyle listelenir; yani boş liste hiçbir şeyin yayın yapmadığı anlamına gelir. Adaptörün beslemesini kontrol et — çoğunda bir LED vardır — ve Bluetooth LE modeli olduğundan emin ol.</p>
+<h3>Bağlanıyor, sonra değerler kesiliyor</h3>
+<p>Ucuz adaptörler çok çerçeveli cevapları düşürür. <span class="data">Adaptör</span> sekmesi bağlantıyı süreler ve ne döndüğünü sayar; <span class="data">Trafik</span> sekmesi hat üzerinden geçen her baytı gösterir. Trafikte istekler gidip hiçbir şey dönmüyorsa sorun arabada değil adaptördedir.</p>
+<h3>Beklediğim bir değer yok</h3>
+<p>Uygulama arabaya hangi değerleri desteklediğini sorar ve yalnızca onları gösterir. Bildirmeyen bir araca bir değeri zorla bildirtmek mümkün değildir.</p>
+<h3>Arıza kodları</h3>
+<p>1.0 sürümü arıza kodu okumaz. Kod yazıldı ama kapalı, çünkü gerçek bir araçta çalıştığı henüz gösterilmedi; arıza kodlarını okumayı vaat edip sonra sessizce hiçbir şey bulamayan bir uygulama, hiç vaat etmeyenden kötüdür.</p>
+
+<h2>İletişim</h2>
+<p>Sorular, hata bildirimleri ve kötü davranan adaptörler: <a href="https://github.com/Tahaknd/automulti-support/issues">bir issue aç</a>. Aracı, adaptörü ve yapabiliyorsan Trafik sekmesindeki metni ekle — nerede ters gittiğini asıl söyleyen odur.</p>
+
+<footer>AutoMulti · <a href="privacy.html">Privacy policy / Gizlilik politikası</a></footer>
+</div>
+</body>
+</html>
