@@ -14,7 +14,8 @@ this file changes the build.
 | Primary category | Utilities |
 | Secondary category | Developer Tools |
 | Age rating | 4+ |
-| Price | Free |
+| Copyright | 2026 Taha Çalışkan |
+| Price | Free (price point 0.00, base territory USA) |
 | Localisations | English (primary), Turkish |
 
 ### Description — English

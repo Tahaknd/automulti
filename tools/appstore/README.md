@@ -9,6 +9,7 @@ the text in this repository and the two cannot drift.
 | `texts.py` | Every piece of copy: subtitles, descriptions, keywords, promotional text, review notes. **Edit this, not App Store Connect.** |
 | `listing.py` | Sends all of `texts.py`, plus categories, content rights, age rating and the two URLs. Safe to run again; it patches what is there. |
 | `screenshots.py` | Uploads `docs/store/screenshots/<language>/dark`. Replaces the existing set each run. |
+| `pricing.py` | Chooses the price tier: free, base territory USA. A price schedule existing is not the same as a tier being chosen. |
 | `review.py` | App Review contact and notes. Takes the phone from `REVIEW_PHONE` so it stays out of the repository. |
 | `ready.py` | Reads only. Walks everything a version needs and prints what is missing. |
 

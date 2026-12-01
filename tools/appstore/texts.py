@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# The owner of the exclusive rights, with the year they were obtained. App Store Connect refuses to
+# add a version for review without it.
+COPYRIGHT = "2026 Taha Çalışkan"
+
 SUBTITLE = {"en-US": "Read what your car reports", "tr": "Arabanın söylediğini oku"}
 
 DESC_EN = """AutoMulti reads your car through a standard OBD-II adapter and shows you what the car itself reported. Nothing more.

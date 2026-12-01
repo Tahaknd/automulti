@@ -3,7 +3,7 @@ import re
 import urllib.error
 
 from asc import call, app_id
-from texts import SUBTITLE, DESC_EN, DESC_TR, KEYWORDS, PROMO
+from texts import COPYRIGHT, SUBTITLE, DESC_EN, DESC_TR, KEYWORDS, PROMO
 
 PRIVACY = "https://tahaknd.github.io/automulti/site/privacy.html"
 SUPPORT = "https://tahaknd.github.io/automulti/site/index.html"
@@ -19,6 +19,11 @@ print("app", aid, "info", info, "version", vid, ver["attributes"]["versionString
 call("PATCH", f"/v1/apps/{aid}", {"data": {"type": "apps", "id": aid,
      "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}})
 print("content rights set")
+
+# Copyright lives on the version, not the app.
+call("PATCH", f"/v1/appStoreVersions/{vid}", {"data": {
+    "type": "appStoreVersions", "id": vid, "attributes": {"copyright": COPYRIGHT}}})
+print("copyright set:", COPYRIGHT)
 
 # Categories.
 call("PATCH", f"/v1/appInfos/{info}", {"data": {"type": "appInfos", "id": info, "relationships": {

@@ -10,12 +10,22 @@ aid = app_id()
 app = call("GET", f"/v1/apps/{aid}")["data"]["attributes"]
 check("Content rights declared", app.get("contentRightsDeclaration") is not None,
       app.get("contentRightsDeclaration"))
-# Only that a price schedule exists, which it does for every app, free or paid. Whether it is free
-# is not readable here: manualPrices 404s on this key, so an empty answer and no permission look the
-# same. Saying "pricing ok" off this call would be claiming something unchecked.
+# A price schedule object exists for every app, free or paid; what App Store Connect actually wants
+# is a chosen tier, and the difference between the two is what let "Unable to Add for Review"
+# through once. Read the manual prices, not the schedule.
 sched = call("GET", f"/v1/apps/{aid}/appPriceSchedule")["data"]
 base = call("GET", f"/v1/appPriceSchedules/{sched['id']}/relationships/baseTerritory")["data"]
-check("Price schedule exists", bool(sched), f"base territory {base['id']}; free or paid not readable here")
+try:
+    prices = call("GET", f"/v1/appPriceSchedules/{sched['id']}/manualPrices"
+                         "?include=appPricePoint&limit=10")
+    points = {i["id"]: i["attributes"].get("customerPrice")
+              for i in prices.get("included", []) if i["type"] == "appPricePoints"}
+    tiers = [points.get((m["relationships"]["appPricePoint"]["data"] or {}).get("id"))
+             for m in prices["data"]]
+    check("Price tier chosen", bool(tiers),
+          f"{', '.join(str(t) for t in tiers)} in {base['id']}" if tiers else "no tier")
+except Exception:
+    missing.append("Price tier — could not be read; check Pricing and Availability in the browser")
 
 info = call("GET", f"/v1/apps/{aid}/appInfos")["data"][0]["id"]
 prim = call("GET", f"/v1/appInfos/{info}/primaryCategory")["data"]
@@ -32,6 +42,7 @@ ver = call("GET", f"/v1/apps/{aid}/appStoreVersions?limit=1")["data"][0]
 vid = ver["id"]
 b = call("GET", f"/v1/appStoreVersions/{vid}/build")["data"]
 bv = b and call("GET", f"/v1/builds/{b['id']}")["data"]["attributes"]
+check("Copyright", bool(ver["attributes"].get("copyright")), ver["attributes"].get("copyright"))
 check("Build attached", bool(b), bv and f"{ver['attributes']['versionString']} ({bv['version']}), {bv['processingState']}")
 
 for l in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]:
@@ -53,7 +64,6 @@ for x in ok: print("  ok  ", x)
 if missing:
     print(f"\nMISSING ({len(missing)}):")
     for x in missing: print("  --  ", x)
-print("\nNot visible to this API, check in the browser:")
-print("  - App Privacy (answer Data Not Collected)")
-print("  - Pricing and Availability (confirm the price is the one you want)")
+print("\nOne thing this cannot see: App Privacy. The questionnaire has no endpoint, so answer")
+print("Data Not Collected in the browser. Everything else above was read from the API.")
 print("version state:", ver["attributes"]["appStoreState"])
