@@ -155,9 +155,12 @@ worse than a shorter description. When the flag goes back on, the paragraph come
 
 ## Open
 
-- **Privacy policy and support hosting.** The pages are written, in `docs/site/`. The repository is
-  private, so they need a public home: a separate public repository with GitHub Pages turned on.
-  Both URLs are required before the version can be submitted.
+- **Privacy policy and support hosting.** The pages are written, in `docs/site/`. They are served by
+  GitHub Pages from this repository's `/docs` folder, which means the repository has to be public —
+  GitHub only serves Pages from a private repository on a paid plan. Nothing in it is sensitive: there
+  are no recordings, no database and no real VIN, only the synthetic `VF1TESTVAN1234567` the fake
+  adapter reports. Both URLs are required before the version can be submitted:
+  `https://tahaknd.github.io/automulti/site/privacy.html` and `.../site/index.html`.
 - **App Review contact phone.** A required field that the App Store Connect API does not carry on the
   account, so it has to be supplied by hand.
 - **App Privacy declaration.** "Data Not Collected" for every category. The API has no endpoint for the

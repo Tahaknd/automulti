@@ -44,4 +44,4 @@ would mean the app started doing something it does not do today, and it would be
 
 ## Contact
 
-Questions about this policy: open an issue at the project's public repository.
+Questions about this policy: open an issue at the project's repository.
