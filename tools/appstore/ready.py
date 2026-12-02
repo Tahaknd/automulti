@@ -27,6 +27,24 @@ try:
 except Exception:
     missing.append("Price tier — could not be read; check Pricing and Availability in the browser")
 
+# Which stores it actually sells in. Before any territory is chosen this endpoint 404s, and that
+# 404 is the whole signal: the version can sit at READY_FOR_SALE with every other field green and
+# still have no store page anywhere, which is exactly what happened on 2 December 2026.
+try:
+    terr, url = {}, f"/v2/appAvailabilities/{aid}/territoryAvailabilities?include=territory&limit=200"
+    while url:
+        r = call("GET", url)
+        for t in r["data"]:
+            code = (t["relationships"].get("territory", {}).get("data") or {}).get("id")
+            if code:
+                terr[code] = t["attributes"].get("available")
+        url = r.get("links", {}).get("next")
+    live = [c for c, v in terr.items() if v]
+    check("Territories", bool(live), f"{len(live)} of {len(terr)}"
+          + ("" if "TUR" in live else "; Turkey NOT among them"))
+except Exception:
+    missing.append("Territories — no availability record, so the app sells nowhere")
+
 info = call("GET", f"/v1/apps/{aid}/appInfos")["data"][0]["id"]
 prim = call("GET", f"/v1/appInfos/{info}/primaryCategory")["data"]
 check("Primary category", bool(prim), prim and prim["id"])

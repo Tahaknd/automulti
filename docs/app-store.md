@@ -16,6 +16,7 @@ this file changes the build.
 | Age rating | 4+ |
 | Copyright | 2026 Taha Çalışkan |
 | Price | Free (price point 0.00, base territory USA) |
+| Territories | All 175 storefronts, released 2 December 2026 |
 | Localisations | English (primary), Turkish |
 
 ### Description — English
