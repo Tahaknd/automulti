@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AutoMulti — Privacy Policy</title>
-<meta name="description" content="AutoMulti collects no data. No account, no server, no analytics. Everything the app records stays on the phone.">
+<meta name="description" content="AutoMulti collects no data unless you turn on optional session sharing. No account, no analytics. Everything else the app records stays on the phone.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,11 +12,11 @@
 <header>
   <div class="mark">AutoMulti</div>
   <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: 2 December 2026</p>
+  <p class="updated">Last updated: 8 December 2026</p>
   <nav><a href="index.html">Support</a></nav>
 </header>
 
-<p>AutoMulti does not collect your data. There is no account, no server, and no analytics. The app contains no third-party SDKs.</p>
+<p>AutoMulti does not collect your data unless you ask it to. There is no account and no analytics, and the app contains no third-party SDKs. There is one optional feature, off until you turn it on, that sends your diagnostic sessions to AutoMulti; it is described in full below.</p>
 
 <h2>What the app stores</h2>
 <p>Everything AutoMulti records stays in its own storage area on your phone:</p>
@@ -29,7 +29,29 @@
 <p>Deleting the app deletes all of it. The Profile screen also has a button that deletes it on demand.</p>
 
 <h2>What leaves your phone</h2>
-<p>Nothing, unless you send it yourself. The only way data leaves the device is when you share or export a report, and you choose where it goes. AutoMulti has no server to send it to.</p>
+<p>Nothing, unless you send it yourself. Data leaves the device in two ways only, and you choose both:</p>
+<ul>
+  <li>when you share or export a report, to wherever you send it;</li>
+  <li>if you turn on <strong>Share sessions anonymously with AutoMulti</strong>, described next.</li>
+</ul>
+
+<h2>Sharing sessions with AutoMulti (optional, off by default)</h2>
+<p>This is off when you install the app. While it is off, the live screen of a session offers a tick box, “Share this session anonymously with AutoMulti”, for at most five sessions and then never again. Ticking it, or the switch in Profile, turns sharing on; the same switch turns it off at any time.</p>
+<p><strong>Why.</strong> To learn, across many cars, which vehicles, adapters and protocols work and how, so the app can be made to work with more of them. The raw adapter traffic is the most useful part.</p>
+<p><strong>What is sent</strong>, once per session, when the session ends, over an encrypted (HTTPS) connection to <code>api.automulti.com</code>:</p>
+<ul>
+  <li>the session: when it started and ended, the transport kind (Bluetooth LE or Wi-Fi) and the bus protocol;</li>
+  <li>the adapter: what it reported itself to be, and its Bluetooth name;</li>
+  <li>what the vehicle reported about itself: maker, model year, fuel type, OBD standard, calibration identifiers, the addresses and names of the control units that answered, and which signals it supports;</li>
+  <li>the readings taken, the fault codes read, and the times you pressed MARK;</li>
+  <li>the raw adapter traffic, i.e. the request and reply text exchanged with the adapter;</li>
+  <li>the app version, the iOS version and the phone's language and region setting;</li>
+  <li>a random identifier created on your phone for this purpose (the “install ID”). It is not linked to any other identifier, account or advertising ID.</li>
+</ul>
+<p><strong>The VIN.</strong> The first 11 characters of the VIN (maker, model, model year, plant) are sent as they are. The full VIN is sent in one field only, so the server can turn it into a keyed hash (HMAC-SHA256 with a key held only by the server) and then discard it; the full VIN is never stored. The last six characters, the vehicle's serial number, are removed from the adapter traffic on your phone before anything is sent. Because a keyed hash of a VIN still lets sessions from the same car be grouped together, this data is <strong>pseudonymous</strong> rather than strictly anonymous, and we treat it that way.</p>
+<p><strong>What is not sent:</strong> your name, email or any account (there is none); your location; the vehicle's nickname, notes, photo or mileage; the Wi-Fi adapter's network address; the identifier iOS assigns to the Bluetooth adapter; sessions from the simulator or test adapters. Your <strong>IP address is not stored</strong>: the server is hosted on Cloudflare, which sees the address in transit as any web host does, and AutoMulti keeps only the country Cloudflare derives from it.</p>
+<p><strong>Deleting it.</strong> Profile has a <strong>Delete my shared data</strong> button. It asks the server to delete every session sent under your install ID, and then starts a new install ID, so anything sent later cannot be linked to what was deleted. Turning sharing off also discards any sessions still waiting on the phone to be sent; it does not by itself delete what was already sent, which is what the button is for.</p>
+<p>Sessions that could not be sent at the time (no signal) wait on the phone and are retried when the app is next opened or after the next session, for up to seven days.</p>
 
 <h2>Permissions</h2>
 <ul>
@@ -39,10 +61,10 @@
 <p>Both are used only to reach the adapter. AutoMulti only reads from the vehicle; it never writes to it.</p>
 
 <h2>Children</h2>
-<p>AutoMulti is a tool for reading a vehicle's own diagnostic port. It is not directed at children and collects nothing from anyone.</p>
+<p>AutoMulti is a tool for reading a vehicle's own diagnostic port. It is not directed at children and collects nothing from anyone unless they turn on the optional sharing described above.</p>
 
 <h2>Changes</h2>
-<p>If this policy changes, the date at the top changes with it. Since the app collects nothing, a change here would mean the app started doing something it does not do today, and it would be said plainly.</p>
+<p>If this policy changes, the date at the top changes with it. A change here means the app started doing something it did not do before, and it is said plainly — as with the optional session sharing added on 8 December 2026, which stays off unless you turn it on.</p>
 
 <h2>Contact</h2>
 <p>Questions about this policy: <a href="https://github.com/Tahaknd/automulti/issues">open an issue</a>.</p>
@@ -51,10 +73,10 @@
 <header style="border:0;padding-top:16px">
   <div class="mark">AutoMulti</div>
   <h1>Gizlilik Politikası</h1>
-  <p class="updated">Son güncelleme: 2 Aralık 2026</p>
+  <p class="updated">Son güncelleme: 8 Aralık 2026</p>
 </header>
 
-<p>AutoMulti verilerini toplamaz. Hesap yok, sunucu yok, analitik yok. Uygulamada üçüncü taraf SDK bulunmaz.</p>
+<p>AutoMulti sen istemedikçe verilerini toplamaz. Hesap yok, analitik yok, uygulamada üçüncü taraf SDK bulunmaz. Sen açmadıkça kapalı duran, isteğe bağlı tek bir özellik teşhis oturumlarını AutoMulti'ye gönderir; aşağıda eksiksiz anlatılıyor.</p>
 
 <h2>Uygulamanın sakladıkları</h2>
 <p>AutoMulti'nin kaydettiği her şey telefonundaki kendi alanında kalır:</p>
@@ -67,7 +89,29 @@
 <p>Uygulamayı silmek bunların hepsini siler. Profil ekranında da isteğe bağlı silen bir düğme vardır.</p>
 
 <h2>Telefonundan çıkanlar</h2>
-<p>Sen göndermedikçe hiçbir şey. Verinin cihazdan çıkmasının tek yolu bir raporu paylaşman ya da dışa aktarmandır; nereye gideceğine sen karar verirsin. AutoMulti'nin gönderecek bir sunucusu yoktur.</p>
+<p>Sen göndermedikçe hiçbir şey. Veri cihazdan yalnızca iki yolla çıkar ve ikisini de sen seçersin:</p>
+<ul>
+  <li>bir raporu paylaştığında ya da dışa aktardığında, gönderdiğin yere;</li>
+  <li><strong>Oturumları AutoMulti ile anonim olarak paylaş</strong> ayarını açarsan, aşağıda anlatıldığı gibi.</li>
+</ul>
+
+<h2>Oturumları AutoMulti ile paylaşma (isteğe bağlı, varsayılan kapalı)</h2>
+<p>Uygulamayı kurduğunda bu kapalıdır. Kapalı olduğu sürece oturumun canlı ekranında “Bu oturumu AutoMulti ile anonim olarak paylaş” onay kutusu gösterilir; en fazla beş oturum boyunca, sonra bir daha gösterilmez. Kutuyu işaretlemek ya da Profil'deki anahtar paylaşımı açar; aynı anahtar her an kapatır.</p>
+<p><strong>Neden.</strong> Pek çok araçta hangi araçla, hangi adaptörle, hangi protokolle neyin nasıl çalıştığını öğrenmek ve uygulamayı daha çok araçla çalışır hâle getirmek için. En değerli kısım ham adaptör trafiğidir.</p>
+<p><strong>Gönderilenler</strong>, oturum başına bir kez, oturum bittiğinde, şifreli (HTTPS) bağlantıyla <code>api.automulti.com</code> adresine:</p>
+<ul>
+  <li>oturum: ne zaman başlayıp bittiği, bağlantı türü (Bluetooth LE ya da Wi-Fi) ve veri yolu protokolü;</li>
+  <li>adaptör: kendini ne olarak tanıttığı ve Bluetooth adı;</li>
+  <li>aracın kendisi hakkında bildirdikleri: üretici, model yılı, yakıt tipi, OBD standardı, kalibrasyon kimlikleri, cevap veren kontrol ünitelerinin adres ve adları, desteklediği sinyaller;</li>
+  <li>alınan okumalar, okunan arıza kodları ve MARK'a bastığın anlar;</li>
+  <li>ham adaptör trafiği, yani adaptörle alınıp verilen istek ve cevap metni;</li>
+  <li>uygulama sürümü, iOS sürümü ve telefonun dil ve bölge ayarı;</li>
+  <li>yalnızca bu iş için telefonunda üretilen rastgele bir kimlik (“kurulum kimliği”). Başka hiçbir kimliğe, hesaba ya da reklam kimliğine bağlı değildir.</li>
+</ul>
+<p><strong>VIN.</strong> VIN'in ilk 11 karakteri (üretici, model, model yılı, fabrika) olduğu gibi gönderilir. Tam VIN yalnızca tek bir alanda gönderilir; sunucu onu anahtarlı bir karmaya (anahtarı yalnızca sunucuda duran HMAC-SHA256) çevirir ve atar, tam VIN hiçbir yerde saklanmaz. Son altı karakter, yani aracın seri numarası, daha bu telefonda adaptör trafiğinden silinir. VIN'in anahtarlı karması aynı araçtan gelen oturumların bir araya getirilmesine yine de izin verdiğinden bu veri tam anlamıyla anonim değil, <strong>takma adlı</strong> (pseudonymous) veridir ve öyle muamele görür.</p>
+<p><strong>Gönderilmeyenler:</strong> adın, e-postan ya da bir hesap (zaten yok); konumun; aracın takma adı, notları, fotoğrafı ya da kilometresi; Wi-Fi adaptörünün ağ adresi; iOS'un Bluetooth adaptörüne verdiği kimlik; simülatör ya da test adaptörü oturumları. <strong>IP adresin saklanmaz</strong>: sunucu Cloudflare üzerinde çalışır, Cloudflare her web sunucusu gibi adresi iletim sırasında görür; AutoMulti yalnızca Cloudflare'in bu adresten çıkardığı ülkeyi tutar.</p>
+<p><strong>Silmek.</strong> Profil'de <strong>Paylaşılan verilerimi sil</strong> düğmesi vardır. Kurulum kimliğinle gönderilmiş her oturumun sunucudan silinmesini ister, ardından yeni bir kurulum kimliği üretir; böylece sonradan gönderilenler silinenlerle ilişkilendirilemez. Paylaşımı kapatmak, telefonda gönderilmeyi bekleyen oturumları da atar; ama daha önce gönderilmiş olanları kendiliğinden silmez, onun için düğme vardır.</p>
+<p>O an gönderilemeyen oturumlar (bağlantı yoksa) telefonda bekler; uygulama bir sonraki açılışta ya da bir sonraki oturumdan sonra, en fazla yedi gün boyunca yeniden dener.</p>
 
 <h2>İzinler</h2>
 <ul>
@@ -77,10 +121,10 @@
 <p>İkisi de yalnızca adaptöre ulaşmak için kullanılır. AutoMulti araçtan yalnızca okur, araca hiçbir şey yazmaz.</p>
 
 <h2>Çocuklar</h2>
-<p>AutoMulti bir aracın kendi teşhis portunu okumaya yarayan bir alettir. Çocuklara yönelik değildir ve kimseden hiçbir şey toplamaz.</p>
+<p>AutoMulti bir aracın kendi teşhis portunu okumaya yarayan bir alettir. Çocuklara yönelik değildir ve yukarıda anlatılan isteğe bağlı paylaşımı açmayan kimseden hiçbir şey toplamaz.</p>
 
 <h2>Değişiklikler</h2>
-<p>Bu politika değişirse üstündeki tarih de değişir. Uygulama hiçbir şey toplamadığı için buradaki bir değişiklik, uygulamanın bugün yapmadığı bir şeyi yapmaya başladığı anlamına gelir ve açıkça yazılır.</p>
+<p>Bu politika değişirse üstündeki tarih de değişir. Buradaki bir değişiklik, uygulamanın önceden yapmadığı bir şeyi yapmaya başladığı anlamına gelir ve açıkça yazılır — 8 Aralık 2026'da eklenen, sen açmadıkça kapalı kalan isteğe bağlı oturum paylaşımında olduğu gibi.</p>
 
 <h2>İletişim</h2>
 <p>Bu politikayla ilgili sorular: <a href="https://github.com/Tahaknd/automulti/issues">bir issue aç</a>.</p>
