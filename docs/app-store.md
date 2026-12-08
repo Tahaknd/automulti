@@ -7,7 +7,7 @@ this file changes the build.
 
 | Field | Value |
 |---|---|
-| Version | 1.1 (build 8). 1.0 (build 6) is the approved version live on the store. |
+| Version | 1.1 (build 9), submitted for review. 1.0 (build 6) is the approved version live on the store. |
 | Name | AutoMulti |
 | Subtitle (EN) | Read what your car reports |
 | Subtitle (TR) | Arabanın söylediğini oku |
@@ -130,8 +130,10 @@ replays a recorded session — see "Open" below.
 
 ## Screenshots
 
-6.9" (1320 × 2868), which one set covers for all iPhone sizes. Nine per language, taken on the
-iPhone 17 Pro Max simulator with `tools/fake-elm` driving a live session, in this order:
+Two sets per language, because the app is universal and App Store Connect will not let a universal app be
+submitted without an iPad set: 6.9" (1320 × 2868), which covers every iPhone size, and 12.9" (2048 × 2732),
+which covers every iPad. Nine shots each, taken on the iPhone 17 Pro Max and iPad Pro 12.9" simulators with
+`tools/fake-elm` driving a live session, in this order:
 
 1. A live session: readings with their identifiers.
 2. Readiness: the self-tests an inspection looks at.
@@ -143,10 +145,19 @@ iPhone 17 Pro Max simulator with `tools/fake-elm` driving a live session, in thi
 8. The report's range bars.
 9. Profile: what the app can and cannot do.
 
-They live in `docs/store/screenshots/<language>/<appearance>/`. The App Store set is the dark one in
-each language; the Turkish light set is kept for checking the app, not for the listing. The language
-has to match the localisation it is uploaded to, so the English set is taken by launching the app with
-`-AppleLanguages "(en)"`.
+They live in `docs/store/screenshots/<language>/<appearance>/`, and the iPad ones under
+`docs/store/screenshots/ipad/<language>/<appearance>/`. The App Store set is the dark one in each language;
+the Turkish light set is kept for checking the app, not for the listing.
+
+The language has to match the localisation it is uploaded to. On the iPhone that is enough to do with
+`-AppleLanguages "(en)"` at launch, but an iPad also prints the date in its status bar, and that comes from
+the device rather than the app — so the iPad sets are taken by setting `AppleLanguages` and `AppleLocale` in
+the simulator's own `.GlobalPreferences.plist` and rebooting it, once per language.
+
+`tools/appstore/screenshots.py` uploads a set to the newest version record; it takes `ipad` as its argument
+for the iPad set and defaults to the iPhone one. A version created through the API carries no text of its
+own, so `tools/appstore/newversion.py` opens the next version and copies the listing over from the one
+before it, with the release note in place of the old one.
 
 ## Fault codes are not claimed
 

@@ -69,8 +69,13 @@ for l in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")
     check(f"[{loc}] keywords", bool(a.get("keywords")))
     check(f"[{loc}] support URL", bool(a.get("supportUrl")))
     sets = call("GET", f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets")["data"]
-    n = sum(len(call("GET", f"/v1/appScreenshotSets/{s['id']}/appScreenshots")["data"]) for s in sets)
-    check(f"[{loc}] screenshots", n > 0, f"{n} at 6.9\"")
+    # A universal app needs an iPad set as well as an iPhone one, and App Store Connect refuses the
+    # submission without it, so count each display type rather than the shots in total.
+    by_type = {s["attributes"]["screenshotDisplayType"]:
+               len(call("GET", f"/v1/appScreenshotSets/{s['id']}/appScreenshots")["data"])
+               for s in sets}
+    for want, label in (("APP_IPHONE_67", "iPhone 6.9\""), ("APP_IPAD_PRO_3GEN_129", "iPad 12.9\"")):
+        check(f"[{loc}] screenshots, {label}", by_type.get(want, 0) > 0, f"{by_type.get(want, 0)}")
 
 rd = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail")["data"]
 a = rd["attributes"] if rd else {}

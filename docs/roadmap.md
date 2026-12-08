@@ -132,14 +132,20 @@ before working around it.
 The app ships universal (`TARGETED_DEVICE_FAMILY: "1,2"`), and the iPad rotates freely while the phone
 stays portrait — one hand, in a car. Two rules carry the layout across the width:
 
-- `ScreenScroll` holds a screen's content to `Theme.measure` (620 pt) and centres it in the glass when it
-  is shorter than the screen. Left hanging from the top, a phone screen on a tablet leaves two thirds of
-  the glass empty and reads as broken rather than short.
+- `ScreenScroll` holds a screen's content to `Theme.measure` (620 pt) and centres that column in the glass.
+  It hangs from the top, under the heading each screen pins above it. Centring it vertically to fill the
+  tablet's glass was tried and taken out again: the heading is pinned, so centring only stranded it at the
+  top edge with a hand's depth of nothing between it and the list it names.
 - The live readings grid is the exception: it is capped at `Theme.gridMeasure` (1040 pt) and goes to three
   columns on a regular width, because width there buys another column of values rather than a longer line.
+  The traffic log takes the same wider measure, for the same reason.
+- `ConnectingView` fills the glass. Without a width of its own the case colour came out as a stripe down
+  the middle of an iPad, with the window showing either side; a phone never caught it, because there the
+  message is as wide as the screen anyway.
 
 The MARK key keeps a hand's width (`Theme.measure`) even on a tablet. Verified on iPad Air 11-inch (M3),
-portrait and landscape, dark and light, against the fake ELM.
+portrait and landscape, dark and light, and shot screen by screen on iPad Pro 12.9" for the store listing,
+both against the fake ELM.
 
 ## 8. The phone going to sleep
 
