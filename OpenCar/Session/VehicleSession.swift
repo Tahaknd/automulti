@@ -151,6 +151,25 @@ final class VehicleSession: ObservableObject {
         return false
     }
 
+    /// iOS has put the app to sleep: close the session rather than let it rot.
+    ///
+    /// A suspended app keeps neither its socket nor its run loop. Left alone, the session's row never
+    /// gets an end time — which is why a recording that was cut this way showed no length in the reports
+    /// list — and the adapter is still holding a half-open connection it will not answer on, so the only
+    /// way back was to unplug it. Closing properly writes the end time and hangs up on the adapter, so
+    /// reconnecting is one tap and nothing has to be pulled out of the socket.
+    func suspend() {
+        guard isLive || isConnecting else { return }
+        log.record(.error, String(localized: "SUSPENDED_NOTE"))
+        disconnect()
+        phase = .failed(String(localized: "SUSPENDED_NOTE"))
+    }
+
+    var isConnecting: Bool {
+        if case .connecting = phase { return true }
+        return false
+    }
+
     func disconnect() {
         store.end()
         loop?.cancel()

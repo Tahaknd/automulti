@@ -458,3 +458,6 @@
 "REPORT_FIG_SAMPLES" = "samples";
 "REPORT_FIG_SIGNALS" = "signals";
 "REPORT_FIG_FAULTS" = "codes";
+
+/* Session cut short by the phone going to sleep */
+"SUSPENDED_NOTE" = "Recording stopped because the phone went to sleep. iOS suspends an app it has put to sleep, so the connection cannot be held. What was read up to that point is saved — reconnect to carry on.";

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct OpenCarApp: App {
@@ -9,10 +10,24 @@ struct OpenCarApp: App {
         try? Database.shared.open()
     }
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(session)
+                // A phone left alone locks itself after a minute, and a locked phone is a suspended app:
+                // the recording stopped mid-drive and the adapter had to be pulled out of the socket to
+                // come back. While the app is reading a vehicle it is an instrument being watched, not a
+                // phone being idle, so the auto-lock is held off — and released the moment it stops, so
+                // the app never keeps a screen awake it is not using.
+                .onChange(of: session.isLive) { _, live in
+                    UIApplication.shared.isIdleTimerDisabled = live
+                }
+                // The screen can still be locked by hand, and then iOS suspends us whatever we asked for.
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .background { session.suspend() }
+                }
                 // No preferredColorScheme: the app follows the phone. The instrument's character is
                 // the mono rule and the amber accent, not the darkness, and in daylight a dark-only
                 // app is simply harder to read.

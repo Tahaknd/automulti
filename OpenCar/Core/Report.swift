@@ -15,6 +15,19 @@ struct ReportInput {
         let transport: String?
         let proto: String?
         let sampleCount: Int
+        /// When the vehicle last answered in this session. A session the app never got to close — the
+        /// phone went to sleep, iOS suspended us — has no end time, and reporting it as no length at all
+        /// hid real recordings. The last answer is the end of what was actually read.
+        let lastSampleAt: Double?
+
+        /// How long the vehicle was read, as far as the recording shows. Nil only when nothing came back.
+        var span: TimeInterval? {
+            guard let end = endedAt ?? lastSampleAt, end > startedAt else { return nil }
+            return end - startedAt
+        }
+
+        /// Whether the session was closed properly, as opposed to its length being read off the samples.
+        var endedCleanly: Bool { endedAt != nil }
     }
 
     struct SignalSummary {
@@ -122,7 +135,7 @@ enum Report {
             out.append("| \(String(localized: "REPORT_COL_WHEN")) | \(String(localized: "REPORT_COL_LENGTH")) | \(String(localized: "REPORT_COL_LINK")) | \(String(localized: "REPORT_COL_SAMPLES")) |")
             out.append("|---|---|---|---|")
             for s in i.sessions {
-                let length = s.endedAt.map { duration($0 - s.startedAt) } ?? String(localized: "REPORT_UNFINISHED")
+                let length = s.span.map(duration) ?? String(localized: "REPORT_UNFINISHED")
                 out.append("| \(when(s.startedAt)) | \(length) | \(s.transport ?? "—") | \(s.sampleCount) |")
             }
         }
@@ -219,7 +232,7 @@ extension Report {
                 [
                     "started_at": iso(s.startedAt),
                     "ended_at": s.endedAt.map(iso) ?? NSNull(),
-                    "ended_cleanly": s.endedAt != nil,
+                    "ended_cleanly": s.endedCleanly,
                     "transport": s.transport ?? NSNull(),
                     "protocol": s.proto ?? NSNull(),
                     "sample_count": s.sampleCount,

@@ -184,8 +184,8 @@ struct SessionReportRow: View {
 
     private var summary: String {
         var parts = [item.vehicleTitle]
-        if let end = item.endedAt {
-            let s = Int((end - item.startedAt).rounded())
+        if let span = item.span {
+            let s = Int(span.rounded())
             parts.append(s < 60 ? "\(s) s" : "\(s / 60) min")
         }
         parts.append(String(format: String(localized: "N_SIGNALS"), item.signals))
@@ -325,9 +325,7 @@ struct ReportView: View {
     /// set in the text face — the mono face in this app means the vehicle said it.
     private func summary(_ i: ReportInput) -> some View {
         let samples = i.sessions.reduce(0) { $0 + $1.sampleCount }
-        let listened = i.sessions.reduce(0.0) { total, s in
-            total + (s.endedAt.map { $0 - s.startedAt } ?? 0)
-        }
+        let listened = i.sessions.reduce(0.0) { $0 + ($1.span ?? 0) }
         return FigureStrip {
             Figure(value: listened > 0 ? duration(listened) : "—",
                    label: "REPORT_FIG_LISTENED")
@@ -434,10 +432,12 @@ struct ReportView: View {
                             }
                             Spacer(minLength: 8)
                             VStack(alignment: .trailing, spacing: 3) {
-                                Text(s.endedAt.map { duration($0 - s.startedAt) }
-                                     ?? String(localized: "REPORT_UNFINISHED"))
+                                Text(s.span.map(duration) ?? String(localized: "REPORT_UNFINISHED"))
                                     .font(.data(.subheadline, .medium))
-                                    .foregroundStyle(s.endedAt == nil ? Theme.inkSecondary : Theme.ink)
+                                    // Dimmed when the length was read off the samples rather than from
+                                    // a session the app closed itself: the number is real, its end is
+                                    // the last answer rather than a goodbye.
+                                    .foregroundStyle(s.endedCleanly ? Theme.ink : Theme.inkSecondary)
                                 Text(String(format: String(localized: "N_SAMPLES"), s.sampleCount))
                                     .font(.text(.footnote))
                                     .foregroundStyle(Theme.inkTertiary)

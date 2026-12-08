@@ -13,7 +13,8 @@ enum ReportBuilder {
         let sessionRows = try db.query(
             """
             SELECT s.id, s.started_at, s.ended_at, s.transport, s.protocol,
-                   (SELECT count(*) FROM telemetry_samples t WHERE t.session_id = s.id) AS samples
+                   (SELECT count(*) FROM telemetry_samples t WHERE t.session_id = s.id) AS samples,
+                   (SELECT max(t.ts) FROM telemetry_samples t WHERE t.session_id = s.id) AS last_sample
             FROM diagnostic_sessions s WHERE s.vehicle_id = ? ORDER BY s.started_at DESC
             """, [.text(vehicleID)])
 
@@ -23,7 +24,8 @@ enum ReportBuilder {
                 endedAt: $0["ended_at"]?.doubleValue,
                 transport: $0["transport"]?.stringValue,
                 proto: $0["protocol"]?.stringValue,
-                sampleCount: Int($0["samples"]?.intValue ?? 0))
+                sampleCount: Int($0["samples"]?.intValue ?? 0),
+                lastSampleAt: $0["last_sample"]?.doubleValue)
         }
 
         // Aggregated across every session this vehicle has had, which is the point of keeping them together.
@@ -97,7 +99,10 @@ enum ReportBuilder {
             endedAt: head["ended_at"]?.doubleValue,
             transport: head["transport"]?.stringValue,
             proto: head["protocol"]?.stringValue,
-            sampleCount: samples)
+            sampleCount: samples,
+            lastSampleAt: try db.first(
+                "SELECT max(ts) AS t FROM telemetry_samples WHERE session_id = ?",
+                [.text(sessionID)])?["t"]?.doubleValue)
 
         let signalRows = try db.query(
             """
@@ -150,6 +155,15 @@ struct ReportListItem: Identifiable {
     let samples: Int
     let signals: Int
     let faults: Int
+    /// When the vehicle last answered. Stands in for the end time on a session that was never closed —
+    /// the app suspended, or the phone went to sleep — so a real recording still reports its length.
+    let lastSampleAt: Double?
+
+    /// How long the vehicle was being read, as far as the recording itself shows.
+    var span: TimeInterval? {
+        guard let end = endedAt ?? lastSampleAt, end > startedAt else { return nil }
+        return end - startedAt
+    }
 }
 
 extension ReportBuilder {
@@ -161,7 +175,8 @@ extension ReportBuilder {
                    (SELECT count(*) FROM telemetry_samples t WHERE t.session_id = s.id) AS samples,
                    (SELECT count(DISTINCT t.signal) FROM telemetry_samples t WHERE t.session_id = s.id) AS signals,
                    (SELECT count(*) FROM dtc_records r JOIN dtc_snapshots d ON d.id = r.snapshot_id
-                      WHERE d.session_id = s.id) AS faults
+                      WHERE d.session_id = s.id) AS faults,
+                   (SELECT max(t.ts) FROM telemetry_samples t WHERE t.session_id = s.id) AS last_sample
             FROM diagnostic_sessions s JOIN vehicles v ON v.id = s.vehicle_id
             ORDER BY s.started_at DESC
             """)
@@ -180,7 +195,8 @@ extension ReportBuilder {
                 endedAt: r["ended_at"]?.doubleValue,
                 samples: Int(r["samples"]?.intValue ?? 0),
                 signals: Int(r["signals"]?.intValue ?? 0),
-                faults: Int(r["faults"]?.intValue ?? 0))
+                faults: Int(r["faults"]?.intValue ?? 0),
+                lastSampleAt: r["last_sample"]?.doubleValue)
         }
     }
 }
@@ -210,7 +226,8 @@ extension ReportBuilder {
         let sessionRows = try db.query(
             """
             SELECT s.started_at, s.ended_at, s.transport, s.protocol,
-                   (SELECT count(*) FROM telemetry_samples t WHERE t.session_id = s.id) AS samples
+                   (SELECT count(*) FROM telemetry_samples t WHERE t.session_id = s.id) AS samples,
+                   (SELECT max(t.ts) FROM telemetry_samples t WHERE t.session_id = s.id) AS last_sample
             FROM diagnostic_sessions s WHERE s.vehicle_id = ? ORDER BY s.started_at DESC LIMIT 20
             """, [.text(vehicleID)])
         let sessions = sessionRows.map {
@@ -219,7 +236,8 @@ extension ReportBuilder {
                 endedAt: $0["ended_at"]?.doubleValue,
                 transport: $0["transport"]?.stringValue,
                 proto: $0["protocol"]?.stringValue,
-                sampleCount: Int($0["samples"]?.intValue ?? 0))
+                sampleCount: Int($0["samples"]?.intValue ?? 0),
+                lastSampleAt: $0["last_sample"]?.doubleValue)
         }
 
         // The most recent value for each signal, whichever session it came from.

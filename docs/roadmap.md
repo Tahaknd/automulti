@@ -140,3 +140,29 @@ stays portrait — one hand, in a car. Two rules carry the layout across the wid
 
 The MARK key keeps a hand's width (`Theme.measure`) even on a tablet. Verified on iPad Air 11-inch (M3),
 portrait and landscape, dark and light, against the fake ELM.
+
+## 8. The phone going to sleep
+
+Reported from a real drive: the recording stopped when the screen went off, and the adapter then had to
+be unplugged and plugged back in before it would answer again. Two causes, both fixed:
+
+- A locked phone is a suspended app, and a suspended app keeps neither its socket nor its run loop. While
+  the app is reading a vehicle the auto-lock is now held off (`isIdleTimerDisabled`), released the moment
+  the session stops. The screen can still be locked by hand, and then iOS suspends us whatever we asked.
+- Nothing was watching for that. `VehicleSession.suspend()` now runs on the scene going to the background:
+  it closes the session properly, so the row gets its end time and the adapter is hung up on rather than
+  left holding a half-open connection — which is what made the replug necessary. The Garage screen says
+  why it stopped.
+
+Not done: BLE background mode (`bluetooth-central`), which would let a Bluetooth session survive a manual
+lock. It needs CoreBluetooth state restoration and invites review scrutiny; the auto-lock fix covers the
+reported case. A Wi-Fi adapter could never survive a suspension in any event.
+
+## 9. A session with no end time
+
+Same report: two recordings that had clearly run for minutes showed no length in the reports list. The
+list printed a length only when `ended_at` was set, and a session the app never got to close has none.
+The length now falls back to the last sample's timestamp — the end of what was actually read — in the
+reports list, in the vehicle's own session list and in the report document, where a length derived this
+way is dimmed rather than printed as a clean figure. The JSON export keeps `ended_cleanly` so the
+distinction survives the export.

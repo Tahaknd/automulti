@@ -458,3 +458,6 @@
 "REPORT_FIG_SAMPLES" = "ölçüm";
 "REPORT_FIG_SIGNALS" = "sinyal";
 "REPORT_FIG_FAULTS" = "kod";
+
+/* Telefon uykuya geçince kesilen oturum */
+"SUSPENDED_NOTE" = "Telefon uykuya geçtiği için kayıt durdu. iOS uykuya aldığı uygulamayı askıya alır, bağlantı tutulamaz. O ana kadar okunanlar kaydedildi — devam etmek için yeniden bağlan.";
