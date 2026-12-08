@@ -24,7 +24,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tahacaliskan.automulti
         PRODUCT_NAME: OpenCar
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
     info:
       path: OpenCar/Info.plist
       properties:
@@ -38,5 +38,12 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        # An iPad is held whichever way it is lying, so locking it to portrait is a phone habit,
+        # not a design decision. The phone stays portrait: one hand, in a car.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSBluetoothAlwaysUsageDescription: "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle."
         NSLocalNetworkUsageDescription: "AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle."

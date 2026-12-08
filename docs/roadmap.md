@@ -126,3 +126,17 @@ the screen, under the content. It is not the report code: replacing that whole s
 by the screen or supplied by `MainTabs`, content padded out to fill the viewport. The Garage and Profile
 tabs never show it. Treated as a TabView bug on this runtime and left alone; check it on a real phone
 before working around it.
+
+## 7. iPad
+
+The app ships universal (`TARGETED_DEVICE_FAMILY: "1,2"`), and the iPad rotates freely while the phone
+stays portrait — one hand, in a car. Two rules carry the layout across the width:
+
+- `ScreenScroll` holds a screen's content to `Theme.measure` (620 pt) and centres it in the glass when it
+  is shorter than the screen. Left hanging from the top, a phone screen on a tablet leaves two thirds of
+  the glass empty and reads as broken rather than short.
+- The live readings grid is the exception: it is capped at `Theme.gridMeasure` (1040 pt) and goes to three
+  columns on a regular width, because width there buys another column of values rather than a longer line.
+
+The MARK key keeps a hand's width (`Theme.measure`) even on a tablet. Verified on iPad Air 11-inch (M3),
+portrait and landscape, dark and light, against the fake ELM.

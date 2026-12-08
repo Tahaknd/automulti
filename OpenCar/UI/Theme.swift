@@ -102,6 +102,19 @@ enum Theme {
     static let row: CGFloat = 10
     /// Nothing you can tap is smaller than this.
     static let tapTarget: CGFloat = 44
+
+    /// How wide the content is allowed to get, whatever the screen does.
+    ///
+    /// A phone layout let loose on an iPad is not a tablet layout, it is the same layout stretched: a
+    /// sentence running the full width of a 13-inch screen loses the reader between the end of one line
+    /// and the start of the next, and a button as wide as the glass stops reading as a button. So the
+    /// content stops widening here and sits in the middle, and the extra width is used for more columns
+    /// rather than longer lines.
+    static let measure: CGFloat = 620
+
+    /// The readings grid is allowed to be wider than prose, because width buys it another column of
+    /// values rather than a longer line to read across. More of the car at once is the point of it.
+    static let gridMeasure: CGFloat = 1040
 }
 
 // MARK: - Type
@@ -154,6 +167,15 @@ extension View {
     /// Pulls loose content — prose, a heading, a button — in to the page margin. Bands do this for
     /// themselves, so a screen's outer stack carries no horizontal padding at all.
     func inset() -> some View { padding(.horizontal, Theme.page) }
+
+    /// Stops the content widening past what can be read across, and centres what is left.
+    ///
+    /// Applied to a screen's scrolling content, not to the screen: the background, the rules and the
+    /// bands still run the full width, the way a panel's face does, while the text and controls on them
+    /// keep a measure. On a phone nothing changes — the screen is narrower than the limit.
+    func readable(_ limit: CGFloat = Theme.measure) -> some View {
+        frame(maxWidth: limit).frame(maxWidth: .infinity)
+    }
 }
 
 // MARK: - Structure
@@ -616,3 +638,34 @@ struct RangeBar: View {
         .accessibilityHidden(true)
     }
 }
+
+/// A screen's scrolling content: held to a readable width, and centred in the glass when it is
+/// shorter than the screen.
+///
+/// A phone screen is always full, so a phone layout never had to answer what happens when the content
+/// runs out. On a tablet it runs out constantly, and a plain ScrollView answers by hanging everything
+/// from the top and leaving two thirds of the glass empty — which reads as a broken screen rather than
+/// a short one. Centring it makes the same content read as a panel that is simply not very tall.
+struct ScreenScroll<Content: View>: View {
+    var limit: CGFloat = Theme.measure
+    /// Where short content sits on a wide screen. Ignored on a phone, which always hangs from the top:
+    /// a phone screen is nearly always full, and centring the one screen that is not pushes the content
+    /// down past the header into the middle of the glass, which reads as a bug rather than a layout.
+    var wideAlignment: Alignment = .center
+    @ViewBuilder var content: Content
+
+    @Environment(\.horizontalSizeClass) private var width
+
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView {
+                content
+                    .frame(maxWidth: limit)
+                    .frame(maxWidth: .infinity,
+                           minHeight: geo.size.height,
+                           alignment: width == .regular ? wideAlignment : .top)
+            }
+        }
+    }
+}
+

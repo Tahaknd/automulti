@@ -11,7 +11,7 @@ struct AdapterCheckView: View {
     @EnvironmentObject var session: VehicleSession
 
     var body: some View {
-        ScrollView {
+        ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.section) {
                 if let c = session.adapterCheck {
                     headline(c)

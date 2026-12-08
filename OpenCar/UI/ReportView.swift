@@ -112,7 +112,7 @@ struct ReportsTab: View {
                 .padding(.horizontal, 44)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
+                ScreenScroll {
                     Panel(inset: false) {
                         VStack(spacing: 0) {
                             ForEach(items) { item in
@@ -224,7 +224,7 @@ struct ReportView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScreenScroll {
             if let failure {
                 Banner(message: failure).padding(20).inset()
             } else if let i = input {

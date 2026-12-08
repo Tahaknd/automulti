@@ -47,6 +47,7 @@ struct LogView: View {
                         }
                     }
                     .padding(14)
+                    .readable()
                 }
                 .onChange(of: session.log.lines.count) {
                     if let last = session.log.lines.last { proxy.scrollTo(last.id, anchor: .bottom) }

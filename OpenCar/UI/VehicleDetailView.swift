@@ -10,7 +10,7 @@ struct VehicleDetailView: View {
     @State private var draftName = ""
 
     var body: some View {
-        ScrollView {
+        ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.section) {
                 identity
                 if let d = detail {

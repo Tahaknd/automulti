@@ -8,6 +8,7 @@ import SwiftUI
 /// of engraved labels over big tabular numerals reads as an instrument from across the car.
 struct LiveView: View {
     @EnvironmentObject var session: VehicleSession
+    @Environment(\.horizontalSizeClass) private var width
     @State private var now = Date()
 
     /// Big enough to read from the passenger seat, and still tied to the system text-size setting.
@@ -29,14 +30,13 @@ struct LiveView: View {
     var body: some View {
         VStack(spacing: 0) {
             statusStrip
-            ScrollView {
+            ScreenScroll(limit: Theme.gridMeasure, wideAlignment: .top) {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     if let primary { hero(primary) }
                     grid
                     if !session.marks.isEmpty { marksSection }
                     identitySection
                 }
-                .padding(.top, session.readings.isEmpty ? 0 : 0)
                 .padding(.bottom, 24)
             }
         }
@@ -125,9 +125,12 @@ struct LiveView: View {
 
     // MARK: - The grid
 
-    /// Two columns, ruled between and below, so the readings read as a table of values. Pairs are built
-    /// by hand rather than with a LazyVGrid because the rules between cells are the whole point and a
-    /// grid gives you no place to draw them.
+    /// How many readings sit side by side: two in a hand, three on a screen wide enough that two would
+    /// leave the values stranded at the edges with a gutter of nothing down the middle.
+    private var columns: Int { width == .regular ? 3 : 2 }
+
+    /// A table of values, ruled between and below. Rows are built by hand rather than with a LazyVGrid
+    /// because the rules between cells are the whole point and a grid gives you no place to draw them.
     private var grid: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "readings", count: session.readings.count)
@@ -139,16 +142,18 @@ struct LiveView: View {
                     .padding(.bottom, 4)
             } else {
                 Rule()
-                ForEach(Array(rows.enumerated()), id: \.offset) { n, pair in
+                ForEach(Array(rows.enumerated()), id: \.offset) { n, row in
                     HStack(spacing: 0) {
-                        cell(pair.0)
-                        Rectangle().fill(Theme.hairline).frame(width: 1)
-                        if let right = pair.1 {
-                            cell(right)
-                        } else {
-                            // Keeps the last odd reading in its own column instead of letting it
-                            // stretch across the full width and look like a different kind of thing.
-                            Color.clear.frame(maxWidth: .infinity)
+                        ForEach(Array(row.enumerated()), id: \.offset) { i, reading in
+                            if i > 0 { Rectangle().fill(Theme.hairline).frame(width: 1) }
+                            if let reading {
+                                cell(reading)
+                            } else {
+                                // Keeps a short last row's readings in their own columns instead of
+                                // letting one stretch across the width and look like another kind of
+                                // thing.
+                                Color.clear.frame(maxWidth: .infinity)
+                            }
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -160,10 +165,12 @@ struct LiveView: View {
         }
     }
 
-    private var rows: [(Reading, Reading?)] {
+    /// Readings in rows of `columns`, the last row padded with empties so its cells keep their width.
+    private var rows: [[Reading?]] {
         let list = secondary
-        return stride(from: 0, to: list.count, by: 2).map { i in
-            (list[i], i + 1 < list.count ? list[i + 1] : nil)
+        let n = columns
+        return stride(from: 0, to: list.count, by: n).map { i in
+            (0..<n).map { j in i + j < list.count ? list[i + j] : nil }
         }
     }
 
@@ -310,7 +317,11 @@ struct LiveView: View {
             }
             .buttonStyle(.plain)
             .inset()
+            // The key keeps a hand's width even on a tablet: a red block the full width of an iPad
+            // is a wall, not a button, and your thumb would have to hunt for the middle of it.
+            .readable(Theme.measure)
             .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
             .background(Theme.base)
         }
     }

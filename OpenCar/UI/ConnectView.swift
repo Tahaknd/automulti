@@ -15,7 +15,7 @@ struct ConnectView: View {
     @State private var showWiFi = false
 
     var body: some View {
-        ScrollView {
+        ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.section) {
                 if garage.vehicles.isEmpty {
                     firstRun

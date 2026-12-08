@@ -11,7 +11,7 @@ struct DTCView: View {
     }
 
     var body: some View {
-        ScrollView {
+        ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.section) {
                 // Reading the fault memory is why you opened this screen, so it is the filled button;
                 // sweeping every ECU costs real bus time and is the deliberate second choice.

@@ -16,7 +16,7 @@ struct ProfileView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 ScreenHeader(title: "Profile", detail: versionLine)
-                ScrollView {
+                ScreenScroll {
                     VStack(alignment: .leading, spacing: Theme.section) {
                         identity
                         if let failure { Banner(message: failure).inset() }
