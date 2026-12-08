@@ -7,7 +7,7 @@ this file changes the build.
 
 | Field | Value |
 |---|---|
-| Version | 1.1 (build 9), submitted for review. 1.0 (build 6) is the approved version live on the store. |
+| Version | 1.1 (build 9), waiting for review since 8 December 2026. 1.0 (build 6) is live on the store. |
 | Name | AutoMulti |
 | Subtitle (EN) | Read what your car reports |
 | Subtitle (TR) | Arabanın söylediğini oku |
