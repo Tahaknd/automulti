@@ -8,6 +8,9 @@
 
 /* Begin PBXBuildFile section */
 		03C5787095DE54E5371F7ED6 /* VehicleID.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECED7B19B210D38AB33F93E5 /* VehicleID.swift */; };
+		A4231980B06755DD6F1EB5B2 /* SharePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C7105AB1E7FF0CB54FC48F7 /* SharePayload.swift */; };
+		9D94C8E300AAC1B9EA9F15BB /* Gzip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F129EA0B11D289EC4C18A6D /* Gzip.swift */; };
+		96ABA348A44FA3FBEAD6085B /* VINRedaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 016A83B9EDEE0895A7785383 /* VINRedaction.swift */; };
 		158DBC9172D28AE7212032E6 /* BLEStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8D64628CB20E2BA977293E /* BLEStream.swift */; };
 		2D02A12105B09B504C418C29 /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06454490BF8E9727BE8316EB /* ReportBuilder.swift */; };
 		2F1A4C2BD721D4FBE3F1B309 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4B5E1AD530587E5305FA82 /* Report.swift */; };
@@ -19,6 +22,7 @@
 		54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0B990A3B66043CDBD46676 /* TCPStream.swift */; };
 		5EA75688F15114FDA384F425 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26289C99932AF807E655EC62 /* Database.swift */; };
 		5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */; };
+		CCCC8FD764B3CAE20F20C02C /* DataSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F19556EFF8A554FB86476B1 /* DataSharing.swift */; };
 		61E464B21CE071E5C8C48DD1 /* Features.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989C93786022C06FCB0296D3 /* Features.swift */; };
 		6380D855B820B9660FE06475 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 187EBC7CE46E578ED80C05D2 /* LiveView.swift */; };
 		63969141C8FAA40A36C2A3BA /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B0873D880AC044BF5718B02 /* ReportView.swift */; };
@@ -37,6 +41,8 @@
 		BDA1073C47B18A88DDE0CE31 /* DTCView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */; };
 		C095D20E23E21361599C9C13 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E87860687DB1DFA8BBD6EC45 /* RootView.swift */; };
 		C4BEA8467A5F9DB0AAB77CF2 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A91F1042C59894654056EB4 /* SessionStore.swift */; };
+		1372366F2579FC26D12C2AFC /* ShareBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52266B6B4054F3A59036884 /* ShareBuilder.swift */; };
+		EB3947C955883AB05FD48DAF /* ShareQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = F83D1EF67545A64EAAC5453E /* ShareQueue.swift */; };
 		C8F61BF38274BE1AA89608CA /* OBD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 836EB9A7C02F2AFFB66F20EB /* OBD.swift */; };
 		D2BF354DDB21A5C4119BA674 /* Readiness.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8FF98CA0CAAEB00E1BA5AD7 /* Readiness.swift */; };
 		D3F07CC0A857C9D21A1DBBFD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5AB1EE3143A3A46F0BBE1573 /* InfoPlist.strings */; };
@@ -70,6 +76,8 @@
 		8D8D64628CB20E2BA977293E /* BLEStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEStream.swift; sourceTree = "<group>"; };
 		989C93786022C06FCB0296D3 /* Features.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features.swift; sourceTree = "<group>"; };
 		9A91F1042C59894654056EB4 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		E52266B6B4054F3A59036884 /* ShareBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareBuilder.swift; sourceTree = "<group>"; };
+		F83D1EF67545A64EAAC5453E /* ShareQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareQueue.swift; sourceTree = "<group>"; };
 		9B4B5E1AD530587E5305FA82 /* Report.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Report.swift; sourceTree = "<group>"; };
 		A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCarApp.swift; sourceTree = "<group>"; };
 		A689152CD6405FE29E2B67A4 /* OpenCar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenCar.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -85,7 +93,11 @@
 		E87860687DB1DFA8BBD6EC45 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		E910C0089F17FB3A2E2DBF56 /* VehicleDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleDetailView.swift; sourceTree = "<group>"; };
 		ECED7B19B210D38AB33F93E5 /* VehicleID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleID.swift; sourceTree = "<group>"; };
+		6C7105AB1E7FF0CB54FC48F7 /* SharePayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePayload.swift; sourceTree = "<group>"; };
+		4F129EA0B11D289EC4C18A6D /* Gzip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gzip.swift; sourceTree = "<group>"; };
+		016A83B9EDEE0895A7785383 /* VINRedaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VINRedaction.swift; sourceTree = "<group>"; };
 		F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficLog.swift; sourceTree = "<group>"; };
+		1F19556EFF8A554FB86476B1 /* DataSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataSharing.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -93,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */,
+				1F19556EFF8A554FB86476B1 /* DataSharing.swift */,
 				6AB32783865D41A737D9D046 /* VehicleSession.swift */,
 			);
 			path = Session;
@@ -111,6 +124,9 @@
 				31F62A22B27CE9D678C1A604 /* Signals.swift */,
 				7639FC037D7988620ABC3C78 /* UDS.swift */,
 				ECED7B19B210D38AB33F93E5 /* VehicleID.swift */,
+				6C7105AB1E7FF0CB54FC48F7 /* SharePayload.swift */,
+				4F129EA0B11D289EC4C18A6D /* Gzip.swift */,
+				016A83B9EDEE0895A7785383 /* VINRedaction.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -123,6 +139,8 @@
 				06454490BF8E9727BE8316EB /* ReportBuilder.swift */,
 				3985128904030BA07A853432 /* Schema.swift */,
 				9A91F1042C59894654056EB4 /* SessionStore.swift */,
+				E52266B6B4054F3A59036884 /* ShareBuilder.swift */,
+				F83D1EF67545A64EAAC5453E /* ShareQueue.swift */,
 			);
 			path = Storage;
 			sourceTree = "<group>";
@@ -296,13 +314,19 @@
 				C095D20E23E21361599C9C13 /* RootView.swift in Sources */,
 				7046AFC14BFBF57E17E0050E /* Schema.swift in Sources */,
 				C4BEA8467A5F9DB0AAB77CF2 /* SessionStore.swift in Sources */,
+				1372366F2579FC26D12C2AFC /* ShareBuilder.swift in Sources */,
+				EB3947C955883AB05FD48DAF /* ShareQueue.swift in Sources */,
 				8E207D20CD197E091F579987 /* Signals.swift in Sources */,
 				54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */,
 				D76009176E9426617EE23B99 /* Theme.swift in Sources */,
 				5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */,
+				CCCC8FD764B3CAE20F20C02C /* DataSharing.swift in Sources */,
 				E693937A73B6F89782BEA69E /* UDS.swift in Sources */,
 				4BF6D55602D4EA43A03F23A3 /* VehicleDetailView.swift in Sources */,
 				03C5787095DE54E5371F7ED6 /* VehicleID.swift in Sources */,
+				A4231980B06755DD6F1EB5B2 /* SharePayload.swift in Sources */,
+				9D94C8E300AAC1B9EA9F15BB /* Gzip.swift in Sources */,
+				96ABA348A44FA3FBEAD6085B /* VINRedaction.swift in Sources */,
 				7B4919A031978F92CD93A72C /* VehicleSession.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

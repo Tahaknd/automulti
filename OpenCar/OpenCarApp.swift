@@ -28,6 +28,9 @@ struct OpenCarApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { session.suspend() }
                 }
+                // Sessions the person chose to share that could not be sent at the time. Does nothing
+                // when sharing is off, because then there is no queue.
+                .task { DataSharing.shared.flush() }
                 // No preferredColorScheme: the app follows the phone. The instrument's character is
                 // the mono rule and the amber accent, not the darkness, and in daylight a dark-only
                 // app is simply harder to read.

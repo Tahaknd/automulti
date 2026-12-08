@@ -90,6 +90,9 @@ final class VehicleSession: ObservableObject {
     /// Reply headers that answered anything during discovery.
     private var respondingECUs: Set<String> = []
     @Published var marks: [ShakeMark] = []
+    /// Whether this session shows the "share this session" tick box. Decided once, when it goes live, so
+    /// the box does not vanish mid-session because it was the fifth time it was shown.
+    @Published var shareOffered = false
 
     let log = TrafficLog()
     let store = SessionStore()
@@ -121,6 +124,7 @@ final class VehicleSession: ObservableObject {
         readings = []
         lastPoll = [:]
         marks = []
+        shareOffered = false
         dtcResults = [:]
         dtcError = nil
         vin = nil
@@ -171,13 +175,34 @@ final class VehicleSession: ObservableObject {
     }
 
     func disconnect() {
-        store.end()
+        finishSession()
         loop?.cancel()
         loop = nil
         let a = adapter
         adapter = nil
         phase = .idle
         Task { await a?.disconnect() }
+    }
+
+    /// Closes the stored session and, if the person shares sessions, hands over what only memory holds.
+    ///
+    /// Taken here and nowhere later: the traffic log and the marks are cleared by the next connection,
+    /// and the traffic is the most useful part of a shared session. Safe to call twice; the second call
+    /// finds no open session and does nothing.
+    private func finishSession() {
+        guard let id = store.sessionID else { return }
+        store.end()
+        DataSharing.shared.sessionEnded(ShareCapture(
+            sessionID: id,
+            lines: log.lines.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
+            marks: marks.map(\.at),
+            identity: identity,
+            vin: vin,
+            calibrationID: vehicleFacts.calibrationID,
+            calibrationVerification: vehicleFacts.calibrationVerification,
+            respondingECUs: respondingECUs.sorted(),
+            supportedPids: supportedPids,
+            supportedMids: supportedMids))
     }
 
     // MARK: - Run
@@ -196,11 +221,14 @@ final class VehicleSession: ObservableObject {
             registerVehicle()
             phase = .live
             await poll(a)
+            // The poll gives up when the link is gone. It used to leave the session open, so a recording
+            // cut off this way had no end time; it ends here like any other.
+            if !Task.isCancelled { finishSession() }
         } catch {
             if Task.isCancelled { return }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             log.record(.error, message)
-            store.end()
+            finishSession()
             phase = .failed(message)
             await a.disconnect()
             adapter = nil
@@ -313,6 +341,7 @@ final class VehicleSession: ObservableObject {
                 vehicleID: record.id, dataSource: "vehicle",
                 transport: identity["transport"], proto: identity["protocol"], identity: identity)
             store.recordECUs(ecuNames.map { ($0.key, $0.value, [], []) })
+            shareOffered = DataSharing.shared.offerForNewSession()
         } catch {
             log.record(.error, "could not record this vehicle: \(error.localizedDescription)")
         }
