@@ -639,33 +639,22 @@ struct RangeBar: View {
     }
 }
 
-/// A screen's scrolling content: held to a readable width, and centred in the glass when it is
-/// shorter than the screen.
+/// A screen's scrolling content: a column held to a readable width and centred in the glass.
 ///
-/// A phone screen is always full, so a phone layout never had to answer what happens when the content
-/// runs out. On a tablet it runs out constantly, and a plain ScrollView answers by hanging everything
-/// from the top and leaving two thirds of the glass empty — which reads as a broken screen rather than
-/// a short one. Centring it makes the same content read as a panel that is simply not very tall.
+/// Every screen pins its heading above this with a safe-area inset, so the content hangs from the top
+/// under its own heading and whatever is left over stays empty at the bottom. Centring the column
+/// vertically was tried first, to fill the tablet's glass: it only stranded the heading at the top
+/// edge with a hand's depth of nothing between it and the list it names, which reads as a screen that
+/// failed to load rather than one that is simply short.
 struct ScreenScroll<Content: View>: View {
     var limit: CGFloat = Theme.measure
-    /// Where short content sits on a wide screen. Ignored on a phone, which always hangs from the top:
-    /// a phone screen is nearly always full, and centring the one screen that is not pushes the content
-    /// down past the header into the middle of the glass, which reads as a bug rather than a layout.
-    var wideAlignment: Alignment = .center
     @ViewBuilder var content: Content
 
-    @Environment(\.horizontalSizeClass) private var width
-
     var body: some View {
-        GeometryReader { geo in
-            ScrollView {
-                content
-                    .frame(maxWidth: limit)
-                    .frame(maxWidth: .infinity,
-                           minHeight: geo.size.height,
-                           alignment: width == .regular ? wideAlignment : .top)
-            }
+        ScrollView {
+            content
+                .frame(maxWidth: limit)
+                .frame(maxWidth: .infinity)
         }
     }
 }
-

@@ -47,7 +47,9 @@ struct LogView: View {
                         }
                     }
                     .padding(14)
-                    .readable()
+                    // Wider than prose, like the readings grid: this is a dump of frames, and width
+                    // buys more of the exchange on screen rather than a longer line to read across.
+                    .readable(Theme.gridMeasure)
                 }
                 .onChange(of: session.log.lines.count) {
                     if let last = session.log.lines.last { proxy.scrollTo(last.id, anchor: .bottom) }

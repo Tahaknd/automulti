@@ -73,6 +73,10 @@ struct ConnectingView: View {
                 .frame(minHeight: Theme.tapTarget)
                 .padding(.bottom, 24)
         }
+        // Fill the width, or the stack is only as wide as "Waking the adapter…" and the case colour
+        // behind it comes out as a stripe down the middle of an iPad with the window showing either
+        // side. A phone never caught this: there the message is as wide as the screen anyway.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

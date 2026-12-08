@@ -30,7 +30,7 @@ struct LiveView: View {
     var body: some View {
         VStack(spacing: 0) {
             statusStrip
-            ScreenScroll(limit: Theme.gridMeasure, wideAlignment: .top) {
+            ScreenScroll(limit: Theme.gridMeasure) {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     if let primary { hero(primary) }
                     grid

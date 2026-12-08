@@ -3,11 +3,23 @@
 import hashlib, json, os, sys, urllib.request, urllib.error
 from asc import call, app_id, TOKEN
 
-DISPLAY = "APP_IPHONE_67"   # 6.9" / 6.7"; 1320x2868 belongs here
-SETS = {"en-US": "/Users/knd/Projects/automulti/docs/store/screenshots/en/dark",
-        "tr":    "/Users/knd/Projects/automulti/docs/store/screenshots/tr/dark"}
+# Which set to upload. The default is the iPhone set; "ipad" uploads the 12.9-inch iPad set, which
+# App Store Connect requires of a universal app and refuses to let you submit without.
+#   uv run --with "pyjwt[crypto]" python screenshots.py          # iPhone
+#   uv run --with "pyjwt[crypto]" python screenshots.py ipad
+WHICH = sys.argv[1] if len(sys.argv) > 1 else "iphone"
+ROOT = "/Users/knd/Projects/automulti/docs/store/screenshots"
+DISPLAYS = {
+    # 6.9" / 6.7"; 1320x2868 belongs here.
+    "iphone": ("APP_IPHONE_67", {"en-US": f"{ROOT}/en/dark", "tr": f"{ROOT}/tr/dark"}),
+    # 12.9"/13"; 2048x2732 belongs here.
+    "ipad": ("APP_IPAD_PRO_3GEN_129",
+             {"en-US": f"{ROOT}/ipad/en/dark", "tr": f"{ROOT}/ipad/tr/dark"}),
+}
+DISPLAY, SETS = DISPLAYS[WHICH]
 
 aid = app_id()
+# The newest version record, which is the one being prepared — not whatever is live.
 vid = call("GET", f"/v1/apps/{aid}/appStoreVersions?limit=1")["data"][0]["id"]
 locs = {l["attributes"]["locale"]: l["id"]
         for l in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]}
