@@ -5,9 +5,13 @@ A native iPhone app that talks to an OBD-II adapter and reports what the vehicle
 It is a measurement instrument, not a car-care app. The codebase is still called OpenCar, which is
 the name of the desktop engine it is ported from; AutoMulti is what ships.
 
-It never writes to the vehicle: the only requests it
-can send are the standard OBD-II read services, and that is enforced in code, not by convention
-(`Elm327Adapter.readOnlyServices`).
+It never writes to the vehicle. It reads what SAE J1979 (standard OBD-II) defines, and — on ISO 15765-4
+CAN cars from the VW group — it also runs a read-only manufacturer scan of the other control modules over
+their own UDS (ISO 14229) services, reading each module's identity, software and fault memory. Both paths
+send only read services: J1979 modes 01/03/06/07/09/0A, and UDS 0x22 (ReadDataByIdentifier) and 0x19
+(ReadDTCInformation). That is enforced in code, not by convention — one allowlist, checked on the wire
+(`Elm327Adapter.readOnlyServices`). It never writes, codes, resets, erases, unlocks SFD or attempts
+security access; where a module's coding is locked it is shown as "locked" and left alone.
 
 ## What it does
 
@@ -18,6 +22,12 @@ can send are the standard OBD-II read services, and that is enforced in code, no
 - Decodes 20 standard PIDs and the four misfire monitors, each with its identifier, formula and source.
 - Reads the VIN and the ECU names, and shows a VIN only when it has the ISO 3779 shape.
 - Reads stored, pending and permanent fault codes (Mode 03 / 07 / 0A) on request.
+- **Module scan (VAG: VW / Audi / Seat / Škoda / Cupra).** On 11-bit CAN, reads the manufacturer's control
+  modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses, over read-only UDS.
+  Each module is shown by the name it declares for itself (DID F197), with its part/software/hardware
+  numbers, coding (or "locked" behind SFD) and its own fault memory with status. A catalogue of known
+  addresses ships in the bundle (`OpenCar/Resources/vag-module-catalog.json`); an optional full sweep of
+  0x700–0x7DF is offered too. Strictly read-only — services 0x22 and 0x19 only.
 - **MARK**: one press stamps the instant you feel the car shake against what the engine was reporting.
 - Shows every byte exchanged with the adapter, so a failure can be diagnosed instead of guessed at.
 
@@ -72,6 +82,11 @@ English and Turkish, following the phone's language. Both files carry the same k
 
 The adapter classifier that decides which scanned devices are OBD adapters has its own test: 18 cases over
 real adapter names, advertised service UUIDs, and devices that must not match.
+
+The VAG module-scan decoders (ISO-TP reassembly across the pending/positive sequence, the ASCII identity
+fields, long-coding and the SFD-locked case, and the service 0x19 DTC parsing) are checked against real
+multi-frame captures from an Audi A3 8Y (`automulti.com/docs/captures-audi-a3-8y/`). The module scan has
+been run only against those captures, not yet on a phone against a live car.
 
 **Not yet tested on a phone against a real car, and the Bluetooth path has never run at all** — the simulator
 has no BLE radio. Everything proven so far went over Wi-Fi TCP. The target adapter is a Vgate iCar Pro 2S,
