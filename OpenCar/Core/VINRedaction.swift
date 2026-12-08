@@ -64,6 +64,16 @@ enum VINRedaction {
         return n.contains("4902") || n.contains("62F190")
     }
 
+    /// Masks the VIN's serial (characters 12–17) wherever it appears in one free-text field — as ASCII, as
+    /// contiguous hex and as space-separated hex. For the VAG module fields (`coding`, `system_name`, …)
+    /// that are built outside the traffic log but can still carry the serial: a module's coding or declared
+    /// name may embed it. Returns the text unchanged when the VIN is not a 17-character shape, so there is
+    /// no serial to look for. The whole VIN itself never reaches a module field — it is dropped, not masked.
+    static func maskSerial(in text: String, vin: String?) -> String {
+        guard let serial = serial(of: vin) else { return text }
+        return Masks(serial: serial).apply(to: text, freeText: false)
+    }
+
     /// Both passes over a session's traffic. `vin` is what the vehicle reported, if anything.
     static func sanitize(_ lines: [SharePayload.TrafficLine], vin: String?) -> [SharePayload.TrafficLine] {
         let serial = serial(of: vin)

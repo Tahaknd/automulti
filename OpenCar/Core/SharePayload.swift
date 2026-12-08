@@ -27,12 +27,15 @@ struct SharePayload: Codable, Equatable {
     var samples: [Sample]
     var events: [Event]
     var traffic: [TrafficLine]
+    /// VAG module-scan results — present only when a scan ran in this session (see `docs/data-sharing.md`).
+    /// Optional, so a session without a scan omits the key entirely rather than sending `null` or `[]`.
+    var modules: [Module]? = nil
 
     enum CodingKeys: String, CodingKey {
         case schema, truncated
         case installID = "install_id"
         case sessionID = "session_id"
-        case client, session, adapter, vehicle, ecus, capabilities, dtcs, samples, events, traffic
+        case client, session, adapter, vehicle, ecus, capabilities, dtcs, samples, events, traffic, modules
     }
 
     struct Client: Codable, Equatable {
@@ -241,6 +244,74 @@ struct SharePayload: Codable, Equatable {
         /// error that ended a session are as much a part of what happened as the bytes.
         var dir: String
         var text: String
+    }
+
+    /// One control module from a manufacturer (VAG) scan.
+    ///
+    /// There is deliberately no `vin` field: a module's F190 *is* the VIN, and it travels only in
+    /// `vehicle.vin` where the server hashes and drops it. The serial is masked out of every text field here
+    /// on the phone (`ShareBuilder`), the same serial already stripped from the raw scan traffic that rides
+    /// in `traffic`. Absent values are written as `null`, the way the contract shows them.
+    struct Module: Codable, Equatable {
+        var req: String
+        var resp: String
+        var vagAddress: String?
+        var name: String
+        /// F197, the module's own statement of what it is. Authoritative.
+        var systemName: String?
+        var partNumber: String?
+        var software: String?
+        var hardware: String?
+        /// The raw long-coding bytes as hex, or nil when the module is SFD-locked or did not offer coding.
+        var coding: String?
+        /// True when the coding is behind an SFD lock (NRC 0x31). Then `coding` is nil.
+        var codingLocked: Bool
+        var dtcs: [ModuleDTC]
+
+        enum CodingKeys: String, CodingKey {
+            case req, resp, name, software, hardware, coding, dtcs
+            case vagAddress = "vag_address"
+            case systemName = "system_name"
+            case partNumber = "part_number"
+            case codingLocked = "coding_locked"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(req, forKey: .req)
+            try c.encode(resp, forKey: .resp)
+            try c.encode(vagAddress, forKey: .vagAddress)
+            try c.encode(name, forKey: .name)
+            try c.encode(systemName, forKey: .systemName)
+            try c.encode(partNumber, forKey: .partNumber)
+            try c.encode(software, forKey: .software)
+            try c.encode(hardware, forKey: .hardware)
+            try c.encode(coding, forKey: .coding)
+            try c.encode(codingLocked, forKey: .codingLocked)
+            try c.encode(dtcs, forKey: .dtcs)
+        }
+    }
+
+    /// One fault from a module's own memory (service 0x19). `status` is a stable English summary word;
+    /// `status_byte` is the raw ISO 14229 status byte it is derived from.
+    struct ModuleDTC: Codable, Equatable {
+        var code: String
+        var raw: String
+        var statusByte: Int?
+        var status: String
+
+        enum CodingKeys: String, CodingKey {
+            case code, raw, status
+            case statusByte = "status_byte"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(code, forKey: .code)
+            try c.encode(raw, forKey: .raw)
+            try c.encode(statusByte, forKey: .statusByte)
+            try c.encode(status, forKey: .status)
+        }
     }
 }
 

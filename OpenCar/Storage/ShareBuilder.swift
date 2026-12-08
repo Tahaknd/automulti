@@ -29,12 +29,23 @@ struct ShareCapture {
     let respondingECUs: [String]
     let supportedPids: Set<UInt8>
     let supportedMids: Set<UInt8>
+    /// The VAG module-scan results. Empty either when no scan ran or when one ran and no module answered;
+    /// `moduleScanRan` tells the two apart. The raw scan traffic is already in `lines`, redacted with the rest.
+    let modules: [VAGModuleResult]
+    /// Whether a VAG module scan was run in this session at all. Drives whether the payload carries a
+    /// `modules` key (present, possibly empty, when a scan ran; absent when none did).
+    let moduleScanRan: Bool
 }
 
 enum ShareBuilder {
     /// The VIN the bundled fake adapter (`tools/fake-elm`) reports. A session against it is a developer
     /// exercising the app, not a car, and the contract says those are never sent.
     static let developerVINs: Set<String> = ["VF1TESTVAN1234567"]
+
+    /// The contract's `modules` caps: at most 200 modules, 2000 DTCs per module, 4 KiB of coding text.
+    static let moduleLimit = 200
+    static let moduleDTCLimit = 2000
+    static let codingLimit = 4096
 
     /// Nil when the session must not be sent at all: simulated, a developer's fake adapter, or not found.
     static func build(_ capture: ShareCapture, installID: String,
@@ -152,10 +163,73 @@ enum ShareBuilder {
             }
         }
 
+        // VAG module-scan results, when a scan ran. The VIN as the car reported it in this session too,
+        // in case the stored one differs — same as the traffic above.
+        let modules = modulePayload(
+            capture.modules, scanRan: capture.moduleScanRan, vin: vin, otherVIN: capture.vin)
+
         return SharePayload(
             installID: installID, sessionID: capture.sessionID, client: client, session: session,
             adapter: adapter, vehicle: vehicle, ecus: ecus, capabilities: capabilities, dtcs: dtcs,
-            samples: samples, events: events, traffic: traffic)
+            samples: samples, events: events, traffic: traffic, modules: modules)
+    }
+
+    /// Maps the VAG module-scan results into the shared `modules` array. Pure — no I/O — so it is tested on
+    /// its own against a fixture scan result.
+    ///
+    /// The whole VIN never travels here: a module's F190 *is* the VIN (`VAGModuleResult.vin`) and it is
+    /// dropped, not copied — it goes only in `vehicle.vin`, where the server hashes and drops it. The serial
+    /// is masked out of every text field (coding, system name, part/software/hardware numbers), the same
+    /// serial already stripped from the raw scan traffic. Capped to the contract's limits: 200 modules,
+    /// 2000 DTCs each, 4 KiB of coding text.
+    ///
+    /// The returned value's presence is the signal that a scan was run: nil (so the key is omitted) only
+    /// when `scanRan` is false, and an empty array — not nil — when a scan ran but no module answered.
+    static func modulePayload(_ results: [VAGModuleResult], scanRan: Bool, vin: String?,
+                              otherVIN: String?) -> [SharePayload.Module]? {
+        guard scanRan else { return nil }
+        func maskText(_ s: String?) -> String? {
+            guard var t = s else { return nil }
+            t = VINRedaction.maskSerial(in: t, vin: vin)
+            if let other = otherVIN, other.uppercased() != vin?.uppercased() {
+                t = VINRedaction.maskSerial(in: t, vin: other)
+            }
+            return t
+        }
+        return results.prefix(moduleLimit).map { m in
+            let coding: String?
+            let codingLocked: Bool
+            switch m.coding {
+            case .bytes(let bytes):
+                coding = maskText(bytes).map { String($0.prefix(codingLimit)) }
+                codingLocked = false
+            case .locked:
+                coding = nil
+                codingLocked = true
+            case .unsupported:
+                coding = nil
+                codingLocked = false
+            }
+            let dtcs = m.faults.prefix(moduleDTCLimit).map {
+                SharePayload.ModuleDTC(
+                    code: $0.code, raw: $0.raw,
+                    statusByte: Int($0.status.raw), status: moduleStatus($0.status))
+            }
+            return SharePayload.Module(
+                req: m.req, resp: m.resp, vagAddress: m.vagAddress, name: m.friendlyName,
+                systemName: maskText(m.systemName), partNumber: maskText(m.partNumber),
+                software: maskText(m.software), hardware: maskText(m.hardware),
+                coding: coding, codingLocked: codingLocked, dtcs: dtcs)
+        }
+    }
+
+    /// The contract's short status summary beside each module DTC: a stable English token, not a localized
+    /// string. The raw ISO 14229 byte travels alongside it as `status_byte`.
+    private static func moduleStatus(_ s: DTCStatus) -> String {
+        if s.isActive { return "active" }
+        if s.confirmed { return "confirmed" }
+        if s.pending { return "pending" }
+        return "recorded"
     }
 
     /// A Wi-Fi adapter on this very device is the fake one a developer runs; no car sits behind it.

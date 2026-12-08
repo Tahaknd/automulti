@@ -94,6 +94,10 @@ final class VehicleSession: ObservableObject {
     @Published var vagScanning = false
     @Published var vagProgress: (done: Int, total: Int)?
     @Published var vagNote: String?
+    /// Whether a module scan was started in this session at all. Stays true once set, so a scan that found
+    /// nothing or was cancelled still marks the session as having been scanned — which is what decides
+    /// whether the shared payload carries a (possibly empty) `modules` array.
+    private var vagScanRan = false
     private var vagScanTask: Task<Void, Never>?
     private let vagCatalog = VAGCatalog.bundled()
     /// Reply headers that answered anything during discovery.
@@ -147,6 +151,7 @@ final class VehicleSession: ObservableObject {
         vagScanning = false
         vagProgress = nil
         vagNote = nil
+        vagScanRan = false
         respondingECUs = []
         vehicleFacts = VehicleIdentity()
         // Both of these describe the thing just unplugged, and a result from the last adapter shown
@@ -217,7 +222,9 @@ final class VehicleSession: ObservableObject {
             calibrationVerification: vehicleFacts.calibrationVerification,
             respondingECUs: respondingECUs.sorted(),
             supportedPids: supportedPids,
-            supportedMids: supportedMids))
+            supportedMids: supportedMids,
+            modules: vagModules,
+            moduleScanRan: vagScanRan))
     }
 
     // MARK: - Run
@@ -545,6 +552,7 @@ final class VehicleSession: ObservableObject {
     func runVAGScan(sweep: Bool = false) {
         guard let a = adapter, isLive, vagApplicable, !vagScanning else { return }
         vagScanning = true
+        vagScanRan = true
         vagModules = []
         vagNote = nil
         pollPaused = true
