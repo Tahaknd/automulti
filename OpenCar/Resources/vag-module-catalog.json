@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "family": "vag",
+  "note": "VAG (VW/Audi/Seat/Skoda/Cupra) 11-bit UDS modules. resp = req + 0x6A (VAG range) or + 0x08 (OBD range 7E0-7E7). 'name' is the friendly label (best-effort, community data); the authoritative identity is read live from DID F197. 'vag_address' is best-effort and null when uncertain. Read-only use only.",
+  "source": "Observed on Audi A3 8Y (MQB evo, 2024), 2026-12-08, plus common VAG knowledge.",
+  "response_offset": { "obd": 8, "proprietary": 106 },
+  "modules": [
+    { "req": "7E0", "resp": "7E8", "vag_address": "01", "name": "Engine", "name_tr": "Motor", "obd_range": true },
+    { "req": "7E1", "resp": "7E9", "vag_address": "02", "name": "Transmission (DSG)", "name_tr": "Şanzıman (DSG)", "obd_range": true },
+    { "req": "70A", "resp": "774", "vag_address": "10", "name": "Parking aid", "name_tr": "Park yardımı" },
+    { "req": "70E", "resp": "778", "vag_address": "09", "name": "Central electrics / BCM", "name_tr": "Konfor / gövde (BCM)" },
+    { "req": "710", "resp": "77A", "vag_address": "19", "name": "Gateway", "name_tr": "Gateway" },
+    { "req": "712", "resp": "77C", "vag_address": "44", "name": "Steering assist", "name_tr": "Direksiyon desteği" },
+    { "req": "713", "resp": "77D", "vag_address": "03", "name": "ABS / ESP brakes", "name_tr": "ABS / ESP (fren)" },
+    { "req": "714", "resp": "77E", "vag_address": "17", "name": "Instrument cluster", "name_tr": "Gösterge paneli" },
+    { "req": "715", "resp": "77F", "vag_address": "15", "name": "Airbag", "name_tr": "Airbag" },
+    { "req": "731", "resp": "79B", "vag_address": null, "name": "Steering column lock", "name_tr": "Direksiyon kilidi" },
+    { "req": "732", "resp": "79C", "vag_address": "05", "name": "Keyless entry / start (Kessy)", "name_tr": "Anahtarsız giriş/çalıştırma" },
+    { "req": "73B", "resp": "7A5", "vag_address": null, "name": "Electromechanical brake booster", "name_tr": "Elektromekanik fren takviyesi" },
+    { "req": "73E", "resp": "7A8", "vag_address": "42", "name": "Door, driver", "name_tr": "Kapı, sürücü" },
+    { "req": "73F", "resp": "7A9", "vag_address": "62", "name": "Door, rear left", "name_tr": "Kapı, sol arka" },
+    { "req": "741", "resp": "7AB", "vag_address": null, "name": "DC/DC converter", "name_tr": "DC/DC çevirici" },
+    { "req": "746", "resp": "7B0", "vag_address": "08", "name": "Climate / A/C", "name_tr": "Klima" },
+    { "req": "74A", "resp": "7B4", "vag_address": "52", "name": "Door, front passenger", "name_tr": "Kapı, ön yolcu" },
+    { "req": "74B", "resp": "7B5", "vag_address": "72", "name": "Door, rear right", "name_tr": "Kapı, sağ arka" },
+    { "req": "74F", "resp": "7B9", "vag_address": "A5", "name": "Front camera", "name_tr": "Ön kamera" },
+    { "req": "757", "resp": "7C1", "vag_address": "13", "name": "Adaptive cruise radar", "name_tr": "Adaptif hız (radar)" },
+    { "req": "767", "resp": "7D1", "vag_address": "75", "name": "Emergency call / connectivity", "name_tr": "Acil çağrı / bağlantı" },
+    { "req": "769", "resp": "7D3", "vag_address": "6C", "name": "Reversing camera", "name_tr": "Geri görüş kamerası" },
+    { "req": "773", "resp": "7DD", "vag_address": "5F", "name": "Infotainment (MIB)", "name_tr": "Multimedya (MIB3)" }
+  ]
+}
