@@ -474,3 +474,26 @@
 "SHARE_DELETE_DONE" = "Deleted. Nothing sent from this phone is left on the server.";
 "SHARE_DELETE_FAILED" = "AutoMulti could not be reached (%@), so what was sent is still on the server. Try again when you are online.";
 "SHARE_DELETE_FAILED_STATUS" = "The server did not confirm the deletion (HTTP %d), so what was sent may still be there. Try again later.";
+
+/* Manufacturer (VAG) module scan — read-only UDS identification and fault memory across control modules. */
+"MODULE_SCAN" = "Module scan";
+"MODULE_SCAN_TAB" = "Modules";
+"VAG_SCAN_ALL" = "Scan all modules";
+"VAG_SCAN_SWEEP" = "Full sweep (slow)";
+"VAG_SCANNING" = "Scanning…";
+"VAG_SCAN_PROGRESS" = "address %1$d of %2$d";
+"VAG_SCAN_SUMMARY" = "%1$d addresses scanned, %2$d modules answered";
+"VAG_SCAN_NOTE" = "Reads the manufacturer's control modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses: each one's identity, part and software numbers, coding and fault memory. Read-only (UDS services 22 and 19); it never writes, unlocks or clears. The full sweep tries every address and is much slower.";
+"VAG_SYSTEM_NAME" = "System name";
+"VAG_SYSTEM_UNREADABLE" = "the module answered but did not give its name";
+"VAG_PART_NUMBER" = "Part number";
+"VAG_SOFTWARE" = "Software";
+"VAG_HARDWARE" = "Hardware";
+"VAG_CODING" = "Coding";
+"VAG_CODING_READ" = "read";
+"VAG_CODING_LOCKED" = "locked (SFD)";
+"VAG_CODING_UNSUPPORTED" = "not available";
+"VAG_ADDRESS" = "VAG address";
+"VAG_MODULE_FAULTS" = "fault memory";
+"VAG_NO_FAULTS" = "The module reported no faults.";
+"VAG_FAULTS_NOT_OFFERED" = "This module did not offer fault memory (service 19).";

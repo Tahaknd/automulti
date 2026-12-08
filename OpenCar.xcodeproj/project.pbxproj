@@ -11,6 +11,10 @@
 		A4231980B06755DD6F1EB5B2 /* SharePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C7105AB1E7FF0CB54FC48F7 /* SharePayload.swift */; };
 		9D94C8E300AAC1B9EA9F15BB /* Gzip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F129EA0B11D289EC4C18A6D /* Gzip.swift */; };
 		96ABA348A44FA3FBEAD6085B /* VINRedaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 016A83B9EDEE0895A7785383 /* VINRedaction.swift */; };
+		A1C0DE000000000000000011 /* VAGModuleCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000001 /* VAGModuleCatalog.swift */; };
+		A1C0DE000000000000000012 /* VAGScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000002 /* VAGScan.swift */; };
+		A1C0DE000000000000000013 /* ModuleScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000003 /* ModuleScanView.swift */; };
+		A1C0DE000000000000000014 /* vag-module-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000004 /* vag-module-catalog.json */; };
 		158DBC9172D28AE7212032E6 /* BLEStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8D64628CB20E2BA977293E /* BLEStream.swift */; };
 		2D02A12105B09B504C418C29 /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06454490BF8E9727BE8316EB /* ReportBuilder.swift */; };
 		2F1A4C2BD721D4FBE3F1B309 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4B5E1AD530587E5305FA82 /* Report.swift */; };
@@ -53,6 +57,10 @@
 
 /* Begin PBXFileReference section */
 		012F64CED79935A71067F7A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A1C0DE000000000000000001 /* VAGModuleCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGModuleCatalog.swift; sourceTree = "<group>"; };
+		A1C0DE000000000000000002 /* VAGScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGScan.swift; sourceTree = "<group>"; };
+		A1C0DE000000000000000003 /* ModuleScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleScanView.swift; sourceTree = "<group>"; };
+		A1C0DE000000000000000004 /* vag-module-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "vag-module-catalog.json"; sourceTree = "<group>"; };
 		02B64AE8277A0BC6262D7C4D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		06454490BF8E9727BE8316EB /* ReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportBuilder.swift; sourceTree = "<group>"; };
 		0B0D216A6D56DC38798E29B2 /* ReadinessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadinessView.swift; sourceTree = "<group>"; };
@@ -123,6 +131,8 @@
 				9B4B5E1AD530587E5305FA82 /* Report.swift */,
 				31F62A22B27CE9D678C1A604 /* Signals.swift */,
 				7639FC037D7988620ABC3C78 /* UDS.swift */,
+				A1C0DE000000000000000001 /* VAGModuleCatalog.swift */,
+				A1C0DE000000000000000002 /* VAGScan.swift */,
 				ECED7B19B210D38AB33F93E5 /* VehicleID.swift */,
 				6C7105AB1E7FF0CB54FC48F7 /* SharePayload.swift */,
 				4F129EA0B11D289EC4C18A6D /* Gzip.swift */,
@@ -153,6 +163,14 @@
 			path = Adapter;
 			sourceTree = "<group>";
 		};
+		A1C0DE000000000000000100 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A1C0DE000000000000000004 /* vag-module-catalog.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		B37F32025A18B30331BD0F28 /* Transport */ = {
 			isa = PBXGroup;
 			children = (
@@ -174,6 +192,7 @@
 				5AB1EE3143A3A46F0BBE1573 /* InfoPlist.strings */,
 				D1548916AD934F5CC536DD54 /* Localizable.strings */,
 				00F7699AF0EB3FDEE7AAF2BB /* Session */,
+				A1C0DE000000000000000100 /* Resources */,
 				6EA1394E6B710051A8DC06FB /* Storage */,
 				B37F32025A18B30331BD0F28 /* Transport */,
 				E702C3A67E4D4780238FBA55 /* UI */,
@@ -197,6 +216,7 @@
 				ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */,
 				187EBC7CE46E578ED80C05D2 /* LiveView.swift */,
 				7CF640D92F64D44612513AD6 /* LogView.swift */,
+				A1C0DE000000000000000003 /* ModuleScanView.swift */,
 				D524AB8F0B7908F6F8E20A75 /* ProfileView.swift */,
 				0B0D216A6D56DC38798E29B2 /* ReadinessView.swift */,
 				6B0873D880AC044BF5718B02 /* ReportView.swift */,
@@ -279,6 +299,7 @@
 				9F6D0776B97470B5D998A459 /* Assets.xcassets in Resources */,
 				D3F07CC0A857C9D21A1DBBFD /* InfoPlist.strings in Resources */,
 				9A9EC6D7F5A698899653CD79 /* Localizable.strings in Resources */,
+				A1C0DE000000000000000014 /* vag-module-catalog.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -322,6 +343,9 @@
 				5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */,
 				CCCC8FD764B3CAE20F20C02C /* DataSharing.swift in Sources */,
 				E693937A73B6F89782BEA69E /* UDS.swift in Sources */,
+				A1C0DE000000000000000011 /* VAGModuleCatalog.swift in Sources */,
+				A1C0DE000000000000000012 /* VAGScan.swift in Sources */,
+				A1C0DE000000000000000013 /* ModuleScanView.swift in Sources */,
 				4BF6D55602D4EA43A03F23A3 /* VehicleDetailView.swift in Sources */,
 				03C5787095DE54E5371F7ED6 /* VehicleID.swift in Sources */,
 				A4231980B06755DD6F1EB5B2 /* SharePayload.swift in Sources */,

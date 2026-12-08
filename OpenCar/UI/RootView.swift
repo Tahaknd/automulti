@@ -83,6 +83,8 @@ struct ConnectingView: View {
 /// A session takes the whole screen. The tab bar is gone on purpose: while a car is connected there is one
 /// job, and the way out is the red STOP that has been in the same corner since the connection opened.
 struct SessionView: View {
+    @EnvironmentObject var session: VehicleSession
+
     var body: some View {
         TabView {
             LiveView()
@@ -92,6 +94,11 @@ struct SessionView: View {
             if Features.faultCodes {
                 DTCView()
                     .tabItem { Label("Codes", systemImage: "exclamationmark.triangle") }
+            }
+            // Only on 11-bit CAN, which is what the VAG addressing needs; hidden otherwise.
+            if Features.moduleScan && session.vagApplicable {
+                ModuleScanView()
+                    .tabItem { Label("MODULE_SCAN_TAB", systemImage: "cpu") }
             }
             AdapterCheckView()
                 .tabItem { Label("ADAPTER_TAB", systemImage: "cable.connector") }
