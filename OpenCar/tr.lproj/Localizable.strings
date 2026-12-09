@@ -281,7 +281,7 @@
 "CAP_1" = "Aracın standart OBD-II üzerinden bildirdiklerini okur ve her değerin hangi tanımlayıcıdan geldiğini yazar.";
 "CAP_2" = "Aracı kendi söylediklerinden tanır ve o araca ait oturumları bir arada tutar.";
 "CAP_3" = "Standart OBD adres aralığındaki kontrol ünitelerinin arıza hafızasını okur; her arızanın şu an mı olduğunu yoksa sadece hatırlandığını mı söyler.";
-"CANT_1" = "ABS, airbag, gövde veya konfor modüllerine ulaşamaz. Onlar üreticiye özel adreslerde durur ve bu uygulama adres tahmin etmez.";
+"CANT_1" = "Bütün kontrol ünitelerini bulduğunu garanti edemez. Modül taraması ABS, airbag, gövde ve konfor modüllerine salt okuma olarak ulaşır, ama yalnızca denediği adres eşleşmesinde cevap verip kendini adlandıranlara. Diğerleri listede hiç görünmez; bu, araçta olmadıklarının kanıtı değildir.";
 "CANT_2" = "Belirli bir arıza kodunu adlandıramaz. Açıklamalar lisanslı üretici verisidir; kodlar bunun yerine alanıyla adlandırılır.";
 "CANT_3" = "Araca yazamaz, kod silemez, arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz.";
 "privacy" = "Gizlilik";

@@ -281,7 +281,7 @@
 "CAP_1" = "Reads what the vehicle reports over standard OBD-II and says which identifier each value came from.";
 "CAP_2" = "Recognises a car from what it says about itself and keeps its sessions together.";
 "CAP_3" = "Reads fault memory from the control units in the standard OBD address range, and says whether each fault is failing now or only remembered.";
-"CANT_1" = "Reach ABS, airbag, body or comfort modules. Those sit at manufacturer-specific addresses this app does not guess at.";
+"CANT_1" = "Promise it found every control unit. The module scan does reach ABS, airbag, body and comfort modules, read-only, but only the ones that answer on an address pairing it tries and then name themselves. Anything else is simply not listed, which is not evidence the car does not have it.";
 "CANT_2" = "Name a specific fault code. The descriptions are licensed manufacturer data; codes are named by area instead.";
 "CANT_3" = "Write to the vehicle, clear a code, or tell you what is wrong with the car. It reports; it does not diagnose.";
 "privacy" = "Privacy";
