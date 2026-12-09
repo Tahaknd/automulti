@@ -37,4 +37,14 @@ enum CRC16 {
         let c = ccittFalse(data)
         return [UInt8(c >> 8), UInt8(c & 0xFF)]
     }
+
+    /// CRC-16/X-25 (reflected poly 0x8408, init 0xFFFF, xorout 0xFFFF). Check value of "123456789" is 0x906E.
+    static func x25(_ data: [UInt8]) -> UInt16 {
+        var crc: UInt16 = 0xFFFF
+        for byte in data {
+            crc ^= UInt16(byte)
+            for _ in 0..<8 { crc = (crc & 1) != 0 ? (crc >> 1) ^ 0x8408 : crc >> 1 }
+        }
+        return crc ^ 0xFFFF
+    }
 }

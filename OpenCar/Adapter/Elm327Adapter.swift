@@ -318,15 +318,25 @@ actor Elm327Adapter {
         guard headerLen == 3 else {
             throw TransportError.failed("the manufacturer module scan needs 11-bit CAN")
         }
+        // "6F1:12" / "612:F1": CAN id plus an extended address byte (ISO 15765-2, BMW D-CAN).
+        let txParts = request.split(separator: ":").map(String.init)
+        let rxParts = reply.split(separator: ":").map(String.init)
+        let txID = txParts[0], rxID = rxParts[0]
+        let ext = txParts.count > 1 ? txParts[1] : nil
+        let extRx = rxParts.count > 1 ? UInt8(rxParts[1], radix: 16) : nil
         await acquire()
         defer { release() }
         // `defer` cannot await, so the restore is written on both paths: leaving the adapter filtered to
         // one module would break every request after this one.
         do {
-            _ = try await cmdRaw("ATSH\(request)")
-            _ = try await cmdRaw("ATCRA\(reply)")
+            _ = try await cmdRaw("ATSH\(txID)")
+            if let ext, !(try await cmdRaw("ATCEA\(ext)")).contains("OK") {
+                throw TransportError.failed("the adapter does not support CAN extended addressing (ATCEA), needed for BMW D-CAN")
+            }
+            _ = try await cmdRaw("ATCRA\(rxID)")
             _ = try await cmdRaw("ATST96")
-            for at in ["ATFCSH\(request)", "ATFCSD300000", "ATFCSM1"] {
+            // With extended addressing the flow control frame carries the module's address byte first as well.
+            for at in ["ATFCSH\(txID)", "ATFCSD\(ext ?? "")300000", "ATFCSM1"] {
                 if !(try await cmdRaw(at)).contains("OK") {
                     throw TransportError.failed("the adapter does not support \(at.prefix(6))")
                 }
@@ -339,16 +349,18 @@ actor Elm327Adapter {
                 lastRequest = Date()
                 let text = try await cmdRaw(Bytes.hex(payload), timeout: timeout)
                 do {
-                    out.append(try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen))
+                    out.append(try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen, extRx: extRx))
                 } catch is ElmError {
                     // NO DATA, or a frame that would not reassemble: the module said nothing usable here.
                     // Not fatal to the scan — a transport failure still throws and ends it.
                     out.append([])
                 }
             }
+            if ext != nil { _ = try? await cmdRaw("ATCEA") }
             await restoreBroadcast()
             return out
         } catch {
+            if ext != nil { _ = try? await cmdRaw("ATCEA") }
             await restoreBroadcast()
             throw error
         }

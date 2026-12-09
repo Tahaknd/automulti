@@ -43,6 +43,9 @@ enum VAGScan {
         case hardware = 0xF191
         case vin = 0xF190
         case coding = 0x0600
+        /// The gateway's installation list (bitmap of fitted control units), and its older fallback DID.
+        case installationList = 0x2A26
+        case installationListFallback = 0x04A3
 
         /// `22 <hi> <lo>`.
         var request: [UInt8] { [0x22, UInt8(rawValue >> 8), UInt8(rawValue & 0xFF)] }
@@ -182,6 +185,10 @@ struct VAGModuleResult: Identifiable, Equatable {
     let faults: [UDSFault]
     /// True when service 0x19 returned a positive answer, so an empty `faults` means "none reported".
     let faultsRead: Bool
+    /// What the module stored with each fault (19 06), keyed by the fault's raw DTC bytes.
+    var environments: [String: FaultEnvironment] = [:]
+    /// Read as a VW-group unit (coding 0600, named bits, fault environment). False on another make's generic scan.
+    var vw: Bool = true
 
     var id: String { req }
 

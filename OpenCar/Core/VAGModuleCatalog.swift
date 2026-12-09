@@ -90,6 +90,36 @@ struct VAGCatalog: Decodable, Equatable {
         modules = try c.decode([VAGModule].self, forKey: .modules)
     }
 
+    /// Every standard 11-bit physical address for a car of any make: request 0x700–0x7F7 (not the 0x7DF
+    /// broadcast) answering on `req + 8`, the common ISO 15765 pairing (7E0/7E8 is the OBD case). Each module that
+    /// answers names itself via F197; what uses another pairing is not found. Same plan as the desktop engine.
+    static func generic() -> [VAGModule] {
+        (0x700...0x7F7).filter { $0 != 0x7DF }.map { req in
+            VAGModule(
+                req: String(format: "%03X", req),
+                resp: String(format: "%03X", req + 8),
+                vagAddress: nil,
+                name: "Address \(String(format: "%03X", req))",
+                nameTR: "Adres \(String(format: "%03X", req))",
+                obdRange: false)
+        }
+    }
+
+    /// BMW over D-CAN (the OBD port's CAN, an ELM327 with ATCEA such as a Vgate iCar Pro): request id 6F1 with the
+    /// module's address as the first data byte, reply on 600 + address starting with F1. Addresses 0x01–0xEF
+    /// without the functional DF — the desktop's ENET/D-CAN set. Shown by address; names are not guessed.
+    static func bmwDCAN() -> [VAGModule] {
+        (0x01...0xEF).filter { $0 != 0xDF }.map { a in
+            VAGModule(
+                req: String(format: "6F1:%02X", a),
+                resp: String(format: "6%02X:F1", a),
+                vagAddress: nil,
+                name: "BMW 0x\(String(format: "%02X", a))",
+                nameTR: "BMW 0x\(String(format: "%02X", a))",
+                obdRange: false)
+        }
+    }
+
     /// Every physical address in the VAG proprietary range, each paired with its `req + 0x6A` reply, for the
     /// optional full sweep. Deliberately the whole 0x700–0x7DF span the spec names, including addresses the
     /// catalogue does not list; the ones with nothing behind them simply stay silent.

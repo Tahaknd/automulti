@@ -122,6 +122,8 @@ struct DTCView: View {
 /// "active" can be checked against the bits it came from rather than taken on trust.
 struct UDSFaultRow: View {
     let fault: UDSFault
+    /// What the module stored with the fault (19 06), when it was read.
+    var environment: FaultEnvironment? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -140,6 +142,18 @@ struct UDSFaultRow: View {
                 .font(.text(.subheadline))
                 .foregroundStyle(Theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            // The failure-type byte is SAE J2012 standard text, not manufacturer data, so it can be named.
+            if let ftb = FailureType.name(forCode: fault.code) {
+                Text(ftb)
+                    .font(.text(.footnote))
+                    .foregroundStyle(Theme.inkSecondary)
+            }
+            if let environment, !environment.summary.isEmpty {
+                Text(environment.summary)
+                    .font(.data(.footnote))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityLabel(Text("FAULT_ENVIRONMENT"))
+            }
             Text("ECU \(fault.ecu) · status 0x\(String(format: "%02X", fault.status.raw)) · \(fault.status.setBits.joined(separator: ", "))")
                 .provenance()
                 .fixedSize(horizontal: false, vertical: true)

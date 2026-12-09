@@ -1,0 +1,527 @@
+{
+ "_meta": {
+  "source": "K1ngOfPugs/Bitwerk VAGKit VIN.swift (MIT), data only; see THIRD_PARTY_NOTICES.txt",
+  "positions": "WMI 1-3, VW model code 7-8, model year 10 (30-year cycle), plant 11, serial 12-17",
+  "platforms": {
+   "pq": "PQ24/25/35/46 - mostly KWP2000 over TP2.0",
+   "mqb": "MQB/MLB/MSB/MEB - UDS over ISO-TP"
+  },
+  "confidence": "reported"
+ },
+ "wmi": {
+  "WVW": {
+   "maker": "Volkswagen AG (passenger cars)",
+   "brand": "Volkswagen"
+  },
+  "WV1": {
+   "maker": "Volkswagen Commercial Vehicles",
+   "brand": "Volkswagen Commercial"
+  },
+  "WV2": {
+   "maker": "Volkswagen Commercial Vehicles (bus)",
+   "brand": "Volkswagen Commercial"
+  },
+  "WV3": {
+   "maker": "Volkswagen Commercial Vehicles (truck)",
+   "brand": "Volkswagen Commercial"
+  },
+  "WVG": {
+   "maker": "Volkswagen AG (SUV / MPV)",
+   "brand": "Volkswagen"
+  },
+  "1VW": {
+   "maker": "Volkswagen USA",
+   "brand": "Volkswagen"
+  },
+  "3VW": {
+   "maker": "Volkswagen de México",
+   "brand": "Volkswagen"
+  },
+  "3VV": {
+   "maker": "Volkswagen de México (SUV)",
+   "brand": "Volkswagen"
+  },
+  "1V2": {
+   "maker": "Volkswagen USA (SUV)",
+   "brand": "Volkswagen"
+  },
+  "9BW": {
+   "maker": "Volkswagen do Brasil",
+   "brand": "Volkswagen"
+  },
+  "8AW": {
+   "maker": "Volkswagen Argentina",
+   "brand": "Volkswagen"
+  },
+  "AAV": {
+   "maker": "Volkswagen South Africa",
+   "brand": "Volkswagen"
+  },
+  "LSV": {
+   "maker": "SAIC Volkswagen",
+   "brand": "Volkswagen"
+  },
+  "LFV": {
+   "maker": "FAW-Volkswagen",
+   "brand": "Volkswagen"
+  },
+  "VWV": {
+   "maker": "Volkswagen Navarra",
+   "brand": "Volkswagen"
+  },
+  "WAU": {
+   "maker": "Audi AG",
+   "brand": "Audi"
+  },
+  "WA1": {
+   "maker": "Audi AG (SUV)",
+   "brand": "Audi"
+  },
+  "TRU": {
+   "maker": "Audi Hungaria",
+   "brand": "Audi"
+  },
+  "WUA": {
+   "maker": "Audi Sport GmbH",
+   "brand": "Audi"
+  },
+  "LFA": {
+   "maker": "FAW-Audi",
+   "brand": "Audi"
+  },
+  "TMB": {
+   "maker": "Škoda Auto",
+   "brand": "Škoda"
+  },
+  "TMP": {
+   "maker": "Škoda Auto",
+   "brand": "Škoda"
+  },
+  "VSS": {
+   "maker": "SEAT S.A.",
+   "brand": "SEAT"
+  },
+  "VSZ": {
+   "maker": "SEAT S.A. (CUPRA)",
+   "brand": "CUPRA"
+  },
+  "WP0": {
+   "maker": "Porsche AG",
+   "brand": "Porsche"
+  },
+  "WP1": {
+   "maker": "Porsche AG (SUV)",
+   "brand": "Porsche"
+  },
+  "SCB": {
+   "maker": "Bentley Motors",
+   "brand": "Bentley"
+  },
+  "ZHW": {
+   "maker": "Automobili Lamborghini",
+   "brand": "Lamborghini"
+  }
+ },
+ "models": {
+  "1K": {
+   "name": "Golf 5 / Jetta 5",
+   "platform": "pq"
+  },
+  "5K": {
+   "name": "Golf 6",
+   "platform": "pq"
+  },
+  "1T": {
+   "name": "Touran 1",
+   "platform": "pq"
+  },
+  "5M": {
+   "name": "Golf Plus",
+   "platform": "pq"
+  },
+  "AU": {
+   "name": "Golf 7",
+   "platform": "mqb"
+  },
+  "5G": {
+   "name": "Golf 7",
+   "platform": "mqb"
+  },
+  "BA": {
+   "name": "Golf 7",
+   "platform": "mqb"
+  },
+  "BV": {
+   "name": "Golf 7 Variant",
+   "platform": "mqb"
+  },
+  "CD": {
+   "name": "Golf 8",
+   "platform": "mqb"
+  },
+  "CG": {
+   "name": "Golf 8 Variant",
+   "platform": "mqb"
+  },
+  "3C": {
+   "name": "Passat B6 / B7",
+   "platform": "pq"
+  },
+  "36": {
+   "name": "Passat B7 (US)",
+   "platform": "pq"
+  },
+  "3G": {
+   "name": "Passat B8",
+   "platform": "mqb"
+  },
+  "CB": {
+   "name": "Passat B9",
+   "platform": "mqb"
+  },
+  "6R": {
+   "name": "Polo 5",
+   "platform": "pq"
+  },
+  "6C": {
+   "name": "Polo 5 facelift",
+   "platform": "pq"
+  },
+  "AW": {
+   "name": "Polo 6",
+   "platform": "mqb"
+  },
+  "5N": {
+   "name": "Tiguan 1",
+   "platform": "pq"
+  },
+  "AD": {
+   "name": "Tiguan 2",
+   "platform": "mqb"
+  },
+  "BW": {
+   "name": "Tiguan Allspace",
+   "platform": "mqb"
+  },
+  "CT": {
+   "name": "Tiguan 3",
+   "platform": "mqb"
+  },
+  "1C": {
+   "name": "Touran 2",
+   "platform": "mqb"
+  },
+  "5T": {
+   "name": "Touran 2",
+   "platform": "mqb"
+  },
+  "7N": {
+   "name": "Sharan 2",
+   "platform": "pq"
+  },
+  "7P": {
+   "name": "Touareg 2",
+   "platform": "pq"
+  },
+  "CR": {
+   "name": "Touareg 3",
+   "platform": "mqb"
+  },
+  "13": {
+   "name": "Scirocco 3",
+   "platform": "pq"
+  },
+  "16": {
+   "name": "Jetta 6",
+   "platform": "pq"
+  },
+  "17": {
+   "name": "Jetta 7",
+   "platform": "mqb"
+  },
+  "BU": {
+   "name": "Jetta 7",
+   "platform": "mqb"
+  },
+  "A1": {
+   "name": "T-Roc",
+   "platform": "mqb"
+  },
+  "D1": {
+   "name": "T-Roc",
+   "platform": "mqb"
+  },
+  "C1": {
+   "name": "T-Cross",
+   "platform": "mqb"
+  },
+  "CA": {
+   "name": "Atlas / Teramont",
+   "platform": "mqb"
+  },
+  "CP": {
+   "name": "Atlas Cross Sport",
+   "platform": "mqb"
+  },
+  "E1": {
+   "name": "ID.3",
+   "platform": "mqb"
+  },
+  "E2": {
+   "name": "ID.4 / ID.5",
+   "platform": "mqb"
+  },
+  "EB": {
+   "name": "ID. Buzz",
+   "platform": "mqb"
+  },
+  "SH": {
+   "name": "Arteon",
+   "platform": "mqb"
+  },
+  "3H": {
+   "name": "Arteon",
+   "platform": "mqb"
+  },
+  "7H": {
+   "name": "Transporter T5",
+   "platform": "pq"
+  },
+  "7E": {
+   "name": "Transporter T5",
+   "platform": "pq"
+  },
+  "SG": {
+   "name": "Multivan T7",
+   "platform": "mqb"
+  },
+  "2K": {
+   "name": "Caddy 3",
+   "platform": "pq"
+  },
+  "SB": {
+   "name": "Caddy 5",
+   "platform": "mqb"
+  },
+  "2H": {
+   "name": "Amarok 1",
+   "platform": "pq"
+  },
+  "8P": {
+   "name": "A3 8P",
+   "platform": "pq"
+  },
+  "8V": {
+   "name": "A3 8V",
+   "platform": "mqb"
+  },
+  "8Y": {
+   "name": "A3 8Y",
+   "platform": "mqb"
+  },
+  "8X": {
+   "name": "A1 8X",
+   "platform": "pq"
+  },
+  "GB": {
+   "name": "A1 GB",
+   "platform": "mqb"
+  },
+  "8K": {
+   "name": "A4 B8",
+   "platform": "pq"
+  },
+  "8W": {
+   "name": "A4 B9",
+   "platform": "mqb"
+  },
+  "8T": {
+   "name": "A5 8T",
+   "platform": "pq"
+  },
+  "F5": {
+   "name": "A5 F5",
+   "platform": "mqb"
+  },
+  "4G": {
+   "name": "A6 / A7 C7",
+   "platform": "mqb"
+  },
+  "4K": {
+   "name": "A6 / A7 C8",
+   "platform": "mqb"
+  },
+  "4H": {
+   "name": "A8 D4",
+   "platform": "mqb"
+  },
+  "4N": {
+   "name": "A8 D5",
+   "platform": "mqb"
+  },
+  "8U": {
+   "name": "Q3 8U",
+   "platform": "pq"
+  },
+  "F3": {
+   "name": "Q3 F3",
+   "platform": "mqb"
+  },
+  "8R": {
+   "name": "Q5 8R",
+   "platform": "pq"
+  },
+  "FY": {
+   "name": "Q5 FY",
+   "platform": "mqb"
+  },
+  "4L": {
+   "name": "Q7 4L",
+   "platform": "pq"
+  },
+  "4M": {
+   "name": "Q7 / Q8 4M",
+   "platform": "mqb"
+  },
+  "8S": {
+   "name": "TT 8S",
+   "platform": "mqb"
+  },
+  "8J": {
+   "name": "TT 8J",
+   "platform": "pq"
+  },
+  "GE": {
+   "name": "e-tron",
+   "platform": "mqb"
+  },
+  "FZ": {
+   "name": "Q4 e-tron",
+   "platform": "mqb"
+  },
+  "1Z": {
+   "name": "Octavia 2",
+   "platform": "pq"
+  },
+  "5E": {
+   "name": "Octavia 3",
+   "platform": "mqb"
+  },
+  "NX": {
+   "name": "Octavia 4",
+   "platform": "mqb"
+  },
+  "3T": {
+   "name": "Superb 2",
+   "platform": "pq"
+  },
+  "3V": {
+   "name": "Superb 3",
+   "platform": "mqb"
+  },
+  "NS": {
+   "name": "Kodiaq",
+   "platform": "mqb"
+  },
+  "NU": {
+   "name": "Karoq",
+   "platform": "mqb"
+  },
+  "5J": {
+   "name": "Fabia 2 / Roomster",
+   "platform": "pq"
+  },
+  "NJ": {
+   "name": "Fabia 3",
+   "platform": "pq"
+  },
+  "PJ": {
+   "name": "Fabia 4",
+   "platform": "mqb"
+  },
+  "KJ": {
+   "name": "Kamiq / Scala",
+   "platform": "mqb"
+  },
+  "NW": {
+   "name": "Scala",
+   "platform": "mqb"
+  },
+  "NH": {
+   "name": "Rapid",
+   "platform": "pq"
+  },
+  "5L": {
+   "name": "Yeti",
+   "platform": "pq"
+  },
+  "NY": {
+   "name": "Enyaq",
+   "platform": "mqb"
+  },
+  "1P": {
+   "name": "Leon 2",
+   "platform": "pq"
+  },
+  "5F": {
+   "name": "Leon 3 / Ibiza",
+   "platform": "mqb"
+  },
+  "KL": {
+   "name": "Leon 4",
+   "platform": "mqb"
+  },
+  "6J": {
+   "name": "Ibiza 4",
+   "platform": "pq"
+  },
+  "6F": {
+   "name": "Ibiza 5 / Arona",
+   "platform": "mqb"
+  },
+  "KH": {
+   "name": "Ateca / Tarraco",
+   "platform": "mqb"
+  },
+  "5P": {
+   "name": "Altea / Toledo 3",
+   "platform": "pq"
+  },
+  "KM": {
+   "name": "Formentor",
+   "platform": "mqb"
+  }
+ },
+ "year_letters": {
+  "A": 2010,
+  "B": 2011,
+  "C": 2012,
+  "D": 2013,
+  "E": 2014,
+  "F": 2015,
+  "G": 2016,
+  "H": 2017,
+  "J": 2018,
+  "K": 2019,
+  "L": 2020,
+  "M": 2021,
+  "N": 2022,
+  "P": 2023,
+  "R": 2024,
+  "S": 2025,
+  "T": 2026,
+  "V": 2027,
+  "W": 2028,
+  "X": 2029,
+  "Y": 2000,
+  "1": 2001,
+  "2": 2002,
+  "3": 2003,
+  "4": 2004,
+  "5": 2005,
+  "6": 2006,
+  "7": 2007,
+  "8": 2008,
+  "9": 2009
+ }
+}

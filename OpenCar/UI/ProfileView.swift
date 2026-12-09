@@ -26,6 +26,7 @@ struct ProfileView: View {
                         if let failure { Banner(message: failure).inset() }
                         dataSection
                         sharingSection
+                        toolsSection
                         canDo
                         cannotDo
                         privacy
@@ -112,6 +113,19 @@ struct ProfileView: View {
             }
             .inset()
             .padding(.top, 16)
+        }
+    }
+
+    /// Offline calculators for coding work: they read what the person pastes, never the vehicle.
+    private var toolsSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "CODING_TOOLS")
+            NavigationLink { CodingToolsView() } label: {
+                Label("CODING_TOOLS_OPEN", systemImage: "wrench.and.screwdriver")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(SecondaryButton())
+            .inset()
         }
     }
 
