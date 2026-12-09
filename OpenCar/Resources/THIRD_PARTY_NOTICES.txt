@@ -1,13 +1,14 @@
-Third-party data vendored in opencar/knowledge
-===============================================
+Third-party data bundled in OpenCar for iOS (OpenCar/Resources)
+==============================================================
 
-vag_label_packs.json — named long-coding bits (community definitions, unverified).
+vag-label-packs.json — named long-coding bits (community definitions, unverified).
   Origin: vibesODB2 (github.com/orviwan/vibesODB2), as packaged by Bitwerk VAGKit (github.com/K1ngOfPugs/Bitwerk).
 
-vag_pr_codes.json — VAG PR (equipment) code descriptions.
+vag-pr-codes.json — VAG PR (equipment) code descriptions.
   Origin: obd-tools src/lib/pr-codes.ts (github.com/itsEzz/obd-tools), as packaged by Bitwerk VAGKit.
 
-Failure-type (SAE J2012 FTB) names in opencar/protocols/dtc.py and the VW fault-environment layout: Bitwerk VAGKit.
+Failure-type (SAE J2012 FTB) names and the VW fault-environment layout in Core/VAGKnowledge.swift:
+  Bitwerk VAGKit.
 
 ------------------------------------------------------------------ orviwan/vibesODB2
 MIT License
