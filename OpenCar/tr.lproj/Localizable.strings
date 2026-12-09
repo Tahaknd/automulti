@@ -285,7 +285,7 @@
 "CANT_2" = "Belirli bir arıza kodunu adlandıramaz. Açıklamalar lisanslı üretici verisidir; kodlar bunun yerine alanıyla adlandırılır.";
 "CANT_3" = "Araca yazamaz, kod silemez, arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz.";
 "privacy" = "Gizlilik";
-"PRIVACY_BODY" = "Hesap yok, sunucu yok. Uygulamanın kaydettiği her şey bu telefondaki kendi alanında kalır, kendiliğinden hiçbir yere gitmez ve uygulama silinince yok olur. Dışarı çıkmasının tek yolu bir raporu paylaşmandır, onu da sen seçersin.";
+"PRIVACY_BODY" = "Hesap yok. Uygulamanın kaydettiği her şey bu telefondaki kendi alanında kalır ve uygulama silinince yok olur. Kendiliğinden hiçbir yere gitmez: yalnızca yukarıdaki paylaşımı açarsan ya da bir raporu kendin paylaşırsan çıkar.";
 "getting started" = "Nasıl başlanır";
 "STEP_1" = "Adaptörü arabanın OBD soketine tak. Gücünü arabadan alır.";
 "STEP_2" = "Kontağı aç. Motorun çalışıyor olması gerekmez.";
@@ -461,3 +461,39 @@
 
 /* Telefon uykuya geçince kesilen oturum */
 "SUSPENDED_NOTE" = "Telefon uykuya geçtiği için kayıt durdu. iOS uykuya aldığı uygulamayı askıya alır, bağlantı tutulamaz. O ana kadar okunanlar kaydedildi — devam etmek için yeniden bağlan.";
+
+/* Oturumları AutoMulti ile paylaşma (isteğe bağlı, varsayılan kapalı) */
+"SHARE_SECTION" = "Paylaşım";
+"SHARE_OFFER" = "Bu oturumu AutoMulti ile anonim olarak paylaş";
+"SHARE_OFFER_NOTE" = "İşaretlersen paylaşım bu oturum ve sonrakiler için açılır. Oturum bittiğinde gönderilir. Profil'den kapatabilir, gönderilenleri silebilirsin.";
+"SHARE_TOGGLE" = "Oturumları AutoMulti ile anonim olarak paylaş";
+"SHARE_EXPLAIN" = "Sen açmadıkça kapalıdır. Açıkken her oturum bittiğinde AutoMulti'ye gönderilir; amaç hangi araçla, hangi adaptörle, hangi protokolle neyin nasıl çalıştığını öğrenmek. Gidenler: ham adaptör trafiği, okumalar, arıza kodları ve MARK basmaları, aracın kendisi hakkında bildirdikleri (üretici, model yılı, yakıt tipi, kalibrasyon kimlikleri, kontrol üniteleri) ve uygulama ile iOS sürümü. VIN şifreli bağlantı üzerinden yalnızca sunucuda anahtarlı bir karmaya çevrilmek için gönderilir ve saklanmaz; seri numarası kısmı trafikten daha bu telefonda silinir. Gitmeyenler: adın, bir hesap, konumun, aracın takma adı, notları ya da kilometresi, Wi-Fi adaptörünün adresi ve test oturumları. Sunucu IP adresini saklamaz, yalnızca ülkeyi tutar. Oturumlarda bu telefonda üretilmiş rastgele bir kimlikten başka bir şey yoktur; silmek de o kimlikle yapılır.";
+"SHARE_DELETE" = "Paylaşılan verilerimi sil";
+"SHARE_DELETE_TITLE" = "Paylaşılan veriler silinsin mi?";
+"SHARE_DELETE_BODY" = "Bu telefonun AutoMulti'ye gönderdiği her oturum sunucudan silinir, gönderilmeyi bekleyenler de atılır. Bu telefondaki verilere dokunulmaz. Bundan sonra yeni bir rastgele kimlik kullanılır.";
+"SHARE_DELETE_DONE" = "Silindi. Bu telefondan gönderilen hiçbir şey sunucuda kalmadı.";
+"SHARE_DELETE_FAILED" = "AutoMulti'ye ulaşılamadı (%@), gönderilenler hâlâ sunucuda. İnternete bağlıyken yeniden dene.";
+"SHARE_DELETE_FAILED_STATUS" = "Sunucu silmeyi onaylamadı (HTTP %d), gönderilenler hâlâ orada olabilir. Daha sonra yeniden dene.";
+
+/* Üreticiye özel (VAG) modül taraması — salt okunur UDS kimlik ve arıza hafızası, tüm modüller. */
+"MODULE_SCAN" = "Modül taraması";
+"MODULE_SCAN_TAB" = "Modüller";
+"VAG_SCAN_ALL" = "Tüm modülleri tara";
+"VAG_SCAN_SWEEP" = "Tam süpürme (yavaş)";
+"VAG_SCANNING" = "Taranıyor…";
+"VAG_SCAN_PROGRESS" = "%2$d adresten %1$d.";
+"VAG_SCAN_SUMMARY" = "%1$d adres tarandı, %2$d modül cevap verdi";
+"VAG_SCAN_NOTE" = "Üreticinin kontrol modüllerini — ABS, airbag, gösterge, kapılar, radar ve diğerleri — kendi CAN adreslerinde okur: her birinin kimliği, parça ve yazılım numaraları, kodlaması ve arıza hafızası. Salt okunur (UDS servis 22 ve 19); hiçbir şey yazmaz, kilit açmaz, kod silmez. Tam süpürme her adresi dener ve çok daha yavaştır.";
+"VAG_SYSTEM_NAME" = "Sistem adı";
+"VAG_SYSTEM_UNREADABLE" = "modül cevap verdi ama adını vermedi";
+"VAG_PART_NUMBER" = "Parça numarası";
+"VAG_SOFTWARE" = "Yazılım";
+"VAG_HARDWARE" = "Donanım";
+"VAG_CODING" = "Kodlama";
+"VAG_CODING_READ" = "okundu";
+"VAG_CODING_LOCKED" = "kilitli (SFD)";
+"VAG_CODING_UNSUPPORTED" = "mevcut değil";
+"VAG_ADDRESS" = "VAG adresi";
+"VAG_MODULE_FAULTS" = "arıza hafızası";
+"VAG_NO_FAULTS" = "Modül hiç arıza bildirmedi.";
+"VAG_FAULTS_NOT_OFFERED" = "Bu modül arıza hafızası (servis 19) sunmadı.";

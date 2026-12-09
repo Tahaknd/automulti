@@ -1,11 +1,13 @@
 # AutoMulti — Privacy Policy
 
-_Last updated: 2 December 2026_
+_Last updated: 8 December 2026_
 
 > The page actually served to the public is [`site/privacy.html`](site/privacy.html), which
 > carries this same text in English and Turkish. Change both together.
 
-AutoMulti does not collect your data. There is no account, no server, and no analytics.
+AutoMulti does not collect your data unless you ask it to. There is no account and no analytics. There is
+one optional feature, off until you turn it on, that sends your diagnostic sessions to AutoMulti; it is
+described in full below.
 
 ## What the app stores
 
@@ -22,8 +24,53 @@ Deleting the app deletes all of it. The Profile screen also has a button that de
 
 ## What leaves your phone
 
-Nothing, unless you send it yourself. The only way data leaves the device is when you share or export a
-report, and you choose where it goes. AutoMulti has no server to send it to.
+Nothing, unless you send it yourself. Data leaves the device in two ways only, and you choose both:
+
+- when you share or export a report, to wherever you send it;
+- if you turn on **Share sessions anonymously with AutoMulti**, described next.
+
+## Sharing sessions with AutoMulti (optional, off by default)
+
+This is off when you install the app. While it is off, the live screen of a session offers a tick box,
+"Share this session anonymously with AutoMulti", for at most five sessions and then never again. Ticking
+it, or the switch in Profile, turns sharing on; the same switch turns it off at any time.
+
+**Why.** To learn, across many cars, which vehicles, adapters and protocols work and how, so the app can
+be made to work with more of them. The raw adapter traffic is the most useful part.
+
+**What is sent**, once per session, when the session ends, over an encrypted (HTTPS) connection to
+`api.automulti.com`:
+
+- the session: when it started and ended, the transport kind (Bluetooth LE or Wi-Fi) and the bus protocol;
+- the adapter: what it reported itself to be, and its Bluetooth name;
+- what the vehicle reported about itself: maker, model year, fuel type, OBD standard, calibration
+  identifiers, the addresses and names of the control units that answered, and which signals it supports;
+- the readings taken, the fault codes read, and the times you pressed MARK;
+- the raw adapter traffic, i.e. the request and reply text exchanged with the adapter;
+- the app version, the iOS version and the phone's language and region setting;
+- a random identifier created on your phone for this purpose (the "install ID"). It is not linked to any
+  other identifier, account or advertising ID.
+
+**The VIN.** The first 11 characters of the VIN (maker, model, model year, plant) are sent as they are.
+The full VIN is sent in one field only, so the server can turn it into a keyed hash (HMAC-SHA256 with a key
+held only by the server) and then discard it; the full VIN is never stored. The last six characters, the
+vehicle's serial number, are removed from the adapter traffic on your phone before anything is sent. Because
+a keyed hash of a VIN still lets sessions from the same car be grouped together, this data is
+**pseudonymous** rather than strictly anonymous, and we treat it that way.
+
+**What is not sent:** your name, email or any account (there is none); your location; the vehicle's
+nickname, notes, photo or mileage; the Wi-Fi adapter's network address; the identifier iOS assigns to the
+Bluetooth adapter; sessions from the simulator or test adapters. Your **IP address is not stored**: the
+server is hosted on Cloudflare, which sees the address in transit as any web host does, and AutoMulti keeps
+only the country Cloudflare derives from it.
+
+**Deleting it.** Profile has a **Delete my shared data** button. It asks the server to delete every session
+sent under your install ID, and then starts a new install ID, so anything sent later cannot be linked to
+what was deleted. Turning sharing off also discards any sessions still waiting on the phone to be sent;
+it does not by itself delete what was already sent, which is what the button is for.
+
+Sessions that could not be sent at the time (no signal) wait on the phone and are retried when the app is
+next opened or after the next session, for up to seven days.
 
 ## Permissions
 
@@ -35,12 +82,13 @@ Both are used only to reach the adapter. AutoMulti only reads from the vehicle; 
 ## Children
 
 AutoMulti is a tool for reading a vehicle's own diagnostic port. It is not directed at children and
-collects nothing from anyone.
+collects nothing from anyone unless they turn on the optional sharing described above.
 
 ## Changes
 
-If this policy changes, the date at the top changes with it. Since the app collects nothing, a change here
-would mean the app started doing something it does not do today, and it would be said plainly.
+If this policy changes, the date at the top changes with it. A change here means the app started doing
+something it did not do before, and it is said plainly — as with the optional session sharing added on
+8 December 2026, which stays off unless you turn it on.
 
 ## Contact
 

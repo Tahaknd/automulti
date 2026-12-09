@@ -87,9 +87,25 @@ final class VehicleSession: ObservableObject {
     /// Fault codes read with ISO 14229 service 0x19, which says whether each one is failing now.
     @Published var udsFaults: [UDSFault] = []
     @Published var udsNote: String?
+    /// The manufacturer (VAG) module scan: a read-only pass over the control modules at their own CAN
+    /// addresses, reading each one's declared identity, part/software/hardware numbers, coding and fault
+    /// memory. Results stream in as each module completes, because the scan is slow.
+    @Published var vagModules: [VAGModuleResult] = []
+    @Published var vagScanning = false
+    @Published var vagProgress: (done: Int, total: Int)?
+    @Published var vagNote: String?
+    /// Whether a module scan was started in this session at all. Stays true once set, so a scan that found
+    /// nothing or was cancelled still marks the session as having been scanned — which is what decides
+    /// whether the shared payload carries a (possibly empty) `modules` array.
+    private var vagScanRan = false
+    private var vagScanTask: Task<Void, Never>?
+    private let vagCatalog = VAGCatalog.bundled()
     /// Reply headers that answered anything during discovery.
     private var respondingECUs: Set<String> = []
     @Published var marks: [ShakeMark] = []
+    /// Whether this session shows the "share this session" tick box. Decided once, when it goes live, so
+    /// the box does not vanish mid-session because it was the fifth time it was shown.
+    @Published var shareOffered = false
 
     let log = TrafficLog()
     let store = SessionStore()
@@ -121,6 +137,7 @@ final class VehicleSession: ObservableObject {
         readings = []
         lastPoll = [:]
         marks = []
+        shareOffered = false
         dtcResults = [:]
         dtcError = nil
         vin = nil
@@ -128,6 +145,13 @@ final class VehicleSession: ObservableObject {
         ecuNames = [:]
         udsFaults = []
         udsNote = nil
+        vagScanTask?.cancel()
+        vagScanTask = nil
+        vagModules = []
+        vagScanning = false
+        vagProgress = nil
+        vagNote = nil
+        vagScanRan = false
         respondingECUs = []
         vehicleFacts = VehicleIdentity()
         // Both of these describe the thing just unplugged, and a result from the last adapter shown
@@ -171,13 +195,36 @@ final class VehicleSession: ObservableObject {
     }
 
     func disconnect() {
-        store.end()
+        finishSession()
         loop?.cancel()
         loop = nil
         let a = adapter
         adapter = nil
         phase = .idle
         Task { await a?.disconnect() }
+    }
+
+    /// Closes the stored session and, if the person shares sessions, hands over what only memory holds.
+    ///
+    /// Taken here and nowhere later: the traffic log and the marks are cleared by the next connection,
+    /// and the traffic is the most useful part of a shared session. Safe to call twice; the second call
+    /// finds no open session and does nothing.
+    private func finishSession() {
+        guard let id = store.sessionID else { return }
+        store.end()
+        DataSharing.shared.sessionEnded(ShareCapture(
+            sessionID: id,
+            lines: log.lines.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
+            marks: marks.map(\.at),
+            identity: identity,
+            vin: vin,
+            calibrationID: vehicleFacts.calibrationID,
+            calibrationVerification: vehicleFacts.calibrationVerification,
+            respondingECUs: respondingECUs.sorted(),
+            supportedPids: supportedPids,
+            supportedMids: supportedMids,
+            modules: vagModules,
+            moduleScanRan: vagScanRan))
     }
 
     // MARK: - Run
@@ -196,11 +243,14 @@ final class VehicleSession: ObservableObject {
             registerVehicle()
             phase = .live
             await poll(a)
+            // The poll gives up when the link is gone. It used to leave the session open, so a recording
+            // cut off this way had no end time; it ends here like any other.
+            if !Task.isCancelled { finishSession() }
         } catch {
             if Task.isCancelled { return }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             log.record(.error, message)
-            store.end()
+            finishSession()
             phase = .failed(message)
             await a.disconnect()
             adapter = nil
@@ -313,6 +363,7 @@ final class VehicleSession: ObservableObject {
                 vehicleID: record.id, dataSource: "vehicle",
                 transport: identity["transport"], proto: identity["protocol"], identity: identity)
             store.recordECUs(ecuNames.map { ($0.key, $0.value, [], []) })
+            shareOffered = DataSharing.shared.offerForNewSession()
         } catch {
             log.record(.error, "could not record this vehicle: \(error.localizedDescription)")
         }
@@ -485,6 +536,94 @@ final class VehicleSession: ObservableObject {
             log.record(.info, "UDS 0x19: \(found.count) code(s) across the standard address range")
             readingDtcs = false
         }
+    }
+
+    /// The scan is offered only on ISO 15765-4 CAN 11-bit, which is what VAG uses. On 29-bit or non-CAN the
+    /// fixed request IDs and the `req + 0x6A` addressing do not apply, so the screen is hidden rather than
+    /// shown and failing.
+    var vagApplicable: Bool { identity["protocol"]?.contains("11 bit") ?? false }
+
+    /// Runs the manufacturer (VAG) module scan: for each module in the catalogue (or, when `sweep` is set,
+    /// every address in 0x700–0x7DF), probe `22 F197` to see whether anything is there, and if so read its
+    /// identity, part/software/hardware numbers, VIN, coding and fault memory. Read-only throughout — only
+    /// services 0x22 and 0x19 are sent, enforced both here (`VAGScan`) and on the wire
+    /// (`Elm327Adapter.scanModule`). Results stream in as each module completes, and the scan can be
+    /// cancelled; the poll is paused while it runs so the two do not fight over the one serial line.
+    func runVAGScan(sweep: Bool = false) {
+        guard let a = adapter, isLive, vagApplicable, !vagScanning else { return }
+        vagScanning = true
+        vagScanRan = true
+        vagModules = []
+        vagNote = nil
+        pollPaused = true
+
+        let modules = sweep ? VAGCatalog.sweep() : vagCatalog.modules
+        // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.
+        let bodyDIDs: [VAGScan.DID] = [.partNumber, .software, .hardware, .vin, .coding]
+        let reads = bodyDIDs.map(\.request) + [VAGScan.dtcRequest]
+        vagProgress = (0, modules.count)
+
+        vagScanTask = Task { @MainActor in
+            var present = 0
+            for (i, module) in modules.enumerated() {
+                if Task.isCancelled { break }
+                vagProgress = (i, modules.count)
+                do {
+                    // A cheap one-request probe. A sweep across empty addresses gets a short timeout; the
+                    // catalogue's known modules are given longer, because a present module may be slow.
+                    let probe = try await a.scanModule(
+                        request: module.req, reply: module.resp,
+                        reads: [VAGScan.DID.systemName.request],
+                        timeout: sweep ? 0.6 : 1.5)
+                    let systemName = VAGScan.classify(probe[0], did: .systemName)
+                    guard VAGScan.isPresent(systemName) else { continue }
+
+                    let answers = try await a.scanModule(
+                        request: module.req, reply: module.resp, reads: reads, timeout: 2.0)
+                    func outcome(_ did: VAGScan.DID) -> VAGScan.DIDOutcome {
+                        guard let idx = bodyDIDs.firstIndex(of: did) else { return .silent }
+                        return VAGScan.classify(answers[idx], did: did)
+                    }
+                    let dtc = VAGScan.faults(answers[bodyDIDs.count])
+                    vagModules.append(VAGModuleResult(
+                        req: module.req, resp: module.resp, vagAddress: module.vagAddress,
+                        friendlyName: module.name, friendlyNameTR: module.nameTR,
+                        systemName: VAGScan.text(systemName),
+                        partNumber: VAGScan.text(outcome(.partNumber)),
+                        software: VAGScan.text(outcome(.software)),
+                        hardware: VAGScan.text(outcome(.hardware)),
+                        vin: VAGScan.text(outcome(.vin)),
+                        coding: VAGScan.coding(outcome(.coding)),
+                        faults: dtc.faults, faultsRead: dtc.read))
+                    present += 1
+                } catch is CancellationError {
+                    break
+                } catch {
+                    // A transport failure means the link is gone; stop rather than grind through the rest.
+                    let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    log.record(.error, "module scan stopped: \(m)")
+                    vagNote = m
+                    break
+                }
+            }
+            if !Task.isCancelled {
+                vagProgress = (modules.count, modules.count)
+                if vagNote == nil {
+                    vagNote = String(format: String(localized: "VAG_SCAN_SUMMARY"), modules.count, present)
+                }
+            }
+            log.record(.info, "VAG module scan: \(present) module(s) answered of \(modules.count) addresses")
+            pollPaused = false
+            vagScanning = false
+        }
+    }
+
+    /// Stops a running scan. The in-flight adapter call restores broadcast addressing itself.
+    func cancelVAGScan() {
+        vagScanTask?.cancel()
+        vagScanTask = nil
+        pollPaused = false
+        vagScanning = false
     }
 
     func readDTCs() {

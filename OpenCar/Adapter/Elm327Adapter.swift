@@ -13,8 +13,11 @@ actor Elm327Adapter {
     /// Services this app is allowed to send. OBD-II read services only, plus nothing else — a write or an
     /// actuation would need the owner's explicit per-action approval through a logged path, which this
     /// release does not have, so the allowlist is the enforcement.
-    /// 0x19 is ISO 14229 ReadDTCInformation: it returns fault memory and changes nothing.
-    static let readOnlyServices: Set<UInt8> = [0x01, 0x02, 0x03, 0x06, 0x07, 0x09, 0x0a, 0x19]
+    /// 0x19 is ISO 14229 ReadDTCInformation: it returns fault memory and changes nothing. 0x22 is ISO 14229
+    /// ReadDataByIdentifier, used by the manufacturer (VAG) module scan to read a module's part number,
+    /// software, hardware and coding; it is a read and changes nothing. Both are enforced here so even the
+    /// module scan cannot put a write service on the wire.
+    static let readOnlyServices: Set<UInt8> = [0x01, 0x02, 0x03, 0x06, 0x07, 0x09, 0x0a, 0x19, 0x22]
 
     private let stream: ByteStream
     private let log: TrafficLog
@@ -285,5 +288,69 @@ actor Elm327Adapter {
     /// Convenience: the first ECU answer, or nil when nobody answered.
     func exchangeFirst(_ payload: [UInt8]) async throws -> EcuResponse? {
         try await exchange(payload).first
+    }
+
+    // MARK: - Manufacturer (VAG) module scan
+
+    /// Reads a list of UDS identifiers from one module, read-only, over 11-bit CAN.
+    ///
+    /// Used by the manufacturer module scan. Every payload must be a permitted read service — the same
+    /// `readOnlyServices` allowlist that guards every other path, plus the scan's own `VAGScan.isReadOnly`
+    /// as a second gate — so a write service cannot leave here even if a caller asked for one. The whole
+    /// exchange holds the command queue, because a poll landing between the header change and a read would
+    /// be sent to this module and would leave the adapter filtered to it afterwards.
+    ///
+    /// Flow control is set per the scan contract: the request header (ATSH), the receive filter (ATCRA),
+    /// and a flow-control frame (ATFCSH + ATFCSD 30 00 00 + ATFCSM1) sent back to the *request* ID so a
+    /// multi-frame reply is not cut off after its first frame. ATST is lengthened because a quiet module can
+    /// be slow to answer and a many-module scan should not give up on it too early. The returned array is
+    /// parallel to `reads`: one reassembled set of ECU responses per request, empty where the module stayed
+    /// silent (which is not an error — most addresses hold nothing).
+    func scanModule(request: String, reply: String, reads: [[UInt8]],
+                    timeout: TimeInterval = 2.0) async throws -> [[EcuResponse]] {
+        for payload in reads {
+            guard let service = payload.first,
+                  VAGScan.isReadOnly(payload), Self.readOnlyServices.contains(service) else {
+                throw TransportError.failed(
+                    "service 0x\(Bytes.hx(Int(payload.first ?? 0))) is not permitted by the module scan and will not be sent")
+            }
+        }
+        guard headerLen == 3 else {
+            throw TransportError.failed("the manufacturer module scan needs 11-bit CAN")
+        }
+        await acquire()
+        defer { release() }
+        // `defer` cannot await, so the restore is written on both paths: leaving the adapter filtered to
+        // one module would break every request after this one.
+        do {
+            _ = try await cmdRaw("ATSH\(request)")
+            _ = try await cmdRaw("ATCRA\(reply)")
+            _ = try await cmdRaw("ATST96")
+            for at in ["ATFCSH\(request)", "ATFCSD300000", "ATFCSM1"] {
+                if !(try await cmdRaw(at)).contains("OK") {
+                    throw TransportError.failed("the adapter does not support \(at.prefix(6))")
+                }
+            }
+            var out: [[EcuResponse]] = []
+            out.reserveCapacity(reads.count)
+            for payload in reads {
+                let wait = minInterval - Date().timeIntervalSince(lastRequest)
+                if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+                lastRequest = Date()
+                let text = try await cmdRaw(Bytes.hex(payload), timeout: timeout)
+                do {
+                    out.append(try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen))
+                } catch is ElmError {
+                    // NO DATA, or a frame that would not reassemble: the module said nothing usable here.
+                    // Not fatal to the scan — a transport failure still throws and ends it.
+                    out.append([])
+                }
+            }
+            await restoreBroadcast()
+            return out
+        } catch {
+            await restoreBroadcast()
+            throw error
+        }
     }
 }

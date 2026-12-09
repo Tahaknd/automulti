@@ -47,3 +47,17 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSBluetoothAlwaysUsageDescription: "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle."
         NSLocalNetworkUsageDescription: "AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle."
+
+  # Unit tests, including the VAG module-scan decoders. Xcode is not installed in CI here, so these are
+  # wired for a developer machine: run `xcodegen generate` to add this target to the project, then test.
+  OpenCarTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: OpenCarTests
+    dependencies:
+      - target: OpenCar
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tahacaliskan.automulti.tests
+        GENERATE_INFOPLIST_FILE: YES

@@ -285,7 +285,7 @@
 "CANT_2" = "Name a specific fault code. The descriptions are licensed manufacturer data; codes are named by area instead.";
 "CANT_3" = "Write to the vehicle, clear a code, or tell you what is wrong with the car. It reports; it does not diagnose.";
 "privacy" = "Privacy";
-"PRIVACY_BODY" = "There is no account and no server. Everything the app records stays in its own storage on this phone, goes nowhere on its own, and is gone when the app is deleted. Sharing a report is the only way anything leaves, and you choose when.";
+"PRIVACY_BODY" = "There is no account. Everything the app records stays in its own storage on this phone and is gone when the app is deleted. Nothing leaves on its own: only if you turn on sharing above, or share a report yourself.";
 "getting started" = "Getting started";
 "STEP_1" = "Plug the adapter into the car's OBD socket. It is powered from the car.";
 "STEP_2" = "Switch the ignition on. The engine does not have to be running.";
@@ -461,3 +461,39 @@
 
 /* Session cut short by the phone going to sleep */
 "SUSPENDED_NOTE" = "Recording stopped because the phone went to sleep. iOS suspends an app it has put to sleep, so the connection cannot be held. What was read up to that point is saved — reconnect to carry on.";
+
+/* Sharing sessions with AutoMulti (opt-in, off by default) */
+"SHARE_SECTION" = "Sharing";
+"SHARE_OFFER" = "Share this session anonymously with AutoMulti";
+"SHARE_OFFER_NOTE" = "Ticking this turns sharing on, for this session and later ones. A session is sent when it ends. You can turn it off, and delete what was sent, in Profile.";
+"SHARE_TOGGLE" = "Share sessions anonymously with AutoMulti";
+"SHARE_EXPLAIN" = "Off unless you turn it on. When it is on, each session is sent to AutoMulti when it ends, to learn which cars, adapters and protocols work and how: the raw adapter traffic, the readings, fault codes and MARK presses, what the car reported about itself (maker, model year, fuel type, calibration IDs, control units) and the app and iOS version. The VIN is sent over an encrypted connection only to be turned into a keyed hash on the server, and is not stored; its serial number is removed from the traffic on this phone. Not sent: your name, an account, your location, the vehicle's nickname, notes or mileage, the Wi-Fi adapter's address, or test sessions. The server does not keep your IP address, only the country. Sessions carry nothing but a random ID made on this phone, which is also how you delete them.";
+"SHARE_DELETE" = "Delete my shared data";
+"SHARE_DELETE_TITLE" = "Delete shared data?";
+"SHARE_DELETE_BODY" = "Every session this phone has sent to AutoMulti is deleted from the server, and anything still waiting to be sent is dropped. The data on this phone is not touched. A new random ID is used from now on.";
+"SHARE_DELETE_DONE" = "Deleted. Nothing sent from this phone is left on the server.";
+"SHARE_DELETE_FAILED" = "AutoMulti could not be reached (%@), so what was sent is still on the server. Try again when you are online.";
+"SHARE_DELETE_FAILED_STATUS" = "The server did not confirm the deletion (HTTP %d), so what was sent may still be there. Try again later.";
+
+/* Manufacturer (VAG) module scan — read-only UDS identification and fault memory across control modules. */
+"MODULE_SCAN" = "Module scan";
+"MODULE_SCAN_TAB" = "Modules";
+"VAG_SCAN_ALL" = "Scan all modules";
+"VAG_SCAN_SWEEP" = "Full sweep (slow)";
+"VAG_SCANNING" = "Scanning…";
+"VAG_SCAN_PROGRESS" = "address %1$d of %2$d";
+"VAG_SCAN_SUMMARY" = "%1$d addresses scanned, %2$d modules answered";
+"VAG_SCAN_NOTE" = "Reads the manufacturer's control modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses: each one's identity, part and software numbers, coding and fault memory. Read-only (UDS services 22 and 19); it never writes, unlocks or clears. The full sweep tries every address and is much slower.";
+"VAG_SYSTEM_NAME" = "System name";
+"VAG_SYSTEM_UNREADABLE" = "the module answered but did not give its name";
+"VAG_PART_NUMBER" = "Part number";
+"VAG_SOFTWARE" = "Software";
+"VAG_HARDWARE" = "Hardware";
+"VAG_CODING" = "Coding";
+"VAG_CODING_READ" = "read";
+"VAG_CODING_LOCKED" = "locked (SFD)";
+"VAG_CODING_UNSUPPORTED" = "not available";
+"VAG_ADDRESS" = "VAG address";
+"VAG_MODULE_FAULTS" = "fault memory";
+"VAG_NO_FAULTS" = "The module reported no faults.";
+"VAG_FAULTS_NOT_OFFERED" = "This module did not offer fault memory (service 19).";

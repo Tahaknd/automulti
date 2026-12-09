@@ -93,8 +93,37 @@ Ayrı bir OBD-II adaptörü gerekir (Bluetooth LE veya Wi-Fi). Dâhil değildir.
 
 ## App Privacy
 
-Answer **Data Not Collected** to every category. The app has no account, no server, no analytics and no
-third-party SDKs. The only egress is a report the person shares themselves.
+**Changes with the build that ships opt-in session sharing** (`Session/DataSharing.swift`). Until that build
+is submitted, the live answer stays **Data Not Collected**. When it is submitted, the label must change
+before or with it, by hand — the API has no endpoint for the questionnaire:
+
+- "Do you or your third-party partners collect data from this app?" → **Yes**. Apple counts optional,
+  opt-in collection as collection; being off by default does not make it "Not Collected".
+- **Diagnostics → Other Diagnostic Data**: the adapter traffic, the adapter's identity and the app/iOS
+  version. Used for **App Functionality** (and **Analytics** if it is used to prioritise work).
+  **Not linked to the user's identity. Not used for tracking.**
+- **Usage Data → Product Interaction**: the session timings and MARK presses. Same purposes, not linked,
+  not tracking.
+- **Other Data → Other Data Types**: what the vehicle reported (readings, fault codes, VIN prefix,
+  calibration IDs). Same purposes, not linked, not tracking.
+- Not collected: contact info, location, identifiers (the install ID is a random per-install value that is
+  never combined with anything else, and the IP address is not stored — only the country), purchases,
+  user content, browsing, search.
+
+"Not linked to identity" holds because nothing ties a session to a person: no account, no device or
+advertising identifier, no IP address kept, the VIN only as a server-side keyed hash. The policy calls the
+data pseudonymous for the VIN-hash reason, which is consistent with "not linked" in Apple's sense.
+
+The listing text also says there is no server, and that stops being true with this build. Change these
+together with the label: the description's closing line ("No account. No server. Everything stays on your
+phone." / "Hesap yok. Sunucu yok. Her şey telefonunda kalır."), the promotional text ("no server" /
+"sunucu yok"), and the PRIVACY paragraph of the review notes below — all three are also in
+`tools/appstore/texts.py`. Suggested review-notes paragraph: "There is no account. Everything stays on the
+device unless the user turns on optional session sharing (off by default; Profile → Sharing), which sends
+diagnostic sessions to api.automulti.com without any personal identifier. Sharing a report is the other
+way data leaves the phone."
+
+`ITSAppUsesNonExemptEncryption` can stay `false`: the uploads use the system's HTTPS, which is exempt.
 
 Privacy policy URL: required even when nothing is collected. The text is in
 [privacy-policy.md](privacy-policy.md); it has to be published at a public URL before submitting.
@@ -178,7 +207,8 @@ worse than a shorter description. When the flag goes back on, the paragraph come
   Changing either page is a push; Pages rebuilds on its own.
 - **App Review contact phone.** A required field that the App Store Connect API does not carry on the
   account, so it has to be supplied by hand.
-- **App Privacy declaration.** "Data Not Collected" for every category. The API has no endpoint for the
-  questionnaire, so this one is done in the App Store Connect web interface.
+- **App Privacy declaration.** "Data Not Collected" for every category in the live version. **Must be
+  changed by hand in the App Store Connect web interface when the session-sharing build is submitted** —
+  see "App Privacy" above for the new answers. The API has no endpoint for the questionnaire.
 - **Demo mode.** The strongest answer to guideline 2.1, and useful to anyone deciding whether to buy an
   adapter: ship one recorded session the app can replay. Not built.

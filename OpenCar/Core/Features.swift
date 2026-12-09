@@ -13,4 +13,12 @@ enum Features {
     /// To turn it back on: set this to `true`. Nothing else is gated on it except what it claims about
     /// itself — see `CAP_3` in the strings files and the App Store description.
     static let faultCodes = false
+
+    /// The manufacturer-specific (VAG) module scan — read-only UDS identification and fault memory across
+    /// the control modules at their own CAN addresses (see `VAGScan`).
+    ///
+    /// On because it reads correctly against the real captures it was built from, and because it is strictly
+    /// read-only (services 0x22 and 0x19 only, enforced in `Elm327Adapter`). Shown only on ISO 15765-4 CAN
+    /// 11-bit, which `VehicleSession.vagApplicable` decides. Set this to `false` to hide the screen entirely.
+    static let moduleScan = true
 }

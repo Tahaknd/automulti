@@ -8,6 +8,7 @@ import SwiftUI
 /// of engraved labels over big tabular numerals reads as an instrument from across the car.
 struct LiveView: View {
     @EnvironmentObject var session: VehicleSession
+    @ObservedObject private var sharing = DataSharing.shared
     @Environment(\.horizontalSizeClass) private var width
     @State private var now = Date()
 
@@ -36,6 +37,7 @@ struct LiveView: View {
                     grid
                     if !session.marks.isEmpty { marksSection }
                     identitySection
+                    if session.shareOffered { shareOffer }
                 }
                 .padding(.bottom, 24)
             }
@@ -277,6 +279,49 @@ struct LiveView: View {
                                     tone: Theme.inkSecondary)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // MARK: - Sharing
+
+    /// The question, asked where the session is rather than in a pop-up: a dialog over the readings
+    /// would interrupt the one thing the screen is for, and one at the end would be lost every time the
+    /// phone locks, because that ends the session without the app on screen. Shown only while sharing
+    /// is off, and only for the first five sessions (`DataSharing.offerForNewSession`).
+    ///
+    /// The box mirrors the setting rather than this session alone, and says so: ticking it is a yes for
+    /// later sessions too, and unticking it here is the same as switching it off in Profile.
+    private var shareOffer: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "SHARE_SECTION")
+            Panel {
+                VStack(alignment: .leading, spacing: 8) {
+                    Button {
+                        sharing.setEnabled(!sharing.enabled)
+                    } label: {
+                        HStack(alignment: .top, spacing: 11) {
+                            Image(systemName: sharing.enabled ? "checkmark.square.fill" : "square")
+                                .font(.text(.title3))
+                                .foregroundStyle(sharing.enabled ? Theme.signal : Theme.inkSecondary)
+                            Text("SHARE_OFFER")
+                                .font(.text(.subheadline, .semibold))
+                                .foregroundStyle(Theme.ink)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: Theme.tapTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(sharing.enabled ? .isSelected : [])
+                    Text("SHARE_OFFER_NOTE")
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 10)
                 }
             }
         }

@@ -4,13 +4,17 @@ import SwiftUI
 /// get rid of it, and a plain statement of what the app can and cannot do.
 ///
 /// There is no account to sign in to, and that is the point rather than an omission. Nothing leaves the
-/// phone, so there is nothing to log in to — which is worth saying on the screen instead of leaving the
-/// person to wonder where their data went.
+/// phone unless the person turns on sharing here, so there is nothing to log in to — which is worth saying
+/// on the screen instead of leaving the person to wonder where their data went. The sharing switch lives
+/// on this screen, next to that statement, with what it sends written out beside it.
 struct ProfileView: View {
     @State private var stats: StorageStats?
     @State private var confirmingDelete = false
     @State private var exportURL: URL?
     @State private var failure: String?
+    @ObservedObject private var sharing = DataSharing.shared
+    @State private var confirmingShareDelete = false
+    @State private var shareNotice: String?
 
     var body: some View {
         NavigationStack {
@@ -21,6 +25,7 @@ struct ProfileView: View {
                         identity
                         if let failure { Banner(message: failure).inset() }
                         dataSection
+                        sharingSection
                         canDo
                         cannotDo
                         privacy
@@ -37,6 +42,12 @@ struct ProfileView: View {
             Button("DELETE_CONFIRM", role: .destructive) { deleteAll() }
         } message: {
             Text("DELETE_BODY")
+        }
+        .alert("SHARE_DELETE_TITLE", isPresented: $confirmingShareDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("DELETE_CONFIRM", role: .destructive) { deleteShared() }
+        } message: {
+            Text("SHARE_DELETE_BODY")
         }
     }
 
@@ -101,6 +112,39 @@ struct ProfileView: View {
             }
             .inset()
             .padding(.top, 16)
+        }
+    }
+
+    /// The switch, what it sends and what it does not, and the way to take back what was sent. The
+    /// explanation is on the screen rather than behind a link because it is the whole of the decision.
+    private var sharingSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "SHARE_SECTION")
+            Panel {
+                Toggle(isOn: Binding(get: { sharing.enabled }, set: { sharing.setEnabled($0) })) {
+                    Text("SHARE_TOGGLE")
+                        .font(.text(.subheadline, .semibold))
+                        .foregroundStyle(Theme.ink)
+                }
+                .tint(Theme.signal)
+                .frame(minHeight: Theme.tapTarget)
+            }
+            Text("SHARE_EXPLAIN")
+                .font(.text(.footnote))
+                .foregroundStyle(Theme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .inset()
+                .padding(.top, 10)
+            if let shareNotice {
+                Banner(message: shareNotice, tone: Theme.inkSecondary, icon: "info.circle")
+                    .inset()
+                    .padding(.top, 10)
+            }
+            Button("SHARE_DELETE") { confirmingShareDelete = true }
+                .buttonStyle(DestructiveButton())
+                .disabled(sharing.deleting)
+                .inset()
+                .padding(.top, 14)
         }
     }
 
@@ -196,6 +240,18 @@ struct ProfileView: View {
             .appendingPathComponent("automulti-\(f.string(from: Date())).json")
         exportURL = (try? ReportBuilder.exportEverything().write(to: url, atomically: true, encoding: .utf8))
             .map { url }
+    }
+
+    private func deleteShared() {
+        shareNotice = nil
+        Task {
+            do {
+                try await sharing.deleteSharedData()
+                shareNotice = String(localized: "SHARE_DELETE_DONE")
+            } catch {
+                shareNotice = error.localizedDescription
+            }
+        }
     }
 
     private func deleteAll() {
