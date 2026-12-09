@@ -185,6 +185,8 @@ struct VAGModuleResult: Identifiable, Equatable {
     let faults: [UDSFault]
     /// True when service 0x19 returned a positive answer, so an empty `faults` means "none reported".
     let faultsRead: Bool
+    /// What the module stored with each fault (19 06), keyed by the fault's raw DTC bytes.
+    var environments: [String: FaultEnvironment] = [:]
 
     var id: String { req }
 

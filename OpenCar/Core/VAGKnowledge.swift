@@ -1,0 +1,249 @@
+import Foundation
+
+/// Knowledge adapted from Bitwerk VAGKit, vibesODB2 and obd-tools (all MIT; notices in
+/// `Resources/THIRD_PARTY_NOTICES.txt`). The same rules and vectors as the desktop engine
+/// (`module_scan.parse_environment`, `coding.label_pack_candidates`, `vag_tools.pr_decode`,
+/// `protocols/dtc.FAILURE_TYPES`), so both apps show the same thing for the same bytes.
+
+// MARK: - Failure type (SAE J2012 FTB)
+
+/// The third byte of a 3-byte UDS DTC (`P0005-74`): the standard failure-type names.
+enum FailureType {
+    static func name(_ ftb: UInt8) -> String? { names[ftb] }
+
+    /// The failure-type byte of a code written `Pxxxx-ff`.
+    static func name(forCode code: String) -> String? {
+        guard let dash = code.lastIndex(of: "-"), let b = UInt8(code[code.index(after: dash)...], radix: 16) else {
+            return nil
+        }
+        return name(b)
+    }
+
+    static let names: [UInt8: String] = [
+        0x00: "No sub type information",
+        0x01: "General electrical failure", 0x02: "General signal failure", 0x03: "FM/PWM failure",
+        0x04: "System internal failure", 0x05: "System programming failure", 0x06: "Algorithm based failure",
+        0x07: "Mechanical failure", 0x08: "Bus signal / message failure", 0x09: "Component failure",
+        0x11: "Circuit short to ground", 0x12: "Circuit short to battery", 0x13: "Circuit open",
+        0x14: "Circuit short to ground or open", 0x15: "Circuit short to battery or open",
+        0x16: "Circuit voltage below threshold", 0x17: "Circuit voltage above threshold",
+        0x18: "Circuit current below threshold", 0x19: "Circuit current above threshold",
+        0x1A: "Circuit resistance below threshold", 0x1B: "Circuit resistance above threshold",
+        0x1C: "Circuit voltage out of range", 0x1D: "Circuit current out of range",
+        0x1E: "Circuit resistance out of range", 0x1F: "Circuit intermittent",
+        0x21: "Signal amplitude below minimum", 0x22: "Signal amplitude above maximum",
+        0x23: "Signal stuck low", 0x24: "Signal stuck high", 0x25: "Signal shape / waveform failure",
+        0x26: "Signal rate of change below threshold", 0x27: "Signal rate of change above threshold",
+        0x28: "Signal bias level out of range", 0x29: "Signal invalid", 0x2A: "Signal stuck in range",
+        0x2F: "Signal erratic", 0x31: "No signal", 0x32: "Signal low time below minimum",
+        0x33: "Signal low time above maximum", 0x34: "Signal high time below minimum",
+        0x35: "Signal high time above maximum", 0x36: "Signal frequency too low",
+        0x37: "Signal frequency too high", 0x38: "Signal frequency incorrect",
+        0x39: "Too few pulses", 0x3A: "Too many pulses",
+        0x41: "General checksum failure", 0x42: "General memory failure", 0x43: "Special memory failure",
+        0x44: "Data memory failure", 0x45: "Program memory failure", 0x46: "Calibration / parameter memory failure",
+        0x47: "Watchdog / safety controller failure", 0x48: "Supervision software failure",
+        0x49: "Internal electronic failure", 0x4A: "Incorrect component installed", 0x4B: "Over temperature",
+        0x51: "Not programmed", 0x52: "Not activated", 0x53: "Deactivated", 0x54: "Missing calibration",
+        0x55: "Not configured", 0x56: "Invalid / incompatible configuration",
+        0x57: "Invalid / incompatible software component",
+        0x61: "Signal calculation failure", 0x62: "Signal compare failure",
+        0x63: "Circuit / component protection time-out", 0x64: "Signal plausibility failure",
+        0x65: "Too few transitions / events", 0x66: "Too many transitions / events",
+        0x67: "Signal incorrect after event", 0x68: "Event information",
+        0x71: "Actuator stuck", 0x72: "Actuator stuck open", 0x73: "Actuator stuck closed",
+        0x74: "Actuator slipping", 0x75: "Emergency position not reachable", 0x76: "Wrong mounting position",
+        0x77: "Commanded position not reachable", 0x78: "Alignment or adjustment incorrect",
+        0x79: "Mechanical linkage failure", 0x7A: "Fluid leak or seal failure", 0x7B: "Low fluid level",
+        0x81: "Invalid serial data received", 0x82: "Alive / sequence counter incorrect",
+        0x83: "Signal protection calculation incorrect", 0x84: "Signal below allowable range",
+        0x85: "Signal above allowable range", 0x86: "Signal invalid", 0x87: "Missing message",
+        0x88: "Bus off", 0x8F: "Erratic", 0x91: "Parametric", 0x92: "Performance or incorrect operation",
+        0x93: "No operation", 0x94: "Unexpected operation", 0x95: "Incorrect assembly",
+        0x96: "Component internal failure", 0x97: "Component or system operation obstructed or blocked",
+        0x98: "Component or system over temperature",
+    ]
+}
+
+// MARK: - Fault environment (19 06)
+
+/// What a VW control unit stored with one fault: priority, how often, at what mileage, when. Read with the
+/// read-only `19 06 <dtc> FF`; record 01 = priority, occurrences; record 02 = aging, km (u24), time
+/// indication (2 bytes), packed timestamp (u32). Layout from Bitwerk (one source): the raw bytes are kept.
+struct FaultEnvironment: Equatable {
+    var priority: Int?
+    var occurrences: Int?
+    var aging: Int?
+    var mileageKm: Int?
+    /// ISO 8601 UTC, as the module stored it; nil when its clock was unset.
+    var date: String?
+    var raw: [UInt8]
+
+    static func request(dtc: [UInt8]) -> [UInt8] { [0x19, 0x06] + dtc + [0xFF] }
+
+    static func parse(_ records: [UInt8]) -> FaultEnvironment {
+        var env = FaultEnvironment(raw: records)
+        var i = 0
+        while i < records.count {
+            if records[i] == 0x01, i + 2 < records.count {
+                env.priority = Int(records[i + 1])
+                env.occurrences = Int(records[i + 2])
+                i += 3
+            } else if records[i] == 0x02, i + 10 < records.count {
+                env.aging = Int(records[i + 1])
+                env.mileageKm = Int(records[i + 2]) << 16 | Int(records[i + 3]) << 8 | Int(records[i + 4])
+                let t = UInt32(records[i + 7]) << 24 | UInt32(records[i + 8]) << 16
+                    | UInt32(records[i + 9]) << 8 | UInt32(records[i + 10])
+                env.date = VWTimestamp.decode(t)
+                i += 11
+            } else {
+                break  // unknown record: its layout is not known
+            }
+        }
+        return env
+    }
+
+    /// From the module's answers to `19 06 <dtc> FF`; nil when it did not offer it.
+    static func from(_ responses: [EcuResponse], dtc: [UInt8]) -> FaultEnvironment? {
+        for r in responses {
+            let p = r.payload
+            if p.count >= 6, p[0] == 0x59, p[1] == 0x06, Array(p[2..<5]) == dtc {
+                return parse(Array(p.dropFirst(6)))
+            }
+        }
+        return nil
+    }
+
+    /// "7× · priority 2 · 123,456 km · 2025-10-09 08:53" — whatever the module stored.
+    var summary: String {
+        var parts: [String] = []
+        if let occurrences { parts.append("\(occurrences)×") }
+        if let priority { parts.append("prio \(priority)") }
+        if let mileageKm { parts.append("\(mileageKm.formatted()) km") }
+        if let date { parts.append(String(date.prefix(16)).replacingOccurrences(of: "T", with: " ")) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+enum VWTimestamp {
+    static func decode(_ v: UInt32) -> String? {
+        let year = 2000 + Int(v >> 26 & 0x3F), month = Int(v >> 22 & 0x0F), day = Int(v >> 17 & 0x1F)
+        let hour = Int(v >> 12 & 0x1F), minute = Int(v >> 6 & 0x3F), second = Int(v & 0x3F)
+        guard (1...12).contains(month), (1...31).contains(day), hour < 24, minute < 60, second < 60 else { return nil }
+        return String(format: "%04d-%02d-%02dT%02d:%02d:%02dZ", year, month, day, hour, minute, second)
+    }
+
+    static func encode(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) -> UInt32 {
+        UInt32((year - 2000) & 0x3F) << 26 | UInt32(month & 0x0F) << 22 | UInt32(day & 0x1F) << 17
+            | UInt32(hour & 0x1F) << 12 | UInt32(minute & 0x3F) << 6 | UInt32(second & 0x3F)
+    }
+}
+
+// MARK: - Label packs (named coding bits)
+
+/// Community long-coding definitions (vibesODB2 via Bitwerk; unverified, comfort functions only). A pack is
+/// chosen by VAG address + coding length + the VIN's chassis code (positions 7–8). When several fit and the
+/// VIN does not settle it, nothing is named — a bit map from the wrong platform is worse than none.
+struct LabelPack: Decodable, Equatable, Identifiable {
+    struct Label: Decodable, Equatable {
+        let id: String
+        let byte: Int
+        let bit: Int
+        let name: String
+        let detail: String?
+        let category: String?
+        let prerequisites: String?
+    }
+
+    let id: String
+    let title: String
+    let platform: String?
+    let chassisCodes: [String]?
+    let address: Int
+    let requestID: Int
+    let codingLength: Int?
+    let labels: [Label]
+}
+
+struct NamedBit: Equatable, Identifiable {
+    let label: LabelPack.Label
+    let on: Bool
+    var id: String { label.id }
+}
+
+enum LabelPacks {
+    private struct File: Decodable { let packs: [LabelPack] }
+
+    static func decode(_ data: Data) throws -> [LabelPack] { try JSONDecoder().decode(File.self, from: data).packs }
+
+    static let bundled: [LabelPack] = {
+        guard let url = Bundle.main.url(forResource: "vag-label-packs", withExtension: "json"),
+              let data = try? Data(contentsOf: url), let packs = try? decode(data) else { return [] }
+        return packs
+    }()
+
+    static func candidates(_ packs: [LabelPack], vagAddress: String?, codingLength: Int, vin: String?) -> [LabelPack] {
+        guard let a = vagAddress.flatMap({ Int($0, radix: 16) }) else { return [] }
+        var out = packs.filter {
+            $0.address == a && ($0.codingLength ?? 0) == codingLength
+                && VAGTools.safetyCritical(String(format: "%03X", $0.requestID)) == nil
+        }
+        if let vin, vin.count >= 8 {
+            let chassis = String(Array(vin.uppercased())[6...7])
+            out = out.filter { ($0.chassisCodes ?? []).contains(chassis) }
+        }
+        return out
+    }
+
+    /// Named bits of a coding, or nil when no single pack fits.
+    static func named(_ packs: [LabelPack], vagAddress: String?, coding: [UInt8], vin: String?)
+        -> (pack: LabelPack, bits: [NamedBit])? {
+        let fits = candidates(packs, vagAddress: vagAddress, codingLength: coding.count, vin: vin)
+        guard fits.count == 1, let pack = fits.first else { return nil }
+        let bits = pack.labels
+            .filter { $0.byte < coding.count && (0...7).contains($0.bit) }
+            .sorted { ($0.byte, $0.bit) < ($1.byte, $1.bit) }
+            .map { NamedBit(label: $0, on: coding[$0.byte] >> UInt8($0.bit) & 1 == 1) }
+        return (pack, bits)
+    }
+}
+
+// MARK: - PR codes
+
+/// VAG PR (equipment) codes — the three-character codes on the car's data sticker. 14k codes from obd-tools.
+struct PRCodes {
+    struct Entry: Equatable { let code: String; let family: String; let description: String }
+    struct Result: Equatable { let codes: [Entry]; let unknown: [String] }
+
+    let table: [String: (family: String, description: String)]
+
+    init(table: [String: (family: String, description: String)]) { self.table = table }
+
+    init(data: Data) throws {
+        struct File: Decodable { let codes: [[String]] }
+        var t: [String: (String, String)] = [:]
+        for row in try JSONDecoder().decode(File.self, from: data).codes where row.count == 3 {
+            t[row[0]] = (row[1], row[2])
+        }
+        table = t
+    }
+
+    static let bundled: PRCodes? = {
+        guard let url = Bundle.main.url(forResource: "vag-pr-codes", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? PRCodes(data: data)
+    }()
+
+    func decode(_ text: String) throws -> Result {
+        var seen: [String] = []
+        let tokens = text.uppercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+        for t in tokens where t.count == 3 && t.allSatisfy({ $0.isASCII }) {
+            let s = String(t)
+            if !seen.contains(s) { seen.append(s) }
+        }
+        guard !seen.isEmpty else { throw VAGTools.ToolError.invalid(String(localized: "TOOLS_PR_EMPTY")) }
+        return Result(
+            codes: seen.compactMap { c in table[c].map { Entry(code: c, family: $0.family, description: $0.description) } },
+            unknown: seen.filter { table[$0] == nil })
+    }
+}

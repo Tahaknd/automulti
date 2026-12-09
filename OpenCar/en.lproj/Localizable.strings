@@ -536,3 +536,15 @@
 "TOOLS_BACKUP_EMPTY" = "No control units found. Paste the backup text exactly as OBDeleven exported it.";
 "TOOLS_VIN_CRC" = "VIN CRC";
 "TOOLS_VIN_CRC_NOTE" = "Renault ECUs store a \"CRC VIN\" beside the VIN: CRC-16/X-25 over the 17 characters, with its two bytes swapped. A calculator — nothing is written.";
+"TOOLS_TAB_PR" = "PR";
+"TOOLS_PR_NOTE" = "PR codes are the three-character equipment codes on the car's data sticker (spare-wheel well or service book). Paste them as printed; looked up offline in 14,000 codes.";
+"TOOLS_PR_CODES" = "PR codes";
+"TOOLS_DECODE" = "Decode";
+"TOOLS_PR_UNKNOWN" = "Not in the table: %@";
+"TOOLS_PR_EMPTY" = "No PR codes found: they are three letters or digits, e.g. 1KE 7X2 8T1.";
+"TOOLS_PR_MISSING" = "The PR code table is missing from this build.";
+"VAG_NAMED_BITS" = "named settings";
+"VAG_BIT_ON" = "on";
+"VAG_BIT_OFF" = "off";
+"VAG_PACK_SOURCE" = "Named from the community label pack \"%@\" (vibesODB2, MIT): not verified for every unit — read-only here.";
+"FAULT_ENVIRONMENT" = "fault environment";

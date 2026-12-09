@@ -5,7 +5,7 @@ import SwiftUI
 /// same rules (`VAGTools`).
 struct CodingToolsView: View {
     enum Tool: String, CaseIterable, Identifiable {
-        case backup, mk60, svm, dataset
+        case backup, mk60, svm, dataset, pr
         var id: String { rawValue }
         var title: LocalizedStringKey {
             switch self {
@@ -13,6 +13,7 @@ struct CodingToolsView: View {
             case .mk60: "TOOLS_TAB_MK60"
             case .svm: "TOOLS_TAB_SVM"
             case .dataset: "TOOLS_TAB_DATASET"
+            case .pr: "TOOLS_TAB_PR"
             }
         }
     }
@@ -35,6 +36,7 @@ struct CodingToolsView: View {
                     case .mk60: MK60Tool()
                     case .svm: SVMTool()
                     case .dataset: DatasetTool()
+                    case .pr: PRTool()
                     }
                 }
                 .padding(.vertical, 18)
@@ -238,6 +240,50 @@ private struct SVMTool: View {
                     DataRow(label: "TOOLS_VIN_CRC", value: vinCRC, tone: Theme.verified, source: "CRC-16/X-25 ⇄")
                         .textSelection(.enabled)
                 }
+            }
+        }
+    }
+}
+
+// MARK: - PR codes
+
+private struct PRTool: View {
+    @State private var text = ""
+    @State private var result: PRCodes.Result?
+    @State private var failure: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.section) {
+            toolNote("TOOLS_PR_NOTE")
+            VStack(spacing: 10) {
+                PasteBox(label: "TOOLS_PR_CODES", text: $text)
+                Button("TOOLS_DECODE") {
+                    guard let table = PRCodes.bundled else { failure = String(localized: "TOOLS_PR_MISSING"); return }
+                    do { result = try table.decode(text); failure = nil }
+                    catch { result = nil; failure = message(error) }
+                }
+                .buttonStyle(PrimaryButton())
+                .disabled(text.isEmpty)
+            }
+            .inset()
+            if let failure { Banner(message: failure).inset() }
+            if let r = result {
+                Panel {
+                    VStack(spacing: 0) {
+                        ForEach(Array(r.codes.enumerated()), id: \.offset) { i, c in
+                            if i > 0 { Rule() }
+                            DataRow(label: c.description, value: c.code, source: c.family)
+                        }
+                    }
+                }
+                if !r.unknown.isEmpty {
+                    Text(String(format: String(localized: "TOOLS_PR_UNKNOWN"), r.unknown.joined(separator: " ")))
+                        .provenance()
+                        .inset()
+                }
+                Text("obd-tools (MIT) · 14k")
+                    .provenance()
+                    .inset()
             }
         }
     }

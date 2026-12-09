@@ -536,3 +536,15 @@
 "TOOLS_BACKUP_EMPTY" = "Kontrol ünitesi bulunamadı. Yedek metnini OBDeleven'in dışa aktardığı haliyle yapıştır.";
 "TOOLS_VIN_CRC" = "VIN CRC";
 "TOOLS_VIN_CRC_NOTE" = "Renault ECU'ları VIN'in yanında bir \"CRC VIN\" saklar: 17 karakter üzerinden CRC-16/X-25, iki baytı yer değiştirilmiş. Yalnızca hesaplar; hiçbir şey yazılmaz.";
+"TOOLS_TAB_PR" = "PR";
+"TOOLS_PR_NOTE" = "PR kodları, aracın veri etiketindeki (stepne yuvası ya da servis kitapçığı) üç karakterli donanım kodlarıdır. Basıldıkları gibi yapıştır; 14.000 kod içinde çevrimdışı aranır.";
+"TOOLS_PR_CODES" = "PR kodları";
+"TOOLS_DECODE" = "Çöz";
+"TOOLS_PR_UNKNOWN" = "Tabloda yok: %@";
+"TOOLS_PR_EMPTY" = "PR kodu bulunamadı: üç harf ya da rakamdır, örn. 1KE 7X2 8T1.";
+"TOOLS_PR_MISSING" = "PR kodu tablosu bu derlemede yok.";
+"VAG_NAMED_BITS" = "isimli ayarlar";
+"VAG_BIT_ON" = "açık";
+"VAG_BIT_OFF" = "kapalı";
+"VAG_PACK_SOURCE" = "Topluluk etiket paketi \"%@\" ile isimlendirildi (vibesODB2, MIT): her ünite için doğrulanmadı — burada salt okunur.";
+"FAULT_ENVIRONMENT" = "arıza ortamı";

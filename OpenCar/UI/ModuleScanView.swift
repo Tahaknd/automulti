@@ -31,7 +31,7 @@ struct ModuleScanView: View {
                 }
 
                 ForEach(session.vagModules) { module in
-                    VAGModuleCard(module: module)
+                    VAGModuleCard(module: module, vin: scanVIN)
                 }
             }
             .padding(.vertical, 24)
@@ -43,6 +43,9 @@ struct ModuleScanView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
     }
+
+    /// The VIN the modules reported (F190): it picks the platform for named coding bits.
+    private var scanVIN: String? { session.vagModules.lazy.compactMap(\.vin).first }
 
     @ViewBuilder private var controls: some View {
         VStack(spacing: 10) {
@@ -76,6 +79,7 @@ struct ModuleScanView: View {
 /// declared about itself, then its fault memory.
 struct VAGModuleCard: View {
     let module: VAGModuleResult
+    var vin: String? = nil
 
     /// The catalogue carries both languages; show the one the app is running in.
     private var friendly: String {
@@ -119,7 +123,38 @@ struct VAGModuleCard: View {
                 }
             }
 
+            namedBits
+
             faults
+        }
+    }
+
+    /// The coding's comfort bits by name, when exactly one community label pack fits this module (address,
+    /// coding length and the VIN's chassis code). Read-only here; the pack is unverified, and says so.
+    @ViewBuilder private var namedBits: some View {
+        if case .bytes(let hex) = module.coding, let bytes = VAGTools.hexBytes(hex),
+           let named = LabelPacks.named(LabelPacks.bundled, vagAddress: module.vagAddress, coding: bytes, vin: vin),
+           !named.bits.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader(title: "VAG_NAMED_BITS", count: named.bits.count, note: "community")
+                Panel(inset: false) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(named.bits.enumerated()), id: \.element.id) { n, b in
+                            DataRow(label: b.label.name,
+                                    value: String(localized: b.on ? "VAG_BIT_ON" : "VAG_BIT_OFF"),
+                                    tone: b.on ? Theme.verified : Theme.inkSecondary,
+                                    source: "byte \(b.label.byte) · bit \(b.label.bit)",
+                                    note: b.label.detail)
+                            if n != named.bits.count - 1 { Hairline() }
+                        }
+                    }
+                }
+                Text(String(format: String(localized: "VAG_PACK_SOURCE"), named.pack.title))
+                    .provenance()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .inset()
+                    .padding(.top, 6)
+            }
         }
     }
 
@@ -169,7 +204,7 @@ struct VAGModuleCard: View {
                 Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(Array(module.faults.enumerated()), id: \.element.id) { n, f in
-                            UDSFaultRow(fault: f)
+                            UDSFaultRow(fault: f, environment: module.environments[f.raw])
                             if n != module.faults.count - 1 { Hairline() }
                         }
                     }

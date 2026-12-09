@@ -597,6 +597,24 @@ final class VehicleSession: ObservableObject {
                         return VAGScan.classify(answers[idx], did: did)
                     }
                     let dtc = VAGScan.faults(answers[bodyDIDs.count])
+                    // Fault environment (read-only 19 06 per fault): one probe first, so a module that does not
+                    // offer it costs one timeout rather than one per fault; the rest in a single exchange.
+                    var environments: [String: FaultEnvironment] = [:]
+                    let withBytes = dtc.faults.prefix(16).compactMap { f in VAGTools.hexBytes(f.raw).map { (f.raw, $0) } }
+                    if let first = withBytes.first,
+                       let probeEnv = try? await a.scanModule(request: module.req, reply: module.resp,
+                                                              reads: [FaultEnvironment.request(dtc: first.1)], timeout: 1.5),
+                       let env = FaultEnvironment.from(probeEnv[0], dtc: first.1) {
+                        environments[first.0] = env
+                        let rest = Array(withBytes.dropFirst())
+                        if !rest.isEmpty, let more = try? await a.scanModule(
+                            request: module.req, reply: module.resp,
+                            reads: rest.map { FaultEnvironment.request(dtc: $0.1) }, timeout: 1.5) {
+                            for (i, f) in rest.enumerated() where i < more.count {
+                                if let e = FaultEnvironment.from(more[i], dtc: f.1) { environments[f.0] = e }
+                            }
+                        }
+                    }
                     vagModules.append(VAGModuleResult(
                         req: module.req, resp: module.resp, vagAddress: module.vagAddress,
                         friendlyName: module.name, friendlyNameTR: module.nameTR,
@@ -606,7 +624,7 @@ final class VehicleSession: ObservableObject {
                         hardware: VAGScan.text(outcome(.hardware)),
                         vin: VAGScan.text(outcome(.vin)),
                         coding: VAGScan.coding(outcome(.coding)),
-                        faults: dtc.faults, faultsRead: dtc.read))
+                        faults: dtc.faults, faultsRead: dtc.read, environments: environments))
                     present += 1
                 } catch is CancellationError {
                     break
