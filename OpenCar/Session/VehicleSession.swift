@@ -565,7 +565,8 @@ final class VehicleSession: ObservableObject {
         // Identity (F187/F189/F191/F190/F197) and 19 02 are ISO 14229 standard: any make can be read. A VW-group car
         // also gets its catalogue, the gateway list, coding and the fault environment.
         let vw = !vagOtherMake
-        let catalogue = !vw ? VAGCatalog.generic() : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
+        let catalogue = ScanFamily.of(vin: vin) == .bmw ? VAGCatalog.bmwDCAN()
+            : !vw ? VAGCatalog.generic() : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
         let wide = sweep || !vw
         let known = vagCatalog.modules
         // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.

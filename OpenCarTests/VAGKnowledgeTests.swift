@@ -105,4 +105,19 @@ final class VAGKnowledgeTests: XCTestCase {
         XCTAssertEqual(plan.first { $0.req == "7E0" }?.resp, "7E8")
         XCTAssertEqual(plan.count, 247)
     }
+
+    func testBMWDCANPlanAndExtendedFrames() throws {
+        let plan = VAGCatalog.bmwDCAN()
+        XCTAssertEqual(plan.first?.req, "6F1:01")
+        XCTAssertEqual(plan.first { $0.req == "6F1:12" }?.resp, "612:F1")
+        XCTAssertFalse(plan.contains { $0.req == "6F1:DF" })
+        XCTAssertEqual(plan.count, 238)
+        // 612 answers with F1 before each PCI: a single negative frame, then a multi-frame VIN.
+        let single = try Elm327.parseCanReply(["612F1037F2231"], headerLen: 3, extRx: 0xF1)
+        XCTAssertEqual(single.first?.payload, [0x7F, 0x22, 0x31])
+        let vin: [UInt8] = [0x62, 0xF1, 0x90] + Array("WBA5R10000FH00001".utf8)
+        let lines = ["612F11014" + Bytes.hex(Array(vin[0..<5])), "612F121" + Bytes.hex(Array(vin[5..<11])),
+                     "612F122" + Bytes.hex(Array(vin[11..<17])), "612F123" + Bytes.hex(Array(vin[17...])) + "AAAAAA"]
+        XCTAssertEqual(try Elm327.parseCanReply(lines, headerLen: 3, extRx: 0xF1).first?.payload, vin)
+    }
 }

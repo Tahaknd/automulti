@@ -74,7 +74,9 @@ enum Elm327 {
     }
 
     /// Reassembles ISO-TP frames per sending ECU from header-on, space-off ELM output.
-    static func parseCanReply(_ lines: [String], headerLen: Int) throws -> [EcuResponse] {
+    /// `extRx`: ISO 15765-2 extended addressing (BMW D-CAN) — every frame starts with the receiver's address
+    /// byte (F1, the tester) before the PCI; it is dropped. No PCI starts with F, so the check is unambiguous.
+    static func parseCanReply(_ lines: [String], headerLen: Int, extRx: UInt8? = nil) throws -> [EcuResponse] {
         try checkForErrors(lines)
         var singles: [EcuResponse] = []
         var pending: [String: Assembly] = [:]
@@ -86,7 +88,8 @@ enum Elm327 {
             guard ln.count >= headerLen + 2, Bytes.isHex(ln) else { continue }
             let header = String(ln.prefix(headerLen)).uppercased()
             let body = String(ln.dropFirst(headerLen))
-            guard body.count % 2 == 0, let frame = Bytes.fromHex(body), !frame.isEmpty else { continue }
+            guard body.count % 2 == 0, var frame = Bytes.fromHex(body), !frame.isEmpty else { continue }
+            if let extRx, frame.count > 1, frame[0] == extRx { frame.removeFirst() }
 
             let pci = frame[0] >> 4
             if pci == 0x0 {

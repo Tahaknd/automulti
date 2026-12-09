@@ -562,3 +562,4 @@
 "TOOLS_VIN_CHECK_INVALID" = "hatalı (beklenen %@)";
 "TOOLS_VIN_CHECK_NOT_USED" = "kullanılmıyor (Avrupa VIN'i)";
 "VAG_SCAN_GENERIC" = "Volkswagen grubundan olmayan bir araç (VIN %@): tüm standart adresler denenir (700–7F7, cevap +8), her modülün kimliği ve arıza hafızası standart UDS ile okunur. VW'ye özel ekler — kodlama, isimli ayarlar, arıza ortamı — burada yok.";
+"VAG_SCAN_BMW" = "BMW (VIN %@): 0x01–0xEF arası her adres D-CAN genişletilmiş adreslemeyle sorgulanır (6F1 + adres, cevap 600 + adres) — kimlik ve arıza hafızası, salt okunur. ATCEA destekleyen bir adaptör gerekir (örn. Vgate iCar Pro, vLinker, OBDLink).";
