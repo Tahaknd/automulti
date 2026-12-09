@@ -79,6 +79,9 @@ final class VAGScanTests: XCTestCase {
     }
 
     /// The real wire-level proof: a write service handed to `scanModule` is refused before anything is sent.
+    ///
+    /// On the main actor because `TrafficLog` is: it is observed by SwiftUI, so it may only be built there.
+    @MainActor
     func testAdapterRefusesWriteService() async {
         let adapter = Elm327Adapter(stream: FakeStream(), log: TrafficLog())
         do {

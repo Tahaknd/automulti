@@ -46,7 +46,7 @@ What it does not do: it does not reach the ABS, airbag, body or comfort modules,
 specific addresses this app does not guess at. It does not give you a repair diagnosis. It does not clear
 codes or write anything to the car. It reports; it does not conclude.
 
-No account. No server. Everything stays on your phone.
+No account. Everything stays on your phone unless you turn on optional session sharing, which is off until you do.
 
 Requires a separate OBD-II adapter (Bluetooth LE or Wi-Fi). Not included.
 
@@ -77,7 +77,7 @@ Yapmadıkları: ABS, airbag, gövde ve konfor modüllerine ulaşmaz — onlar ü
 uygulama adres tahmin etmez. Arıza teşhisi koymaz. Kod silmez, araca hiçbir şey yazmaz. Bildirir, karar
 vermez.
 
-Hesap yok. Sunucu yok. Her şey telefonunda kalır.
+Hesap yok. Sen açmadıkça her şey telefonunda kalır; isteğe bağlı oturum paylaşımı varsayılan olarak kapalıdır.
 
 Ayrı bir OBD-II adaptörü gerekir (Bluetooth LE veya Wi-Fi). Dâhil değildir.
 
@@ -88,14 +88,15 @@ Ayrı bir OBD-II adaptörü gerekir (Bluetooth LE veya Wi-Fi). Dâhil değildir.
 
 ### Promotional text
 
-- English: Every number carries the OBD request that produced it. No account, no server, no diagnosis — only what the vehicle reported.
-- Turkish: Her sayının yanında onu üreten OBD isteği yazar. Hesap yok, sunucu yok, teşhis yok — yalnızca aracın bildirdiği.
+- English: Every number carries the OBD request that produced it. No account, no diagnosis — only what the vehicle reported.
+- Turkish: Her sayının yanında onu üreten OBD isteği yazar. Hesap yok, teşhis yok — yalnızca aracın bildirdiği.
 
 ## App Privacy
 
-**Changes with the build that ships opt-in session sharing** (`Session/DataSharing.swift`). Until that build
-is submitted, the live answer stays **Data Not Collected**. When it is submitted, the label must change
-before or with it, by hand — the API has no endpoint for the questionnaire:
+**Changes with the build that ships opt-in session sharing** (`Session/DataSharing.swift`), which is 1.2.
+The label is set per app, not per version, so it applies to whatever is live the moment it is saved: change
+it when 1.2 is submitted, not before, or the approved 1.1 — which collects nothing — would be declaring
+collection. There is no endpoint for the questionnaire, so this is done by hand in the browser:
 
 - "Do you or your third-party partners collect data from this app?" → **Yes**. Apple counts optional,
   opt-in collection as collection; being off by default does not make it "Not Collected".
@@ -114,14 +115,12 @@ before or with it, by hand — the API has no endpoint for the questionnaire:
 advertising identifier, no IP address kept, the VIN only as a server-side keyed hash. The policy calls the
 data pseudonymous for the VIN-hash reason, which is consistent with "not linked" in Apple's sense.
 
-The listing text also says there is no server, and that stops being true with this build. Change these
-together with the label: the description's closing line ("No account. No server. Everything stays on your
-phone." / "Hesap yok. Sunucu yok. Her şey telefonunda kalır."), the promotional text ("no server" /
-"sunucu yok"), and the PRIVACY paragraph of the review notes below — all three are also in
-`tools/appstore/texts.py`. Suggested review-notes paragraph: "There is no account. Everything stays on the
-device unless the user turns on optional session sharing (off by default; Profile → Sharing), which sends
-diagnostic sessions to api.automulti.com without any personal identifier. Sharing a report is the other
-way data leaves the phone."
+The listing text also said there is no server, and that stopped being true with this build. The
+description's closing line, the promotional text and the review notes have all been rewritten in
+`tools/appstore/texts.py`; `listing.py` pushes them. The review notes' "what it sends to the vehicle"
+paragraph was rewritten too, which the sharing work did not call for: the manufacturer module scan adds the
+ISO 14229 read services 0x22 and 0x19, so "standard J1979 only" was no longer the whole truth. It now names
+both read services and the two allowlists that keep a write off the wire.
 
 `ITSAppUsesNonExemptEncryption` can stay `false`: the uploads use the system's HTTPS, which is exempt.
 
@@ -147,12 +146,12 @@ This is the text in App Store Connect, word for word:
 > - Wi-Fi adapter: tapping "Wi-Fi adapter" in the Garage tab opens a host and port field. Any TCP endpoint speaking the ELM327 command set will connect.
 >
 > WHAT IT SENDS TO THE VEHICLE:
-> Standard SAE J1979 / ISO 15031-5 requests only — mode 01 (current data), mode 09 (vehicle information), and the readiness bytes at 01 01 and 01 41. The app never writes to the vehicle, never clears fault codes, and never actuates anything. It is read-only by design and there is no code path that sends a write.
+> Read requests only. Standard SAE J1979 / ISO 15031-5 — mode 01, mode 09 and the readiness bytes at 01 01 and 01 41 — and, in the optional manufacturer module scan, the ISO 14229 read services 0x22 and 0x19. The app never writes, never clears fault codes and never actuates. Enforced twice in code: `Elm327Adapter.readOnlyServices` and `VAGScan.allowedServices`. Security access (0x27) is never attempted.
 >
 > PRIVACY:
-> There is no account and no server. Everything stays on the device. The only way data leaves the phone is if the user shares a report themselves.
+> There is no account. Everything stays on the device unless the user turns on optional session sharing (off by default), which sends sessions to api.automulti.com with no personal identifier, no location and no stored IP. The VIN becomes a server-side keyed hash and is not stored. Sharing can be switched off and everything sent deleted, from Profile.
 >
-> This is version 1.0. Fault-code reading is built but switched off, because it has not yet been verified against a real vehicle; it is not offered anywhere in the UI and the app does not claim it.
+> Fault-code reading in the standard range is built but switched off, because it has not yet been verified against a real vehicle; it is not offered anywhere in the UI and the app does not claim it.
 
 If review rejects it under guideline 2.1 for not being exercisable, the fix is a demo mode that
 replays a recorded session — see "Open" below.

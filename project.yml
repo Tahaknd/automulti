@@ -48,8 +48,7 @@ targets:
         NSBluetoothAlwaysUsageDescription: "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle."
         NSLocalNetworkUsageDescription: "AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It only reads; it never writes to the vehicle."
 
-  # Unit tests, including the VAG module-scan decoders. Xcode is not installed in CI here, so these are
-  # wired for a developer machine: run `xcodegen generate` to add this target to the project, then test.
+  # Unit tests, including the VAG module-scan decoders and the read-only gate.
   OpenCarTests:
     type: bundle.unit-test
     platform: iOS
@@ -61,3 +60,18 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tahacaliskan.automulti.tests
         GENERATE_INFOPLIST_FILE: YES
+
+# A target alone is not enough: xcodegen only gives a scheme a test action when the scheme says which
+# targets to test. Without this block `xcodebuild -scheme OpenCar test` answers "Scheme OpenCar is not
+# currently configured for the test action", and a suite can sit in the repository having never run.
+schemes:
+  OpenCar:
+    build:
+      targets:
+        OpenCar: all
+        OpenCarTests: [test]
+    test:
+      targets:
+        - OpenCarTests
+    run:
+      config: Debug

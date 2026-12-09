@@ -19,7 +19,7 @@ Every session becomes a report you can read on the phone or share as Markdown or
 
 What it does not do: it does not reach the ABS, airbag, body or comfort modules, which live at manufacturer-specific addresses this app does not guess at. It does not give you a repair diagnosis. It does not clear codes or write anything to the car. It reports; it does not conclude.
 
-No account. No server. Everything stays on your phone.
+No account. Everything stays on your phone unless you turn on optional session sharing, which is off until you do.
 
 Requires a separate OBD-II adapter (Bluetooth LE or Wi-Fi). Not included."""
 
@@ -37,7 +37,7 @@ Her oturum bir rapora dönüşür; telefonda okuyabilir, Markdown veya JSON olar
 
 Yapmadıkları: ABS, airbag, gövde ve konfor modüllerine ulaşmaz — onlar üreticiye özel adreslerde durur ve bu uygulama adres tahmin etmez. Arıza teşhisi koymaz. Kod silmez, araca hiçbir şey yazmaz. Bildirir, karar vermez.
 
-Hesap yok. Sunucu yok. Her şey telefonunda kalır.
+Hesap yok. Sen açmadıkça her şey telefonunda kalır; isteğe bağlı oturum paylaşımı varsayılan olarak kapalıdır.
 
 Ayrı bir OBD-II adaptörü gerekir (Bluetooth LE veya Wi-Fi). Dâhil değildir."""
 
@@ -47,8 +47,8 @@ KEYWORDS = {
 }
 
 PROMO = {
-    "en-US": "Every number carries the OBD request that produced it. No account, no server, no diagnosis — only what the vehicle reported.",
-    "tr": "Her sayının yanında onu üreten OBD isteği yazar. Hesap yok, sunucu yok, teşhis yok — yalnızca aracın bildirdiği.",
+    "en-US": "Every number carries the OBD request that produced it. No account, no diagnosis — only what the vehicle reported.",
+    "tr": "Her sayının yanında onu üreten OBD isteği yazar. Hesap yok, teşhis yok — yalnızca aracın bildirdiği.",
 }
 
 REVIEW_NOTES = """AutoMulti reads a car through a separate OBD-II adapter (Bluetooth LE or Wi-Fi) plugged into the car's diagnostic port. The adapter is third-party hardware and is not included with the app. Hardware is required to see live vehicle data.
@@ -60,9 +60,11 @@ WITHOUT AN ADAPTER, which is how you will see the app:
 - Wi-Fi adapter: tapping "Wi-Fi adapter" in the Garage tab opens a host and port field. Any TCP endpoint speaking the ELM327 command set will connect.
 
 WHAT IT SENDS TO THE VEHICLE:
-Standard SAE J1979 / ISO 15031-5 requests only — mode 01 (current data), mode 09 (vehicle information), and the readiness bytes at 01 01 and 01 41. The app never writes to the vehicle, never clears fault codes, and never actuates anything. It is read-only by design and there is no code path that sends a write.
+Read requests only. Standard SAE J1979 / ISO 15031-5 — mode 01 (current data), mode 09 (vehicle information), and the readiness bytes at 01 01 and 01 41 — and, in the optional manufacturer module scan, the ISO 14229 read services 0x22 (ReadDataByIdentifier) and 0x19 (ReadDTCInformation). Both are reads and change nothing.
+
+The app never writes to the vehicle, never clears fault codes, and never actuates anything. This is enforced twice in code: an allowlist of read services on the adapter (Elm327Adapter.readOnlyServices) and a second allowlist on the scan itself (VAGScan.allowedServices), each checked before any request is written. Security access (0x27) is never attempted; a module whose coding is locked is shown as locked and left alone.
 
 PRIVACY:
-There is no account and no server. Everything stays on the device. The only way data leaves the phone is if the user shares a report themselves.
+There is no account. Everything stays on the device unless the user turns on optional session sharing (off by default; the offer appears on the live screen and the switch is in Profile), which sends diagnostic sessions to api.automulti.com carrying no personal identifier — no account, no device or advertising identifier, no location, and no stored IP address. The VIN is sent over HTTPS only to be turned into a keyed hash on the server and is not stored; its serial number is removed from the traffic on the phone before it is sent. The user can switch sharing off and delete everything this install has sent, from Profile. Sharing a report is the other way data leaves the phone.
 
-This is version 1.0. Fault-code reading is built but switched off, because it has not yet been verified against a real vehicle; it is not offered anywhere in the UI and the app does not claim it."""
+Fault-code reading in the standard range is built but switched off, because it has not yet been verified against a real vehicle; it is not offered anywhere in the UI and the app does not claim it."""
