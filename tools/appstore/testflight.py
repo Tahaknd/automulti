@@ -10,7 +10,7 @@ import sys
 from asc import call, app_id
 
 WHAT_TO_TEST = {
-    "en-US": """Build 11 — the module scan and the offline coding tools.
+    "en-US": """Build {build} — the module scan and the offline coding tools.
 
 Everything here reads. The app sends no write, clears no fault code and actuates nothing; two
 separate allowlists refuse a write service before it is put on the wire.
@@ -32,7 +32,7 @@ What to try:
 
 What we need from you: whether a module the car really has was missed, whether anything shown is
 wrong for your car, and how long the scan took. A wrong reading matters more to us than a crash.""",
-    "tr": """Build 11 — modül taraması ve çevrimdışı kodlama araçları.
+    "tr": """Build {build} — modül taraması ve çevrimdışı kodlama araçları.
 
 Buradaki her şey okuma. Uygulama hiçbir yazma göndermiyor, arıza silmiyor, hiçbir şeyi
 tetiklemiyor; iki ayrı izin listesi yazma servisini tele çıkmadan reddediyor.
@@ -75,6 +75,7 @@ def main():
     existing = {loc["attributes"]["locale"]: loc["id"]
                 for loc in call("GET", f"/v1/builds/{bid}/betaBuildLocalizations")["data"]}
     for locale, text in WHAT_TO_TEST.items():
+        text = text.format(build=attrs["version"])
         if locale in existing:
             call("PATCH", f"/v1/betaBuildLocalizations/{existing[locale]}",
                  {"data": {"type": "betaBuildLocalizations", "id": existing[locale],
