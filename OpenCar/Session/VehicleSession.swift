@@ -501,6 +501,7 @@ final class VehicleSession: ObservableObject {
     func readUDSFaults() {
         guard let a = adapter, isLive, !readingDtcs else { return }
         readingDtcs = true
+        pollPaused = true  // dedicate the adapter to the fault read; live polling would compete for it
         udsNote = nil
         Task {
             var found: [UDSFault] = []
@@ -534,6 +535,7 @@ final class VehicleSession: ObservableObject {
             }
             try? store.recordDTCs(stored, kinds: ["uds"], errors: [], dataSource: "vehicle")
             log.record(.info, "UDS 0x19: \(found.count) code(s) across the standard address range")
+            pollPaused = false
             readingDtcs = false
         }
     }
@@ -629,6 +631,7 @@ final class VehicleSession: ObservableObject {
     func readDTCs() {
         guard let a = adapter, isLive, !readingDtcs else { return }
         readingDtcs = true
+        pollPaused = true  // dedicate the adapter to the DTC read; live polling would compete for it
         dtcError = nil
         Task {
             var results: [String: DTCOutcome] = [:]
@@ -671,6 +674,7 @@ final class VehicleSession: ObservableObject {
                 if case .answered = v { return k } else { return nil }
             }
             try? store.recordDTCs(stored, kinds: answered, errors: problems, dataSource: "vehicle")
+            pollPaused = false
             readingDtcs = false
         }
     }
