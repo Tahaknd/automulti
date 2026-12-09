@@ -134,6 +134,50 @@ enum VAGTools {
         return out
     }
 
+    // MARK: - VIN CRC (Renault)
+
+    /// The "CRC VIN" value Renault ECUs store beside the VIN (ddt4all, spec §18.4): CRC-16/X-25 over the 17
+    /// ASCII characters, as 4 hex digits with the two bytes swapped. A calculator; it writes nothing.
+    static func vinCRC(_ vin: String) throws -> String {
+        let v = vin.trimmingCharacters(in: .whitespaces).uppercased()
+        guard isVIN(v) else { throw ToolError.invalid(String(localized: "TOOLS_VIN_INVALID")) }
+        let h = String(format: "%04X", CRC16.x25(Array(v.utf8)))
+        return String(h.suffix(2)) + String(h.prefix(2))
+    }
+
+    // MARK: - Write guards
+
+    /// Control units where a wrong coding changes how the car brakes, steers, protects or starts (request CAN
+    /// ids). A write there needs an explicit safety acknowledgement on top of Pro mode and per-action approval.
+    /// Same list as the desktop's `vag_tools.SAFETY_CRITICAL_MODULES`.
+    static let safetyCriticalModules: [String: String] = [
+        "7E0": "engine", "7E1": "transmission", "712": "steering assist", "713": "ABS / ESP",
+        "715": "airbag", "731": "steering column lock", "732": "keyless entry / start",
+        "73B": "brake booster", "74F": "front camera", "757": "adaptive cruise radar",
+    ]
+
+    static func safetyCritical(_ moduleReq: String) -> String? { safetyCriticalModules[moduleReq.uppercased()] }
+
+    /// Module rules a new coding must keep (empty = nothing to object to). Rules apply only where the module's
+    /// *current* coding demonstrably follows them, so an ABS on 03 that is not an MK60EC1 is never blocked:
+    /// if the current coding passes the MK60EC1 mirror checksums the new one must too, and if it also carries
+    /// this car's VIN bytes the new one must keep them. Same rules as the desktop's `coding_write_guard`.
+    static func codingWriteGuard(vagAddress: String?, oldHex: String, newHex: String, vin: String?) -> [String] {
+        guard vagAddress?.uppercased() == "03",
+              let oldRows = try? mk60Check(oldHex, vin: nil),
+              let newRows = try? mk60Check(newHex, vin: nil) else { return [] }
+        var problems: [String] = []
+        if oldRows.allSatisfy(\.ok), !newRows.allSatisfy(\.ok) {
+            problems.append("MK60EC1 checksum bytes \(newRows.filter { !$0.ok }.map(\.byte)) no longer mirror their configuration bytes")
+        }
+        if let vin, let oldV = try? mk60Check(oldHex, vin: vin), let newV = try? mk60Check(newHex, vin: vin),
+           oldV.allSatisfy(\.ok) {
+            let bad = newV.filter { !$0.ok && $0.rule.hasPrefix("VIN") }.map(\.byte)
+            if !bad.isEmpty { problems.append("MK60EC1 VIN bytes \(bad) do not match this car's VIN") }
+        }
+        return problems
+    }
+
     // MARK: - OBDeleven text backup
 
     struct BackupAdaptation: Equatable { let path: [String]; let value: String }

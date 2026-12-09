@@ -197,6 +197,8 @@ private struct SVMTool: View {
     @State private var code = ""
     @State private var key: VAGTools.SVMKey?
     @State private var failure: String?
+    @State private var vin = ""
+    @State private var vinCRC: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.section) {
@@ -216,6 +218,24 @@ private struct SVMTool: View {
                 Panel {
                     DataRow(label: "TOOLS_SVM_KEY", value: key.key, tone: Theme.verified,
                             source: key.isHex ? "hex ⊕ C9D2" : "dec ⊕ C9D2")
+                        .textSelection(.enabled)
+                }
+            }
+
+            toolNote("TOOLS_VIN_CRC_NOTE")
+            VStack(spacing: 10) {
+                LabeledField(label: "vin", text: $vin)
+                Button("TOOLS_CALCULATE") {
+                    do { vinCRC = try VAGTools.vinCRC(vin); failure = nil }
+                    catch { vinCRC = nil; failure = message(error) }
+                }
+                .buttonStyle(SecondaryButton())
+                .disabled(vin.trimmingCharacters(in: .whitespaces).count != 17)
+            }
+            .inset()
+            if let vinCRC {
+                Panel {
+                    DataRow(label: "TOOLS_VIN_CRC", value: vinCRC, tone: Theme.verified, source: "CRC-16/X-25 ⇄")
                         .textSelection(.enabled)
                 }
             }

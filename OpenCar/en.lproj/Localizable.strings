@@ -503,7 +503,7 @@
 "CODING_TOOLS_OPEN" = "Open coding tools";
 "TOOLS_TAB_BACKUP" = "Backup";
 "TOOLS_TAB_MK60" = "ABS";
-"TOOLS_TAB_SVM" = "SVM";
+"TOOLS_TAB_SVM" = "Keys";
 "TOOLS_TAB_DATASET" = "Dataset";
 "TOOLS_READ" = "Read";
 "TOOLS_CHECK" = "Check";
@@ -534,3 +534,5 @@
 "TOOLS_MK60_LENGTH" = "An MK60EC1 long coding is 18, 19 or 20 bytes (36, 38 or 40 hex digits).";
 "TOOLS_VIN_INVALID" = "A VIN is 17 characters, letters and digits, without I, O or Q.";
 "TOOLS_BACKUP_EMPTY" = "No control units found. Paste the backup text exactly as OBDeleven exported it.";
+"TOOLS_VIN_CRC" = "VIN CRC";
+"TOOLS_VIN_CRC_NOTE" = "Renault ECUs store a \"CRC VIN\" beside the VIN: CRC-16/X-25 over the 17 characters, with its two bytes swapped. A calculator — nothing is written.";

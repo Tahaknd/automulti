@@ -503,7 +503,7 @@
 "CODING_TOOLS_OPEN" = "Kodlama araçlarını aç";
 "TOOLS_TAB_BACKUP" = "Yedek";
 "TOOLS_TAB_MK60" = "ABS";
-"TOOLS_TAB_SVM" = "SVM";
+"TOOLS_TAB_SVM" = "Anahtar";
 "TOOLS_TAB_DATASET" = "Dataset";
 "TOOLS_READ" = "Oku";
 "TOOLS_CHECK" = "Kontrol et";
@@ -534,3 +534,5 @@
 "TOOLS_MK60_LENGTH" = "MK60EC1 uzun kodlaması 18, 19 ya da 20 bayttır (36, 38 ya da 40 hex hane).";
 "TOOLS_VIN_INVALID" = "VIN 17 karakterdir; harf ve rakam, I, O ve Q olmadan.";
 "TOOLS_BACKUP_EMPTY" = "Kontrol ünitesi bulunamadı. Yedek metnini OBDeleven'in dışa aktardığı haliyle yapıştır.";
+"TOOLS_VIN_CRC" = "VIN CRC";
+"TOOLS_VIN_CRC_NOTE" = "Renault ECU'ları VIN'in yanında bir \"CRC VIN\" saklar: 17 karakter üzerinden CRC-16/X-25, iki baytı yer değiştirilmiş. Yalnızca hesaplar; hiçbir şey yazılmaz.";

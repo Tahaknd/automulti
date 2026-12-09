@@ -43,6 +43,9 @@ enum VAGScan {
         case hardware = 0xF191
         case vin = 0xF190
         case coding = 0x0600
+        /// The gateway's installation list (bitmap of fitted control units), and its older fallback DID.
+        case installationList = 0x2A26
+        case installationListFallback = 0x04A3
 
         /// `22 <hi> <lo>`.
         var request: [UInt8] { [0x22, UInt8(rawValue >> 8), UInt8(rawValue & 0xFF)] }

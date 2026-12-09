@@ -95,4 +95,27 @@ final class VAGToolsTests: XCTestCase {
         XCTAssertEqual(b.units[1].coding, "0122A0")
         XCTAssertThrowsError(try VAGTools.parseObdElevenBackup("nothing here"))
     }
+
+    func testVinCRC() throws {
+        XCTAssertEqual(CRC16.x25(Array("123456789".utf8)), 0x906E)
+        let h = String(format: "%04X", CRC16.x25(Array(mk60VIN.utf8)))
+        XCTAssertEqual(try VAGTools.vinCRC(mk60VIN.lowercased()), String(h.suffix(2)) + String(h.prefix(2)))
+        XCTAssertThrowsError(try VAGTools.vinCRC("WAUZZZ8P09A00257O"))
+    }
+
+    func testWriteGuard() throws {
+        var raw = try XCTUnwrap(VAGTools.hexBytes(mk60Coding))
+        raw[2] ^= 0x01  // a configuration byte changed without its mirror (byte 10)
+        let broken = VAGTools.spaced(raw)
+        XCTAssertEqual(VAGTools.codingWriteGuard(vagAddress: "03", oldHex: mk60Coding, newHex: broken, vin: nil).count, 1)
+        XCTAssertEqual(VAGTools.codingWriteGuard(vagAddress: "5F", oldHex: mk60Coding, newHex: broken, vin: nil), [])
+        XCTAssertEqual(VAGTools.codingWriteGuard(vagAddress: "03", oldHex: "0102", newHex: "0103", vin: nil), [])
+
+        let otherCar = VAGTools.spaced(try VAGTools.mk60Build(mk60Coding, vin: "WAUZZZ8P09A002574"))
+        XCTAssertEqual(VAGTools.codingWriteGuard(vagAddress: "03", oldHex: mk60Coding, newHex: otherCar, vin: mk60VIN).count, 1)
+        XCTAssertEqual(VAGTools.codingWriteGuard(vagAddress: "03", oldHex: mk60Coding, newHex: otherCar, vin: nil), [])
+
+        XCTAssertEqual(VAGTools.safetyCritical("713"), "ABS / ESP")
+        XCTAssertNil(VAGTools.safetyCritical("773"))
+    }
 }

@@ -557,13 +557,25 @@ final class VehicleSession: ObservableObject {
         vagNote = nil
         pollPaused = true
 
-        let modules = sweep ? VAGCatalog.sweep() : vagCatalog.modules
+        let catalogue = sweep ? VAGCatalog.sweep() : vagCatalog.modules
+        let known = vagCatalog.modules
         // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.
         let bodyDIDs: [VAGScan.DID] = [.partNumber, .software, .hardware, .vin, .coding]
         let reads = bodyDIDs.map(\.request) + [VAGScan.dtcRequest]
-        vagProgress = (0, modules.count)
+        vagProgress = (0, catalogue.count)
 
         vagScanTask = Task { @MainActor in
+            var modules = catalogue
+            // Ask the gateway which control units the car was built with (read-only 22 2A26 / 04A3) and scan
+            // exactly those. No list, or an empty one, keeps the catalogue; the full sweep never uses the list.
+            if !sweep,
+               let answers = try? await a.scanModule(request: VAGGateway.request, reply: VAGGateway.reply,
+                                                     reads: VAGGateway.listDIDs.map(\.request), timeout: 1.5),
+               let ids = VAGGateway.listed(from: answers) {
+                modules = VAGGateway.plan(listed: ids, catalog: known)
+                vagProgress = (0, modules.count)
+                log.record(.info, "gateway lists \(ids.count) control units")
+            }
             var present = 0
             for (i, module) in modules.enumerated() {
                 if Task.isCancelled { break }
