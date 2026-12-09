@@ -541,7 +541,11 @@ final class VehicleSession: ObservableObject {
     /// The scan is offered only on ISO 15765-4 CAN 11-bit, which is what VAG uses. On 29-bit or non-CAN the
     /// fixed request IDs and the `req + 0x6A` addressing do not apply, so the screen is hidden rather than
     /// shown and failing.
-    var vagApplicable: Bool { identity["protocol"]?.contains("11 bit") ?? false }
+    var vagApplicable: Bool { (identity["protocol"]?.contains("11 bit") ?? false) && !vagWrongMake }
+
+    /// The car's VIN names a maker outside the VW group: the module scan's addresses and identifiers do not
+    /// apply, so it is not run. No VIN read leaves the choice open.
+    var vagWrongMake: Bool { ScanFamily.of(vin: vin).map { $0 != .vag } ?? false }
 
     /// Runs the manufacturer (VAG) module scan: for each module in the catalogue (or, when `sweep` is set,
     /// every address in 0x700–0x7DF), probe `22 F197` to see whether anything is there, and if so read its

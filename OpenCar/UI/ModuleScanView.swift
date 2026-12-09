@@ -23,7 +23,12 @@ struct ModuleScanView: View {
                         .inset()
                 }
 
-                if session.vagModules.isEmpty && !session.vagScanning {
+                if session.vagWrongMake {
+                    Banner(message: String(format: String(localized: "VAG_SCAN_WRONG_MAKE"), session.vin ?? ""),
+                           tone: Theme.alert,
+                           icon: "exclamationmark.triangle.fill")
+                        .inset()
+                } else if session.vagModules.isEmpty && !session.vagScanning {
                     Banner(message: String(localized: "VAG_SCAN_NOTE"),
                            tone: Theme.inkSecondary,
                            icon: "info.circle.fill")
@@ -65,10 +70,10 @@ struct ModuleScanView: View {
                 // costs far more bus time and is the deliberate second choice.
                 Button("VAG_SCAN_ALL") { session.runVAGScan(sweep: false) }
                     .buttonStyle(PrimaryButton())
-                    .disabled(!session.isLive)
+                    .disabled(!session.isLive || session.vagWrongMake)
                 Button("VAG_SCAN_SWEEP") { session.runVAGScan(sweep: true) }
                     .buttonStyle(SecondaryButton())
-                    .disabled(!session.isLive)
+                    .disabled(!session.isLive || session.vagWrongMake)
             }
         }
         .inset()

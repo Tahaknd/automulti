@@ -561,3 +561,4 @@
 "TOOLS_VIN_CHECK_VALID" = "geçerli";
 "TOOLS_VIN_CHECK_INVALID" = "hatalı (beklenen %@)";
 "TOOLS_VIN_CHECK_NOT_USED" = "kullanılmıyor (Avrupa VIN'i)";
+"VAG_SCAN_WRONG_MAKE" = "Bu araç Volkswagen grubundan değil (VIN %@). Modül taraması VW grubunun adres ve kimliklerini kullanır, bu yüzden burada çalışmaz; OBD-II teşhisi her araçta geçerlidir.";

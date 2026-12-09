@@ -83,4 +83,16 @@ final class VAGKnowledgeTests: XCTestCase {
         XCTAssertTrue(unknown.platformInferred)
         XCTAssertThrowsError(try d.decode("WVWZZZAUZHW00081O"))
     }
+
+    func testScanFamilyFromVIN() throws {
+        XCTAssertEqual(ScanFamily.of(vin: golf7), .vag)
+        XCTAssertEqual(ScanFamily.of(vin: "UU1HSDAG000000001"), .renault)  // Dacia
+        XCTAssertEqual(ScanFamily.of(vin: "VF1RFB00000000001"), .renault)
+        XCTAssertEqual(ScanFamily.of(vin: "WBA8E9C50GK000001"), .bmw)
+        XCTAssertEqual(ScanFamily.of(vin: "JTDKB20U000000001"), .other)
+        XCTAssertNil(ScanFamily.of(vin: nil))
+        // Every maker code in the VIN table is a VW-group one.
+        let d = try VINDecoder(data: resource("vag-vin.json"))
+        for w in d.table.wmi.keys { XCTAssertTrue(ScanFamily.vagWMIs.contains(w), w) }
+    }
 }

@@ -331,3 +331,27 @@ struct VINDecoder {
                        plant: String(c[10]), serial: String(c[11...]), checkDigit: check)
     }
 }
+
+// MARK: - Which manufacturer scan fits
+
+/// The car's family from its VIN's maker code (WMI), so the VW-group module scan is not run on, say, a Dacia
+/// that happens to speak 11-bit CAN. Same sets as the desktop (`module_scan.VAG_WMIS`, `ecu_scan.RENAULT_WMIS`
+/// and the WMIs of `vag-vin.json`). nil when there is no VIN to go by.
+enum ScanFamily: Equatable {
+    case vag, renault, bmw, other
+
+    static let vagWMIs: Set<String> = [
+        "WVW", "WVG", "WV1", "WV2", "WV3", "1VW", "3VW", "3VV", "1V2", "9BW", "8AW", "AAV", "LSV", "LFV", "VWV", "WVZ",
+        "WAU", "WUA", "WA1", "TRU", "LFA", "VSS", "VSX", "VSZ", "TMB", "TMP", "TML", "WP0", "WP1", "SCB", "ZHW",
+    ]
+    static let renaultWMIs: Set<String> = ["VF1", "UU1"]
+
+    static func of(vin: String?) -> ScanFamily? {
+        guard let vin, vin.count >= 3 else { return nil }
+        let wmi = String(vin.uppercased().prefix(3))
+        if vagWMIs.contains(wmi) { return .vag }
+        if renaultWMIs.contains(wmi) { return .renault }
+        if wmi.hasPrefix("WB") || wmi == "WMW" { return .bmw }
+        return .other
+    }
+}
