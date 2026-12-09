@@ -15,16 +15,21 @@ VERSION = sys.argv[1]
 # would notice them.
 WHATS_NEW = {
     "en-US": (
-        "• The app now fits an iPad: readings sit three across, and no screen leaves the window empty.\n"
-        "• A recording no longer stops when the phone's screen goes off, and the adapter no longer has to "
-        "be unplugged and plugged back in afterwards.\n"
-        "• A recording that was cut short still reports how long the car was being read."
+        "• Reads your car's other control modules, not just the engine: the ABS, airbag, cluster, doors "
+        "and the rest each report their own part number, software version and fault memory. Read-only, "
+        "like everything else here. Volkswagen group cars (VW, Audi, Seat, Skoda, Cupra) on CAN.\n"
+        "• You can now share a session with AutoMulti to help work out which cars and adapters behave "
+        "how. It is off until you turn it on, it carries no account and no name, and you can delete "
+        "everything you have sent from Profile."
     ),
     "tr": (
-        "• Uygulama artık iPad'e oturuyor: ölçümler yan yana üçlü dizilir, hiçbir ekran pencereyi boş "
-        "bırakmaz.\n"
-        "• Telefonun ekranı kapanınca kayıt durmuyor; sonrasında adaptörü söküp takmak da gerekmiyor.\n"
-        "• Yarıda kalan kayıt da aracın ne kadar süre okunduğunu bildiriyor."
+        "• Arabanın yalnızca motorunu değil diğer kontrol modüllerini de okur: ABS, airbag, gösterge, "
+        "kapılar ve geri kalanı kendi parça numarasını, yazılım sürümünü ve arıza hafızasını bildirir. "
+        "Buradaki her şey gibi salt-okunur. CAN üzerinden Volkswagen grubu (VW, Audi, Seat, Skoda, "
+        "Cupra) araçlarda.\n"
+        "• Artık bir oturumu, hangi araç ve adaptörün nasıl davrandığını çıkarmaya yardım etmek için "
+        "AutoMulti ile paylaşabilirsin. Sen açmadıkça kapalıdır, hesap ve isim taşımaz, "
+        "gönderdiklerinin tamamını Profil'den silebilirsin."
     ),
 }
 

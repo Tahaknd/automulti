@@ -10,7 +10,13 @@ SUPPORT = "https://tahaknd.github.io/automulti/site/index.html"
 
 DESC = {"en-US": DESC_EN, "tr": DESC_TR}
 aid = app_id()
-info = call("GET", f"/v1/apps/{aid}/appInfos")["data"][0]["id"]
+# An app that is already on the store has two appInfos: the live one, which is frozen, and an editable
+# one for the version being prepared. Taking [0] worked while the app had never shipped and there was only
+# the editable one; now it picks the frozen record and every PATCH comes back 409. Choose by state.
+infos = call("GET", f"/v1/apps/{aid}/appInfos")["data"]
+editable = [i for i in infos if i["attributes"].get("state") != "READY_FOR_DISTRIBUTION"]
+assert editable, "no editable appInfo: is a version open for submission?"
+info = editable[0]["id"]
 ver = call("GET", f"/v1/apps/{aid}/appStoreVersions?limit=1")["data"][0]
 vid = ver["id"]
 print("app", aid, "info", info, "version", vid, ver["attributes"]["versionString"])
