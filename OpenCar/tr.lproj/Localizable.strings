@@ -548,3 +548,16 @@
 "VAG_BIT_OFF" = "kapalı";
 "VAG_PACK_SOURCE" = "Topluluk etiket paketi \"%@\" ile isimlendirildi (vibesODB2, MIT): her ünite için doğrulanmadı — burada salt okunur.";
 "FAULT_ENVIRONMENT" = "arıza ortamı";
+"TOOLS_VIN_NOTE" = "Çöz, VIN'in kendisinin söylediğini okur — üretici, model, platform (PQ ya da MQB), model yılı — çevrimdışı.";
+"TOOLS_VIN_CRC_BUTTON" = "Renault CRC";
+"TOOLS_VIN_TABLE_MISSING" = "VIN tablosu bu derlemede yok.";
+"TOOLS_VIN_CAR" = "araç";
+"TOOLS_VIN_PLATFORM" = "platform";
+"TOOLS_VIN_PQ" = "KWP2000 / TP2.0";
+"TOOLS_VIN_MQB" = "UDS / ISO-TP";
+"TOOLS_VIN_MAKER" = "üretici";
+"TOOLS_VIN_PLANT_SERIAL" = "fabrika · seri";
+"TOOLS_VIN_CHECK" = "kontrol hanesi";
+"TOOLS_VIN_CHECK_VALID" = "geçerli";
+"TOOLS_VIN_CHECK_INVALID" = "hatalı (beklenen %@)";
+"TOOLS_VIN_CHECK_NOT_USED" = "kullanılmıyor (Avrupa VIN'i)";

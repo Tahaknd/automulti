@@ -201,6 +201,7 @@ private struct SVMTool: View {
     @State private var failure: String?
     @State private var vin = ""
     @State private var vinCRC: String?
+    @State private var vinInfo: VINInfo?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.section) {
@@ -224,17 +225,46 @@ private struct SVMTool: View {
                 }
             }
 
-            toolNote("TOOLS_VIN_CRC_NOTE")
+            toolNote("TOOLS_VIN_NOTE")
             VStack(spacing: 10) {
                 LabeledField(label: "vin", text: $vin)
-                Button("TOOLS_CALCULATE") {
-                    do { vinCRC = try VAGTools.vinCRC(vin); failure = nil }
-                    catch { vinCRC = nil; failure = message(error) }
+                HStack(spacing: 10) {
+                    Button("TOOLS_DECODE") {
+                        guard let decoder = VINDecoder.bundled else { failure = String(localized: "TOOLS_VIN_TABLE_MISSING"); return }
+                        do { vinInfo = try decoder.decode(vin); failure = nil }
+                        catch { vinInfo = nil; failure = message(error) }
+                    }
+                    .buttonStyle(SecondaryButton())
+                    Button("TOOLS_VIN_CRC_BUTTON") {
+                        do { vinCRC = try VAGTools.vinCRC(vin); failure = nil }
+                        catch { vinCRC = nil; failure = message(error) }
+                    }
+                    .buttonStyle(SecondaryButton())
                 }
-                .buttonStyle(SecondaryButton())
                 .disabled(vin.trimmingCharacters(in: .whitespaces).count != 17)
             }
             .inset()
+            if let i = vinInfo {
+                Panel(inset: false) {
+                    VStack(spacing: 0) {
+                        DataRow(label: "TOOLS_VIN_CAR", value: i.title, tone: Theme.verified, source: "WMI \(i.wmi) · \(i.modelCode)")
+                        Rule()
+                        DataRow(label: "TOOLS_VIN_PLATFORM",
+                                value: (i.platform?.uppercased() ?? "—") + (i.platformInferred ? " *" : ""),
+                                source: String(localized: i.platform == "pq" ? "TOOLS_VIN_PQ" : "TOOLS_VIN_MQB"))
+                        Rule()
+                        DataRow(label: "TOOLS_VIN_MAKER", value: i.maker ?? "—", source: i.wmi)
+                        Rule()
+                        DataRow(label: "TOOLS_VIN_PLANT_SERIAL", value: "\(i.plant) · \(i.serial)", source: "11 · 12–17")
+                        Rule()
+                        DataRow(label: "TOOLS_VIN_CHECK", value: checkText(i.checkDigit),
+                                tone: { if case .invalid = i.checkDigit { return Theme.alert } else { return Theme.ink } }(),
+                                source: "ISO 3779 · 9")
+                    }
+                }
+                Text("Bitwerk VAGKit (MIT)").provenance().inset()
+            }
+            toolNote("TOOLS_VIN_CRC_NOTE")
             if let vinCRC {
                 Panel {
                     DataRow(label: "TOOLS_VIN_CRC", value: vinCRC, tone: Theme.verified, source: "CRC-16/X-25 ⇄")
@@ -242,6 +272,14 @@ private struct SVMTool: View {
                 }
             }
         }
+    }
+}
+
+private func checkText(_ c: VINInfo.CheckDigit) -> String {
+    switch c {
+    case .valid: String(localized: "TOOLS_VIN_CHECK_VALID")
+    case .invalid(let e): String(format: String(localized: "TOOLS_VIN_CHECK_INVALID"), String(e))
+    case .notUsed: String(localized: "TOOLS_VIN_CHECK_NOT_USED")
     }
 }
 

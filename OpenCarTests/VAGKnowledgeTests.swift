@@ -65,4 +65,22 @@ final class VAGKnowledgeTests: XCTestCase {
         XCTAssertEqual(r.unknown, ["ZZZ"])
         XCTAssertThrowsError(try pr.decode("no codes here!"))
     }
+
+    func testVINDecode() throws {
+        let d = try VINDecoder(data: resource("vag-vin.json"))
+        let golf = try d.decode(golf7, referenceYear: 2026)
+        XCTAssertEqual(golf.title, "2017 Volkswagen Golf 7")
+        XCTAssertEqual(golf.platform, "mqb")
+        XCTAssertEqual(golf.checkDigit, .notUsed)
+        XCTAssertEqual(golf.serial, "000815")
+        XCTAssertEqual(VINDecoder.checkDigit("1M8GDM9AXKP042788"), "X")
+        XCTAssertEqual(try d.decode("1M8GDM9AXKP042788", referenceYear: 2026).checkDigit, .valid)
+        XCTAssertEqual(try d.decode("1M8GDM9A1KP042788", referenceYear: 2026).checkDigit, .invalid(expected: "X"))
+        XCTAssertEqual(try d.decode("WAUZZZ8V0AA000001", referenceYear: 2026).modelYear, 2010)
+        let unknown = try d.decode("WVWZZZ99ZLW000001", referenceYear: 2026)
+        XCTAssertNil(unknown.model)
+        XCTAssertEqual(unknown.platform, "mqb")
+        XCTAssertTrue(unknown.platformInferred)
+        XCTAssertThrowsError(try d.decode("WVWZZZAUZHW00081O"))
+    }
 }

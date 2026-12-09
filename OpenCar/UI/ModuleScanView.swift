@@ -112,7 +112,8 @@ struct VAGModuleCard: View {
                     field("VAG_HARDWARE", module.hardware, "22 F191")
                     if let vin = module.vin {
                         Hairline()
-                        DataRow(label: "vin", value: vin, tone: Theme.verified, source: "22 F190")
+                        DataRow(label: "vin", value: vin, tone: Theme.verified, source: "22 F190",
+                                note: (try? VINDecoder.bundled?.decode(vin))?.title)
                     }
                     Hairline()
                     coding

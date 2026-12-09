@@ -548,3 +548,16 @@
 "VAG_BIT_OFF" = "off";
 "VAG_PACK_SOURCE" = "Named from the community label pack \"%@\" (vibesODB2, MIT): not verified for every unit — read-only here.";
 "FAULT_ENVIRONMENT" = "fault environment";
+"TOOLS_VIN_NOTE" = "Decode reads what the VIN itself says — maker, model, platform (PQ or MQB), model year — offline.";
+"TOOLS_VIN_CRC_BUTTON" = "Renault CRC";
+"TOOLS_VIN_TABLE_MISSING" = "The VIN table is missing from this build.";
+"TOOLS_VIN_CAR" = "car";
+"TOOLS_VIN_PLATFORM" = "platform";
+"TOOLS_VIN_PQ" = "KWP2000 / TP2.0";
+"TOOLS_VIN_MQB" = "UDS / ISO-TP";
+"TOOLS_VIN_MAKER" = "maker";
+"TOOLS_VIN_PLANT_SERIAL" = "plant · serial";
+"TOOLS_VIN_CHECK" = "check digit";
+"TOOLS_VIN_CHECK_VALID" = "valid";
+"TOOLS_VIN_CHECK_INVALID" = "wrong (expected %@)";
+"TOOLS_VIN_CHECK_NOT_USED" = "not used (European VIN)";

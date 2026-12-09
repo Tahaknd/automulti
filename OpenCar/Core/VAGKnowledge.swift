@@ -247,3 +247,87 @@ struct PRCodes {
             unknown: seen.filter { table[$0] == nil })
     }
 }
+
+// MARK: - VIN decode
+
+/// What the VIN itself says: maker (WMI), VW group model code (positions 7–8) and platform, model year
+/// (position 10, 30-year cycle resolved to the latest year not after next year), plant, serial, and the
+/// ISO 3779 check digit (position 9) where one is used. Tables from Bitwerk VAGKit (MIT, data only) in
+/// `Resources/vag-vin.json`, shared with the desktop engine (`vag_tools.vin_decode`).
+struct VINInfo: Equatable {
+    enum CheckDigit: Equatable { case valid, invalid(expected: Character), notUsed }
+
+    let vin: String
+    let wmi: String
+    let maker: String?
+    let brand: String?
+    let modelCode: String
+    let model: String?
+    /// "pq" or "mqb"; nil when neither the model code nor the year settles it.
+    let platform: String?
+    let platformInferred: Bool
+    let modelYear: Int?
+    let plant: String
+    let serial: String
+    let checkDigit: CheckDigit
+
+    /// "2017 Volkswagen Golf 7".
+    var title: String {
+        let t = [modelYear.map(String.init), brand, model].compactMap { $0 }.joined(separator: " ")
+        return t.isEmpty ? (maker ?? "?") : t
+    }
+}
+
+struct VINDecoder {
+    struct Table: Decodable {
+        struct Maker: Decodable { let maker: String; let brand: String }
+        struct Model: Decodable { let name: String; let platform: String }
+        let wmi: [String: Maker]
+        let models: [String: Model]
+        let year_letters: [String: Int]
+    }
+
+    let table: Table
+
+    init(data: Data) throws { table = try JSONDecoder().decode(Table.self, from: data) }
+
+    static let bundled: VINDecoder? = {
+        guard let url = Bundle.main.url(forResource: "vag-vin", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? VINDecoder(data: data)
+    }()
+
+    private static let weights = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2]
+    private static func value(_ c: Character) -> Int {
+        if let d = c.wholeNumberValue { return d }
+        let map: [Character: Int] = ["A": 1, "B": 2, "C": 3, "D": 4, "E": 5, "F": 6, "G": 7, "H": 8,
+                                     "J": 1, "K": 2, "L": 3, "M": 4, "N": 5, "P": 7, "R": 9,
+                                     "S": 2, "T": 3, "U": 4, "V": 5, "W": 6, "X": 7, "Y": 8, "Z": 9]
+        return map[c] ?? 0
+    }
+
+    /// ISO 3779 / FMVSS 115 check digit for a 17-character VIN.
+    static func checkDigit(_ vin: String) -> Character {
+        let r = zip(vin, weights).reduce(0) { $0 + value($1.0) * $1.1 } % 11
+        return r == 10 ? "X" : Character(String(r))
+    }
+
+    func decode(_ raw: String, referenceYear: Int? = nil) throws -> VINInfo {
+        let v = raw.trimmingCharacters(in: .whitespaces).uppercased()
+        guard VAGTools.isVIN(v) else { throw VAGTools.ToolError.invalid(String(localized: "TOOLS_VIN_INVALID")) }
+        let c = Array(v)
+        let wmi = String(c[0..<3]), code = String(c[6..<8])
+        let maker = table.wmi[wmi], model = table.models[code]
+        var year = table.year_letters[String(c[9])]
+        let now = referenceYear ?? Calendar(identifier: .gregorian).component(.year, from: Date())
+        while let y = year, y + 30 <= now + 1 { year = y + 30 }
+        var platform = model?.platform
+        if platform == nil, let year { platform = year >= 2015 ? "mqb" : (year <= 2008 ? "pq" : nil) }
+        let expected = Self.checkDigit(v)
+        let check: VINInfo.CheckDigit = (c[8].isNumber || c[8] == "X")
+            ? (c[8] == expected ? .valid : .invalid(expected: expected)) : .notUsed
+        return VINInfo(vin: v, wmi: wmi, maker: maker?.maker, brand: maker?.brand, modelCode: code, model: model?.name,
+                       platform: platform, platformInferred: model == nil && platform != nil, modelYear: year,
+                       plant: String(c[10]), serial: String(c[11...]), checkDigit: check)
+    }
+}
