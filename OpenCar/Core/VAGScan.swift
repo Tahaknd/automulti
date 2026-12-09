@@ -187,6 +187,8 @@ struct VAGModuleResult: Identifiable, Equatable {
     let faultsRead: Bool
     /// What the module stored with each fault (19 06), keyed by the fault's raw DTC bytes.
     var environments: [String: FaultEnvironment] = [:]
+    /// Read as a VW-group unit (coding 0600, named bits, fault environment). False on another make's generic scan.
+    var vw: Bool = true
 
     var id: String { req }
 

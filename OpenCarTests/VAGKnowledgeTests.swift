@@ -95,4 +95,14 @@ final class VAGKnowledgeTests: XCTestCase {
         let d = try VINDecoder(data: resource("vag-vin.json"))
         for w in d.table.wmi.keys { XCTAssertTrue(ScanFamily.vagWMIs.contains(w), w) }
     }
+
+    func testGenericPlanAnyMake() {
+        let plan = VAGCatalog.generic()
+        XCTAssertEqual(plan.first?.req, "700")
+        XCTAssertEqual(plan.first?.resp, "708")
+        XCTAssertEqual(plan.last?.req, "7F7")
+        XCTAssertFalse(plan.contains { $0.req == "7DF" })
+        XCTAssertEqual(plan.first { $0.req == "7E0" }?.resp, "7E8")
+        XCTAssertEqual(plan.count, 247)
+    }
 }

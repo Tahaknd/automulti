@@ -561,4 +561,4 @@
 "TOOLS_VIN_CHECK_VALID" = "valid";
 "TOOLS_VIN_CHECK_INVALID" = "wrong (expected %@)";
 "TOOLS_VIN_CHECK_NOT_USED" = "not used (European VIN)";
-"VAG_SCAN_WRONG_MAKE" = "This car is not a Volkswagen-group car (VIN %@). The module scan uses VW-group addresses and identifiers, so it does not run here; the OBD-II diagnostics apply to every car.";
+"VAG_SCAN_GENERIC" = "Not a Volkswagen-group car (VIN %@): every standard address is tried (700–7F7, reply +8), and each module's identity and fault memory are read with standard UDS. VW-only extras — coding, named settings, fault environment — do not apply.";

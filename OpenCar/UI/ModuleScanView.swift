@@ -23,10 +23,10 @@ struct ModuleScanView: View {
                         .inset()
                 }
 
-                if session.vagWrongMake {
-                    Banner(message: String(format: String(localized: "VAG_SCAN_WRONG_MAKE"), session.vin ?? ""),
-                           tone: Theme.alert,
-                           icon: "exclamationmark.triangle.fill")
+                if session.vagOtherMake {
+                    Banner(message: String(format: String(localized: "VAG_SCAN_GENERIC"), session.vin ?? ""),
+                           tone: Theme.inkSecondary,
+                           icon: "info.circle.fill")
                         .inset()
                 } else if session.vagModules.isEmpty && !session.vagScanning {
                     Banner(message: String(localized: "VAG_SCAN_NOTE"),
@@ -70,10 +70,12 @@ struct ModuleScanView: View {
                 // costs far more bus time and is the deliberate second choice.
                 Button("VAG_SCAN_ALL") { session.runVAGScan(sweep: false) }
                     .buttonStyle(PrimaryButton())
-                    .disabled(!session.isLive || session.vagWrongMake)
-                Button("VAG_SCAN_SWEEP") { session.runVAGScan(sweep: true) }
-                    .buttonStyle(SecondaryButton())
-                    .disabled(!session.isLive || session.vagWrongMake)
+                    .disabled(!session.isLive)
+                if !session.vagOtherMake {  // another make's scan already tries every standard address
+                    Button("VAG_SCAN_SWEEP") { session.runVAGScan(sweep: true) }
+                        .buttonStyle(SecondaryButton())
+                        .disabled(!session.isLive)
+                }
             }
         }
         .inset()
@@ -120,8 +122,10 @@ struct VAGModuleCard: View {
                         DataRow(label: "vin", value: vin, tone: Theme.verified, source: "22 F190",
                                 note: (try? VINDecoder.bundled?.decode(vin))?.title)
                     }
-                    Hairline()
-                    coding
+                    if module.vw {
+                        Hairline()
+                        coding
+                    }
                     if let addr = module.vagAddress {
                         Hairline()
                         DataRow(label: "VAG_ADDRESS", value: addr, ours: true)
@@ -138,7 +142,7 @@ struct VAGModuleCard: View {
     /// The coding's comfort bits by name, when exactly one community label pack fits this module (address,
     /// coding length and the VIN's chassis code). Read-only here; the pack is unverified, and says so.
     @ViewBuilder private var namedBits: some View {
-        if case .bytes(let hex) = module.coding, let bytes = VAGTools.hexBytes(hex),
+        if module.vw, case .bytes(let hex) = module.coding, let bytes = VAGTools.hexBytes(hex),
            let named = LabelPacks.named(LabelPacks.bundled, vagAddress: module.vagAddress, coding: bytes, vin: vin),
            !named.bits.isEmpty {
             VStack(alignment: .leading, spacing: 0) {

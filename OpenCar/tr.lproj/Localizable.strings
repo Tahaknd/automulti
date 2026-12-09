@@ -561,4 +561,4 @@
 "TOOLS_VIN_CHECK_VALID" = "geçerli";
 "TOOLS_VIN_CHECK_INVALID" = "hatalı (beklenen %@)";
 "TOOLS_VIN_CHECK_NOT_USED" = "kullanılmıyor (Avrupa VIN'i)";
-"VAG_SCAN_WRONG_MAKE" = "Bu araç Volkswagen grubundan değil (VIN %@). Modül taraması VW grubunun adres ve kimliklerini kullanır, bu yüzden burada çalışmaz; OBD-II teşhisi her araçta geçerlidir.";
+"VAG_SCAN_GENERIC" = "Volkswagen grubundan olmayan bir araç (VIN %@): tüm standart adresler denenir (700–7F7, cevap +8), her modülün kimliği ve arıza hafızası standart UDS ile okunur. VW'ye özel ekler — kodlama, isimli ayarlar, arıza ortamı — burada yok.";

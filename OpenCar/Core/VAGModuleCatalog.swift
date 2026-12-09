@@ -90,6 +90,21 @@ struct VAGCatalog: Decodable, Equatable {
         modules = try c.decode([VAGModule].self, forKey: .modules)
     }
 
+    /// Every standard 11-bit physical address for a car of any make: request 0x700–0x7F7 (not the 0x7DF
+    /// broadcast) answering on `req + 8`, the common ISO 15765 pairing (7E0/7E8 is the OBD case). Each module that
+    /// answers names itself via F197; what uses another pairing is not found. Same plan as the desktop engine.
+    static func generic() -> [VAGModule] {
+        (0x700...0x7F7).filter { $0 != 0x7DF }.map { req in
+            VAGModule(
+                req: String(format: "%03X", req),
+                resp: String(format: "%03X", req + 8),
+                vagAddress: nil,
+                name: "Address \(String(format: "%03X", req))",
+                nameTR: "Adres \(String(format: "%03X", req))",
+                obdRange: false)
+        }
+    }
+
     /// Every physical address in the VAG proprietary range, each paired with its `req + 0x6A` reply, for the
     /// optional full sweep. Deliberately the whole 0x700–0x7DF span the spec names, including addresses the
     /// catalogue does not list; the ones with nothing behind them simply stay silent.
