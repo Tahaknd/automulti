@@ -1,0 +1,1159 @@
+{
+  "schema": 1,
+  "kind": "uds_services",
+  "title": "Diagnostic services: UDS (ISO 14229-1), KWP2000 (ISO 14230-3) and legislated OBD (SAE J1979)",
+  "notes": "Request = SID [subFunction] [params]; positive response SID = request SID + 0x40; negative response = 7F SID NRC (uds/nrc.json). Bit 7 (0x80) of a sub-function byte is the suppress-positive-response bit, only for services with `has_subfunction` true; sub-function values are bits 6..0. UDS facts come from udsoncan (MIT) and py-uds (MIT); ISO 14229-1 is paywalled and was not read. KWP2000 SIDs/names come from the free preview pages of ISO 14230-3:1999. `access` is AutoMulti's gate class (read = never changes the vehicle; everything else is gated), derived from the classification in docs/knowledge/30_uds.md section 9: READ -> read; STATE -> session (0x10) or comms (0x28, 0x83, 0x85, 0x86, 0x87) or write (0x2C); SECURITY -> security; WRITE -> clear (0x14), write (0x2E), flash (0x3D); ACTUATE -> reset (0x11), actuate (0x2F, 0x31); PROGRAMMING -> flash. 0x23 ReadMemoryByAddress is security on purpose (memory reads can exfiltrate keys). A sub-function carries its own `access` only where it differs from the service. `sid` is unique per file: where KWP2000 defines the same SID as UDS (10, 11, 14, 22, 23, 27, 2C, 2E, 2F, 31, 34-38, 3D, 3E) the UDS entry is kept and its `notes` give the KWP2000 meaning; KWP2000 SID 83 and 85-87 on K-line (ISO 14230-2) are unverified. Other SID ranges: 00-0F legislated OBD, 10-3E and 83-87 UDS, A0-BE left for OEM/supplier definition; 3F and 7F are not request SIDs. Typical session availability per service is not recorded: real ECUs differ.",
+  "sources": {
+    "udsoncan": {
+      "name": "udsoncan (python-udsoncan) source at commit 07d7be1 and docs",
+      "url": "https://github.com/pylessard/python-udsoncan",
+      "license": "MIT",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Free reference used for ISO 14229-1 facts; the paywalled standard itself was not read. NRC names/values cross-checked with Wikipedia 'Unified Diagnostic Services'."
+    },
+    "pyuds": {
+      "name": "py-uds knowledge base (service, DTC, DID, time parameter pages)",
+      "url": "https://uds.readthedocs.io/en/latest/pages/knowledge_base/service.html",
+      "license": "MIT",
+      "use": "facts",
+      "retrieved": "2026-12-11"
+    },
+    "iso14230_3_preview": {
+      "name": "ISO 14230-3:1999 publisher preview pages (Tables 7 and 8)",
+      "url": "https://cdn.standards.iteh.ai/samples/23921/cf3d017bc6b94cce9262c5caf8d47eea/ISO-14230-3-1999.pdf",
+      "license": "ISO copyright; publisher-distributed free sample",
+      "use": "facts",
+      "retrieved": "2026-12-11"
+    },
+    "wiki_pids": {
+      "name": "Wikipedia: OBD-II PIDs",
+      "url": "https://en.wikipedia.org/wiki/OBD-II_PIDs",
+      "license": "CC BY-SA 4.0",
+      "use": "facts",
+      "retrieved": "2026-12-11"
+    },
+    "automulti_notes": {
+      "name": "AutoMulti protocol knowledge notes (docs/knowledge/30_uds.md, 31_obd_on_uds.md): author's design and background knowledge",
+      "url": "https://automulti.com/obd-data/",
+      "license": "own work",
+      "use": "own",
+      "retrieved": "2026-12-11",
+      "notes": "Used only where the notes mark an item as the author's design or as unverified background knowledge; such entries are confidence low."
+    }
+  },
+  "services": [
+    {
+      "sid": "01",
+      "key": "currentData",
+      "name": "OBD show current data",
+      "name_tr": "OBD anlık veriler",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "OBDonUDS equivalent: 22 F4xx (pids/j1979_2_dids.json)."
+    },
+    {
+      "sid": "02",
+      "key": "freezeFrameData",
+      "name": "OBD show freeze-frame data",
+      "name_tr": "OBD donmuş çerçeve verisi",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "OBDonUDS equivalent: 19 04."
+    },
+    {
+      "sid": "03",
+      "key": "storedDTCs",
+      "name": "OBD stored DTCs",
+      "name_tr": "OBD kayıtlı arıza kodları",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "OBDonUDS equivalent: 19 42 33 08."
+    },
+    {
+      "sid": "04",
+      "key": "clearDTCs",
+      "name": "OBD clear DTCs",
+      "name_tr": "OBD arıza kodlarını silme",
+      "access": "clear",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "Clears the emission fault codes and resets the readiness monitors and freeze frames on every OBD ECU at once. OBDonUDS equivalent: 14 FF FF 33."
+    },
+    {
+      "sid": "05",
+      "key": "oxygenSensorTestResults",
+      "name": "OBD oxygen sensor test results (non-CAN)",
+      "name_tr": "OBD oksijen sensörü test sonuçları (CAN dışı)",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "Never existed on CAN; covered by service 06 data there."
+    },
+    {
+      "sid": "06",
+      "key": "onBoardMonitorTestResults",
+      "name": "OBD test results (on-board monitors)",
+      "name_tr": "OBD test sonuçları (araç üstü monitörler)",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "OBDonUDS equivalent: 22 F6xx."
+    },
+    {
+      "sid": "07",
+      "key": "pendingDTCs",
+      "name": "OBD pending DTCs",
+      "name_tr": "OBD bekleyen arıza kodları",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "OBDonUDS equivalent: 19 42 33 04."
+    },
+    {
+      "sid": "08",
+      "key": "controlOfOnBoardSystem",
+      "name": "OBD control of on-board system or test",
+      "name_tr": "OBD araç üstü sistem/test kontrolü",
+      "access": "actuate",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "OBDonUDS equivalent: 31 01 E0xx (RID E000-E1FF)."
+    },
+    {
+      "sid": "09",
+      "key": "vehicleInformation",
+      "name": "OBD vehicle information",
+      "name_tr": "OBD araç bilgileri",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "OBDonUDS equivalent: 22 F8xx."
+    },
+    {
+      "sid": "0A",
+      "key": "permanentDTCs",
+      "name": "OBD permanent DTCs",
+      "name_tr": "OBD kalıcı arıza kodları",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "obd",
+      "source": "wiki_pids#Services / Modes",
+      "confidence": "standard",
+      "notes": "OBDonUDS equivalent: 19 55 33."
+    },
+    {
+      "sid": "10",
+      "key": "DiagnosticSessionControl",
+      "name": "Diagnostic session control",
+      "name_tr": "Teşhis oturumu kontrolü",
+      "access": "session",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "defaultSession",
+          "name": "Default session",
+          "access": "session",
+          "notes": "Read-safe: returns the ECU to its power-up state; leaving a non-default session re-locks security and ends IO control (background knowledge)."
+        },
+        {
+          "id": "02",
+          "key": "programmingSession",
+          "name": "Programming session",
+          "access": "flash",
+          "notes": "Can reboot the ECU into its bootloader and disable normal function until reset."
+        },
+        {
+          "id": "03",
+          "key": "extendedDiagnosticSession",
+          "name": "Extended diagnostic session",
+          "access": "session",
+          "notes": "May be opened implicitly when a read needs it; stationary vehicle only."
+        },
+        {
+          "id": "04",
+          "key": "safetySystemDiagnosticSession",
+          "name": "Safety system diagnostic session",
+          "access": "session",
+          "notes": "Airbag/pyrotechnic functions: out of product scope, the apps do not send it."
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/DiagnosticSessionControl.py:27-30",
+      "confidence": "standard",
+      "notes": "Sub-function ranges without entries: 05-3F reserved, 40-5F vehicle-manufacturer specific, 60-7E system-supplier specific (py-uds). Bit 7 of the sub-function byte is the suppress-positive-response bit. Positive response since 2013: 50 <session> P2_hi P2_lo P2*_hi P2*_lo (P2 in 1 ms, P2* in 10 ms units). KWP2000 (ISO 14230-3): same SID = StartDiagnosticSession with OEM-specific session values."
+    },
+    {
+      "sid": "11",
+      "key": "ECUReset",
+      "name": "ECU reset",
+      "name_tr": "ECU sıfırlama",
+      "access": "reset",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "hardReset",
+          "name": "Hard reset"
+        },
+        {
+          "id": "02",
+          "key": "keyOffOnReset",
+          "name": "Key off/on reset"
+        },
+        {
+          "id": "03",
+          "key": "softReset",
+          "name": "Soft reset"
+        },
+        {
+          "id": "04",
+          "key": "enableRapidPowerShutDown",
+          "name": "Enable rapid power shutdown"
+        },
+        {
+          "id": "05",
+          "key": "disableRapidPowerShutDown",
+          "name": "Disable rapid power shutdown"
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/ECUReset.py:26-30",
+      "confidence": "standard",
+      "notes": "Sub-function ranges without entries: 40-5F vehicle-manufacturer specific, 60-7E system-supplier specific. KWP2000: same SID and meaning (ECUReset)."
+    },
+    {
+      "sid": "12",
+      "key": "ReadFreezeFrameData",
+      "name": "Read freeze frame data (KWP2000)",
+      "name_tr": "Donmuş çerçeve verisi okuma (KWP2000)",
+      "access": "read",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 19 04."
+    },
+    {
+      "sid": "13",
+      "key": "ReadDiagnosticTroubleCodes",
+      "name": "Read diagnostic trouble codes (KWP2000)",
+      "name_tr": "Arıza kodlarını okuma (KWP2000)",
+      "access": "read",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 19."
+    },
+    {
+      "sid": "14",
+      "key": "ClearDiagnosticInformation",
+      "name": "Clear diagnostic information",
+      "name_tr": "Arıza kayıtlarını silme",
+      "access": "clear",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/ClearDiagnosticInformation.py:13-15",
+      "confidence": "standard",
+      "notes": "Parameter: groupOfDTC (3 bytes): FFFFFF = all, FFFF33 = emissions (OBD) group (AUTOSAR Dem SWS_Dem_01337/01338); the 2020 edition adds an optional MemorySelection byte. A persistent change: also resets readiness, freeze frames and, in some ECUs, adaptation. KWP2000: same SID and meaning."
+    },
+    {
+      "sid": "17",
+      "key": "ReadStatusOfDiagnosticTroubleCodes",
+      "name": "Read status of diagnostic trouble codes (KWP2000)",
+      "name_tr": "Arıza kodu durumunu okuma (KWP2000)",
+      "access": "read",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 19 06/09."
+    },
+    {
+      "sid": "18",
+      "key": "ReadDiagnosticTroubleCodesByStatus",
+      "name": "Read diagnostic trouble codes by status (KWP2000)",
+      "name_tr": "Duruma göre arıza kodlarını okuma (KWP2000)",
+      "access": "read",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 19 02. Request 18 <statusOfDTC> <group_hi> <group_lo>, response 58 <count> {DTC(2) status(1)}*: DTCs are 2 bytes, not 3 (layout is background knowledge)."
+    },
+    {
+      "sid": "19",
+      "key": "ReadDTCInformation",
+      "name": "Read DTC information",
+      "name_tr": "Arıza kodu bilgisi okuma",
+      "access": "read",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "reportNumberOfDTCByStatusMask",
+          "name": "Report number of DTC by status mask"
+        },
+        {
+          "id": "02",
+          "key": "reportDTCByStatusMask",
+          "name": "Report DTC by status mask"
+        },
+        {
+          "id": "03",
+          "key": "reportDTCSnapshotIdentification",
+          "name": "Report DTC snapshot identification"
+        },
+        {
+          "id": "04",
+          "key": "reportDTCSnapshotRecordByDTCNumber",
+          "name": "Report DTC snapshot record by DTC number",
+          "notes": "DID data length is not self-describing: needs a DID table."
+        },
+        {
+          "id": "05",
+          "key": "reportDTCSnapshotRecordByRecordNumber",
+          "name": "Report DTC snapshot record by record number",
+          "notes": "2020 name: reportDTCStoredDataByRecordNumber."
+        },
+        {
+          "id": "06",
+          "key": "reportDTCExtDataRecordByDTCNumber",
+          "name": "Report DTC ext data record by DTC number",
+          "notes": "Record length is implementation-specific."
+        },
+        {
+          "id": "07",
+          "key": "reportNumberOfDTCBySeverityMaskRecord",
+          "name": "Report number of DTC by severity mask record"
+        },
+        {
+          "id": "08",
+          "key": "reportDTCBySeverityMaskRecord",
+          "name": "Report DTC by severity mask record",
+          "notes": "6 bytes per DTC."
+        },
+        {
+          "id": "09",
+          "key": "reportSeverityInformationOfDTC",
+          "name": "Report severity information of DTC"
+        },
+        {
+          "id": "0A",
+          "key": "reportSupportedDTC",
+          "name": "Report supported DTC",
+          "notes": "Can be very long (multi-frame)."
+        },
+        {
+          "id": "0B",
+          "key": "reportFirstTestFailedDTC",
+          "name": "Report first test failed DTC"
+        },
+        {
+          "id": "0C",
+          "key": "reportFirstConfirmedDTC",
+          "name": "Report first confirmed DTC"
+        },
+        {
+          "id": "0D",
+          "key": "reportMostRecentTestFailedDTC",
+          "name": "Report most recent test failed DTC"
+        },
+        {
+          "id": "0E",
+          "key": "reportMostRecentConfirmedDTC",
+          "name": "Report most recent confirmed DTC"
+        },
+        {
+          "id": "0F",
+          "key": "reportMirrorMemoryDTCByStatusMask",
+          "name": "Report mirror memory DTC by status mask",
+          "notes": "Withdrawn in 2020."
+        },
+        {
+          "id": "10",
+          "key": "reportMirrorMemoryDTCExtDataRecordByDTCNumber",
+          "name": "Report mirror memory DTC ext data record by DTC number",
+          "notes": "Withdrawn in 2020."
+        },
+        {
+          "id": "11",
+          "key": "reportNumberOfMirrorMemoryDTCByStatusMask",
+          "name": "Report number of mirror memory DTC by status mask",
+          "notes": "Withdrawn in 2020."
+        },
+        {
+          "id": "12",
+          "key": "reportNumberOfEmissionsOBDDTCByStatusMask",
+          "name": "Report number of emissions OBD DTC by status mask",
+          "notes": "Withdrawn in 2020."
+        },
+        {
+          "id": "13",
+          "key": "reportEmissionsOBDDTCByStatusMask",
+          "name": "Report emissions OBD DTC by status mask",
+          "notes": "Withdrawn in 2020."
+        },
+        {
+          "id": "14",
+          "key": "reportDTCFaultDetectionCounter",
+          "name": "Report DTC fault detection counter"
+        },
+        {
+          "id": "15",
+          "key": "reportDTCWithPermanentStatus",
+          "name": "Report DTC with permanent status"
+        },
+        {
+          "id": "16",
+          "key": "reportDTCExtDataRecordByRecordNumber",
+          "name": "Report DTC ext data record by record number",
+          "notes": "Added 2013."
+        },
+        {
+          "id": "17",
+          "key": "reportUserDefMemoryDTCByStatusMask",
+          "name": "Report user def memory DTC by status mask",
+          "notes": "Added 2013."
+        },
+        {
+          "id": "18",
+          "key": "reportUserDefMemoryDTCSnapshotRecordByDTCNumber",
+          "name": "Report user def memory DTC snapshot record by DTC number",
+          "notes": "Added 2013."
+        },
+        {
+          "id": "19",
+          "key": "reportUserDefMemoryDTCExtDataRecordByDTCNumber",
+          "name": "Report user def memory DTC ext data record by DTC number",
+          "notes": "Added 2013."
+        },
+        {
+          "id": "1A",
+          "key": "reportSupportedDTCExtDataRecord",
+          "name": "Report supported DTC ext data record",
+          "notes": "Added 2020; layout from py-uds and Wireshark, udsoncan does not build the request."
+        },
+        {
+          "id": "42",
+          "key": "reportWWHOBDDTCByMaskRecord",
+          "name": "Report WWH-OBD DTC by mask record",
+          "notes": "Added 2013. Request 19 42 <FGID> <statusMask> <severityMask>: sources disagree on the order of the two masks (see pids/j1979_2_dids.json)."
+        },
+        {
+          "id": "55",
+          "key": "reportWWHOBDDTCWithPermanentStatus",
+          "name": "Report WWH-OBD DTC with permanent status",
+          "notes": "Added 2013. Record size 4 bytes (DTC + status) per py-uds, Wireshark and AUTOSAR; udsoncan parses 5-byte records. Validate length modulo before parsing."
+        },
+        {
+          "id": "56",
+          "key": "reportDTCInformationByDTCReadinessGroupIdentifier",
+          "name": "Report DTC information by DTC readiness group identifier",
+          "notes": "Added 2020; layout from py-uds and Wireshark, udsoncan does not build the request."
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/ReadDTCInformation.py:90-120",
+      "confidence": "standard",
+      "notes": "Every sub-function is a read. Mask a request's DTCStatusMask with the server's DTCStatusAvailabilityMask before interpreting absent bits. KWP2000 counterparts use other SIDs (13, 17, 18, 12)."
+    },
+    {
+      "sid": "1A",
+      "key": "ReadECUIdentification",
+      "name": "Read ECU identification (KWP2000)",
+      "name_tr": "ECU kimliğini okuma (KWP2000)",
+      "access": "read",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 22 F18x/F19x."
+    },
+    {
+      "sid": "20",
+      "key": "StopDiagnosticSession",
+      "name": "Stop diagnostic session (KWP2000)",
+      "name_tr": "Teşhis oturumunu sonlandırma (KWP2000)",
+      "access": "session",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 10 01."
+    },
+    {
+      "sid": "21",
+      "key": "ReadDataByLocalIdentifier",
+      "name": "Read data by local identifier (KWP2000)",
+      "name_tr": "Yerel tanımlayıcıyla veri okuma (KWP2000)",
+      "access": "read",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "1-byte local identifier. Closest UDS: 22."
+    },
+    {
+      "sid": "22",
+      "key": "ReadDataByIdentifier",
+      "name": "Read data by identifier",
+      "name_tr": "Tanımlayıcıyla veri okuma",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/ReadDataByIdentifier.py:15-16",
+      "confidence": "standard",
+      "notes": "One or more 2-byte DIDs; response 62 {DID data}*. One DID per request is the safe default. Rare ECUs have read-and-reset DIDs (background knowledge): keep a per-ECU deny-list capability. KWP2000: same SID = ReadDataByCommonIdentifier (2-byte CID)."
+    },
+    {
+      "sid": "23",
+      "key": "ReadMemoryByAddress",
+      "name": "Read memory by address",
+      "name_tr": "Adresle bellek okuma",
+      "access": "security",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/ReadMemoryByAddress.py:12-13",
+      "confidence": "standard",
+      "notes": "Classified security, not read: it changes nothing in the vehicle, but raw memory reads expose firmware and can exfiltrate keys and other secrets, so it is gated like security access (the knowledge note calls it 'READ (sensitive)', expert mode). Parameters: addressAndLengthFormatIdentifier (high nibble = size bytes, low nibble = address bytes), address, size. KWP2000: same SID and meaning."
+    },
+    {
+      "sid": "24",
+      "key": "ReadScalingDataByIdentifier",
+      "name": "Read scaling data by identifier",
+      "name_tr": "Tanımlayıcıyla ölçekleme verisi okuma",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/ReadScalingDataByIdentifier.py:9",
+      "confidence": "standard",
+      "notes": "Parameter: one 2-byte DID."
+    },
+    {
+      "sid": "26",
+      "key": "SetDataRates",
+      "name": "Set data rates (KWP2000)",
+      "name_tr": "Veri hızlarını ayarlama (KWP2000)",
+      "access": "comms",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 2A. Access class is AutoMulti's classification; SID and name are from the ISO 14230-3 preview table. Gated conservatively because it changes transmission rates."
+    },
+    {
+      "sid": "27",
+      "key": "SecurityAccess",
+      "name": "Security access",
+      "name_tr": "Güvenlik erişimi",
+      "access": "security",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "requestSeed",
+          "name": "Request seed",
+          "notes": "Any odd value is a requestSeed for one level: 01, 03, ... 41 vehicle-manufacturer levels, 61-7D system-supplier levels."
+        },
+        {
+          "id": "02",
+          "key": "sendKey",
+          "name": "Send key",
+          "notes": "Seed level + 1: 02 ... 42, 62-7E."
+        },
+        {
+          "id": "5F",
+          "key": "requestSeed",
+          "name": "Request seed (pyrotechnic end-of-life)",
+          "notes": "Out of product scope."
+        },
+        {
+          "id": "60",
+          "key": "sendKey",
+          "name": "Send key (pyrotechnic end-of-life)",
+          "notes": "Out of product scope."
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/SecurityAccess.py:24-26",
+      "confidence": "standard",
+      "notes": "Flow: 27 <odd> -> 67 <odd> seed...; 27 <odd+1> key... -> 67 <odd+1>. Transport only: the key comes from the owner; the product ships no seed-key solver and no brute force. KWP2000: same SID and meaning."
+    },
+    {
+      "sid": "28",
+      "key": "CommunicationControl",
+      "name": "Communication control",
+      "name_tr": "İletişim kontrolü",
+      "access": "comms",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "00",
+          "key": "enableRxAndTx",
+          "name": "Enable Rx and Tx"
+        },
+        {
+          "id": "01",
+          "key": "enableRxAndDisableTx",
+          "name": "Enable Rx and disable Tx"
+        },
+        {
+          "id": "02",
+          "key": "disableRxAndEnableTx",
+          "name": "Disable Rx and enable Tx"
+        },
+        {
+          "id": "03",
+          "key": "disableRxAndTx",
+          "name": "Disable Rx and Tx"
+        },
+        {
+          "id": "04",
+          "key": "enableRxAndDisableTxWithEnhancedAddressInformation",
+          "name": "Enable Rx and disable Tx with enhanced address information"
+        },
+        {
+          "id": "05",
+          "key": "enableRxAndTxWithEnhancedAddressInformation",
+          "name": "Enable Rx and Tx with enhanced address information"
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/CommunicationControl.py:23-28",
+      "confidence": "standard",
+      "notes": "Followed by a communicationType byte (bit 0 normal messages, bit 1 network-management messages, high nibble subnet: 0 node, F network). Sent functionally it silences the whole bus: never send without restoring (28 00) and a watchdog."
+    },
+    {
+      "sid": "29",
+      "key": "Authentication",
+      "name": "Authentication",
+      "name_tr": "Kimlik doğrulama",
+      "access": "security",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "00",
+          "key": "deAuthenticate",
+          "name": "De-authenticate"
+        },
+        {
+          "id": "01",
+          "key": "verifyCertificateUnidirectional",
+          "name": "Verify certificate unidirectional"
+        },
+        {
+          "id": "02",
+          "key": "verifyCertificateBidirectional",
+          "name": "Verify certificate bidirectional"
+        },
+        {
+          "id": "03",
+          "key": "proofOfOwnership",
+          "name": "Proof of ownership"
+        },
+        {
+          "id": "04",
+          "key": "transmitCertificate",
+          "name": "Transmit certificate"
+        },
+        {
+          "id": "05",
+          "key": "requestChallengeForAuthentication",
+          "name": "Request challenge for authentication"
+        },
+        {
+          "id": "06",
+          "key": "verifyProofOfOwnershipUnidirectional",
+          "name": "Verify proof of ownership unidirectional"
+        },
+        {
+          "id": "07",
+          "key": "verifyProofOfOwnershipBidirectional",
+          "name": "Verify proof of ownership bidirectional"
+        },
+        {
+          "id": "08",
+          "key": "authenticationConfiguration",
+          "name": "Authentication configuration"
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/Authentication.py:129-137",
+      "confidence": "standard",
+      "notes": "Added in the 2020 edition."
+    },
+    {
+      "sid": "2A",
+      "key": "ReadDataByPeriodicIdentifier",
+      "name": "Read data by periodic identifier",
+      "name_tr": "Periyodik tanımlayıcıyla veri okuma",
+      "access": "read",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "pyuds#service.rst lines 3940-3950",
+      "confidence": "standard",
+      "notes": "A read, but it makes the ECU transmit on its own and so changes bus load (the knowledge note gates it as 'READ (sensitive)', expert mode). Leading parameter transmissionMode (not a sub-function byte): 01 sendAtSlowRate, 02 sendAtMediumRate, 03 sendAtFastRate, 04 stopSending; then periodic DID low bytes (high byte fixed F2)."
+    },
+    {
+      "sid": "2C",
+      "key": "DynamicallyDefineDataIdentifier",
+      "name": "Dynamically define data identifier",
+      "name_tr": "Dinamik veri tanımlayıcısı tanımlama",
+      "access": "write",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "defineByIdentifier",
+          "name": "Define by identifier"
+        },
+        {
+          "id": "02",
+          "key": "defineByMemoryAddress",
+          "name": "Define by memory address"
+        },
+        {
+          "id": "03",
+          "key": "clearDynamicallyDefinedDataIdentifier",
+          "name": "Clear dynamically defined data identifier"
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/DynamicallyDefineDataIdentifier.py:27-29",
+      "confidence": "standard",
+      "notes": "The knowledge note treats it as session-scoped state (reverts on timeout/reset); gated here as write. KWP2000: same SID = DynamicallyDefineLocalIdentifier."
+    },
+    {
+      "sid": "2E",
+      "key": "WriteDataByIdentifier",
+      "name": "Write data by identifier",
+      "name_tr": "Tanımlayıcıyla veri yazma",
+      "access": "write",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/WriteDataByIdentifier.py:14-15",
+      "confidence": "standard",
+      "notes": "2-byte DID + data; response 6E DID. Persistent change: per-action confirmation and a backup read first. KWP2000: same SID = WriteDataByCommonIdentifier."
+    },
+    {
+      "sid": "2F",
+      "key": "InputOutputControlByIdentifier",
+      "name": "Input/output control by identifier",
+      "name_tr": "Tanımlayıcıyla giriş/çıkış kontrolü",
+      "access": "actuate",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/InputOutputControlByIdentifier.py:16-29",
+      "confidence": "standard",
+      "notes": "DID + inputOutputControlParameter (not a sub-function byte): 00 returnControlToECU, 01 resetToDefault, 02 freezeCurrentState, 03 shortTermAdjustment (+ values, + optional mask). KWP2000: same SID = InputOutputControlByCommonIdentifier."
+    },
+    {
+      "sid": "30",
+      "key": "InputOutputControlByLocalIdentifier",
+      "name": "Input/output control by local identifier (KWP2000)",
+      "name_tr": "Yerel tanımlayıcıyla giriş/çıkış kontrolü (KWP2000)",
+      "access": "actuate",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 2F."
+    },
+    {
+      "sid": "31",
+      "key": "RoutineControl",
+      "name": "Routine control",
+      "name_tr": "Rutin kontrolü",
+      "access": "actuate",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "startRoutine",
+          "name": "Start routine"
+        },
+        {
+          "id": "02",
+          "key": "stopRoutine",
+          "name": "Stop routine"
+        },
+        {
+          "id": "03",
+          "key": "requestRoutineResults",
+          "name": "Request routine results",
+          "access": "read",
+          "notes": "Only reads the result of a routine; start/stop stay actuate."
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/RoutineControl.py:21-23",
+      "confidence": "standard",
+      "notes": "Followed by a 2-byte routine identifier (RID) and an optional record. RID ranges (udsoncan common/Routine.py): 0200-DFFF vehicle-manufacturer specific, E000-E1FF OBD test IDs, FF00 EraseMemory, FF01 CheckProgrammingDependencies, FF02 EraseMirrorMemoryDTCs; 31 01 FF00/FF02 are persistent writes. RID E200 (DeployLoopRoutineID) and E201-E2FF (safety system) are out of product scope. KWP2000: same SID = StartRoutineByLocalIdentifier."
+    },
+    {
+      "sid": "32",
+      "key": "StopRoutineByLocalIdentifier",
+      "name": "Stop routine by local identifier (KWP2000)",
+      "name_tr": "Yerel tanımlayıcıyla rutini durdurma (KWP2000)",
+      "access": "actuate",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 31 02. KWP2000 starts routines with SID 31 (StartRoutineByLocalIdentifier)."
+    },
+    {
+      "sid": "33",
+      "key": "RequestRoutineResultsByLocalIdentifier",
+      "name": "Request routine results by local identifier (KWP2000)",
+      "name_tr": "Yerel tanımlayıcıyla rutin sonucunu isteme (KWP2000)",
+      "access": "read",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 31 03."
+    },
+    {
+      "sid": "34",
+      "key": "RequestDownload",
+      "name": "Request download",
+      "name_tr": "İndirme isteği (ECU'ya veri)",
+      "access": "flash",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/RequestDownload.py:13-14",
+      "confidence": "standard",
+      "notes": "dataFormatIdentifier, addressAndLengthFormatIdentifier, address, size; the response gives maxNumberOfBlockLength. KWP2000: same SID and meaning."
+    },
+    {
+      "sid": "35",
+      "key": "RequestUpload",
+      "name": "Request upload",
+      "name_tr": "Yükleme isteği (ECU'dan veri)",
+      "access": "flash",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/RequestUpload.py:13-14",
+      "confidence": "standard",
+      "notes": "Same layout as 0x34. Reads memory out of the ECU: read-only but exposes firmware (the knowledge note calls it 'READ (sensitive)'); gated with the transfer services. KWP2000: same SID and meaning."
+    },
+    {
+      "sid": "36",
+      "key": "TransferData",
+      "name": "Transfer data",
+      "name_tr": "Veri aktarımı",
+      "access": "flash",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/TransferData.py:13-14",
+      "confidence": "standard",
+      "notes": "blockSequenceCounter (starts 01; wrap FF -> 00 is background knowledge) + data. KWP2000: same SID and meaning."
+    },
+    {
+      "sid": "37",
+      "key": "RequestTransferExit",
+      "name": "Request transfer exit",
+      "name_tr": "Aktarımı sonlandırma isteği",
+      "access": "flash",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/RequestTransferExit.py:11-13",
+      "confidence": "standard",
+      "notes": "Optional transferRequestParameterRecord. KWP2000: same SID and meaning."
+    },
+    {
+      "sid": "38",
+      "key": "RequestFileTransfer",
+      "name": "Request file transfer",
+      "name_tr": "Dosya aktarımı isteği",
+      "access": "flash",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/RequestFileTransfer.py:32-37",
+      "confidence": "standard",
+      "notes": "Leading parameter modeOfOperation (not a sub-function byte): 01 AddFile, 02 DeleteFile, 03 ReplaceFile, 04 ReadFile, 05 ReadDir, 06 ResumeFile; then path length/name, format, sizes. ReadFile/ReadDir are read-only but sensitive. KWP2000 (ISO 14230-3): the same SID is StartRoutineByAddress (an actuation); a decoder needs a protocol flag."
+    },
+    {
+      "sid": "39",
+      "key": "StopRoutineByAddress",
+      "name": "Stop routine by address (KWP2000)",
+      "name_tr": "Adresle rutini durdurma (KWP2000)",
+      "access": "actuate",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 31 02. KWP2000 starts routines by address with SID 38, which UDS uses for RequestFileTransfer."
+    },
+    {
+      "sid": "3A",
+      "key": "RequestRoutineResultsByAddress",
+      "name": "Request routine results by address (KWP2000)",
+      "name_tr": "Adresle rutin sonucunu isteme (KWP2000)",
+      "access": "read",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 31 03."
+    },
+    {
+      "sid": "3B",
+      "key": "WriteDataByLocalIdentifier",
+      "name": "Write data by local identifier (KWP2000)",
+      "name_tr": "Yerel tanımlayıcıyla veri yazma (KWP2000)",
+      "access": "write",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Closest UDS: 2E."
+    },
+    {
+      "sid": "3D",
+      "key": "WriteMemoryByAddress",
+      "name": "Write memory by address",
+      "name_tr": "Adresle belleğe yazma",
+      "access": "flash",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/WriteMemoryByAddress.py:12-13",
+      "confidence": "standard",
+      "notes": "addressAndLengthFormatIdentifier, address, size, data. The knowledge note lists it as WRITE (persistent change); gated here with the reprogramming services because it writes raw memory. KWP2000: same SID and meaning."
+    },
+    {
+      "sid": "3E",
+      "key": "TesterPresent",
+      "name": "Tester present",
+      "name_tr": "Test cihazı bağlı",
+      "access": "read",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "00",
+          "key": "zeroSubFunction",
+          "name": "Zero sub-function",
+          "notes": "3E 00 -> 7E 00; 3E 80 (suppress-positive-response bit) -> no response."
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/TesterPresent.py:11",
+      "confidence": "standard",
+      "notes": "Changes nothing in the default session. In a non-default session it is the keep-alive that holds that session open (S3 server timeout 5000 ms, client period 2000 ms): only send it when idle in a session the app opened on purpose. KWP2000: same SID; KWP sub-function values differ (background knowledge)."
+    },
+    {
+      "sid": "80",
+      "key": "EscCode",
+      "name": "Escape code (KWP2000)",
+      "name_tr": "Kaçış kodu (KWP2000)",
+      "access": "security",
+      "protocol": "kwp2000",
+      "source": "iso14230_3_preview#Table 7",
+      "confidence": "standard",
+      "notes": "Manufacturer-defined escape service with no UDS counterpart. Access class is AutoMulti's classification; SID and name are from the ISO 14230-3 preview table. Gated at the strictest non-flash class because its effect is unknown."
+    },
+    {
+      "sid": "81",
+      "key": "StartCommunication",
+      "name": "Start communication (KWP2000 K-line)",
+      "name_tr": "İletişimi başlatma (KWP2000 K-hattı)",
+      "access": "session",
+      "protocol": "kwp2000",
+      "source": "automulti_notes#30_uds.md section 10 (background knowledge)",
+      "confidence": "low",
+      "notes": "K-line-only communication service of ISO 14230-2; not in the ISO 14230-3 preview table, so SID and name are unverified background knowledge."
+    },
+    {
+      "sid": "82",
+      "key": "StopCommunication",
+      "name": "Stop communication (KWP2000 K-line)",
+      "name_tr": "İletişimi sonlandırma (KWP2000 K-hattı)",
+      "access": "session",
+      "protocol": "kwp2000",
+      "source": "automulti_notes#30_uds.md section 10 (background knowledge)",
+      "confidence": "low",
+      "notes": "K-line-only communication service of ISO 14230-2; not in the ISO 14230-3 preview table, so SID and name are unverified background knowledge."
+    },
+    {
+      "sid": "83",
+      "key": "AccessTimingParameter",
+      "name": "Access timing parameter",
+      "name_tr": "Zamanlama parametrelerine erişim",
+      "access": "comms",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "readExtendedTimingParameterSet",
+          "name": "Read extended timing parameter set"
+        },
+        {
+          "id": "02",
+          "key": "setTimingParametersToDefaultValues",
+          "name": "Set timing parameters to default values"
+        },
+        {
+          "id": "03",
+          "key": "readCurrentlyActiveTimingParameters",
+          "name": "Read currently active timing parameters"
+        },
+        {
+          "id": "04",
+          "key": "setTimingParametersToGivenValues",
+          "name": "Set timing parameters to given values"
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/AccessTimingParameter.py:21-24",
+      "confidence": "standard",
+      "notes": "Withdrawn in the 2020 edition. The knowledge note classes it as session-scoped state; mapped to comms because it changes communication timing. On K-line, ISO 14230-2 uses the same SID for AccessTimingParameters (background knowledge)."
+    },
+    {
+      "sid": "84",
+      "key": "SecuredDataTransmission",
+      "name": "Secured data transmission",
+      "name_tr": "Güvenli veri iletimi",
+      "access": "security",
+      "has_subfunction": false,
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/SecuredDataTransmission.py:9",
+      "confidence": "standard",
+      "notes": "Security data request record (2020: administrative parameter, signature/encryption calculation, ...). udsoncan has only a stub."
+    },
+    {
+      "sid": "85",
+      "key": "ControlDTCSetting",
+      "name": "Control DTC setting",
+      "name_tr": "Arıza kodu kaydı ayarı",
+      "access": "comms",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "on",
+          "name": "On"
+        },
+        {
+          "id": "02",
+          "key": "off",
+          "name": "Off"
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/ControlDTCSetting.py:27-28",
+      "confidence": "standard",
+      "notes": "Optional DTCSettingControlOptionRecord follows. 'off' suppresses DTC logging; sent functionally it affects the whole bus: never send without restoring (85 01) and a watchdog."
+    },
+    {
+      "sid": "86",
+      "key": "ResponseOnEvent",
+      "name": "Response on event",
+      "name_tr": "Olaya bağlı yanıt",
+      "access": "comms",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "00",
+          "key": "stopResponseOnEvent",
+          "name": "Stop response on event"
+        },
+        {
+          "id": "01",
+          "key": "onDTCStatusChange",
+          "name": "On DTC status change"
+        },
+        {
+          "id": "02",
+          "key": "onTimerInterrupt",
+          "name": "On timer interrupt",
+          "notes": "2013 edition."
+        },
+        {
+          "id": "03",
+          "key": "onChangeOfDataIdentifier",
+          "name": "On change of data identifier"
+        },
+        {
+          "id": "04",
+          "key": "reportActivatedEvents",
+          "name": "Report activated events",
+          "notes": "Read-only by itself; the knowledge note gates it as a sensitive read."
+        },
+        {
+          "id": "05",
+          "key": "startResponseOnEvent",
+          "name": "Start response on event"
+        },
+        {
+          "id": "06",
+          "key": "clearResponseOnEvent",
+          "name": "Clear response on event"
+        },
+        {
+          "id": "07",
+          "key": "onComparisonOfValues",
+          "name": "On comparison of values"
+        },
+        {
+          "id": "08",
+          "key": "reportMostRecentDtcOnStatusChange",
+          "name": "Report most recent DTC on status change",
+          "notes": "2020 edition."
+        },
+        {
+          "id": "09",
+          "key": "reportDTCRecordInformationOnDtcStatusChange",
+          "name": "Report DTC record information on DTC status change",
+          "notes": "2020 edition."
+        }
+      ],
+      "protocol": "uds",
+      "source": "pyuds#service.rst lines 5025-5043, 5198-5212",
+      "confidence": "standard",
+      "notes": "eventType is bits 5..0 of the sub-function byte; bit 6 = storageState. The knowledge note classes it as session-scoped state; mapped to comms because it makes the ECU transmit unsolicited responses. udsoncan has only a stub."
+    },
+    {
+      "sid": "87",
+      "key": "LinkControl",
+      "name": "Link control",
+      "name_tr": "Bağlantı kontrolü",
+      "access": "comms",
+      "has_subfunction": true,
+      "subfunctions": [
+        {
+          "id": "01",
+          "key": "verifyBaudrateTransitionWithFixedBaudrate",
+          "name": "Verify baudrate transition with fixed baudrate",
+          "notes": "2020 name: verifyModeTransitionWithFixedParameter."
+        },
+        {
+          "id": "02",
+          "key": "verifyBaudrateTransitionWithSpecificBaudrate",
+          "name": "Verify baudrate transition with specific baudrate",
+          "notes": "2020 name: verifyModeTransitionWithSpecificParameter."
+        },
+        {
+          "id": "03",
+          "key": "transitionBaudrate",
+          "name": "Transition baudrate",
+          "notes": "2020 name: transitionMode."
+        }
+      ],
+      "protocol": "uds",
+      "source": "udsoncan#udsoncan/services/LinkControl.py:28-30",
+      "confidence": "standard",
+      "notes": "Bus-affecting: changes the link bit rate."
+    }
+  ]
+}

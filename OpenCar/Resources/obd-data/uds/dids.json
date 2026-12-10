@@ -1,0 +1,617 @@
+{
+  "schema": 1,
+  "kind": "uds_dids",
+  "title": "UDS data identifiers: standard identification DIDs and ISO range map",
+  "notes": "F180-F19F are listed one by one; every other entry is a range (`id` = first, `last` = last DID, inclusive) or a single reserved DID. Names and ranges come from udsoncan (MIT) and py-uds (MIT); ISO 14229-1 is paywalled and was not read. For F180-F19F `key`, `name` and `name_tr` are the strings both apps already use (iOS UDSIdent.swift, desktop uds_ident.py) and the ISO name is in `notes`. `format` is the apps' decoding rule, not standard text: the encoding of these values is manufacturer-specific (only VIN = 17 ASCII bytes is assumed, background knowledge). ascii = show as text when every byte is printable after trimming trailing 00/20, otherwise hex; bcd_date = BCD date when valid, otherwise hex; hex = always hex; number = first byte as an integer; opaque = no decoding rule. Airbag deployment and EDR DIDs (FA00-FA18) are out of product scope.",
+  "sources": {
+    "udsoncan": {
+      "name": "udsoncan (python-udsoncan) source at commit 07d7be1 and docs",
+      "url": "https://github.com/pylessard/python-udsoncan",
+      "license": "MIT",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Free reference used for ISO 14229-1 facts; the paywalled standard itself was not read. NRC names/values cross-checked with Wikipedia 'Unified Diagnostic Services'."
+    },
+    "pyuds": {
+      "name": "py-uds knowledge base (service, DTC, DID, time parameter pages)",
+      "url": "https://uds.readthedocs.io/en/latest/pages/knowledge_base/service.html",
+      "license": "MIT",
+      "use": "facts",
+      "retrieved": "2026-12-11"
+    }
+  },
+  "dids": [
+    {
+      "id": "0000",
+      "last": "00FF",
+      "key": "iso_sae_reserved",
+      "name": "ISO/SAE reserved",
+      "name_tr": "ISO/SAE ayrılmış",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:62-63",
+      "confidence": "standard"
+    },
+    {
+      "id": "0100",
+      "last": "EFFF",
+      "key": "vehicle_manufacturer_specific",
+      "name": "Vehicle-manufacturer specific",
+      "name_tr": "Araç üreticisine özel",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:64-65",
+      "confidence": "standard"
+    },
+    {
+      "id": "F000",
+      "last": "F00F",
+      "key": "network_configuration_tractor_trailer",
+      "name": "Network configuration data for tractor-trailer",
+      "name_tr": "Çekici-römork ağ yapılandırma verisi",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:66-67",
+      "confidence": "standard"
+    },
+    {
+      "id": "F010",
+      "last": "F0FF",
+      "key": "vehicle_manufacturer_specific_f0",
+      "name": "Vehicle-manufacturer specific",
+      "name_tr": "Araç üreticisine özel",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:68-69",
+      "confidence": "standard"
+    },
+    {
+      "id": "F100",
+      "last": "F17F",
+      "key": "identification_option_vehicle_manufacturer",
+      "name": "Identification option, vehicle-manufacturer specific",
+      "name_tr": "Kimlik seçeneği, araç üreticisine özel",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:70-71",
+      "confidence": "standard"
+    },
+    {
+      "id": "F180",
+      "key": "boot_software",
+      "name": "Boot software",
+      "name_tr": "Önyükleme yazılımı",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:23",
+      "confidence": "standard",
+      "notes": "ISO name: BootSoftwareIdentification."
+    },
+    {
+      "id": "F181",
+      "key": "application_software",
+      "name": "Application software",
+      "name_tr": "Uygulama yazılımı",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:24",
+      "confidence": "standard",
+      "notes": "ISO name: ApplicationSoftwareIdentification."
+    },
+    {
+      "id": "F182",
+      "key": "application_data",
+      "name": "Application data",
+      "name_tr": "Uygulama verisi",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:25",
+      "confidence": "standard",
+      "notes": "ISO name: ApplicationDataIdentification."
+    },
+    {
+      "id": "F183",
+      "key": "boot_fingerprint",
+      "name": "Boot software fingerprint",
+      "name_tr": "Önyükleme yazılımı parmak izi",
+      "format": "hex",
+      "source": "udsoncan#udsoncan/common/dids.py:26",
+      "confidence": "standard",
+      "notes": "ISO name: BootSoftwareFingerprint."
+    },
+    {
+      "id": "F184",
+      "key": "application_fingerprint",
+      "name": "Application software fingerprint",
+      "name_tr": "Uygulama yazılımı parmak izi",
+      "format": "hex",
+      "source": "udsoncan#udsoncan/common/dids.py:27",
+      "confidence": "standard",
+      "notes": "ISO name: ApplicationSoftwareFingerprint."
+    },
+    {
+      "id": "F185",
+      "key": "data_fingerprint",
+      "name": "Application data fingerprint",
+      "name_tr": "Uygulama verisi parmak izi",
+      "format": "hex",
+      "source": "udsoncan#udsoncan/common/dids.py:28",
+      "confidence": "standard",
+      "notes": "ISO name: ApplicationDataFingerprint."
+    },
+    {
+      "id": "F186",
+      "key": "session",
+      "name": "Active diagnostic session",
+      "name_tr": "Etkin teşhis oturumu",
+      "format": "number",
+      "source": "udsoncan#udsoncan/common/dids.py:29",
+      "confidence": "standard",
+      "notes": "ISO name: ActiveDiagnosticSession. One byte: the session value of service 0x10 (01 default, 02 programming, 03 extended)."
+    },
+    {
+      "id": "F187",
+      "key": "part_number",
+      "name": "Manufacturer spare part number",
+      "name_tr": "Üretici yedek parça numarası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:30",
+      "confidence": "standard",
+      "notes": "ISO name: VehicleManufacturerSparePartNumber."
+    },
+    {
+      "id": "F188",
+      "key": "ecu_software_number",
+      "name": "Manufacturer ECU software number",
+      "name_tr": "Üretici ECU yazılım numarası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:31",
+      "confidence": "standard",
+      "notes": "ISO name: VehicleManufacturerECUSoftwareNumber."
+    },
+    {
+      "id": "F189",
+      "key": "software",
+      "name": "Manufacturer ECU software version",
+      "name_tr": "Üretici ECU yazılım sürümü",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:32",
+      "confidence": "standard",
+      "notes": "ISO name: VehicleManufacturerECUSoftwareVersionNumber."
+    },
+    {
+      "id": "F18A",
+      "key": "supplier",
+      "name": "System supplier",
+      "name_tr": "Sistem tedarikçisi",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:33",
+      "confidence": "standard",
+      "notes": "ISO name: SystemSupplierIdentifier."
+    },
+    {
+      "id": "F18B",
+      "key": "manufactured",
+      "name": "ECU manufacturing date",
+      "name_tr": "ECU üretim tarihi",
+      "format": "bcd_date",
+      "source": "udsoncan#udsoncan/common/dids.py:34",
+      "confidence": "standard",
+      "notes": "ISO name: ECUManufacturingDate. BCD YY MM DD or YYYY MM DD when it parses as a date, otherwise hex."
+    },
+    {
+      "id": "F18C",
+      "key": "serial",
+      "name": "ECU serial number",
+      "name_tr": "ECU seri numarası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:35",
+      "confidence": "standard",
+      "notes": "ISO name: ECUSerialNumber."
+    },
+    {
+      "id": "F18D",
+      "key": "functional_units",
+      "name": "Supported functional units",
+      "name_tr": "Desteklenen işlev birimleri",
+      "format": "hex",
+      "source": "udsoncan#udsoncan/common/dids.py:36",
+      "confidence": "standard",
+      "notes": "ISO name: SupportedFunctionalUnits."
+    },
+    {
+      "id": "F18E",
+      "key": "kit_part_number",
+      "name": "Manufacturer kit assembly part number",
+      "name_tr": "Üretici kit montaj parça numarası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:37",
+      "confidence": "standard",
+      "notes": "ISO name: VehicleManufacturerKitAssemblyPartNumber."
+    },
+    {
+      "id": "F18F",
+      "key": "regulation_software_ids",
+      "name": "Reserved (2020: regulation software identification numbers, RxSWIN)",
+      "name_tr": "Ayrılmış (2020: yönetmelik yazılım kimlik numaraları, RxSWIN)",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:38",
+      "confidence": "standard",
+      "notes": "ISO name: ISOSAEReservedStandardized. 2020 name RegulationXSoftwareIdentificationNumbers (RxSWIN) per py-uds; not shown by the apps today, key/name_tr are new."
+    },
+    {
+      "id": "F190",
+      "key": "vin",
+      "name": "VIN",
+      "name_tr": "Şasi numarası (VIN)",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:39",
+      "confidence": "standard",
+      "notes": "ISO name: VIN. 17 ASCII bytes (background knowledge); an all-zero or blank answer means no VIN."
+    },
+    {
+      "id": "F191",
+      "key": "hardware",
+      "name": "Manufacturer ECU hardware number",
+      "name_tr": "Üretici ECU donanım numarası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:40",
+      "confidence": "standard",
+      "notes": "ISO name: VehicleManufacturerECUHardwareNumber."
+    },
+    {
+      "id": "F192",
+      "key": "supplier_hardware",
+      "name": "Supplier ECU hardware number",
+      "name_tr": "Tedarikçi ECU donanım numarası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:41",
+      "confidence": "standard",
+      "notes": "ISO name: SystemSupplierECUHardwareNumber."
+    },
+    {
+      "id": "F193",
+      "key": "supplier_hardware_version",
+      "name": "Supplier ECU hardware version",
+      "name_tr": "Tedarikçi ECU donanım sürümü",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:42",
+      "confidence": "standard",
+      "notes": "ISO name: SystemSupplierECUHardwareVersionNumber."
+    },
+    {
+      "id": "F194",
+      "key": "supplier_software",
+      "name": "Supplier ECU software number",
+      "name_tr": "Tedarikçi ECU yazılım numarası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:43",
+      "confidence": "standard",
+      "notes": "ISO name: SystemSupplierECUSoftwareNumber."
+    },
+    {
+      "id": "F195",
+      "key": "supplier_software_version",
+      "name": "Supplier ECU software version",
+      "name_tr": "Tedarikçi ECU yazılım sürümü",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:44",
+      "confidence": "standard",
+      "notes": "ISO name: SystemSupplierECUSoftwareVersionNumber."
+    },
+    {
+      "id": "F196",
+      "key": "type_approval",
+      "name": "Exhaust regulation / type approval number",
+      "name_tr": "Emisyon / tip onay numarası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:45",
+      "confidence": "standard",
+      "notes": "ISO name: ExhaustRegulationOrTypeApprovalNumber."
+    },
+    {
+      "id": "F197",
+      "key": "system_name",
+      "name": "System name or engine type",
+      "name_tr": "Sistem adı veya motor tipi",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:46",
+      "confidence": "standard",
+      "notes": "ISO name: SystemNameOrEngineType."
+    },
+    {
+      "id": "F198",
+      "key": "repair_shop_code",
+      "name": "Repair shop code / tester serial",
+      "name_tr": "Servis kodu / test cihazı seri no",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:47",
+      "confidence": "standard",
+      "notes": "ISO name: RepairShopCodeOrTesterSerialNumber."
+    },
+    {
+      "id": "F199",
+      "key": "programming_date",
+      "name": "Programming date",
+      "name_tr": "Programlama tarihi",
+      "format": "bcd_date",
+      "source": "udsoncan#udsoncan/common/dids.py:48",
+      "confidence": "standard",
+      "notes": "ISO name: ProgrammingDate. BCD YY MM DD or YYYY MM DD when it parses as a date, otherwise hex."
+    },
+    {
+      "id": "F19A",
+      "key": "calibration_shop_code",
+      "name": "Calibration shop code / equipment serial",
+      "name_tr": "Kalibrasyon servis kodu",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:49",
+      "confidence": "standard",
+      "notes": "ISO name: CalibrationRepairShopCodeOrCalibrationEquipmentSerialNumber."
+    },
+    {
+      "id": "F19B",
+      "key": "calibration_date",
+      "name": "Calibration date",
+      "name_tr": "Kalibrasyon tarihi",
+      "format": "bcd_date",
+      "source": "udsoncan#udsoncan/common/dids.py:50",
+      "confidence": "standard",
+      "notes": "ISO name: CalibrationDate. BCD YY MM DD or YYYY MM DD when it parses as a date, otherwise hex."
+    },
+    {
+      "id": "F19C",
+      "key": "calibration_software",
+      "name": "Calibration equipment software",
+      "name_tr": "Kalibrasyon cihazı yazılımı",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:51",
+      "confidence": "standard",
+      "notes": "ISO name: CalibrationEquipmentSoftwareNumber."
+    },
+    {
+      "id": "F19D",
+      "key": "installation_date",
+      "name": "ECU installation date",
+      "name_tr": "ECU takılma tarihi",
+      "format": "bcd_date",
+      "source": "udsoncan#udsoncan/common/dids.py:52",
+      "confidence": "standard",
+      "notes": "ISO name: ECUInstallationDate. BCD YY MM DD or YYYY MM DD when it parses as a date, otherwise hex."
+    },
+    {
+      "id": "F19E",
+      "key": "odx_file",
+      "name": "ODX file",
+      "name_tr": "ODX dosyası",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:53",
+      "confidence": "standard",
+      "notes": "ISO name: ODXFile."
+    },
+    {
+      "id": "F19F",
+      "key": "entity",
+      "name": "Entity",
+      "name_tr": "Varlık",
+      "format": "ascii",
+      "source": "udsoncan#udsoncan/common/dids.py:54",
+      "confidence": "standard",
+      "notes": "ISO name: Entity."
+    },
+    {
+      "id": "F1A0",
+      "last": "F1EF",
+      "key": "identification_option_vehicle_manufacturer_2",
+      "name": "Identification option, vehicle-manufacturer specific",
+      "name_tr": "Kimlik seçeneği, araç üreticisine özel",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:138-139",
+      "confidence": "standard",
+      "notes": "The standard identification DIDs F180-F19F (ISO/SAE standardized, udsoncan dids.py:73-135) sit between this range and F100-F17F and are listed individually."
+    },
+    {
+      "id": "F1F0",
+      "last": "F1FF",
+      "key": "identification_option_system_supplier",
+      "name": "Identification option, system-supplier specific",
+      "name_tr": "Kimlik seçeneği, sistem tedarikçisine özel",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:140-141",
+      "confidence": "standard"
+    },
+    {
+      "id": "F200",
+      "last": "F2FF",
+      "key": "periodic_data_identifier",
+      "name": "Periodic data identifiers",
+      "name_tr": "Periyodik veri tanımlayıcıları",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:142-143",
+      "confidence": "standard",
+      "notes": "Used by service 0x2A."
+    },
+    {
+      "id": "F300",
+      "last": "F3FF",
+      "key": "dynamically_defined_data_identifier",
+      "name": "Dynamically defined data identifiers",
+      "name_tr": "Dinamik tanımlı veri tanımlayıcıları",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:144-145",
+      "confidence": "standard",
+      "notes": "Used by service 0x2C."
+    },
+    {
+      "id": "F400",
+      "last": "F4FF",
+      "key": "obd_pid",
+      "name": "OBD data identifiers (PIDs)",
+      "name_tr": "OBD veri tanımlayıcıları (PID)",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:146-149",
+      "confidence": "standard",
+      "notes": "DID = 0xF400 + PID (AUTOSAR Dcm, py-uds); decode the data with the SAE J1979 service 01 PID table. See pids/j1979_2_dids.json."
+    },
+    {
+      "id": "F500",
+      "last": "F5FF",
+      "key": "obd_pid_extended",
+      "name": "OBD data identifiers (continued)",
+      "name_tr": "OBD veri tanımlayıcıları (devamı)",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:146-149",
+      "confidence": "standard",
+      "notes": "udsoncan labels F400-F5FF as one OBD data identifier range; PIDs >= 0x100 continue here and F501 is the I/M readiness data DID (AUTOSAR Dem). See pids/j1979_2_dids.json."
+    },
+    {
+      "id": "F600",
+      "last": "F6FF",
+      "key": "obd_monitor_id",
+      "name": "OBD monitor data identifiers (MIDs)",
+      "name_tr": "OBD monitör veri tanımlayıcıları (MID)",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:150-151",
+      "confidence": "standard",
+      "notes": "DID = 0xF600 + MID. See pids/j1979_2_dids.json."
+    },
+    {
+      "id": "F700",
+      "last": "F7FF",
+      "key": "obd_f7",
+      "name": "OBD monitor data identifiers (udsoncan) / OBD data identifiers (py-uds, 2020)",
+      "name_tr": "OBD monitör veri tanımlayıcıları (udsoncan) / OBD veri tanımlayıcıları (py-uds, 2020)",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:152-153",
+      "confidence": "standard",
+      "notes": "Sources disagree on the meaning (udsoncan 2006/2013 vs py-uds 2020); do not assume one, probe."
+    },
+    {
+      "id": "F800",
+      "last": "F8FF",
+      "key": "obd_infotype",
+      "name": "OBD InfoType data identifiers",
+      "name_tr": "OBD InfoType veri tanımlayıcıları",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:154-155",
+      "confidence": "standard",
+      "notes": "DID = 0xF800 + InfoType. See pids/j1979_2_dids.json."
+    },
+    {
+      "id": "F900",
+      "last": "F9FF",
+      "key": "tachograph",
+      "name": "Tachograph data identifiers",
+      "name_tr": "Takograf veri tanımlayıcıları",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:156-157",
+      "confidence": "standard"
+    },
+    {
+      "id": "FA00",
+      "last": "FA0F",
+      "key": "airbag_deployment",
+      "name": "Airbag deployment data identifiers",
+      "name_tr": "Hava yastığı açılma veri tanımlayıcıları",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:158-159",
+      "confidence": "standard",
+      "notes": "Out of product scope."
+    },
+    {
+      "id": "FA10",
+      "key": "number_of_edr_devices",
+      "name": "Number of EDR devices",
+      "name_tr": "EDR cihaz sayısı",
+      "format": "opaque",
+      "source": "pyuds#did.rst lines 244-258",
+      "confidence": "standard",
+      "notes": "ISO name: NumberOfEDRDevices (2020). Out of product scope."
+    },
+    {
+      "id": "FA11",
+      "key": "edr_identification",
+      "name": "EDR identification",
+      "name_tr": "EDR kimliği",
+      "format": "opaque",
+      "source": "pyuds#did.rst lines 244-258",
+      "confidence": "standard",
+      "notes": "ISO name: EDRIdentification (2020). Out of product scope."
+    },
+    {
+      "id": "FA12",
+      "key": "edr_device_address_information",
+      "name": "EDR device address information",
+      "name_tr": "EDR cihaz adres bilgisi",
+      "format": "opaque",
+      "source": "pyuds#did.rst lines 244-258",
+      "confidence": "standard",
+      "notes": "ISO name: EDRDeviceAddressInformation (2020). Out of product scope."
+    },
+    {
+      "id": "FA13",
+      "last": "FA18",
+      "key": "edr_entries",
+      "name": "EDR entries",
+      "name_tr": "EDR kayıtları",
+      "format": "opaque",
+      "source": "pyuds#did.rst lines 244-258",
+      "confidence": "standard",
+      "notes": "ISO name: EDREntries (2020). Out of product scope."
+    },
+    {
+      "id": "FA19",
+      "last": "FAFF",
+      "key": "safety_system",
+      "name": "Safety system data identifiers",
+      "name_tr": "Güvenlik sistemi veri tanımlayıcıları",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:160-161",
+      "confidence": "standard",
+      "notes": "udsoncan labels the whole FA10-FAFF as safety system; py-uds (2020) assigns FA10-FA18 to EDR."
+    },
+    {
+      "id": "FB00",
+      "last": "FCFF",
+      "key": "reserved_legislative",
+      "name": "Reserved for legislative use",
+      "name_tr": "Mevzuat kullanımı için ayrılmış",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:162-163",
+      "confidence": "standard"
+    },
+    {
+      "id": "FD00",
+      "last": "FEFF",
+      "key": "system_supplier_specific",
+      "name": "System-supplier specific",
+      "name_tr": "Sistem tedarikçisine özel",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:164-165",
+      "confidence": "standard"
+    },
+    {
+      "id": "FF00",
+      "key": "uds_version",
+      "name": "UDS version",
+      "name_tr": "UDS sürümü",
+      "format": "opaque",
+      "source": "pyuds#did.rst line 272",
+      "confidence": "standard",
+      "notes": "ISO name: UDSVersionDataIdentifier (2020). udsoncan labels all of FF00-FFFF as ISO/SAE reserved."
+    },
+    {
+      "id": "FF01",
+      "key": "reserved_iso15765_5",
+      "name": "Reserved for ISO 15765-5",
+      "name_tr": "ISO 15765-5 için ayrılmış",
+      "format": "opaque",
+      "source": "pyuds#did.rst line 276",
+      "confidence": "standard",
+      "notes": "ISO name: ReservedForISO15765-5."
+    },
+    {
+      "id": "FF02",
+      "last": "FFFF",
+      "key": "iso_sae_reserved_ff",
+      "name": "ISO/SAE reserved",
+      "name_tr": "ISO/SAE ayrılmış",
+      "format": "opaque",
+      "source": "udsoncan#udsoncan/common/dids.py:166-167",
+      "confidence": "standard",
+      "notes": "udsoncan: all of FF00-FFFF reserved; py-uds (2020) assigns FF00 and FF01."
+    }
+  ]
+}

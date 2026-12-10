@@ -10,6 +10,11 @@ vag-pr-codes.json — VAG PR (equipment) code descriptions.
 Failure-type (SAE J2012 FTB) names and the VW fault-environment layout in Core/VAGKnowledge.swift:
   Bitwerk VAGKit.
 
+obd-data/ — the shared AutoMulti OBD data package (PIDs, DTC rules and titles, UDS tables, ELM327 tables).
+  Every file names its sources in its own "sources" block. Generic DTC titles (obd-data/dtc/generic_dtc.json):
+  OBDex (github.com/foerbsnavi/OBDex), data dedicated to the public domain under CC0 1.0; see
+  obd-data/dtc/NOTICE.md.
+
 ------------------------------------------------------------------ orviwan/vibesODB2
 MIT License
 

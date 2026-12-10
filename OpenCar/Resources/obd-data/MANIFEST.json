@@ -1,0 +1,19 @@
+{
+  "files": {
+    "dtc/NOTICE.md": "96cefac6ed0772296c955d648dfe5fb27722beb5a67a4a2a374fbe1f3d0e07d0",
+    "dtc/dtc_rules.json": "97cbc490d2e0d6902886b2e672eceb385dae558668109ade9047793046e868f8",
+    "dtc/generic_dtc.json": "af20e5a756621caf520fbbe537de12ee970dbc2cca341cf26afc64a5162af7c9",
+    "elm327/adapters.json": "5728db1c3513dc13e99b8b6174a88b96d9321584f8c914833826ac0741af2c81",
+    "elm327/commands.json": "a47fae96f8cb5f723e7e589c79c171a85cf8f901aabdc853c7fc001d2ce33b36",
+    "elm327/errors.json": "9807bbc709b3668577c8bb65a59c2843092a4a3cefa73de760bb7ac0c176593c",
+    "pids/j1979_2_dids.json": "b7761e76ecd984be1ce254b0f40e376b3b3d80a5769a9d5858a61c68a4acc654",
+    "pids/mode06.json": "f4263823a6aae5a8d857ee05ee39d58b90ea8228c95dd0837f625d4f0dea6447",
+    "pids/mode09.json": "d3b811581acb15189e400eee73ec7ea06af29f9f8f7915dd3a2753c832e604ce",
+    "pids/sae_j1979_mode01.json": "89d7cca6bbfba28ddd0a71e80d10c6416bcd7300885127a377e634c1d3a7f185",
+    "uds/dids.json": "80275e589414eb34960dd2b159a41936964856d047fac0e462eb0d56300bc0ba",
+    "uds/nrc.json": "17d3da4f6a07b9075fd90a0cf20902aab4647d18fc9f3dcdf61e1a6e08361c8a",
+    "uds/services.json": "5778e9c1c799155bda5a7f29a05793e9e8c06adb0023c104d795bb15b5c8e81f"
+  },
+  "package": "automulti-obd-data",
+  "version": "2026.12.1"
+}

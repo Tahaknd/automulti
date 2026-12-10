@@ -1,0 +1,12 @@
+{
+  "files": {
+    "vectors/dtc.json": "4a205586eab14d8b04c879b85f90788671c3372eca268b7057e0487aeb867e57",
+    "vectors/elm_responses.json": "670fd39be4d721cd658ca4edd6b4e46578d302392f5da9ac98aadb5c5132e3a5",
+    "vectors/formula_conformance.json": "dd92ec20f5df1c356910c84df43c641c291131768a75233b1e0d454b352a56cd",
+    "vectors/mode01_pids.json": "0a08053ff652016c448876687cfc5dc0045f57681168d3d90455b0a11df6278b",
+    "vectors/mode06_units.json": "8b9379f669d7e37d46b2d48e10e819bc0896c0c5c3685de5425da4c461cb4129",
+    "vectors/uds_nrc.json": "cc909cad0001bf6139f0688c1fe6e29bb15db54e0fb0d901d1bbd3416a67b494"
+  },
+  "package": "automulti-obd-data",
+  "version": "2026.12.1"
+}

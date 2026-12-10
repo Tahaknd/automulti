@@ -19,6 +19,13 @@ targets:
     platform: iOS
     sources:
       - path: OpenCar
+        # The OBD data package is bundled below as one folder, not file by file: XcodeGen would otherwise
+        # flatten it, and its sub-directories (pids/, dtc/, uds/, elm327/) are part of how it is read.
+        excludes:
+          - "Resources/obd-data"
+      - path: OpenCar/Resources/obd-data
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tahacaliskan.automulti
@@ -54,6 +61,16 @@ targets:
     platform: iOS
     sources:
       - path: OpenCarTests
+        excludes:
+          - "Fixtures/obd-vectors"
+      # The golden vectors, and a second copy of the data package so the suite reads the same files whether
+      # or not it is hosted by the app. Both as folders, for the reason given above.
+      - path: OpenCarTests/Fixtures/obd-vectors
+        type: folder
+        buildPhase: resources
+      - path: OpenCar/Resources/obd-data
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: OpenCar
     settings:

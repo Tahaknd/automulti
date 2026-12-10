@@ -1,0 +1,388 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "UDS negative response classification vectors",
+  "target": "uds/nrc.json",
+  "notes": "Consumed by app-side tests. `vectors`: a raw response and how a client must classify it with uds/nrc.json (`key`/`action` equal the entry for `nrc`; `key` null + `range` = no entry, the range rule from the nrc.json file notes applies). `negative: false` = a positive response that must not be read as an NRC. `malformed: true` = too short to be a negative response. `sequences`: response-pending (0x78) and busy (0x21) handling: `pending_count` = number of 7F xx 78 frames swallowed before `final`; `retry_after` = the frame after which the same request is sent again.",
+  "sources": {
+    "udsoncan": {
+      "name": "udsoncan (python-udsoncan) source at commit 07d7be1 and docs",
+      "url": "https://github.com/pylessard/python-udsoncan",
+      "license": "MIT",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Free reference used for ISO 14229-1 facts; the paywalled standard itself was not read. NRC names/values cross-checked with Wikipedia 'Unified Diagnostic Services'."
+    },
+    "automulti_notes": {
+      "name": "AutoMulti protocol knowledge notes (docs/knowledge/30_uds.md, 31_obd_on_uds.md): author's design and background knowledge",
+      "url": "https://automulti.com/obd-data/",
+      "license": "own work",
+      "use": "own",
+      "retrieved": "2026-12-11",
+      "notes": "Used only where the notes mark an item as the author's design or as unverified background knowledge; such entries are confidence low."
+    }
+  },
+  "vectors": [
+    {
+      "response": "7F2278",
+      "service": "22",
+      "nrc": "78",
+      "key": "requestCorrectlyReceivedResponsePending",
+      "action": "wait"
+    },
+    {
+      "response": "7F2E78",
+      "service": "2E",
+      "nrc": "78",
+      "key": "requestCorrectlyReceivedResponsePending",
+      "action": "wait"
+    },
+    {
+      "response": "7F3178",
+      "service": "31",
+      "nrc": "78",
+      "key": "requestCorrectlyReceivedResponsePending",
+      "action": "wait"
+    },
+    {
+      "response": "7F2221",
+      "service": "22",
+      "nrc": "21",
+      "key": "busyRepeatRequest",
+      "action": "retry"
+    },
+    {
+      "response": "7F1921",
+      "service": "19",
+      "nrc": "21",
+      "key": "busyRepeatRequest",
+      "action": "retry"
+    },
+    {
+      "response": "7F2737",
+      "service": "27",
+      "nrc": "37",
+      "key": "requiredTimeDelayNotExpired",
+      "action": "retry_later"
+    },
+    {
+      "response": "7F2225",
+      "service": "22",
+      "nrc": "25",
+      "key": "noResponseFromSubnetComponent",
+      "action": "retry_later"
+    },
+    {
+      "response": "7F2E94",
+      "service": "2E",
+      "nrc": "94",
+      "key": "resourceTemporarilyNotAvailable",
+      "action": "retry_later"
+    },
+    {
+      "response": "7F2231",
+      "service": "22",
+      "nrc": "31",
+      "key": "requestOutOfRange",
+      "action": "unsupported"
+    },
+    {
+      "response": "7F2211",
+      "service": "22",
+      "nrc": "11",
+      "key": "serviceNotSupported",
+      "action": "unsupported"
+    },
+    {
+      "response": "7F1912",
+      "service": "19",
+      "nrc": "12",
+      "key": "subFunctionNotSupported",
+      "action": "unsupported"
+    },
+    {
+      "response": "7F107E",
+      "service": "10",
+      "nrc": "7E",
+      "key": "subFunctionNotSupportedInActiveSession",
+      "action": "unsupported"
+    },
+    {
+      "response": "7F2E7F",
+      "service": "2E",
+      "nrc": "7F",
+      "key": "serviceNotSupportedInActiveSession",
+      "action": "unsupported"
+    },
+    {
+      "response": "7F3E11",
+      "service": "3E",
+      "nrc": "11",
+      "key": "serviceNotSupported",
+      "action": "unsupported"
+    },
+    {
+      "response": "7F1010",
+      "service": "10",
+      "nrc": "10",
+      "key": "generalReject",
+      "action": "refused"
+    },
+    {
+      "response": "7F2E26",
+      "service": "2E",
+      "nrc": "26",
+      "key": "failurePreventsExecutionOfRequestedAction",
+      "action": "refused"
+    },
+    {
+      "response": "7F3470",
+      "service": "34",
+      "nrc": "70",
+      "key": "uploadDownloadNotAccepted",
+      "action": "refused"
+    },
+    {
+      "response": "7F2E22",
+      "service": "2E",
+      "nrc": "22",
+      "key": "conditionsNotCorrect",
+      "action": "conditions"
+    },
+    {
+      "response": "7F3183",
+      "service": "31",
+      "nrc": "83",
+      "key": "engineIsRunning",
+      "action": "conditions"
+    },
+    {
+      "response": "7F2F88",
+      "service": "2F",
+      "nrc": "88",
+      "key": "vehicleSpeedTooHigh",
+      "action": "conditions"
+    },
+    {
+      "response": "7F2E93",
+      "service": "2E",
+      "nrc": "93",
+      "key": "voltageTooLow",
+      "action": "conditions"
+    },
+    {
+      "response": "7F3190",
+      "service": "31",
+      "nrc": "90",
+      "key": "shifterLeverNotInPark",
+      "action": "conditions"
+    },
+    {
+      "response": "7F1422",
+      "service": "14",
+      "nrc": "22",
+      "key": "conditionsNotCorrect",
+      "action": "conditions"
+    },
+    {
+      "response": "7F1184",
+      "service": "11",
+      "nrc": "84",
+      "key": "engineIsNotRunning",
+      "action": "conditions"
+    },
+    {
+      "response": "7F2E33",
+      "service": "2E",
+      "nrc": "33",
+      "key": "securityAccessDenied",
+      "action": "security"
+    },
+    {
+      "response": "7F2735",
+      "service": "27",
+      "nrc": "35",
+      "key": "invalidKey",
+      "action": "security"
+    },
+    {
+      "response": "7F2736",
+      "service": "27",
+      "nrc": "36",
+      "key": "exceedNumberOfAttempts",
+      "action": "security"
+    },
+    {
+      "response": "7F2234",
+      "service": "22",
+      "nrc": "34",
+      "key": "authenticationRequired",
+      "action": "security"
+    },
+    {
+      "response": "7F2951",
+      "service": "29",
+      "nrc": "51",
+      "key": "certificateVerificationFailedInvalidSignature",
+      "action": "security"
+    },
+    {
+      "response": "7F2238",
+      "service": "22",
+      "nrc": "38",
+      "key": "secureDataTransmissionRequired",
+      "action": "security"
+    },
+    {
+      "response": "7F2213",
+      "service": "22",
+      "nrc": "13",
+      "key": "incorrectMessageLengthOrInvalidFormat",
+      "action": "fail"
+    },
+    {
+      "response": "7F2214",
+      "service": "22",
+      "nrc": "14",
+      "key": "responseTooLong",
+      "action": "fail"
+    },
+    {
+      "response": "7F2724",
+      "service": "27",
+      "nrc": "24",
+      "key": "requestSequenceError",
+      "action": "fail"
+    },
+    {
+      "response": "7F2E72",
+      "service": "2E",
+      "nrc": "72",
+      "key": "generalProgrammingFailure",
+      "action": "fail"
+    },
+    {
+      "response": "7F3673",
+      "service": "36",
+      "nrc": "73",
+      "key": "wrongBlockSequenceCounter",
+      "action": "fail"
+    },
+    {
+      "response": "7F3671",
+      "service": "36",
+      "nrc": "71",
+      "key": "transferDataSuspended",
+      "action": "fail"
+    },
+    {
+      "response": "7F22F1",
+      "service": "22",
+      "nrc": "F1",
+      "key": null,
+      "action": "conditions",
+      "range": "F0-FE",
+      "notes": "No entry: vehicleManufacturerSpecificConditionsNotCorrect range rule from the nrc.json file notes; show the raw code."
+    },
+    {
+      "response": "7F3196",
+      "service": "31",
+      "nrc": "96",
+      "key": null,
+      "action": "conditions",
+      "range": "95-EF",
+      "notes": "No entry: reservedForSpecificConditionsNotCorrect range rule."
+    },
+    {
+      "response": "7F2215",
+      "service": "22",
+      "nrc": "15",
+      "key": null,
+      "action": "fail",
+      "range": "15-20",
+      "notes": "No entry: ISO/SAE reserved range rule."
+    },
+    {
+      "response": "62F1905741555A5A5A",
+      "negative": false
+    },
+    {
+      "response": "5003003201F4",
+      "negative": false
+    },
+    {
+      "response": "6E0600",
+      "negative": false
+    },
+    {
+      "response": "7E00",
+      "negative": false
+    },
+    {
+      "response": "5902FF",
+      "negative": false
+    },
+    {
+      "response": "7F22",
+      "malformed": true,
+      "notes": "Negative response SID without the NRC byte."
+    },
+    {
+      "response": "7F",
+      "malformed": true
+    },
+    {
+      "response": "",
+      "malformed": true
+    }
+  ],
+  "sequences": [
+    {
+      "frames": [
+        "7F2278",
+        "7F2278",
+        "62F1905741555A5A5A"
+      ],
+      "final": "62F1905741555A5A5A",
+      "pending_count": 2
+    },
+    {
+      "frames": [
+        "7F2E78",
+        "6E0600"
+      ],
+      "final": "6E0600",
+      "pending_count": 1
+    },
+    {
+      "frames": [
+        "7F3178",
+        "7F3178",
+        "7F3178",
+        "7F3122"
+      ],
+      "final": "7F3122",
+      "pending_count": 3,
+      "nrc": "22",
+      "action": "conditions",
+      "notes": "A pending answer can still end in a negative response."
+    },
+    {
+      "frames": [
+        "7F2221",
+        "62F18731"
+      ],
+      "retry_after": "7F2221",
+      "notes": "After 0x21 the client sends the same request again; the second frame answers the retry."
+    },
+    {
+      "frames": [
+        "7F2278"
+      ],
+      "final": null,
+      "pending_count": 1,
+      "timeout": "p2_star",
+      "notes": "No frame within P2* after a 0x78: report a timeout, not the 0x78."
+    }
+  ]
+}
