@@ -165,8 +165,8 @@ enum Report {
         if i.faults.isEmpty {
             out.append(String(localized: "REPORT_NO_FAULTS"))
         } else {
-            out.append("| \(String(localized: "REPORT_COL_CODE")) | \(String(localized: "REPORT_COL_STATE")) | ECU | \(String(localized: "REPORT_COL_READ")) | \(String(localized: "REPORT_COL_SOURCE")) |")
-            out.append("|---|---|---|---|---|")
+            out.append("| \(String(localized: "REPORT_COL_CODE")) | \(String(localized: "REPORT_COL_MEANING")) | \(String(localized: "REPORT_COL_STATE")) | ECU | \(String(localized: "REPORT_COL_READ")) | \(String(localized: "REPORT_COL_SOURCE")) |")
+            out.append("|---|---|---|---|---|---|")
             for d in i.faults {
                 let state: String
                 if let b = d.statusByte {
@@ -175,7 +175,9 @@ enum Report {
                 } else {
                     state = String(localized: String.LocalizationValue(d.kind))
                 }
-                out.append("| `\(d.code)` | \(state) | \(d.ecu.isEmpty ? "—" : d.ecu) | \(when(d.readAt)) | \(d.proto) |")
+                // The standard title, or the plain statement that the code is the manufacturer's own.
+                let meaning = (DTCInfo.lookup(d.code).summary ?? "—").replacingOccurrences(of: "|", with: "/")
+                out.append("| `\(d.code)` | \(meaning) | \(state) | \(d.ecu.isEmpty ? "—" : d.ecu) | \(when(d.readAt)) | \(d.proto) |")
             }
         }
         out.append("")
@@ -258,6 +260,10 @@ extension Report {
                     "protocol": f.proto,
                     "kind": f.kind,
                 ]
+                // English here whatever the app language: this file is read by programs.
+                let info = DTCInfo.lookup(f.code, turkish: false)
+                if info.owner != .unknown { out["owner"] = info.owner.rawValue }
+                if let title = info.title { out["title"] = title }
                 if let b = f.statusByte {
                     let s = DTCStatus(raw: b)
                     out["status_byte"] = Int(b)

@@ -630,3 +630,9 @@
 "WRITE_STATIONARY" = "Yazmadan önce aracı durdurun.";
 "WRITE_SAFETY_ACK" = "Bu %@ modülü: önce güvenlik onayını işaretleyin.";
 "WRITE_BUSY" = "Başka bir yazma sürüyor.";
+
+/* Fault code meaning (data package titles; manufacturer-controlled ranges have none) */
+"DTC_OWNER_MANUFACTURER" = "Üreticiye özel kod: anlamı aracın markasına göre değişir.";
+"DTC_OWNER_RESERVED" = "ISO/SAE tarafından ayrılmış aralıkta bir kod.";
+"DTC_OWNER_GENERIC_UNTITLED" = "Standart ISO/SAE kodu; uygulamada bu kodun başlığı yok.";
+"REPORT_COL_MEANING" = "Anlamı";

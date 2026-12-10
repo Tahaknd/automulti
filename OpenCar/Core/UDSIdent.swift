@@ -11,7 +11,16 @@ enum UDSIdent {
     }
 
     /// In ISO order, which is also the display order.
-    static let dids: [(UInt16, Info)] = [
+    ///
+    /// Which DIDs are asked for, and the key each is stored under, are fixed here: the first is what goes
+    /// on the wire and the second is shared with the desktop. The names shown come from the data package
+    /// (`uds/dids.json`), which holds the same strings; the ones written below are used when it cannot be read.
+    static let dids: [(UInt16, Info)] = builtin.map { did, info in
+        guard let entry = DataPackage.bundled.did(did), entry.last == nil else { return (did, info) }
+        return (did, Info(key: info.key, label: entry.name, labelTR: entry.nameTR ?? info.labelTR))
+    }
+
+    static let builtin: [(UInt16, Info)] = [
         (0xF180, Info(key: "boot_software", label: "Boot software", labelTR: "Önyükleme yazılımı")),
         (0xF181, Info(key: "application_software", label: "Application software", labelTR: "Uygulama yazılımı")),
         (0xF182, Info(key: "application_data", label: "Application data", labelTR: "Uygulama verisi")),

@@ -1057,7 +1057,7 @@ final class VehicleSession: ObservableObject {
                         cleared += 1
                         log.record(.info, "\(m.req): fault memory cleared")
                     } else {
-                        let why = answer.map { $0.count >= 3 && $0[0] == 0x7F ? String(format: "NRC %02X", $0[2]) : Bytes.hex($0) } ?? "no answer"
+                        let why = answer.map { $0.count >= 3 && $0[0] == 0x7F ? OBD.nrcLabel($0[2]) : Bytes.hex($0) } ?? "no answer"
                         log.record(.error, "\(m.req): not cleared (\(why))")
                     }
                     // Read the faults again: what is still there (or set again at once) is shown.

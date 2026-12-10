@@ -422,7 +422,7 @@ actor Elm327Adapter {
             }
             let before = try await ask(read)
             guard let b = before, b.count >= 3, b[0] == 0x62 else {
-                throw CodingWrite.Refusal.noBackup(CodingWrite.nrc(before).map { String(format: "NRC %02X", Int($0)) }
+                throw CodingWrite.Refusal.noBackup(CodingWrite.nrc(before).map { OBD.nrcLabel($0) }
                                                    ?? "no answer")
             }
             let old = Array(b.dropFirst(3))

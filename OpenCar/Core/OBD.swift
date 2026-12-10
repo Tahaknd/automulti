@@ -70,7 +70,11 @@ enum OBD {
         }
     }
 
+    /// The name of a negative response code, from the data package's `uds/nrc.json` (70 codes, English and
+    /// Turkish). The six names below are what this app knew before the package and remain the answer when
+    /// the package cannot be read.
     static func nrcText(_ nrc: UInt8) -> String {
+        if let entry = DataPackage.bundled.nrc(nrc) { return AppLanguage.pick(entry.name, entry.nameTR) }
         switch nrc {
         case 0x11: return "service not supported"
         case 0x12: return "sub-function not supported"
@@ -80,6 +84,12 @@ enum OBD {
         case 0x78: return "response pending"
         default: return "see ISO 14229 NRC table"
         }
+    }
+
+    /// `NRC 33 (Security access denied)`: the code first, because that is what gets looked up, then its name.
+    static func nrcLabel(_ nrc: UInt8) -> String {
+        guard let entry = DataPackage.bundled.nrc(nrc) else { return String(format: "NRC %02X", Int(nrc)) }
+        return String(format: "NRC %02X", Int(nrc)) + " (\(AppLanguage.pick(entry.name, entry.nameTR)))"
     }
 
     /// Strips the `41 <pid>` header from a Mode 01 response.

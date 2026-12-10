@@ -8,15 +8,25 @@ import Foundation
 // MARK: - Failure type (SAE J2012 FTB)
 
 /// The third byte of a 3-byte UDS DTC (`P0005-74`): the standard failure-type names.
+///
+/// The names come from the data package (`dtc/dtc_rules.json`, `failure_types`), which also carries them in
+/// Turkish. The table below is the same English list and remains the answer when the package cannot be read.
 enum FailureType {
-    static func name(_ ftb: UInt8) -> String? { names[ftb] }
-
-    /// The failure-type byte of a code written `Pxxxx-ff`.
-    static func name(forCode code: String) -> String? {
-        guard let dash = code.lastIndex(of: "-"), let b = UInt8(code[code.index(after: dash)...], radix: 16) else {
-            return nil
+    static func name(_ ftb: UInt8, turkish: Bool = AppLanguage.isTurkish) -> String? {
+        if let entry = DataPackage.bundled.failureType(ftb) {
+            return turkish ? (entry.nameTR ?? entry.name) : entry.name
         }
-        return name(b)
+        return names[ftb]
+    }
+
+    /// The failure-type byte of a code written `Pxxxx-ff`. Nil for a code that is not J2012-shaped: a
+    /// manufacturer's own fault number has no failure-type byte, whatever its last two digits are.
+    static func name(forCode code: String, turkish: Bool = AppLanguage.isTurkish) -> String? {
+        let parts = code.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts[0].count == 5, let letter = parts[0].first, "PCBU".contains(letter),
+              parts[1].count == 2, let b = UInt8(parts[1], radix: 16)
+        else { return nil }
+        return name(b, turkish: turkish)
     }
 
     static let names: [UInt8: String] = [

@@ -157,9 +157,12 @@ struct VehicleDetailView: View {
                             HStack(spacing: 12) {
                                 StatusLED(color: isActive(f) ? Theme.alert : Theme.inkTertiary,
                                           lit: isActive(f))
-                                Text(f.code)
-                                    .font(.data(.title3, .medium))
-                                    .foregroundStyle(Theme.ink)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(f.code)
+                                        .font(.data(.title3, .medium))
+                                        .foregroundStyle(Theme.ink)
+                                    DTCMeaning(code: f.code)
+                                }
                                 Spacer(minLength: 8)
                                 VStack(alignment: .trailing, spacing: 3) {
                                     Text(state(f))

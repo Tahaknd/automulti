@@ -495,6 +495,7 @@ struct ReportView: View {
                                     Text(f.code)
                                         .font(.data(.title3, .medium))
                                         .foregroundStyle(Theme.ink)
+                                    DTCMeaning(code: f.code)
                                     Text(f.ecu.isEmpty ? f.proto : "ECU \(f.ecu) · \(f.proto)")
                                         .provenance()
                                 }

@@ -630,3 +630,9 @@
 "WRITE_STATIONARY" = "Stop the car before writing.";
 "WRITE_SAFETY_ACK" = "This is the %@ module: confirm the safety switch first.";
 "WRITE_BUSY" = "Another write is running.";
+
+/* Fault code meaning (data package titles; manufacturer-controlled ranges have none) */
+"DTC_OWNER_MANUFACTURER" = "Manufacturer-specific code: what it means depends on the make.";
+"DTC_OWNER_RESERVED" = "Code in a range reserved by ISO/SAE.";
+"DTC_OWNER_GENERIC_UNTITLED" = "Standard ISO/SAE code; this app has no title for it.";
+"REPORT_COL_MEANING" = "Meaning";

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Fault codes exactly as the ECUs reported them. No code is translated into a cause here: a P0301 means the
 /// ECU counted misfires on cylinder 1, not that a coil is bad, and this app does not pretend otherwise.
+/// What is shown under a code is its standard ISO/SAE title where it has one (`DTCMeaning`), which names
+/// what was reported and nothing more.
 struct DTCView: View {
     @EnvironmentObject var session: VehicleSession
     @State private var confirmClear = false
@@ -104,13 +106,16 @@ struct DTCView: View {
                                     Panel(inset: false) {
                                         VStack(spacing: 0) {
                                             ForEach(Array(codes.enumerated()), id: \.offset) { n, code in
-                                                HStack(spacing: 12) {
-                                                    StatusLED(color: Theme.alert)
-                                                    Text(code)
-                                                        .font(.data(.title2, .medium))
-                                                        .foregroundStyle(Theme.ink)
-                                                    Spacer(minLength: 8)
-                                                    Chip(text: "SAE J2012")
+                                                VStack(alignment: .leading, spacing: 5) {
+                                                    HStack(spacing: 12) {
+                                                        StatusLED(color: Theme.alert)
+                                                        Text(code)
+                                                            .font(.data(.title2, .medium))
+                                                            .foregroundStyle(Theme.ink)
+                                                        Spacer(minLength: 8)
+                                                        Chip(text: "SAE J2012")
+                                                    }
+                                                    DTCMeaning(code: code)
                                                 }
                                                 .padding(.horizontal, Theme.page)
                                                 .padding(.vertical, 12)
@@ -157,6 +162,9 @@ struct UDSFaultRow: View {
                     .font(.text(.subheadline, .medium))
                     .foregroundStyle(fault.status.isActive ? Theme.alert : Theme.inkSecondary)
             }
+            // The standard title, for a code ISO/SAE controls. A manufacturer's code gets no title here:
+            // the area line below already says it is manufacturer-defined.
+            DTCMeaning(code: fault.code, titleOnly: true)
             Text(LocalizedStringKey(fault.area))
                 .font(.text(.subheadline))
                 .foregroundStyle(Theme.inkSecondary)

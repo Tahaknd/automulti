@@ -26,12 +26,12 @@ enum CodingWrite {
             case .stale: return "the value changed since it was read for this edit; read it again and retry"
             case .length(let new, let old):
                 return "the new value is \(new) bytes but the module holds \(old); nothing was written"
-            case .loginRefused(let nrc): return String(format: "the module refused the login (NRC %02X)", Int(nrc))
+            case .loginRefused(let nrc): return "the module refused the login (\(OBD.nrcLabel(nrc)))"
             case .sessionRefused(let nrc):
-                return nrc.map { String(format: "the module refused the extended session (NRC %02X)", Int($0)) }
+                return nrc.map { "the module refused the extended session (\(OBD.nrcLabel($0)))" }
                     ?? "the module did not answer the extended session"
             case .writeRefused(let nrc):
-                return nrc.map { String(format: "the module refused the write (NRC %02X)", Int($0)) }
+                return nrc.map { "the module refused the write (\(OBD.nrcLabel($0)))" }
                     ?? "the module did not answer the write"
             }
         }

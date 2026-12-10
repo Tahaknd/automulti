@@ -29,6 +29,9 @@ struct Formula {
 
     static let maxLength = 512
     static let maxDepth = 32
+    /// Hex literals are masks and ids, never wider than 32 bits.
+    static let maxHexDigits = 8
+    static let maxDecimalChars = 20
 
     static let arity: [String: Int] = [
         "u16": 2, "u24": 3, "u32": 4, "s8": 1, "s16": 2, "s24": 3, "s32": 4,
@@ -49,7 +52,9 @@ struct Formula {
     }
 
     func callAsFunction(_ data: [UInt8]) throws -> Double {
-        try Formula.eval(tree, data)
+        let value = try Formula.eval(tree, data)
+        guard value.isFinite else { throw Failure.invalid("result is not a finite number") }
+        return value
     }
 
     static func evaluate(_ text: String, _ data: [UInt8]) throws -> Double {
@@ -97,13 +102,14 @@ struct Formula {
                     j = i + 2
                     while j < n, isHex(s[j]) { j += 1 }
                     if j == i + 2 { throw Failure.invalid("empty hex literal") }
+                    if j - i - 2 > maxHexDigits { throw Failure.invalid("hex literal too long") }
                 } else {
                     var dots = 0
                     while j < n, isDigit(s[j]) || s[j] == "." {
                         if s[j] == "." { dots += 1 }
                         j += 1
                     }
-                    if dots > 1 || str(i, j) == "." { throw Failure.invalid("bad number '\(str(i, j))'") }
+                    if dots > 1 || str(i, j) == "." || j - i > maxDecimalChars { throw Failure.invalid("bad number '\(str(i, j))'") }
                 }
                 out.append(.num(str(i, j)))
                 i = j
