@@ -96,11 +96,12 @@ enum Garage {
             """,
             [
                 .text(id), .real(now), .real(now), DB.bool(simulated),
-                // Only a manufacturer the WMI actually names. A region is not a manufacturer, and the
-                // model year from the VIN cycle is a candidate, not a fact: neither is stored as one.
+                // Only a manufacturer the WMI actually names (a region is not a manufacturer), and the model
+                // year only where the maker always codes it in position 10 (BMW, VW group); elsewhere the VIN
+                // cycle gives a candidate, not a fact.
                 .text(facts.vinFacts?.manufacturer ?? ""),
                 .text(""),
-                .null,
+                VehicleID.statedModelYear(vin).map { .int(Int64($0)) } ?? .null,
                 DB.text(facts.fuelType?.label),
                 DB.text(vin),
                 DB.text(vin == nil ? nil : "read"),
@@ -138,7 +139,8 @@ enum Garage {
               last_connected_at = ?, updated_at = ?,
               fuel_type = COALESCE(?, fuel_type),
               obd_standard = COALESCE(?, obd_standard),
-              manufacturer = CASE WHEN manufacturer = '' THEN COALESCE(?, '') ELSE manufacturer END
+              manufacturer = CASE WHEN manufacturer = '' THEN COALESCE(?, '') ELSE manufacturer END,
+              model_year = COALESCE(model_year, ?)
             WHERE id = ?
             """,
             [
@@ -146,6 +148,7 @@ enum Garage {
                 DB.text(facts.fuelType?.label),
                 DB.text(facts.obdStandard),
                 DB.text(facts.vinFacts?.manufacturer),
+                VehicleID.statedModelYear(facts.vin).map { .int(Int64($0)) } ?? .null,
                 .text(id),
             ])
     }

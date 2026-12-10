@@ -19,8 +19,11 @@ struct VehicleIdentity: Equatable {
     var oxygenSensors: [String] = []
     /// Mode 09 0x04 — the calibration the ECU is running.
     var calibrationID: String?
-    /// Mode 09 0x06 — calibration verification number.
+    /// Mode 09 0x06 — calibration verification number (eight hex digits), of the engine ECU.
     var calibrationVerification: String?
+    /// Every calibration ID and CVN, of every ECU that answered, as "7E8 8AA00540".
+    var calibrationIDsAll: [String] = []
+    var cvnsAll: [String] = []
     var vinFacts: VINFacts?
 
     var isEmpty: Bool {
@@ -155,6 +158,20 @@ enum VehicleID {
             region: region(chars[0]),
             manufacturer: knownWMI[wmi],
             modelYearCandidates: modelYears(chars[9]))
+    }
+
+    /// Makers that fill VIN position 10 with the model year on every market, Europe included (BMW group and
+    /// the VW group, Porsche). For these the year is a fact the VIN states, not a guess; for other makes it
+    /// stays a candidate and is not stored.
+    static let yearCodingWMIs: Set<String> = [
+        "WBA", "WBS", "WBY", "WMW", "WBX", "WB1",
+        "WVW", "WVG", "WV1", "WV2", "WAU", "WUA", "WA1", "TRU", "VSS", "TMB", "WP0", "WP1",
+    ]
+
+    /// The model year a VIN states, when its maker is one that always codes it (see `yearCodingWMIs`).
+    static func statedModelYear(_ vin: String?) -> Int? {
+        guard let vin, let facts = vinFacts(vin), yearCodingWMIs.contains(facts.wmi) else { return nil }
+        return facts.modelYearCandidates.first
     }
 
     /// ISO 3779 assigns the first character to a geographic area. This part is stable and public.

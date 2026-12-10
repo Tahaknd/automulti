@@ -189,9 +189,27 @@ struct VAGModuleResult: Identifiable, Equatable {
     var environments: [String: FaultEnvironment] = [:]
     /// Read as a VW-group unit (coding 0600, named bits, fault environment). False on another make's generic scan.
     var vw: Bool = true
+    /// Set on a BMW D-CAN scan: the module's address and its ISO 14229 identification.
+    var bmw: BMWModuleInfo? = nil
 
     var id: String { req }
 
     /// Faults that are failing now, ordered first in the UI.
     var activeFaults: Int { faults.filter { $0.status.isActive }.count }
+}
+
+/// What a BMW module said about itself (see `BMWScan`). `ident` keeps the display order of `BMWScan.DID`;
+/// a DID the module did not answer is absent. `faultRecords` is every DTC record the module listed, of
+/// which `faults` on the result are the ones with a fault bit set.
+struct BMWModuleInfo: Equatable {
+    let address: UInt8
+    let ident: [(did: BMWScan.DID, value: String)]
+    let faultRecords: Int
+
+    static func == (a: BMWModuleInfo, b: BMWModuleInfo) -> Bool {
+        a.address == b.address && a.faultRecords == b.faultRecords
+            && a.ident.map(\.did) == b.ident.map(\.did) && a.ident.map(\.value) == b.ident.map(\.value)
+    }
+
+    func value(_ did: BMWScan.DID) -> String? { ident.first { $0.did == did }?.value }
 }

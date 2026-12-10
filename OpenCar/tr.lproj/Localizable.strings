@@ -562,4 +562,16 @@
 "TOOLS_VIN_CHECK_INVALID" = "hatalı (beklenen %@)";
 "TOOLS_VIN_CHECK_NOT_USED" = "kullanılmıyor (Avrupa VIN'i)";
 "VAG_SCAN_GENERIC" = "Volkswagen grubundan olmayan bir araç (VIN %@): tüm standart adresler denenir (700–7F7, cevap +8), her modülün kimliği ve arıza hafızası standart UDS ile okunur. VW'ye özel ekler — kodlama, isimli ayarlar, arıza ortamı — burada yok.";
-"VAG_SCAN_BMW" = "BMW (VIN %@): 0x01–0xEF arası her adres D-CAN genişletilmiş adreslemeyle sorgulanır (6F1 + adres, cevap 600 + adres) — kimlik ve arıza hafızası, salt okunur. ATCEA destekleyen bir adaptör gerekir (örn. Vgate iCar Pro, vLinker, OBDLink).";
+"VAG_SCAN_BMW" = "BMW (VIN %@): 0x01–0xEF arası her adres D-CAN üzerinden (6F1 + adres) denenir, cevap veren her modülden seri no, tedarikçi, üretim tarihi, VIN ve arıza hafızası okunur. Salt okunur. ATCEA destekleyen bir adaptör gerekir (örn. Vgate iCar Pro, vLinker, OBDLink). Yaklaşık iki dakika sürer; kontak açık kalsın.";
+
+/* BMW modül taraması (D-CAN) */
+"BMW_SCAN_SUMMARY" = "%1$d adres denendi, %2$d modül okundu, %3$d arıza";
+"BMW_TYPICAL_NAME_NOTE" = "Bu adresin BMW F/G serisindeki tipik görevi — topluluk tablosu; modül kendi adını söylemiyor.";
+"BMW_UNTESTED_RECORDS" = "%d kayıt daha yalnızca \"test tamamlanmadı\" durumunda — BMW'de normaldir, arıza değildir.";
+"BMW_DID_F18C" = "Seri numarası";
+"BMW_DID_F18A" = "Tedarikçi kodu";
+"BMW_DID_F18B" = "Üretim tarihi";
+"BMW_DID_F186" = "Tanı oturumu";
+"BMW_DID_F190" = "VIN";
+"BMW_VIN_NOT_STORED" = "Bu modül VIN saklamıyor (sıfır döndü).";
+"BMW_VIN_DIFFERS" = "Aracın VIN'inden farklı — bu ünite başka bir araçtan gelmiş olabilir.";

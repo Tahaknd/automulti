@@ -562,4 +562,16 @@
 "TOOLS_VIN_CHECK_INVALID" = "wrong (expected %@)";
 "TOOLS_VIN_CHECK_NOT_USED" = "not used (European VIN)";
 "VAG_SCAN_GENERIC" = "Not a Volkswagen-group car (VIN %@): every standard address is tried (700–7F7, reply +8), and each module's identity and fault memory are read with standard UDS. VW-only extras — coding, named settings, fault environment — do not apply.";
-"VAG_SCAN_BMW" = "BMW (VIN %@): every address 0x01–0xEF is asked over D-CAN extended addressing (6F1 + address, reply 600 + address) — identity and fault memory, read-only. Needs an adapter with ATCEA (e.g. Vgate iCar Pro, vLinker, OBDLink).";
+"VAG_SCAN_BMW" = "BMW (VIN %@): every address 0x01–0xEF is checked over D-CAN (6F1 + address), then each module that answers is read: serial, supplier, manufacturing date, VIN and fault memory. Read-only. Needs an adapter with ATCEA (e.g. Vgate iCar Pro, vLinker, OBDLink). Takes about two minutes; keep the ignition on.";
+
+/* BMW module scan (D-CAN) */
+"BMW_SCAN_SUMMARY" = "%1$d addresses checked, %2$d modules read, %3$d faults";
+"BMW_TYPICAL_NAME_NOTE" = "Typical role of this address on BMW F/G-series — a community table; the module does not name itself.";
+"BMW_UNTESTED_RECORDS" = "%d more records are only \"test not completed\" — normal on BMW, not faults.";
+"BMW_DID_F18C" = "Serial number";
+"BMW_DID_F18A" = "Supplier code";
+"BMW_DID_F18B" = "Manufactured";
+"BMW_DID_F186" = "Diagnostic session";
+"BMW_DID_F190" = "VIN";
+"BMW_VIN_NOT_STORED" = "This module does not store the VIN (it answered zeros).";
+"BMW_VIN_DIFFERS" = "Differs from the car's VIN — this unit may come from another car.";

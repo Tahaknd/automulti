@@ -214,12 +214,15 @@ final class VehicleSession: ObservableObject {
         store.end()
         DataSharing.shared.sessionEnded(ShareCapture(
             sessionID: id,
-            lines: log.lines.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
+            lines: log.archived.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
+            linesDropped: log.dropped,
             marks: marks.map(\.at),
             identity: identity,
             vin: vin,
             calibrationID: vehicleFacts.calibrationID,
             calibrationVerification: vehicleFacts.calibrationVerification,
+            calibrationIDsAll: vehicleFacts.calibrationIDsAll,
+            cvnsAll: vehicleFacts.cvnsAll,
             respondingECUs: respondingECUs.sorted(),
             supportedPids: supportedPids,
             supportedMids: supportedMids,
@@ -337,13 +340,18 @@ final class VehicleSession: ObservableObject {
             id.oxygenSensors = VehicleID.oxygenSensorsFourBanks(data)
         }
 
-        if let r = try? await a.exchangeFirst([0x09, 0x04]),
-           let text = try? OBD.vehicleInfoText(r.payload, infoType: 0x04), !text.isEmpty {
-            id.calibrationID = text
+        // Every ECU that answers has its own calibrations; the engine ECU (7E8, else the first) is the headline.
+        if let rs = try? await a.exchange([0x09, 0x04]) {
+            let sorted = rs.sorted { $0.source < $1.source }
+            for r in sorted { for c in (try? OBD.calibrationIDs(r.payload)) ?? [] { id.calibrationIDsAll.append("\(r.source) \(c)") } }
+            let engine = sorted.first { $0.source == "7E8" } ?? sorted.first
+            id.calibrationID = engine.flatMap { try? OBD.calibrationIDs($0.payload) }?.first
         }
-        if let r = try? await a.exchangeFirst([0x09, 0x06]),
-           let text = try? OBD.vehicleInfoText(r.payload, infoType: 0x06), !text.isEmpty {
-            id.calibrationVerification = text
+        if let rs = try? await a.exchange([0x09, 0x06]) {
+            let sorted = rs.sorted { $0.source < $1.source }
+            for r in sorted { for c in (try? OBD.cvns(r.payload)) ?? [] { id.cvnsAll.append("\(r.source) \(c)") } }
+            let engine = sorted.first { $0.source == "7E8" } ?? sorted.first
+            id.calibrationVerification = engine.flatMap { try? OBD.cvns($0.payload) }?.first
         }
 
         vehicleFacts = id
@@ -563,12 +571,15 @@ final class VehicleSession: ObservableObject {
         vagModules = []
         vagNote = nil
         pollPaused = true
+        if ScanFamily.of(vin: vin) == .bmw {
+            runBMWScan(a)
+            return
+        }
 
         // Identity (F187/F189/F191/F190/F197) and 19 02 are ISO 14229 standard: any make can be read. A VW-group car
         // also gets its catalogue, the gateway list, coding and the fault environment.
         let vw = !vagOtherMake
-        let catalogue = ScanFamily.of(vin: vin) == .bmw ? VAGCatalog.bmwDCAN()
-            : !vw ? VAGCatalog.generic() : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
+        let catalogue = !vw ? VAGCatalog.generic() : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
         let wide = sweep || !vw
         let known = vagCatalog.modules
         // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.
@@ -590,6 +601,7 @@ final class VehicleSession: ObservableObject {
                 log.record(.info, "gateway lists \(ids.count) control units")
             }
             var present = 0
+            var failures = 0
             for (i, module) in modules.enumerated() {
                 if Task.isCancelled { break }
                 vagProgress = (i, modules.count)
@@ -643,12 +655,19 @@ final class VehicleSession: ObservableObject {
                 } catch is CancellationError {
                     break
                 } catch {
-                    // A transport failure means the link is gone; stop rather than grind through the rest.
+                    // One late or garbled module is skipped (the adapter resynchronises itself); a run of
+                    // failures means the link is gone, so stop rather than grind through the rest.
                     let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-                    log.record(.error, "module scan stopped: \(m)")
-                    vagNote = m
-                    break
+                    failures += 1
+                    log.record(.error, "module \(module.req): \(m)")
+                    if failures >= 5 {
+                        log.record(.error, "module scan stopped: \(m)")
+                        vagNote = m
+                        break
+                    }
+                    continue
                 }
+                failures = 0
             }
             if !Task.isCancelled {
                 vagProgress = (modules.count, modules.count)
@@ -659,6 +678,80 @@ final class VehicleSession: ObservableObject {
             log.record(.info, "VAG module scan: \(present) module(s) answered of \(modules.count) addresses")
             pollPaused = false
             vagScanning = false
+        }
+    }
+
+    /// The BMW / MINI scan over D-CAN (see `BMWScan`). First a quick presence sweep of every extended address
+    /// (one read each, in batches so progress shows and Cancel works), then, for each module that answered,
+    /// its identification DIDs and fault memory. Read-only: 22 and 19 only.
+    private func runBMWScan(_ a: Elm327Adapter) {
+        let all = BMWScan.addresses
+        vagProgress = (0, all.count)
+        vagScanTask = Task { @MainActor in
+            defer {
+                pollPaused = false
+                vagScanning = false
+            }
+            var present: [UInt8] = []
+            var failures = 0
+            // 1. Presence.
+            var i = 0
+            while i < all.count, !Task.isCancelled {
+                let batch = Array(all[i..<min(i + 12, all.count)])
+                do {
+                    let found = try await a.sweepExtended(txID: "6F1", addresses: batch, probe: BMWScan.probe)
+                    present += batch.filter { found[$0] != nil }
+                    failures = 0
+                } catch {
+                    let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    log.record(.error, "BMW sweep \(String(format: "%02X", batch[0]))…: \(m)")
+                    failures += 1
+                    if failures >= 3 { vagNote = m; break }
+                    continue  // retry the same batch once the adapter is back
+                }
+                i += batch.count
+                vagProgress = (i, all.count + present.count)
+            }
+            log.record(.info, "BMW sweep: \(present.count) module(s) at \(present.map { String(format: "%02X", $0) }.joined(separator: " "))")
+
+            // 2. Identification and fault memory of each module found.
+            let reads = BMWScan.DID.allCases.map(\.request) + [UDS.readByStatusMask]
+            for (n, addr) in present.enumerated() {
+                if Task.isCancelled { break }
+                vagProgress = (all.count + n, all.count + present.count)
+                let hex = String(format: "%02X", addr)
+                do {
+                    let answers = try await a.scanModule(request: "6F1:\(hex)", reply: "6\(hex):F1",
+                                                         reads: reads, timeout: 0.5)
+                    var ident: [(did: BMWScan.DID, value: String)] = []
+                    for (k, did) in BMWScan.DID.allCases.enumerated() {
+                        if let v = BMWScan.ident(did, BMWScan.classify(answers[k], did: did)) { ident.append((did, v)) }
+                    }
+                    let dtc = BMWScan.faults(answers[BMWScan.DID.allCases.count])
+                    let label = "BMW 0x\(hex)"
+                    vagModules.append(VAGModuleResult(
+                        req: "6F1:\(hex)", resp: "6\(hex):F1", vagAddress: nil,
+                        friendlyName: BMWScan.typicalName(addr, turkish: false) ?? label,
+                        friendlyNameTR: BMWScan.typicalName(addr, turkish: true) ?? label,
+                        systemName: nil, partNumber: nil, software: nil, hardware: nil,
+                        vin: ident.first { $0.did == .vin }?.value,
+                        coding: .unsupported, faults: dtc.faults, faultsRead: dtc.read, vw: false,
+                        bmw: BMWModuleInfo(address: addr, ident: ident, faultRecords: dtc.records)))
+                } catch is CancellationError {
+                    break
+                } catch {
+                    let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    log.record(.error, "BMW module \(hex): \(m)")
+                }
+            }
+            if !Task.isCancelled {
+                vagProgress = (all.count + present.count, all.count + present.count)
+                if vagNote == nil {
+                    let faults = vagModules.reduce(0) { $0 + $1.faults.count }
+                    vagNote = String(format: String(localized: "BMW_SCAN_SUMMARY"), all.count, vagModules.count, faults)
+                }
+            }
+            log.record(.info, "BMW module scan: \(vagModules.count) module(s) read")
         }
     }
 

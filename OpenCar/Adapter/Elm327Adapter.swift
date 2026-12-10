@@ -327,42 +327,131 @@ actor Elm327Adapter {
         await acquire()
         defer { release() }
         // `defer` cannot await, so the restore is written on both paths: leaving the adapter filtered to
-        // one module would break every request after this one.
+        // one module (or with extended addressing still on) would break every request after this one.
+        do {
+            try await setTarget(txID: txID, rxID: rxID, ext: ext, timeout: timeout)
+            var out: [[EcuResponse]] = []
+            out.reserveCapacity(reads.count)
+            for payload in reads {
+                out.append(try await scanRead(payload, extRx: extRx, timeout: timeout))
+            }
+            try await restoreScanState(extended: ext != nil)
+            return out
+        } catch {
+            try? await restoreScanState(extended: ext != nil)
+            throw error
+        }
+    }
+
+    /// BMW D-CAN presence sweep: one request to each extended address on 6F1, holding the command queue
+    /// for the whole batch so the per-address cost is three AT commands and one read, not a full set-up and
+    /// restore. Returns the addresses that answered at all (a positive answer or any refusal: on BMW even
+    /// "request out of range" means a module is there), with what they said.
+    func sweepExtended(txID: String, addresses: [UInt8], probe: [UInt8],
+                       timeout: TimeInterval = 0.25) async throws -> [UInt8: [EcuResponse]] {
+        guard let service = probe.first, VAGScan.isReadOnly(probe), Self.readOnlyServices.contains(service) else {
+            throw TransportError.failed("the sweep probe must be a read")
+        }
+        guard headerLen == 3 else { throw TransportError.failed("the BMW D-CAN sweep needs 11-bit CAN") }
+        await acquire()
+        defer { release() }
+        var found: [UInt8: [EcuResponse]] = [:]
         do {
             _ = try await cmdRaw("ATSH\(txID)")
-            if let ext, !(try await cmdRaw("ATCEA\(ext)")).contains("OK") {
-                throw TransportError.failed("the adapter does not support CAN extended addressing (ATCEA), needed for BMW D-CAN")
-            }
-            _ = try await cmdRaw("ATCRA\(rxID)")
-            _ = try await cmdRaw("ATST96")
-            // With extended addressing the flow control frame carries the module's address byte first as well.
-            for at in ["ATFCSH\(txID)", "ATFCSD\(ext ?? "")300000", "ATFCSM1"] {
+            _ = try await cmdRaw("ATST\(Self.elmTimeoutHex(timeout))")
+            for at in ["ATFCSH\(txID)", "ATFCSM1"] {
                 if !(try await cmdRaw(at)).contains("OK") {
                     throw TransportError.failed("the adapter does not support \(at.prefix(6))")
                 }
             }
-            var out: [[EcuResponse]] = []
-            out.reserveCapacity(reads.count)
-            for payload in reads {
-                let wait = minInterval - Date().timeIntervalSince(lastRequest)
-                if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
-                lastRequest = Date()
-                let text = try await cmdRaw(Bytes.hex(payload), timeout: timeout)
-                do {
-                    out.append(try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen, extRx: extRx))
-                } catch is ElmError {
-                    // NO DATA, or a frame that would not reassemble: the module said nothing usable here.
-                    // Not fatal to the scan — a transport failure still throws and ends it.
-                    out.append([])
+            for a in addresses {
+                if Task.isCancelled { break }
+                let ext = String(format: "%02X", a)
+                if !(try await cmdRaw("ATCEA\(ext)")).contains("OK") {
+                    throw TransportError.failed("the adapter does not support CAN extended addressing (ATCEA), needed for BMW D-CAN")
                 }
+                _ = try await cmdRaw("ATCRA6\(ext)")
+                _ = try await cmdRaw("ATFCSD\(ext)300000")
+                let replies = try await scanRead(probe, extRx: 0xF1, timeout: timeout)
+                if !replies.isEmpty { found[a] = replies }
             }
-            if ext != nil { _ = try? await cmdRaw("ATCEA") }
-            await restoreBroadcast()
-            return out
+            try await restoreScanState(extended: true)
+            return found
         } catch {
-            if ext != nil { _ = try? await cmdRaw("ATCEA") }
-            await restoreBroadcast()
+            try? await restoreScanState(extended: true)
             throw error
         }
+    }
+
+    /// The ELM's own wait for a reply (ATST, in 4 ms steps, 0x19–0xFF). The adapter must give up before we
+    /// do: if our read times out first, the next command we send interrupts it (it answers STOPPED) and is
+    /// itself lost — which is how a BMW scan once left extended addressing switched on and every later OBD
+    /// request unanswered.
+    static func elmTimeoutHex(_ timeout: TimeInterval) -> String {
+        String(format: "%02X", min(0xFF, max(0x19, Int((timeout * 250).rounded()))))
+    }
+
+    /// How long to wait on our side for an ELM that waits `timeout` itself: its own wait plus a margin for
+    /// the link (BLE notifications) and a long multi-frame answer.
+    static func readTimeout(forElm timeout: TimeInterval) -> TimeInterval {
+        Double(Int(elmTimeoutHex(timeout), radix: 16) ?? 0x32) * 0.004 + 1.5
+    }
+
+    /// Points the adapter at one module. Caller holds the queue.
+    private func setTarget(txID: String, rxID: String, ext: String?, timeout: TimeInterval) async throws {
+        _ = try await cmdRaw("ATSH\(txID)")
+        if let ext, !(try await cmdRaw("ATCEA\(ext)")).contains("OK") {
+            throw TransportError.failed("the adapter does not support CAN extended addressing (ATCEA), needed for BMW D-CAN")
+        }
+        _ = try await cmdRaw("ATCRA\(rxID)")
+        _ = try await cmdRaw("ATST\(Self.elmTimeoutHex(timeout))")
+        // With extended addressing the flow control frame carries the module's address byte first as well.
+        for at in ["ATFCSH\(txID)", "ATFCSD\(ext ?? "")300000", "ATFCSM1"] {
+            if !(try await cmdRaw(at)).contains("OK") {
+                throw TransportError.failed("the adapter does not support \(at.prefix(6))")
+            }
+        }
+    }
+
+    /// One read inside a scan. Silence and an undecodable answer are "nothing here" (empty). A read that
+    /// outlives the adapter's own timeout is resynchronised — the adapter is stopped and its prompt awaited —
+    /// and also counts as silence; only a link that will not come back throws.
+    private func scanRead(_ payload: [UInt8], extRx: UInt8?, timeout: TimeInterval) async throws -> [EcuResponse] {
+        let wait = minInterval - Date().timeIntervalSince(lastRequest)
+        if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+        lastRequest = Date()
+        let text: String
+        do {
+            text = try await cmdRaw(Bytes.hex(payload), timeout: Self.readTimeout(forElm: timeout))
+        } catch TransportError.timeout {
+            try await resync()
+            return []
+        }
+        do {
+            return try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen, extRx: extRx)
+        } catch is ElmError {
+            return []
+        }
+    }
+
+    /// Brings a busy adapter back to its prompt: any character stops what it is doing, and it then prints
+    /// STOPPED and '>'. Throws if the prompt never comes, which means the link itself is gone.
+    private func resync() async throws {
+        log.log(.info, "adapter late; stopping it and waiting for its prompt")
+        try await stream.write(Bytes.ascii("\r"))
+        _ = try await stream.readUntil(elmPrompt, timeout: 3.0)
+    }
+
+    /// Undoes everything a scan changed, verifying the one setting that silently breaks all later OBD
+    /// requests if it stays on (extended addressing). Caller holds the queue.
+    private func restoreScanState(extended: Bool) async throws {
+        var ceaOff = !extended  // never switched on: nothing to undo (and an older ELM would answer "?")
+        for _ in 0..<2 where !ceaOff {
+            ceaOff = (try? await cmdRaw("ATCEA"))?.contains("OK") ?? false
+            if !ceaOff { try? await resync() }
+        }
+        _ = try? await cmdRaw("ATST32")  // the ELM default (≈200 ms), which the live poll was tuned against
+        await restoreBroadcast()
+        if !ceaOff { throw TransportError.failed("the adapter did not switch CAN extended addressing off") }
     }
 }

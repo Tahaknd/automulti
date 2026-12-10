@@ -18,21 +18,49 @@ struct TrafficLine: Identifiable {
 
 @MainActor
 final class TrafficLog: ObservableObject {
+    /// What the log screen shows: the most recent lines. Bounded so a long session cannot grow without limit.
     @Published private(set) var lines: [TrafficLine] = []
-    /// Bounded so a long session cannot grow without limit.
     private let limit = 2000
 
+    /// What a shared session carries: the session's first lines (handshake, discovery — kept for good) and
+    /// a much longer rolling tail. `dropped` counts the lines that fell out between the two, so the payload
+    /// can say it is incomplete instead of looking whole.
+    private(set) var head: [TrafficLine] = []
+    private(set) var tail: [TrafficLine] = []
+    private(set) var dropped = 0
+    private let headLimit = 3000
+    private let tailLimit = 27000
+
     func record(_ direction: TrafficLine.Direction, _ text: String) {
-        lines.append(TrafficLine(at: Date(), direction: direction, text: text))
+        let line = TrafficLine(at: Date(), direction: direction, text: text)
+        lines.append(line)
         if lines.count > limit { lines.removeFirst(lines.count - limit) }
+        if head.count < headLimit {
+            head.append(line)
+        } else {
+            tail.append(line)
+            if tail.count > tailLimit + 1000 {  // trim in steps, not one element per line
+                let cut = tail.count - tailLimit
+                tail.removeFirst(cut)
+                dropped += cut
+            }
+        }
     }
+
+    /// Everything kept for sharing, in order.
+    var archived: [TrafficLine] { head + tail }
 
     /// Callable from any context, including the adapter actor.
     nonisolated func log(_ direction: TrafficLine.Direction, _ text: String) {
         Task { @MainActor in self.record(direction, text) }
     }
 
-    func clear() { lines.removeAll() }
+    func clear() {
+        lines.removeAll()
+        head.removeAll()
+        tail.removeAll()
+        dropped = 0
+    }
 
     var asText: String {
         let f = ISO8601DateFormatter()

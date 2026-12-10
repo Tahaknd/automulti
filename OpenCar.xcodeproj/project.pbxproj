@@ -14,6 +14,7 @@
 		158DBC9172D28AE7212032E6 /* BLEStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D8D64628CB20E2BA977293E /* BLEStream.swift */; };
 		25700EA430BC30FD9726EF05 /* VAGScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E2D48C8718B7B40E2685449 /* VAGScan.swift */; };
 		266F47DA37273BB24D8EC294 /* VAGGatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF00C642B7D19237407C99D /* VAGGatewayTests.swift */; };
+		3D628B68BDD9BF64B9B140D7 /* BMWScanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35305AB2280EC754588CB39F /* BMWScanTests.swift */; };
 		2C623DB714D84B6521E61D48 /* VAGToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A855FCF27108C3C74C2AB21 /* VAGToolsTests.swift */; };
 		2D02A12105B09B504C418C29 /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06454490BF8E9727BE8316EB /* ReportBuilder.swift */; };
 		2DBED9B239E7F49A31FF46B6 /* ObdElevenCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F86AEC94C5B425EF89D2C58 /* ObdElevenCodec.swift */; };
@@ -32,6 +33,7 @@
 		5EA75688F15114FDA384F425 /* Database.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26289C99932AF807E655EC62 /* Database.swift */; };
 		5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86F3B8F188248AD47BDCD6C /* TrafficLog.swift */; };
 		606FDAED18E8606035FDF58E /* VAGGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9AE2FA52F96439D6B44E9CC /* VAGGateway.swift */; };
+		7D9D29EF8D65C93BE8D22A98 /* BMWScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9F0EC4B80D7E21CD109D72 /* BMWScan.swift */; };
 		61E464B21CE071E5C8C48DD1 /* Features.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989C93786022C06FCB0296D3 /* Features.swift */; };
 		6380D855B820B9660FE06475 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 187EBC7CE46E578ED80C05D2 /* LiveView.swift */; };
 		63969141C8FAA40A36C2A3BA /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B0873D880AC044BF5718B02 /* ReportView.swift */; };
@@ -141,11 +143,13 @@
 		B653BEA678A633691710BEC1 /* AdapterCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterCheck.swift; sourceTree = "<group>"; };
 		BE572EF9D67CB4536FC1E782 /* vag-pr-codes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "vag-pr-codes.json"; sourceTree = "<group>"; };
 		BEF00C642B7D19237407C99D /* VAGGatewayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGGatewayTests.swift; sourceTree = "<group>"; };
+		35305AB2280EC754588CB39F /* BMWScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWScanTests.swift; sourceTree = "<group>"; };
 		C5417C93DDEE25C1B3963E1A /* SharePayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePayload.swift; sourceTree = "<group>"; };
 		C686CA836EB534508B653B8B /* vag-module-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "vag-module-catalog.json"; sourceTree = "<group>"; };
 		C6B7AE011B9D635B10AAFFEA /* ShareBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareBuilder.swift; sourceTree = "<group>"; };
 		C8FF98CA0CAAEB00E1BA5AD7 /* Readiness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Readiness.swift; sourceTree = "<group>"; };
 		C9AE2FA52F96439D6B44E9CC /* VAGGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGGateway.swift; sourceTree = "<group>"; };
+		CA9F0EC4B80D7E21CD109D72 /* BMWScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWScan.swift; sourceTree = "<group>"; };
 		CAD574554DA8D59726EB7411 /* vag-label-packs.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "vag-label-packs.json"; sourceTree = "<group>"; };
 		D524AB8F0B7908F6F8E20A75 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		D859232FE734F7FAE6BA4621 /* VAGScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGScanTests.swift; sourceTree = "<group>"; };
@@ -207,6 +211,7 @@
 				31F62A22B27CE9D678C1A604 /* Signals.swift */,
 				7639FC037D7988620ABC3C78 /* UDS.swift */,
 				C9AE2FA52F96439D6B44E9CC /* VAGGateway.swift */,
+				CA9F0EC4B80D7E21CD109D72 /* BMWScan.swift */,
 				359B23FF4CD4F60F52EA7AD8 /* VAGKnowledge.swift */,
 				E9ECDD47C22DFEB350AE2E3B /* VAGModuleCatalog.swift */,
 				0E2D48C8718B7B40E2685449 /* VAGScan.swift */,
@@ -259,6 +264,7 @@
 				DFA83438C276C088354949F8 /* ObdElevenCodecTests.swift */,
 				DE8F40E7DA1D9668035DE3AF /* SharePayloadModuleTests.swift */,
 				BEF00C642B7D19237407C99D /* VAGGatewayTests.swift */,
+				35305AB2280EC754588CB39F /* BMWScanTests.swift */,
 				ED6229EB04FFAB2E76273589 /* VAGKnowledgeTests.swift */,
 				D859232FE734F7FAE6BA4621 /* VAGScanTests.swift */,
 				7A855FCF27108C3C74C2AB21 /* VAGToolsTests.swift */,
@@ -454,6 +460,7 @@
 				39B9DC4160E8C8125F06EE50 /* ObdElevenCodecTests.swift in Sources */,
 				C1C5684800906077C368EA9A /* SharePayloadModuleTests.swift in Sources */,
 				266F47DA37273BB24D8EC294 /* VAGGatewayTests.swift in Sources */,
+				3D628B68BDD9BF64B9B140D7 /* BMWScanTests.swift in Sources */,
 				0D06220CD28D285EBFCA1D59 /* VAGKnowledgeTests.swift in Sources */,
 				8C17D198DBD1A4650B8AAF45 /* VAGScanTests.swift in Sources */,
 				2C623DB714D84B6521E61D48 /* VAGToolsTests.swift in Sources */,
@@ -505,6 +512,7 @@
 				5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */,
 				E693937A73B6F89782BEA69E /* UDS.swift in Sources */,
 				606FDAED18E8606035FDF58E /* VAGGateway.swift in Sources */,
+				7D9D29EF8D65C93BE8D22A98 /* BMWScan.swift in Sources */,
 				40DF6C10C6AE491311C2DEBD /* VAGKnowledge.swift in Sources */,
 				78A4BBA08EAF64C6324F28F2 /* VAGModuleCatalog.swift in Sources */,
 				25700EA430BC30FD9726EF05 /* VAGScan.swift in Sources */,

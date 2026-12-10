@@ -170,6 +170,34 @@ enum OBD {
         return out.trimmingCharacters(in: .whitespaces)
     }
 
+    /// Mode 09 0x04, CALID: `49 04 <count>` then 16 bytes per calibration ID, ASCII padded with zeros.
+    /// One ECU may run several calibrations; each is returned on its own.
+    static func calibrationIDs(_ payload: [UInt8]) throws -> [String] {
+        try check(payload, 0x09)
+        guard payload.count >= 3, payload[1] == 0x04 else {
+            throw ObdError.unexpected("response \(Bytes.hex(payload).lowercased()) does not answer Mode 09 type 0x04")
+        }
+        let body = Array(payload.dropFirst(3))
+        return stride(from: 0, to: body.count, by: 16).compactMap { i in
+            let chunk = body[i..<min(i + 16, body.count)]
+            let text = String(chunk.filter { $0 >= 0x20 && $0 < 0x7f }.map { Character(UnicodeScalar($0)) })
+                .trimmingCharacters(in: .whitespaces)
+            return text.isEmpty ? nil : text
+        }
+    }
+
+    /// Mode 09 0x06, CVN: `49 06 <count>` then 4 *binary* bytes per calibration verification number — a
+    /// checksum, shown as eight hex digits. (Read as text it came out as "@": three of its four bytes are not
+    /// printable.)
+    static func cvns(_ payload: [UInt8]) throws -> [String] {
+        try check(payload, 0x09)
+        guard payload.count >= 3, payload[1] == 0x06 else {
+            throw ObdError.unexpected("response \(Bytes.hex(payload).lowercased()) does not answer Mode 09 type 0x06")
+        }
+        let body = Array(payload.dropFirst(3))
+        return stride(from: 0, to: body.count - 3, by: 4).map { Bytes.hex(Array(body[$0..<$0 + 4])) }
+    }
+
     /// ISO 3779 shape check: 17 characters, no I/O/Q. The check digit is not mandatory outside North America.
     static func isPlausibleVin(_ vin: String) -> Bool {
         vin.count == 17

@@ -37,7 +37,11 @@ struct ModuleScanView: View {
                 }
 
                 ForEach(session.vagModules) { module in
-                    VAGModuleCard(module: module, vin: scanVIN)
+                    if let info = module.bmw {
+                        BMWModuleCard(module: module, info: info, carVIN: session.vin)
+                    } else {
+                        VAGModuleCard(module: module, vin: scanVIN)
+                    }
                 }
             }
             .padding(.vertical, 24)
@@ -221,6 +225,101 @@ struct VAGModuleCard: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// One BMW module: the address and its typical role (a community hint, marked as such), what the module
+/// said about itself over ISO 14229 identification, then its faults — only records with a fault bit; the
+/// "not tested yet" records BMW lists by the dozen are counted, not shown as faults.
+struct BMWModuleCard: View {
+    let module: VAGModuleResult
+    let info: BMWModuleInfo
+    let carVIN: String?
+
+    private var friendly: String {
+        (Bundle.main.preferredLocalizations.first == "tr") ? module.friendlyNameTR : module.friendlyName
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.row) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(friendly)
+                    .font(.text(.subheadline, .semibold))
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 8)
+                Chip(text: String(format: "0x%02X", info.address))
+            }
+            .inset()
+            if BMWScan.typicalName(info.address, turkish: false) != nil {
+                Text("BMW_TYPICAL_NAME_NOTE")
+                    .provenance()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .inset()
+            }
+
+            Panel(inset: false) {
+                VStack(spacing: 0) {
+                    ForEach(Array(BMWScan.DID.allCases.enumerated()), id: \.offset) { n, did in
+                        if n > 0 { Hairline() }
+                        row(did)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: Theme.row) {
+                SectionHeader(title: "VAG_MODULE_FAULTS", count: module.faults.count)
+                if !module.faultsRead {
+                    Text("VAG_FAULTS_NOT_OFFERED")
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .inset()
+                } else {
+                    if module.faults.isEmpty {
+                        HStack(spacing: 9) {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.verified)
+                            Text("VAG_NO_FAULTS")
+                                .foregroundStyle(Theme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.text(.subheadline))
+                        .inset()
+                    } else {
+                        Panel(inset: false) {
+                            VStack(spacing: 0) {
+                                ForEach(Array(module.faults.enumerated()), id: \.element.id) { n, f in
+                                    UDSFaultRow(fault: f, environment: nil)
+                                    if n != module.faults.count - 1 { Hairline() }
+                                }
+                            }
+                        }
+                    }
+                    let untested = info.faultRecords - module.faults.count
+                    if untested > 0 {
+                        Text(String(format: String(localized: "BMW_UNTESTED_RECORDS"), untested))
+                            .font(.text(.footnote))
+                            .foregroundStyle(Theme.inkTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .inset()
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func row(_ did: BMWScan.DID) -> some View {
+        let label = "BMW_DID_\(String(format: "%04X", did.rawValue))"
+        if let value = info.value(did) {
+            if did == .vin, let car = carVIN, car.uppercased() != value.uppercased() {
+                DataRow(label: label, value: value, tone: Theme.inkSecondary, source: did.source,
+                        note: String(localized: "BMW_VIN_DIFFERS"))
+            } else {
+                DataRow(label: label, value: value, tone: did == .vin ? Theme.verified : Theme.ink, source: did.source)
+            }
+        } else {
+            DataRow(label: label, value: "—", tone: Theme.inkTertiary, source: did.source,
+                    note: did == .vin ? String(localized: "BMW_VIN_NOT_STORED") : nil)
         }
     }
 }

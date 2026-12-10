@@ -20,11 +20,16 @@ struct ShareCapture {
 
     let sessionID: String
     let lines: [Line]
+    /// Lines the traffic log had to drop (between its kept head and tail); non-zero marks the payload truncated.
+    var linesDropped: Int = 0
     let marks: [Date]
     let identity: [String: String]
     let vin: String?
     let calibrationID: String?
     let calibrationVerification: String?
+    /// Every ECU's calibration IDs and CVNs, as "<header> <value>".
+    var calibrationIDsAll: [String] = []
+    var cvnsAll: [String] = []
     /// Every reply header that answered during discovery, named or not.
     let respondingECUs: [String]
     let supportedPids: Set<UInt8>
@@ -88,8 +93,8 @@ enum ShareBuilder {
             engine: nonEmpty(car["engine"]?.stringValue),
             fuelType: nonEmpty(car["fuel_type"]?.stringValue),
             obdStandard: nonEmpty(car["obd_standard"]?.stringValue),
-            calibrationIDs: [capture.calibrationID].compactMap(nonEmpty),
-            cvns: [capture.calibrationVerification].compactMap(nonEmpty))
+            calibrationIDs: allValues(capture.calibrationIDsAll, fallback: capture.calibrationID),
+            cvns: allValues(capture.cvnsAll, fallback: capture.calibrationVerification))
 
         // Named ECUs come from the database; the ones that answered without giving a name are only known to
         // the live session. Both are real answers, so both are listed. Every address here is in the
@@ -168,10 +173,12 @@ enum ShareBuilder {
         let modules = modulePayload(
             capture.modules, scanRan: capture.moduleScanRan, vin: vin, otherVIN: capture.vin)
 
-        return SharePayload(
+        var payload = SharePayload(
             installID: installID, sessionID: capture.sessionID, client: client, session: session,
             adapter: adapter, vehicle: vehicle, ecus: ecus, capabilities: capabilities, dtcs: dtcs,
             samples: samples, events: events, traffic: traffic, modules: modules)
+        if capture.linesDropped > 0 { payload.truncated = true }
+        return payload
     }
 
     /// Maps the VAG module-scan results into the shared `modules` array. Pure — no I/O — so it is tested on
@@ -236,6 +243,17 @@ enum ShareBuilder {
     static func isLoopback(_ host: String?) -> Bool {
         guard let h = host?.lowercased() else { return false }
         return h == "localhost" || h.hasPrefix("127.") || h == "::1"
+    }
+
+    /// The value half of "<header> <value>" entries, in order and without repeats; the single headline
+    /// value when the per-ECU list is empty (an older capture).
+    static func allValues(_ entries: [String], fallback: String?) -> [String] {
+        var out: [String] = []
+        for e in entries {
+            let v = e.split(separator: " ", maxSplits: 1).last.map(String.init) ?? e
+            if !v.isEmpty, !out.contains(v) { out.append(v) }
+        }
+        return out.isEmpty ? [fallback].compactMap(nonEmpty) : out
     }
 
     private static func nonEmpty(_ s: String?) -> String? {
