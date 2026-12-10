@@ -48,8 +48,9 @@ enum DataDecode {
         do {
             if let condition = field.validIf, try formula(condition)(data) == 0 { return nil }
             if let kind = field.text {
-                let start = min(field.offset, data.count)
-                let end = field.length.map { min(start + $0, data.count) } ?? data.count
+                // A definition is data: a negative offset or length must not trap, it reads nothing.
+                let start = min(max(field.offset, 0), data.count)
+                let end = field.length.map { start + min(max($0, 0), data.count - start) } ?? data.count
                 let chunk = Array(data[start..<end])
                 if chunk.isEmpty { return nil }
                 let text: String
@@ -58,18 +59,22 @@ enum DataDecode {
                 } else {
                     text = String(chunk.filter { $0 >= 0x20 && $0 < 0x7F }.map { Character(UnicodeScalar($0)) })
                         .trimmingCharacters(in: .whitespacesAndNewlines)
+                    // Bytes that hold no printable character (zeros, FF padding) are "no text", not "".
+                    if text.isEmpty { return nil }
                 }
                 return Value(key: field.key, number: nil, text: text, unit: nil, label: nil, flags: nil)
             }
             guard let text = field.formula else { return nil }
             let value = try formula(text)(data)
-            // An enumeration or a bit set is read off the whole number; anything else has neither.
-            let whole = value.isFinite && abs(value) < 9_007_199_254_740_992 ? Int64(value) : nil
+            // An enumeration or a bit set is read off a whole number only: 2.5 has no label and no bits
+            // (the reference decoder does not truncate it to 2), and a bit set is never negative.
+            var whole: Int64?
+            if value.isFinite, abs(value) < 9_007_199_254_740_992, value == value.rounded(.towardZero) { whole = Int64(value) }
             var label: String?
-            if let labels = field.labels, let whole, Double(whole) == value { label = labels[String(whole)] }
+            if let labels = field.labels, let whole { label = labels[String(whole)] }
             var flags: [String]?
             if let defined = field.flags {
-                let bits = whole ?? 0
+                let bits = whole.map { $0 >= 0 ? $0 : 0 } ?? 0
                 flags = defined.filter { $0.bit >= 0 && $0.bit < 63 && bits & (Int64(1) << Int64($0.bit)) != 0 }.map(\.key)
             }
             return Value(key: field.key, number: value, text: nil, unit: field.unit, label: label, flags: flags)
@@ -80,7 +85,12 @@ enum DataDecode {
 
     /// Every field the response carries, in definition order.
     static func decodeFields(_ entry: PIDDef, _ data: [UInt8]) throws -> [Value] {
-        try entry.fields.compactMap { try decodeField($0, data) }
+        try decodeFields(entry.fields, data)
+    }
+
+    /// The same for any list of fields (a brand parameter's).
+    static func decodeFields(_ fields: [FieldDef], _ data: [UInt8]) throws -> [Value] {
+        try fields.compactMap { try decodeField($0, data) }
     }
 
     // MARK: - Support bitmaps
@@ -90,7 +100,8 @@ enum DataDecode {
     static func supportedBitmap(_ data: [UInt8], base: Int) -> [Int] {
         var out: [Int] = []
         for (i, byte) in data.prefix(4).enumerated() {
-            for bit in 0..<8 where byte & (0x80 >> UInt8(bit)) != 0 {
+            // An identifier is one byte: a bitmap at base E0 has no id past FF to announce.
+            for bit in 0..<8 where byte & (0x80 >> UInt8(bit)) != 0 && base + i * 8 + bit + 1 <= 0xFF {
                 out.append(base + i * 8 + bit + 1)
             }
         }

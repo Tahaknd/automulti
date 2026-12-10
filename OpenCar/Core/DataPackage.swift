@@ -83,7 +83,7 @@ final class DataPackage: @unchecked Sendable {
 
     // MARK: - Loading
 
-    private func note(_ message: String) {
+    func note(_ message: String) {
         lock.lock(); defer { lock.unlock() }
         if !problems.contains(message) { problems.append(message) }
     }
@@ -309,6 +309,50 @@ final class DataPackage: @unchecked Sendable {
     }
 
     func infoType(_ id: UInt8) -> InfoTypeDef? { infoTypes[id] }
+
+    // MARK: - ELM327
+
+    /// Adapter error and status strings, in file order: the first entry that matches a line wins, and
+    /// several entries rely on that order (see the file's notes), so this is a list and not a dictionary.
+    var elmErrors: [ElmErrorDef] {
+        table("elm_errors") { read("elm327/errors.json", as: ElmErrorFile.self)?.errors.items ?? [] }
+    }
+
+    /// The ELM327 protocol numbers (`ATSP n` / `ATDPN`), in file order.
+    var elmProtocols: [ElmProtocolDef] {
+        table("elm_protocols") { read("elm327/commands.json", as: ElmCommandsFile.self)?.protocols.items ?? [] }
+    }
+
+    func elmProtocol(_ id: Character) -> ElmProtocolDef? {
+        elmProtocols.first { $0.id == String(id).uppercased() }
+    }
+
+    // MARK: - OBDonUDS (SAE J1979-2)
+
+    var obdOnUds: ObdOnUdsFile? {
+        table("obd_on_uds") { read("pids/j1979_2_dids.json", as: ObdOnUdsFile.self) }
+    }
+
+    // MARK: - Brand modules
+
+    /// Every brand module of the package (`brands/<brand>/*.json`), in path order. The files are found
+    /// through the manifest, so a file that was not vendored by the sync is not read. A file that does not
+    /// decode, or does not state `verified` or `community`, is left out with a diagnostic: a module whose
+    /// standing is unknown must not be shown as if it were known.
+    var brandModules: [BrandModule] {
+        table("brands") {
+            manifestFiles.keys.filter { $0.hasPrefix("brands/") && $0.hasSuffix(".json") }.sorted().compactMap { relative in
+                guard let file = read(relative, as: BrandFile.self) else { return nil }
+                guard BrandModule.statuses.contains(file.status) else {
+                    note("\(relative): status '\(file.status)' is neither verified nor community; module not loaded")
+                    return nil
+                }
+                return BrandModule(path: relative, file: file)
+            }
+        }
+    }
+
+    func brandModule(id: String) -> BrandModule? { brandModules.first { $0.id == id } }
 }
 
 // MARK: - Language
@@ -360,7 +404,7 @@ struct LossyList<Element: Decodable>: Decodable {
 }
 
 /// Identifiers are written as hex text in the package (`"0C"`, `"F190"`).
-private func hexValue<T: FixedWidthInteger>(_ container: KeyedDecodingContainer<AnyKey>, _ key: String, as: T.Type) throws -> T {
+func hexValue<T: FixedWidthInteger>(_ container: KeyedDecodingContainer<AnyKey>, _ key: String, as: T.Type) throws -> T {
     let text = try container.decode(String.self, forKey: AnyKey(key))
     guard let value = T(text, radix: 16) else {
         throw DecodingError.dataCorruptedError(forKey: AnyKey(key), in: container, debugDescription: "not hex: \(text)")
@@ -368,7 +412,7 @@ private func hexValue<T: FixedWidthInteger>(_ container: KeyedDecodingContainer<
     return value
 }
 
-private func optionalHex<T: FixedWidthInteger>(_ container: KeyedDecodingContainer<AnyKey>, _ key: String, as: T.Type) throws -> T? {
+func optionalHex<T: FixedWidthInteger>(_ container: KeyedDecodingContainer<AnyKey>, _ key: String, as: T.Type) throws -> T? {
     guard container.contains(AnyKey(key)) else { return nil }
     return try hexValue(container, key, as: T.self)
 }
@@ -381,7 +425,7 @@ struct AnyKey: CodingKey {
     init?(intValue: Int) { return nil }
 }
 
-private extension KeyedDecodingContainer where Key == AnyKey {
+extension KeyedDecodingContainer where Key == AnyKey {
     func string(_ key: String) throws -> String { try decode(String.self, forKey: AnyKey(key)) }
     func optionalString(_ key: String) -> String? { try? decodeIfPresent(String.self, forKey: AnyKey(key)) }
     func optionalInt(_ key: String) -> Int? { try? decodeIfPresent(Int.self, forKey: AnyKey(key)) }
@@ -535,6 +579,23 @@ struct ServiceDef: Decodable {
     /// read, session, write, actuate, security, flash, reset, clear or comms. Only `read` never changes the vehicle.
     let access: String
     let proto: String?
+    let hasSubfunction: Bool
+    /// The sub-functions the package lists. One carries its own `access` only where it differs from the
+    /// service's (10 02 programming session is `flash`).
+    let subfunctions: [Subfunction]
+
+    struct Subfunction: Decodable {
+        let id: UInt8
+        let key: String?
+        let access: String?
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: AnyKey.self)
+            id = try hexValue(c, "id", as: UInt8.self)
+            key = c.optionalString("key")
+            access = c.optionalString("access")
+        }
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
@@ -544,6 +605,13 @@ struct ServiceDef: Decodable {
         nameTR = c.optionalString("name_tr")
         access = try c.string("access")
         proto = c.optionalString("protocol")
+        hasSubfunction = c.optionalBool("has_subfunction") ?? false
+        subfunctions = (try? c.decodeIfPresent(LossyList<Subfunction>.self, forKey: AnyKey("subfunctions")))?.items ?? []
+    }
+
+    /// The access class of one sub-function: its own where the package gives one, the service's otherwise.
+    func access(subfunction: UInt8) -> String {
+        subfunctions.first { $0.id == subfunction & 0x7F }?.access ?? access
     }
 }
 
@@ -751,4 +819,124 @@ struct Mode09File: Decodable, PackageFile {
     let schema: Int
     let infotypes: LossyList<InfoTypeDef>
     var dropped: Int { infotypes.dropped }
+}
+
+// MARK: - ELM327 tables
+
+/// One adapter error or status string (`elm327/errors.json`).
+struct ElmErrorDef: Decodable, Equatable {
+    let key: String
+    /// exact, prefix, suffix or contains — tested against the line in upper case with every space removed.
+    let match: String
+    let pattern: String
+    let meaning: String?
+    let meaningTR: String?
+    let recoverable: Bool
+    /// The client's first reaction: ignore, no_data, retry, retry_slower, next_protocol, check_ignition,
+    /// reinit, unsupported_command or fail.
+    let action: String
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        key = try c.string("key")
+        match = try c.string("match")
+        pattern = try c.string("pattern")
+        meaning = c.optionalString("meaning")
+        meaningTR = c.optionalString("meaning_tr")
+        recoverable = c.optionalBool("recoverable") ?? false
+        action = try c.string("action")
+    }
+
+    init(key: String, match: String, pattern: String, action: String, meaning: String? = nil) {
+        self.key = key
+        self.match = match
+        self.pattern = pattern
+        self.meaning = meaning
+        self.meaningTR = nil
+        self.recoverable = true
+        self.action = action
+    }
+
+    /// A line the adapter prints as information, not as a failure (OK, the banner, SEARCHING...).
+    var isStatus: Bool { action == "ignore" }
+}
+
+struct ElmErrorFile: Decodable, PackageFile {
+    let schema: Int
+    let errors: LossyList<ElmErrorDef>
+    var dropped: Int { errors.dropped }
+}
+
+/// One ELM327 protocol number.
+struct ElmProtocolDef: Decodable, Equatable {
+    /// `0`-`9`, `A`-`C`.
+    let id: String
+    let name: String
+    /// auto, j1850, kline, can, j1939 or user_can.
+    let bus: String
+    let canIDBits: Int?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try c.string("id").uppercased()
+        name = try c.string("name")
+        bus = try c.string("bus")
+        canIDBits = c.optionalInt("can_id_bits")
+    }
+}
+
+struct ElmCommandsFile: Decodable, PackageFile {
+    let schema: Int
+    let protocols: LossyList<ElmProtocolDef>
+    var dropped: Int { protocols.dropped }
+}
+
+// MARK: - OBDonUDS
+
+struct ObdOnUdsFile: Decodable, PackageFile {
+    struct DIDRange: Decodable {
+        let first: UInt16
+        let last: UInt16
+        let mapsTo: String
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: AnyKey.self)
+            first = try hexValue(c, "first", as: UInt16.self)
+            last = try hexValue(c, "last", as: UInt16.self)
+            mapsTo = try c.string("maps_to")
+        }
+    }
+
+    struct ServiceRow: Decodable {
+        let classic: String
+        let request: String?
+    }
+
+    struct DetectionStep: Decodable {
+        let step: Int
+        let request: String
+    }
+
+    let schema: Int
+    let serviceMap: LossyList<ServiceRow>
+    let didRanges: LossyList<DIDRange>
+    let detection: LossyList<DetectionStep>
+    var dropped: Int { serviceMap.dropped + didRanges.dropped + detection.dropped }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        schema = try c.decode(Int.self, forKey: AnyKey("schema"))
+        serviceMap = try c.decode(LossyList<ServiceRow>.self, forKey: AnyKey("service_map"))
+        didRanges = try c.decode(LossyList<DIDRange>.self, forKey: AnyKey("did_ranges"))
+        detection = try c.decode(LossyList<DetectionStep>.self, forKey: AnyKey("detection"))
+    }
+
+    /// The request the package gives for a classic service (`"03"` → `19 42 33 08 1E`), as bytes. Nil for a
+    /// row without one or with a variable part (`<DTC(3)>`).
+    func request(classic: String) -> [UInt8]? {
+        guard let text = serviceMap.items.first(where: { $0.classic == classic })?.request else { return nil }
+        let parts = text.split(separator: " ")
+        let bytes = parts.compactMap { UInt8($0, radix: 16) }
+        return bytes.count == parts.count && !bytes.isEmpty ? bytes : nil
+    }
 }

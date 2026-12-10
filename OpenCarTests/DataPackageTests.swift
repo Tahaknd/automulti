@@ -70,6 +70,11 @@ final class DataPackageTests: XCTestCase {
         XCTAssertEqual(pack.statusBits.count, 8)
         XCTAssertEqual(pack.mode06Units.count, 100)
         XCTAssertEqual(pack.infoTypes.count, 20)
+        XCTAssertEqual(pack.elmErrors.count, 28)
+        XCTAssertEqual(pack.elmProtocols.map(\.id), ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C"])
+        XCTAssertEqual(pack.brandModules.count, 27)
+        XCTAssertEqual(pack.brandModules.filter { !$0.isCommunity }.count, 3)
+        XCTAssertNotNil(pack.obdOnUds)
         XCTAssertEqual(pack.diagnostics, [])
     }
 
@@ -85,8 +90,10 @@ final class DataPackageTests: XCTestCase {
         XCTAssertEqual(pack.failureType(0x13)?.name, "Circuit open")
         XCTAssertNotNil(pack.dtcTitle("P0301"))
         XCTAssertEqual(pack.dtcTitle("p0301"), pack.dtcTitle("P0301"))
-        // No Turkish file yet: asking for Turkish gives the English title, not nothing.
-        XCTAssertEqual(pack.dtcTitle("P0301", turkish: true), pack.dtcTitle("P0301"))
+        // The Turkish titles are their own file; a code it lacks falls back to English, not to nothing.
+        let turkish = try? XCTUnwrap(pack.dtcTitle("P0301", turkish: true))
+        XCTAssertNotEqual(turkish, pack.dtcTitle("P0301"))
+        XCTAssertEqual(pack.dtcTitle("P0301", turkish: false), pack.dtcTitle("P0301"))
         XCTAssertNil(pack.dtcTitle("P1234"))
         XCTAssertEqual(pack.mode06Unit(0x24)?.unit, "counts")
         XCTAssertNotNil(pack.monitor(0xA2))
@@ -159,7 +166,7 @@ final class DataPackageTests: XCTestCase {
 
     func testFormulaConformanceVectors() throws {
         let vectors = try TestData.vectors("formula_conformance")
-        XCTAssertEqual(vectors.count, 79)
+        XCTAssertEqual(vectors.count, 89)
         for v in vectors {
             let text = try XCTUnwrap(v["formula"] as? String)
             let data = TestData.bytes(try XCTUnwrap(v["data"] as? String))
@@ -275,8 +282,91 @@ final class DataPackageTests: XCTestCase {
         }
     }
 
+    // MARK: - Decoder semantics the vectors do not pin on their own
+
+    private func field(_ json: String) throws -> FieldDef {
+        try JSONDecoder().decode(FieldDef.self, from: Data(json.utf8))
+    }
+
+    /// As `obd_decode.py`: a label or a bit set is read off a whole, non-negative number only.
+    func testEnumAndFlagsNeedAWholeNumber() throws {
+        let flags = try field(#"{"key":"f","name":"f","formula":"A/2","flags":[{"bit":0,"key":"b0","name":"b0"},{"bit":1,"key":"b1","name":"b1"}]}"#)
+        XCTAssertEqual(try DataDecode.decodeField(flags, [0x06])?.flags, ["b0", "b1"])   // 3
+        XCTAssertEqual(try DataDecode.decodeField(flags, [0x05])?.flags, [], "2.5 is not truncated to 2")
+        let negative = try field(#"{"key":"f","name":"f","formula":"0-A","flags":[{"bit":0,"key":"b0","name":"b0"}]}"#)
+        XCTAssertEqual(try DataDecode.decodeField(negative, [0x01])?.flags, [], "a bit set is never negative")
+        let labels = try field(#"{"key":"e","name":"e","formula":"A/2","enum":{"1":"one","-1":"minus"}}"#)
+        XCTAssertEqual(try DataDecode.decodeField(labels, [0x02])?.label, "one")
+        XCTAssertNil(try DataDecode.decodeField(labels, [0x03])?.label, "1.5 has no label")
+        let signed = try field(#"{"key":"e","name":"e","formula":"0-A","enum":{"-1":"minus"}}"#)
+        XCTAssertEqual(try DataDecode.decodeField(signed, [0x01])?.label, "minus")
+    }
+
+    func testTextFieldsAreNilWhenEmptyAndNeverTrap() throws {
+        let ascii = try field(#"{"key":"t","name":"t","text":"ascii","offset":1,"length":4}"#)
+        XCTAssertEqual(try DataDecode.decodeField(ascii, [0x00, 0x41, 0x42, 0x20, 0x00])?.text, "AB")
+        XCTAssertNil(try DataDecode.decodeField(ascii, [0x00, 0x00, 0xFF, 0x00, 0x20]), "padding only is no text")
+        XCTAssertNil(try DataDecode.decodeField(ascii, [0x41]), "offset past the end")
+        let hex = try field(#"{"key":"t","name":"t","text":"hex","offset":0,"length":2}"#)
+        XCTAssertEqual(try DataDecode.decodeField(hex, [0x00, 0xAB, 0xCD])?.text, "00AB")
+        // Not possible under the schema, but a definition is data and must not be able to crash the app.
+        for bad in [#"{"key":"t","name":"t","text":"hex","offset":-3,"length":2}"#,
+                    #"{"key":"t","name":"t","text":"hex","offset":1,"length":-2}"#,
+                    #"{"key":"t","name":"t","text":"ascii","offset":2,"length":9223372036854775807}"#] {
+            _ = try DataDecode.decodeField(try field(bad), [0x41, 0x42, 0x43])
+        }
+        XCTAssertEqual(try DataDecode.decodeField(try field(#"{"key":"t","name":"t","text":"hex","offset":-3,"length":2}"#), [0x41, 0x42, 0x43])?.text, "4142")
+        XCTAssertNil(try DataDecode.decodeField(try field(#"{"key":"t","name":"t","text":"hex","offset":1,"length":-2}"#), [0x41, 0x42, 0x43]))
+    }
+
+    func testSupportBitmapNeverNamesAnIdPastFF() {
+        XCTAssertEqual(DataDecode.supportedBitmap([0x00, 0x00, 0x00, 0x03], base: 0xE0), [0xFF])
+        XCTAssertEqual(DataDecode.supportedBitmap([0xFF, 0xFF, 0xFF, 0xFF], base: 0xE0).max(), 0xFF)
+        XCTAssertEqual(DataDecode.supportedBitmap([0xFF, 0xFF, 0xFF, 0xFF], base: 0xE0).count, 31)
+    }
+
+    // MARK: - Brand vectors
+
+    /// Every `vectors/brands_*.json` file through the brand loader and decoder, the way the package's own
+    /// validator runs them: the response minus `skip` bytes (default: the request's length).
+    func testBrandVectors() throws {
+        let names = try FileManager.default.contentsOfDirectory(atPath: TestData.vectorRoot.appendingPathComponent("vectors").path)
+            .filter { $0.hasPrefix("brands_") && $0.hasSuffix(".json") }.sorted()
+        XCTAssertEqual(names.count, 25)
+        var count = 0
+        for name in names {
+            let data = try Data(contentsOf: TestData.vectorRoot.appendingPathComponent("vectors/\(name)"))
+            let doc = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let target = try XCTUnwrap(doc["target"] as? String, name)
+            let module = try XCTUnwrap(pack.brandModules.first { $0.path == target }, "\(name): no module \(target)")
+            for v in try XCTUnwrap(doc["vectors"] as? [[String: Any]]) {
+                count += 1
+                let key = try XCTUnwrap(v["parameter"] as? String)
+                let parameter = try XCTUnwrap(module.parameter(key), "\(target) \(key)")
+                let request = try BrandRead.requestBytes(parameter)
+                let response = TestData.bytes(try XCTUnwrap(v["response"] as? String))
+                guard case .values(let values) = BrandRead.decode(parameter, request: request, response: response) else {
+                    XCTFail("\(target) \(key): \(BrandRead.decode(parameter, request: request, response: response))")
+                    continue
+                }
+                let got = Dictionary(values.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+                for (field, want) in try XCTUnwrap(v["expect"] as? [String: Any]) {
+                    let tag = "\(target) \(key).\(field)"
+                    let value = try XCTUnwrap(got[field], tag)
+                    if let text = want as? String {
+                        XCTAssertEqual(value.text, text, tag)
+                    } else {
+                        let number = try XCTUnwrap(TestData.number(want), tag)
+                        XCTAssertTrue(value.number.map { TestData.close($0, number) } ?? false, "\(tag): \(String(describing: value.number)), want \(number)")
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(count, 167)
+    }
+
     /// How a negative response is classified with the NRC table. The `sequences` list of the same file
-    /// (waiting out 0x78, retrying after 0x21) describes adapter behaviour this app does not have yet.
+    /// (waiting out 0x78, retrying after 0x21) is run in `ElmReplyTests`.
     func testNRCClassificationVectors() throws {
         let vectors = try TestData.vectors("uds_nrc")
         XCTAssertEqual(vectors.count, 47)
