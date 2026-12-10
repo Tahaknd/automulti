@@ -24,6 +24,8 @@ struct MonitorStatus: Equatable {
         let key: String
         let supported: Bool
         let complete: Bool
+        /// False for a bit whose meaning is not certain on this vehicle: shown, not counted.
+        var counted = true
         var id: String { key }
     }
 
@@ -35,7 +37,32 @@ struct MonitorStatus: Equatable {
     let monitors: [Monitor]
 
     /// Monitors this vehicle actually runs, which is the only set worth counting.
-    var supported: [Monitor] { monitors.filter(\.supported) }
+    var supported: [Monitor] { monitors.filter { $0.supported && $0.counted } }
+    /// Bits that are set but not counted, because what they mean depends on the vehicle's age.
+    var uncounted: [Monitor] { monitors.filter { $0.supported && !$0.counted } }
+
+    /// The first model year for which spark bit 4 is read as the gasoline particulate filter.
+    static let gpfFromModelYear = 2010
+
+    /// The same status read for a vehicle of a known model year. Bit 4 of the spark-ignition set was the
+    /// A/C refrigerant monitor in the older revision of the standard and is the gasoline particulate filter
+    /// now; on a car older than `gpfFromModelYear` it is named for what it was and left out of the total,
+    /// so a 2005 car does not gain a particulate filter it never had. Unknown year: unchanged.
+    func adjusted(modelYear: Int?) -> MonitorStatus {
+        guard ignition == .spark, let modelYear, modelYear < Self.gpfFromModelYear else { return self }
+        return MonitorStatus(milOn: milOn, storedFaultCount: storedFaultCount, ignition: ignition, monitors: monitors.map {
+            $0.key == "MON_GPF"
+                ? Monitor(key: "MON_AC_REFRIGERANT_OLD", supported: $0.supported, complete: $0.complete, counted: false)
+                : $0
+        })
+    }
+
+    private init(milOn: Bool?, storedFaultCount: Int?, ignition: Ignition, monitors: [Monitor]) {
+        self.milOn = milOn
+        self.storedFaultCount = storedFaultCount
+        self.ignition = ignition
+        self.monitors = monitors
+    }
     var incomplete: [Monitor] { supported.filter { !$0.complete } }
 
     /// The three monitors every OBD vehicle carries, in byte B.

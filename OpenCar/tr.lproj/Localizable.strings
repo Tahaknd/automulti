@@ -322,6 +322,8 @@
 "MON_O2_HEATER" = "Oksijen sensörü ısıtıcısı";
 "MON_EGR" = "Egzoz gazı resirkülasyonu";
 "MON_GPF" = "Benzin partikül filtresi";
+"MON_AC_REFRIGERANT_OLD" = "Klima soğutucu gazı (eski standart)";
+"READINESS_UNCOUNTED" = "%@: araç bildiriyor, yukarıdaki sayıma katılmadı. Bu yaştaki araçta bu bit standardın eski sürümüne aittir.";
 "MON_NMHC_CATALYST" = "NMHC katalitik konvertörü";
 "MON_NOX_AFTERTREATMENT" = "NOx son işlem sistemi";
 "MON_BOOST_PRESSURE" = "Turbo basıncı";

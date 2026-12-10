@@ -322,6 +322,8 @@
 "MON_O2_HEATER" = "Oxygen sensor heater";
 "MON_EGR" = "Exhaust gas recirculation";
 "MON_GPF" = "Gasoline particulate filter";
+"MON_AC_REFRIGERANT_OLD" = "A/C refrigerant (older standard)";
+"READINESS_UNCOUNTED" = "%@: reported by the vehicle, not counted above. On a car this old the bit belongs to an earlier revision of the standard.";
 "MON_NMHC_CATALYST" = "NMHC catalytic converter";
 "MON_NOX_AFTERTREATMENT" = "NOx aftertreatment";
 "MON_BOOST_PRESSURE" = "Boost pressure";

@@ -36,6 +36,25 @@ final class ReadinessTests: XCTestCase {
         XCTAssertEqual(diesel.supported.count, 3)
     }
 
+    /// Spark bit 4 was the A/C refrigerant monitor in the older standard: on a pre-2010 car it is named
+    /// for that and kept out of the total; a newer car, or one whose year is not known, is unchanged.
+    func testSparkBit4OnAnOlderCarIsNotCounted() throws {
+        let status = try MonitorStatus(data: [0x00, 0x07, 0x11, 0x10], sinceCleared: true)
+        XCTAssertEqual(status.supported.count, 5)
+        let old = status.adjusted(modelYear: 2005)
+        XCTAssertEqual(old.supported.count, 4)
+        XCTAssertFalse(old.supported.contains { $0.key == "MON_GPF" })
+        XCTAssertTrue(old.incomplete.isEmpty, "an uncounted bit does not hold readiness open")
+        XCTAssertEqual(old.uncounted.map(\.key), ["MON_AC_REFRIGERANT_OLD"])
+        XCTAssertEqual(old.milOn, status.milOn)
+        XCTAssertEqual(status.adjusted(modelYear: 2010), status)
+        XCTAssertEqual(status.adjusted(modelYear: 2019), status)
+        XCTAssertEqual(status.adjusted(modelYear: nil), status)
+        // A diesel has no such bit: nothing changes whatever its age.
+        let diesel = try MonitorStatus(data: [0x00, 0x0F, 0xFF, 0x00], sinceCleared: true)
+        XCTAssertEqual(diesel.adjusted(modelYear: 2005), diesel)
+    }
+
     func testAnUnsupportedMonitorIsNotComplete() throws {
         let status = try MonitorStatus(data: [0x00, 0x00, 0x00, 0x00], sinceCleared: true)
         XCTAssertTrue(status.monitors.allSatisfy { !$0.complete && !$0.supported })

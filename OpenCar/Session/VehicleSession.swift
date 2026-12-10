@@ -126,7 +126,6 @@ final class VehicleSession: ObservableObject {
     private var adapter: Elm327Adapter?
     private var loop: Task<Void, Never>?
     private var startedAt = Date()
-    private var lastPoll: [String: Date] = [:]
     private var values: [String: Reading] = [:]
 
     var isLive: Bool { phase == .live }
@@ -146,7 +145,6 @@ final class VehicleSession: ObservableObject {
         log.clear()
         values = [:]
         readings = []
-        lastPoll = [:]
         marks = []
         shareOffered = false
         dtcResults = [:]
@@ -414,23 +412,28 @@ final class VehicleSession: ObservableObject {
             if groups[request] == nil { order.append(request) }
             groups[request, default: []].append(s)
         }
+        // The hand-picked signals keep their cadence; the PIDs the data package adds share a small budget
+        // per pass, and a PID that stays silent is asked less often (`PollScheduler`).
+        let longTailKeys = Set(Signals.packOnly.map(\.key))
+        var scheduler = PollScheduler(entries: order.map { request in
+            let fields = groups[request] ?? []
+            return PollScheduler.Entry(
+                request: request,
+                // The request goes out when the soonest of its fields is due.
+                interval: fields.map(\.defaultInterval).min() ?? 10,
+                longTail: !fields.isEmpty && fields.allSatisfy { longTailKeys.contains($0.key) })
+        })
 
         while !Task.isCancelled {
             if pollPaused {
                 try? await Task.sleep(nanoseconds: 100_000_000)
                 continue
             }
-            var didWork = false
-            for request in order {
+            let pass = scheduler.nextPass(at: Date())
+            for request in pass {
                 if Task.isCancelled { return }
                 if pollPaused { break }
                 let fields = groups[request] ?? []
-                // The request goes out when the soonest of its fields is due.
-                let due = fields.contains { s in
-                    lastPoll[s.key].map { Date().timeIntervalSince($0) >= s.defaultInterval } ?? true
-                }
-                guard due else { continue }
-                didWork = true
 
                 let answer: EcuResponse?
                 do {
@@ -440,6 +443,7 @@ final class VehicleSession: ObservableObject {
                     let support = request[0] == 0x06 ? midSupport : pidSupport
                     answer = support.choose(responses, for: request[1])
                 } catch let e as ElmError {
+                    scheduler.missed(request)
                     if case .adapter(let m) = e {
                         log.record(.error, "\(Bytes.hex(request)): \(m)")
                         // A transport-level fault means the link is gone; stop rather than spin.
@@ -452,28 +456,38 @@ final class VehicleSession: ObservableObject {
                     phase = .failed(m)
                     return
                 } catch {
+                    scheduler.missed(request)
                     log.record(.error, "\(Bytes.hex(request)): \(error.localizedDescription)")
                     continue
                 }
-                guard let r = answer else { continue }
+                guard let r = answer else {
+                    scheduler.missed(request)
+                    continue
+                }
 
+                var decoded = false
                 for s in fields {
-                    lastPoll[s.key] = Date()
                     do {
                         let v = try Signals.decode(s, r.payload)
                         values[s.key] = Reading(
                             key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date(),
                             label: Signals.label(s, v))
                         store.record(signal: s.key, value: v)
+                        decoded = true
                     } catch {
                         // A field the ECU did not announce in its support byte is absent, not zero, and
                         // absent is the honest thing to record: nothing.
                         continue
                     }
                 }
+                // An answer nothing could be read from (a refusal, another PID) is a miss too.
+                if decoded { scheduler.answered(request) } else { scheduler.missed(request) }
+                if scheduler.misses(request) == scheduler.missLimit {
+                    log.record(.info, "\(Bytes.hex(request)): announced but not answered; asking less often")
+                }
                 readings = Signals.pollable.compactMap { values[$0.key] }
             }
-            if !didWork { try? await Task.sleep(nanoseconds: 50_000_000) }
+            if pass.isEmpty { try? await Task.sleep(nanoseconds: 50_000_000) }
         }
     }
 
@@ -483,11 +497,13 @@ final class VehicleSession: ObservableObject {
     /// cycle. Both are plain mode 01 reads, so they are safe at any speed.
     private func readMonitorStatus(_ a: Elm327Adapter) async {
         // Every ECU answers for itself; the one that runs the most monitors is shown (`ReadinessRead`).
+        // The model year only where the VIN states it as a fact (`VehicleID.statedModelYear`).
+        let modelYear = VehicleID.statedModelYear(vin)
         var shown: String?
         if supportedPids.contains(0x01), let responses = try? await a.exchange([0x01, 0x01]) {
             let read = ReadinessRead(responses, pid: 0x01)
             shown = read.primaryECU
-            readiness = read.primary
+            readiness = read.primary?.adjusted(modelYear: modelYear)
             if !read.othersWithFaults.isEmpty {
                 log.record(.info, "monitor status: shown from ECU \(shown ?? "?"); \(read.othersWithFaults.joined(separator: ", ")) also report(s) the warning light or stored codes")
             }
@@ -495,7 +511,7 @@ final class VehicleSession: ObservableObject {
         if supportedPids.contains(0x41), let responses = try? await a.exchange([0x01, 0x41]) {
             let read = ReadinessRead(responses, pid: 0x41)
             // The same ECU as above where it answered, so the two panels describe one control unit.
-            readinessThisCycle = shown.flatMap { read.byECU[$0] } ?? read.primary
+            readinessThisCycle = (shown.flatMap { read.byECU[$0] } ?? read.primary)?.adjusted(modelYear: modelYear)
         }
     }
 

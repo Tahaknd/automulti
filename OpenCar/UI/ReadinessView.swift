@@ -110,6 +110,14 @@ struct ReadinessView: View {
                     }
                 }
             }
+            // A bit whose meaning changed between revisions of the standard: named, not counted.
+            ForEach(r.uncounted) { m in
+                Text(String(format: String(localized: "READINESS_UNCOUNTED"), String(localized: String.LocalizationValue(m.key))))
+                    .font(.text(.footnote))
+                    .foregroundStyle(Theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .inset()
+            }
         }
     }
 
