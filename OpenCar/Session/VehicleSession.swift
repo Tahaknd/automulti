@@ -12,6 +12,8 @@ struct Reading: Identifiable {
     let unit: String
     let ecu: String
     let at: Date
+    /// What the number means, for an enumerated value such as fuel system status. Nil for a quantity.
+    var label: String? = nil
     var id: String { key }
 
     /// Never pad a value with precision it does not have.
@@ -445,7 +447,8 @@ final class VehicleSession: ObservableObject {
                     do {
                         let v = try Signals.decode(s, r.payload)
                         values[s.key] = Reading(
-                            key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date())
+                            key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date(),
+                            label: Signals.label(s, v))
                         store.record(signal: s.key, value: v)
                     } catch {
                         // A field the ECU did not announce in its support byte is absent, not zero, and

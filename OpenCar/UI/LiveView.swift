@@ -178,7 +178,7 @@ struct LiveView: View {
 
     private func cell(_ r: Reading) -> some View {
         Tile(label: r.name,
-             value: r.display,
+             value: r.label ?? r.display,   // an enumerated status reads as its text, not its number
              unit: r.unit,
              source: Signals.byKey[r.key]?.identifier)
             .padding(.horizontal, Theme.page)

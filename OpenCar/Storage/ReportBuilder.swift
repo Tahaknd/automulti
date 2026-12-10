@@ -40,7 +40,7 @@ enum ReportBuilder {
 
         let signals: [ReportInput.SignalSummary] = signalRows.compactMap { row in
             guard let key = row["signal"]?.stringValue else { return nil }
-            let def = Signals.byKey[key]
+            let def = Signals.resolve(key)
             return ReportInput.SignalSummary(
                 key: key,
                 name: def?.name ?? key,
@@ -112,7 +112,7 @@ enum ReportBuilder {
             """, [.text(sessionID)])
         let signals: [ReportInput.SignalSummary] = signalRows.compactMap { row in
             guard let key = row["signal"]?.stringValue else { return nil }
-            let def = Signals.byKey[key]
+            let def = Signals.resolve(key)
             return ReportInput.SignalSummary(
                 key: key, name: def?.name ?? key, unit: def?.unit ?? "", identifier: def?.identifier,
                 count: Int(row["n"]?.intValue ?? 0), min: row["lo"]?.doubleValue ?? 0,
@@ -255,7 +255,7 @@ extension ReportBuilder {
         let order = Signals.pollable.enumerated().reduce(into: [String: Int]()) { $0[$1.element.key] = $1.offset }
         let readings: [VehicleDetail.Reading] = readingRows.compactMap { row in
             guard let key = row["signal"]?.stringValue, let v = row["value"]?.doubleValue else { return nil }
-            let def = Signals.byKey[key]
+            let def = Signals.resolve(key)
             return VehicleDetail.Reading(
                 key: key, name: def?.name ?? key, unit: def?.unit ?? "",
                 identifier: def?.identifier, value: v, at: row["ts"]?.doubleValue ?? 0)

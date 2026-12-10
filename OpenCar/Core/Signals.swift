@@ -35,6 +35,8 @@ struct SignalDef: Identifiable {
     let hi: Double?
     let decoder: (([UInt8]) throws -> Double)?
     let notes: String
+    /// For an enumerated value: what each number means. Nil for a measured quantity.
+    var labels: [String: String]? = nil
 
     var id: String { key }
 }
@@ -342,11 +344,13 @@ enum Signals {
         pidSignal("vehicle_fuel_rate_mass", "Vehicle fuel rate (mass)", "fuel", 0x9d,
                   u16at(2) { $0 * 0.02 }, "uint16", "0.02*(256C+D)", "g/s", 1.0, 0, 1311),
 
-        // Transmission.
+        // Transmission. Byte A says which of the two the ECU reports: bit 0 the gear, bit 1 the ratio.
+        // (These two masks were the other way round until the data package's parity check; its PID A4
+        // entry follows the published table, where the ratio is valid when A1 is set.)
         pidSignal("transmission_gear", "Transmission actual gear", "other", 0xa4,
-                  gated(0x02, at(1) { Double(UInt8($0) >> 4) }), "uint8", "B>>4", "gear", 1.0, 0, 15),
+                  gated(0x01, at(1) { Double(UInt8($0) >> 4) }), "uint8", "B>>4", "gear", 1.0, 0, 15),
         pidSignal("transmission_gear_ratio", "Transmission gear ratio", "other", 0xa4,
-                  gated(0x01, u16at(2) { $0 / 1000 }), "uint16", "(256C+D)/1000", "ratio", 1.0, 0, 65),
+                  gated(0x02, u16at(2) { $0 / 1000 }), "uint16", "(256C+D)/1000", "ratio", 1.0, 0, 65),
 
         // Static maxima the ECU reports once.
         pidSignal("max_lambda", "Maximum equivalence ratio", "fuel", 0x4f,
@@ -373,9 +377,78 @@ enum Signals {
                   at(4) { $0 - 125 }, "uint8", "E-125", "%", 20.0, -125, 130),
     ]
 
-    static let all: [SignalDef] = core + o2Narrow + o2WideVoltage + o2WideCurrent + extended
+    /// The registry written out above: 149 Mode 01 signals over 102 PIDs, the misfire monitors and the
+    /// placeholder. Its keys are what recordings are stored under and do not change.
+    static let builtin: [SignalDef] = core + o2Narrow + o2WideVoltage + o2WideCurrent + extended
 
-    static let byKey: [String: SignalDef] = Dictionary(uniqueKeysWithValues: all.map { ($0.key, $0) })
+    // MARK: - Every other documented PID, from the data package
+    //
+    // The data package defines every Mode 01 PID with a known layout, which is about fifty more than are
+    // written out above: the diesel after-treatment set, EGR, the turbocharger and exhaust-temperature
+    // banks, NOx sensors, fuel system status. Those are decoded straight from the package's formulas, so
+    // a vehicle that supports them shows and records them. The PIDs above keep their closures for now;
+    // a test holds each one equal to the package's formula for the same field.
+
+    /// How often a package-defined signal is asked for, by the package's own note of how fast it moves.
+    /// Slower than the hand-picked intervals above on purpose: these are the long tail, and every extra
+    /// request on a 10-per-second link is taken from the signals a person is actually watching.
+    static let packIntervals: [String: TimeInterval] = ["fast": 2.0, "medium": 10.0, "slow": 60.0, "static": 600.0]
+
+    /// PIDs read once for the vehicle's identity (`VehicleID`), not polled.
+    static let identityPids: Set<UInt8> = [0x13, 0x1c, 0x1d, 0x51]
+
+    /// Signals for the package's PIDs that `builtin` does not cover. Numbers and enumerations only: a bit
+    /// set or a text field is not one value on a gauge (`DataDecode.decodeFields` reads those).
+    static func packSignals(_ package: DataPackage, excluding taken: [SignalDef]) -> [SignalDef] {
+        let coveredPids = Set(taken.compactMap { $0.pid }).union(identityPids)
+        var keys = Set(taken.map { $0.key })
+        var out: [SignalDef] = []
+        for pid in package.pids where !coveredPids.contains(pid.id) {
+            for field in pid.fields where field.formula != nil && field.flags == nil && field.text == nil {
+                // A key is an identity in stored recordings: never let a second definition take one.
+                guard keys.insert(field.key).inserted else { continue }
+                var def = SignalDef(
+                    key: field.key, name: AppLanguage.pick(field.name, field.nameTR),
+                    category: pid.category ?? "other", identifier: "01 \(Bytes.hx(Int(pid.id)))",
+                    dataType: field.labels == nil ? "formula" : "enum", formula: field.formula ?? "",
+                    unit: field.unit ?? "", reference: pid.source ?? j1979,
+                    status: .standard, defaultInterval: packIntervals[pid.tier ?? ""] ?? 10.0,
+                    pid: pid.id, mid: nil, tid: nil, lo: field.min, hi: field.max,
+                    decoder: { data in
+                        // Absent (support bit clear, not-used marker, short answer) is not zero: throw, and
+                        // the poll loop records nothing, exactly as the hand-written decoders do.
+                        guard let value = try DataDecode.decodeField(field, data)?.number else {
+                            throw ObdError.unexpected("field not reported")
+                        }
+                        return value
+                    },
+                    notes: field.notes ?? pid.notes ?? "")
+                def.labels = field.labels
+                out.append(def)
+            }
+        }
+        return out
+    }
+
+    static let packOnly: [SignalDef] = packSignals(DataPackage.bundled, excluding: builtin)
+
+    static let all: [SignalDef] = builtin + packOnly
+
+    static let byKey: [String: SignalDef] = Dictionary(all.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+
+    /// A signal by the key a recording was stored under: this app's own key, or the key the data package
+    /// (and the desktop) uses for the same value — `distance_with_mil` finds `distance_mil`.
+    static func resolve(_ key: String) -> SignalDef? {
+        if let hit = byKey[key] { return hit }
+        guard let field = DataPackage.bundled.field(key)?.field else { return nil }
+        return ([field.key] + field.aliases).lazy.compactMap { byKey[$0] }.first
+    }
+
+    /// The text for an enumerated value (fuel system status, for one). Nil for an ordinary number.
+    static func label(_ s: SignalDef, _ value: Double) -> String? {
+        guard let labels = s.labels, value.isFinite, abs(value) < 1e15, value == value.rounded() else { return nil }
+        return labels[String(Int64(value))]
+    }
 
     static let pollable: [SignalDef] = all.filter { $0.status != .unavailable }
 
