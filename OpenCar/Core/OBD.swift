@@ -60,7 +60,7 @@ enum OBD {
 
     // MARK: - Response validation
 
-    private static func check(_ payload: [UInt8], _ service: UInt8) throws {
+    static func check(_ payload: [UInt8], _ service: UInt8) throws {
         if payload.count >= 3, payload[0] == 0x7f, payload[1] == service {
             throw ObdError.negative(service: service, nrc: payload[2])
         }
