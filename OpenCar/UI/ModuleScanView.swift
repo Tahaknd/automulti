@@ -58,6 +58,7 @@ struct ModuleScanView: View {
                     }
                     if session.isLive, !session.vagScanning {
                         ModuleReadsPanel(module: module)
+                        if proMode { ModuleWritePanel(module: module, carVIN: scanVIN ?? session.vin) }
                     }
                     // Pro mode: this module's fault memory can be cleared, after a confirmation.
                     if proMode, !module.faults.isEmpty, !session.vagScanning {
@@ -468,6 +469,195 @@ struct ModuleReadsPanel: View {
             case .silent:
                 didResult = String(format: String(localized: "MODULE_DID_SILENT"), String(format: "%04X", did))
             }
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+}
+
+/// Pro mode: write one module's VW long coding (0600) or any data identifier (an adaptation channel), and undo
+/// an earlier write. Every write: stationary, confirmed on screen with the bytes that change, the old value
+/// stored in the write journal first, then read back and verified. Safety-relevant modules need an explicit
+/// acknowledgement. The login code is the owner's, typed in; the app computes the answer, it searches nothing.
+struct ModuleWritePanel: View {
+    @EnvironmentObject var session: VehicleSession
+    let module: VAGModuleResult
+    let carVIN: String?
+
+    @State private var codingText = ""
+    @State private var didText = ""
+    @State private var valueText = ""
+    @State private var didOld: [UInt8]?
+    @State private var loginText = ""
+    @State private var safetyAck = false
+    @State private var pending: Pending?
+    @State private var confirm = false
+    @State private var note: String?
+    @State private var error: String?
+
+    private struct Pending {
+        let did: UInt16
+        let old: [UInt8]?
+        let new: [UInt8]
+        var undo: WriteJournal.Entry? = nil
+    }
+
+    private var currentCoding: [UInt8]? {
+        if module.vw, case .bytes(let hex) = module.coding { return VAGTools.hexBytes(hex) }
+        return nil
+    }
+    private var critical: String? { VAGTools.safetyCritical(module.req) }
+    private var loginCode: UInt32? { UInt32(loginText.trimmingCharacters(in: .whitespaces)) }
+    private var busy: Bool { session.writingModule != nil }
+    private var journal: [WriteJournal.Entry] { session.writeJournal.forModule(module.req) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "WRITE_SECTION", count: nil, note: "Pro")
+            if let current = currentCoding { codingEditor(current) }
+
+            HStack(spacing: 8) {
+                TextField("DID", text: $didText).font(.data(.body)).autocorrectionDisabled().frame(maxWidth: 70)
+                TextField(String(localized: "WRITE_VALUE_HEX"), text: $valueText).font(.data(.body)).autocorrectionDisabled()
+            }
+            HStack(spacing: 10) {
+                Button(String(localized: "WRITE_READ_CURRENT")) { Task { await readCurrent() } }
+                    .buttonStyle(SecondaryButton()).disabled(busy || parsedDID == nil)
+                Button(String(localized: "WRITE_DID")) {
+                    guard let did = parsedDID, let new = VAGTools.hexBytes(valueText) else { return }
+                    ask(Pending(did: did, old: didOld, new: new))
+                }
+                .buttonStyle(SecondaryButton())
+                .disabled(busy || parsedDID == nil || VAGTools.hexBytes(valueText) == nil || didOld == nil)
+            }
+
+            TextField(String(localized: "WRITE_LOGIN_CODE"), text: $loginText)
+                .font(.data(.body)).autocorrectionDisabled()
+            if let critical {
+                Toggle(String(format: String(localized: "WRITE_SAFETY_TOGGLE"), critical), isOn: $safetyAck)
+                    .font(.text(.footnote))
+            }
+            if let note { Text(note).font(.text(.footnote)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true) }
+            if let error { Text(error).font(.text(.footnote)).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true) }
+
+            if !journal.isEmpty {
+                SectionHeader(title: "WRITE_JOURNAL", count: journal.count)
+                ForEach(journal) { e in
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("DID \(e.did) · \(e.date.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.text(.footnote, .medium))
+                            Text("\(e.oldHex) → \(e.newHex)").font(.data(.caption)).foregroundStyle(Theme.inkSecondary)
+                                .lineLimit(2)
+                            Text(LocalizedStringKey(e.undone ? "WRITE_UNDONE" : e.verified == true ? "WRITE_VERIFIED"
+                                                    : e.verified == false ? "WRITE_UNVERIFIED" : "WRITE_UNFINISHED"))
+                                .font(.text(.caption)).foregroundStyle(Theme.inkTertiary)
+                        }
+                        Spacer()
+                        if e.verified == true, !e.undone, e.undoOf == nil,
+                           let did = UInt16(e.did, radix: 16), let old = VAGTools.hexBytes(e.oldHex),
+                           let new = VAGTools.hexBytes(e.newHex) {
+                            Button(String(localized: "WRITE_UNDO")) { ask(Pending(did: did, old: new, new: old, undo: e)) }
+                                .buttonStyle(SecondaryButton()).disabled(busy)
+                        }
+                    }
+                }
+            }
+        }
+        .inset()
+        .onAppear { if codingText.isEmpty, let c = currentCoding { codingText = VAGTools.spaced(c) } }
+        .confirmationDialog(String(localized: "WRITE_CONFIRM_TITLE"), isPresented: $confirm, titleVisibility: .visible) {
+            Button(String(localized: "WRITE_CONFIRM"), role: .destructive) { Task { await run() } }
+            Button(String(localized: "CANCEL"), role: .cancel) {}
+        } message: {
+            Text(confirmText)
+        }
+    }
+
+    @ViewBuilder private func codingEditor(_ current: [UInt8]) -> some View {
+        let edited = VAGTools.hexBytes(codingText)
+        if let named = LabelPacks.named(LabelPacks.bundled, vagAddress: module.vagAddress, coding: edited ?? current, vin: carVIN),
+           !named.bits.isEmpty {
+            ForEach(named.bits) { b in
+                Toggle(b.label.name, isOn: Binding(
+                    get: { b.on },
+                    set: { on in
+                        let base = VAGTools.hexBytes(codingText) ?? current
+                        codingText = VAGTools.spaced(CodingWrite.setBit(base, byte: b.label.byte, bit: b.label.bit, on: on))
+                    }))
+                .font(.text(.footnote))
+            }
+        }
+        TextField(String(localized: "VAG_CODING"), text: $codingText, axis: .vertical)
+            .font(.data(.footnote)).autocorrectionDisabled()
+        Button(String(localized: "WRITE_CODING")) {
+            guard let new = VAGTools.hexBytes(codingText) else { return }
+            ask(Pending(did: CodingWrite.codingDID, old: current, new: new))
+        }
+        .buttonStyle(SecondaryButton())
+        .disabled(busy || edited == nil || edited == current)
+    }
+
+    private var parsedDID: UInt16? {
+        let t = didText.trimmingCharacters(in: .whitespaces)
+        return t.count == 4 ? UInt16(t, radix: 16) : nil
+    }
+
+    private var confirmText: String {
+        guard let p = pending else { return "" }
+        var lines = ["\(module.friendlyName) · \(module.req) · DID " + String(format: "%04X", Int(p.did))]
+        if let old = p.old, old.count == p.new.count {
+            let d = CodingWrite.diff(old, p.new)
+            lines += d.prefix(12).map { String(format: "byte %d: %02X → %02X", $0.byte, Int($0.from), Int($0.to)) }
+            if d.count > 12 { lines.append("… +\(d.count - 12)") }
+        } else {
+            lines.append(VAGTools.spaced(p.new))
+        }
+        lines.append(String(localized: "WRITE_CONFIRM_NOTE"))
+        return lines.joined(separator: "\n")
+    }
+
+    private func ask(_ p: Pending) {
+        error = nil
+        note = nil
+        pending = p
+        confirm = true
+    }
+
+    private func readCurrent() async {
+        guard let did = parsedDID else { return }
+        error = nil
+        do {
+            switch try await session.readModuleDID(module, did: did) {
+            case .value(let e):
+                didOld = VAGTools.hexBytes(e.hex)
+                valueText = e.hex
+                note = String(format: String(localized: "WRITE_CURRENT"), e.didText, e.hex)
+            case .refused(let nrc):
+                didOld = nil
+                error = String(format: String(localized: "MODULE_DID_REFUSED"), String(format: "%04X", Int(did)), Int(nrc))
+            case .silent:
+                didOld = nil
+                error = String(format: String(localized: "MODULE_DID_SILENT"), String(format: "%04X", Int(did)))
+            }
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    private func run() async {
+        guard let p = pending else { return }
+        pending = nil
+        do {
+            let r: CodingWrite.Result
+            if let entry = p.undo {
+                r = try await session.undoWrite(entry, module: module, loginCode: loginCode, safetyAcknowledged: safetyAck)
+            } else {
+                r = try await session.writeModuleDID(module, did: p.did, value: p.new, expectOld: p.old,
+                                                     loginCode: loginCode, safetyAcknowledged: safetyAck)
+            }
+            note = String(localized: r.unchanged ? "WRITE_RESULT_UNCHANGED" : r.verified ? "WRITE_RESULT_OK" : "WRITE_RESULT_MISMATCH")
+            if r.verified, p.did != CodingWrite.codingDID { didOld = r.new }
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }

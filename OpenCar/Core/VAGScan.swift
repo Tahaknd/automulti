@@ -211,7 +211,7 @@ struct VAGModuleResult: Identifiable, Equatable {
     let hardware: String?
     /// DID F190. Shown as read: this app shows the owner their own car, and does not mask the local display.
     let vin: String?
-    let coding: VAGScan.Coding
+    var coding: VAGScan.Coding
     var faults: [UDSFault]
     /// True when service 0x19 returned a positive answer, so an empty `faults` means "none reported".
     var faultsRead: Bool

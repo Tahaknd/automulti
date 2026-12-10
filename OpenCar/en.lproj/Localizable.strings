@@ -604,3 +604,29 @@
 "MODULE_DID_REFUSED" = "22 %@ → refused (NRC %02X)";
 "MODULE_DID_SILENT" = "22 %@ → no answer";
 "NOT_CONNECTED" = "Connect to the car first.";
+
+/* Pro-mode writes (coding / adaptation / DID), journal and undo */
+"WRITE_SECTION" = "Write (Pro mode)";
+"WRITE_VALUE_HEX" = "New value (hex)";
+"WRITE_READ_CURRENT" = "Read current";
+"WRITE_DID" = "Write DID";
+"WRITE_CODING" = "Write coding";
+"WRITE_LOGIN_CODE" = "Login code (optional, the module's own)";
+"WRITE_SAFETY_TOGGLE" = "I understand this is the %@ module and a wrong value changes how the car behaves";
+"WRITE_JOURNAL" = "Writes";
+"WRITE_UNDO" = "Undo";
+"WRITE_UNDONE" = "Undone";
+"WRITE_VERIFIED" = "Written and verified";
+"WRITE_UNVERIFIED" = "Sent; the read-back did not match";
+"WRITE_UNFINISHED" = "Backed up; not confirmed written";
+"WRITE_CONFIRM_TITLE" = "Write to the module?";
+"WRITE_CONFIRM" = "Write";
+"WRITE_CONFIRM_NOTE" = "The current value is read and kept first, so this can be undone. The car must stay parked, ignition on.";
+"WRITE_CURRENT" = "DID %@ now holds %@";
+"WRITE_RESULT_OK" = "Written and read back: verified.";
+"WRITE_RESULT_UNCHANGED" = "The module already held this value; nothing was sent.";
+"WRITE_RESULT_MISMATCH" = "Sent, but the module reads back a different value. Check the journal and undo if needed.";
+"WRITE_NEEDS_PRO" = "Writes need Pro mode (Profile).";
+"WRITE_STATIONARY" = "Stop the car before writing.";
+"WRITE_SAFETY_ACK" = "This is the %@ module: confirm the safety switch first.";
+"WRITE_BUSY" = "Another write is running.";

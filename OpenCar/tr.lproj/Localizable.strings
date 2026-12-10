@@ -604,3 +604,29 @@
 "MODULE_DID_REFUSED" = "22 %@ → reddedildi (NRC %02X)";
 "MODULE_DID_SILENT" = "22 %@ → cevap yok";
 "NOT_CONNECTED" = "Önce araca bağlanın.";
+
+/* Pro-mode writes (coding / adaptation / DID), journal and undo */
+"WRITE_SECTION" = "Yazma (Pro mod)";
+"WRITE_VALUE_HEX" = "Yeni değer (hex)";
+"WRITE_READ_CURRENT" = "Mevcut değeri oku";
+"WRITE_DID" = "DID yaz";
+"WRITE_CODING" = "Kodlamayı yaz";
+"WRITE_LOGIN_CODE" = "Giriş kodu (isteğe bağlı, modülün kendi kodu)";
+"WRITE_SAFETY_TOGGLE" = "Bunun %@ modülü olduğunu ve yanlış bir değerin aracın davranışını değiştireceğini anlıyorum";
+"WRITE_JOURNAL" = "Yazmalar";
+"WRITE_UNDO" = "Geri al";
+"WRITE_UNDONE" = "Geri alındı";
+"WRITE_VERIFIED" = "Yazıldı ve doğrulandı";
+"WRITE_UNVERIFIED" = "Gönderildi; geri okunan değer tutmadı";
+"WRITE_UNFINISHED" = "Yedek alındı; yazıldığı doğrulanmadı";
+"WRITE_CONFIRM_TITLE" = "Modüle yazılsın mı?";
+"WRITE_CONFIRM" = "Yaz";
+"WRITE_CONFIRM_NOTE" = "Mevcut değer önce okunup saklanır; geri alınabilir. Araç park halinde, kontak açık kalmalı.";
+"WRITE_CURRENT" = "DID %@ şu an %@";
+"WRITE_RESULT_OK" = "Yazıldı ve geri okundu: doğrulandı.";
+"WRITE_RESULT_UNCHANGED" = "Modülde zaten bu değer vardı; hiçbir şey gönderilmedi.";
+"WRITE_RESULT_MISMATCH" = "Gönderildi ama modül farklı bir değer döndürüyor. Kayda bakın, gerekirse geri alın.";
+"WRITE_NEEDS_PRO" = "Yazma için Pro mod gerekir (Profil).";
+"WRITE_STATIONARY" = "Yazmadan önce aracı durdurun.";
+"WRITE_SAFETY_ACK" = "Bu %@ modülü: önce güvenlik onayını işaretleyin.";
+"WRITE_BUSY" = "Başka bir yazma sürüyor.";

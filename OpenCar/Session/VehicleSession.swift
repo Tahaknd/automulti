@@ -882,6 +882,82 @@ final class VehicleSession: ObservableObject {
             try? store.recordDTCs(stored, kinds: answered, errors: problems, dataSource: "vehicle")
     }
 
+    // MARK: - Pro-mode writes (coding / adaptation / any DID)
+
+    @Published private(set) var writeJournal = WriteJournal()
+    @Published var writingModule: String?
+
+    enum WriteBlock: LocalizedError {
+        case proOff, moving, safetyAck(String), guardrail([String]), busy
+        var errorDescription: String? {
+            switch self {
+            case .proOff: return String(localized: "WRITE_NEEDS_PRO")
+            case .moving: return String(localized: "WRITE_STATIONARY")
+            case .safetyAck(let system): return String(format: String(localized: "WRITE_SAFETY_ACK"), system)
+            case .guardrail(let problems): return problems.joined(separator: "\n")
+            case .busy: return String(localized: "WRITE_BUSY")
+            }
+        }
+    }
+
+    /// Writes one data identifier of a scanned module (Pro mode, stationary, confirmed on screen). The value it
+    /// replaces is stored in the write journal before the write is sent, so it can be undone. A safety-relevant
+    /// module (engine, gearbox, steering, brakes, airbag…) also needs the user's explicit acknowledgement; a VW
+    /// coding that breaks a module's known consistency rules (MK60EC1 checksums / VIN bytes) is not sent.
+    func writeModuleDID(_ m: VAGModuleResult, did: UInt16, value: [UInt8], expectOld: [UInt8]?, loginCode: UInt32?,
+                        safetyAcknowledged: Bool, undoOf: UUID? = nil) async throws -> CodingWrite.Result {
+        guard let a = adapter, isLive else { throw TransportError.failed(String(localized: "NOT_CONNECTED")) }
+        guard proMode else { throw WriteBlock.proOff }
+        guard isStationary else { throw WriteBlock.moving }
+        guard writingModule == nil else { throw WriteBlock.busy }
+        if let system = VAGTools.safetyCritical(m.req), !safetyAcknowledged { throw WriteBlock.safetyAck(system) }
+        if did == CodingWrite.codingDID, m.vw, let old = expectOld {
+            let problems = VAGTools.codingWriteGuard(vagAddress: m.vagAddress, oldHex: VAGTools.spaced(old),
+                                                     newHex: VAGTools.spaced(value), vin: vin)
+            if !problems.isEmpty { throw WriteBlock.guardrail(problems) }
+        }
+        writingModule = m.req
+        defer { writingModule = nil }
+        let entryID = UUID()
+        let base = WriteJournal.Entry(id: entryID, vin: vin, req: m.req, resp: m.resp, module: m.friendlyName,
+                                      did: String(format: "%04X", Int(did)), oldHex: "", newHex: VAGTools.spaced(value),
+                                      undoOf: undoOf)
+        var begun: Bool { writeJournal.entries.contains { $0.id == entryID } }
+        do {
+            let result = try await a.writeDID(
+                request: m.req, reply: m.resp, did: did, value: value, expectOld: expectOld, loginCode: loginCode,
+                pro: proMode, confirmed: true,
+                onBackup: { @MainActor old in
+                    var e = base
+                    e.oldHex = VAGTools.spaced(old)
+                    try self.writeJournal.begin(e)
+                })
+            if begun { writeJournal.finish(entryID, verified: result.verified) }
+            log.record(result.verified || result.unchanged ? .info : .error,
+                       String(format: "%@: DID %04X ", m.req, Int(did))
+                       + (result.unchanged ? "already had this value" : result.verified ? "written and verified" : "written, read-back differs"))
+            if result.verified, !result.unchanged, did == CodingWrite.codingDID,
+               let i = vagModules.firstIndex(where: { $0.req == m.req }) {
+                vagModules[i].coding = .bytes(VAGTools.spaced(value))
+            }
+            return result
+        } catch {
+            if begun { writeJournal.finish(entryID, verified: false) }
+            log.record(.error, String(format: "%@: DID %04X not written: ", m.req, Int(did))
+                       + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
+            throw error
+        }
+    }
+
+    /// Writes an entry's old value back (the module must still hold what the entry wrote).
+    func undoWrite(_ entry: WriteJournal.Entry, module m: VAGModuleResult, loginCode: UInt32?,
+                   safetyAcknowledged: Bool) async throws -> CodingWrite.Result {
+        guard let did = UInt16(entry.did, radix: 16), let old = VAGTools.hexBytes(entry.oldHex),
+              let new = VAGTools.hexBytes(entry.newHex) else { throw TransportError.failed("unreadable journal entry") }
+        return try await writeModuleDID(m, did: did, value: old, expectOld: new, loginCode: loginCode,
+                                        safetyAcknowledged: safetyAcknowledged, undoOf: entry.id)
+    }
+
     // MARK: - Clearing fault codes
 
     /// Pro mode (Profile): widens what may be approved — module fault clearing here. Off by default.

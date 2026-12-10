@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		ACC41234496069EBE16CBB82 /* CodingWriteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0EA6106533583CD13C2FBEC /* CodingWriteTests.swift */; };
+		A0FF58FADD0080669F0846AD /* WriteJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031F0D3997DB1453F508E2A1 /* WriteJournal.swift */; };
+		6C866F3E42C507C51CC7B8DD /* CodingWrite.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13C8389C05A0CDF1261D96B /* CodingWrite.swift */; };
 		4E83BDEBA84635D8C2C9ACB0 /* UDSIdentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6F96F896BD151F392E6538 /* UDSIdentTests.swift */; };
 		39C3F73EEF33F014FA5D56CC /* UDSIdent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A94A6C35672AF58A302B6ED /* UDSIdent.swift */; };
 		03C5787095DE54E5371F7ED6 /* VehicleID.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECED7B19B210D38AB33F93E5 /* VehicleID.swift */; };
@@ -94,6 +97,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		D0EA6106533583CD13C2FBEC /* CodingWriteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingWriteTests.swift; sourceTree = "<group>"; };
+		031F0D3997DB1453F508E2A1 /* WriteJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriteJournal.swift; sourceTree = "<group>"; };
+		B13C8389C05A0CDF1261D96B /* CodingWrite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingWrite.swift; sourceTree = "<group>"; };
 		BB6F96F896BD151F392E6538 /* UDSIdentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UDSIdentTests.swift; sourceTree = "<group>"; };
 		5A94A6C35672AF58A302B6ED /* UDSIdent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UDSIdent.swift; sourceTree = "<group>"; };
 		012F64CED79935A71067F7A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -217,6 +223,7 @@
 				C9AE2FA52F96439D6B44E9CC /* VAGGateway.swift */,
 				CA9F0EC4B80D7E21CD109D72 /* BMWScan.swift */,
 				5A94A6C35672AF58A302B6ED /* UDSIdent.swift */,
+				B13C8389C05A0CDF1261D96B /* CodingWrite.swift */,
 				359B23FF4CD4F60F52EA7AD8 /* VAGKnowledge.swift */,
 				E9ECDD47C22DFEB350AE2E3B /* VAGModuleCatalog.swift */,
 				0E2D48C8718B7B40E2685449 /* VAGScan.swift */,
@@ -245,6 +252,7 @@
 			children = (
 				26289C99932AF807E655EC62 /* Database.swift */,
 				E25019957A69B9B8897ED9F5 /* Garage.swift */,
+				031F0D3997DB1453F508E2A1 /* WriteJournal.swift */,
 				06454490BF8E9727BE8316EB /* ReportBuilder.swift */,
 				3985128904030BA07A853432 /* Schema.swift */,
 				9A91F1042C59894654056EB4 /* SessionStore.swift */,
@@ -271,6 +279,7 @@
 				BEF00C642B7D19237407C99D /* VAGGatewayTests.swift */,
 				35305AB2280EC754588CB39F /* BMWScanTests.swift */,
 				BB6F96F896BD151F392E6538 /* UDSIdentTests.swift */,
+				D0EA6106533583CD13C2FBEC /* CodingWriteTests.swift */,
 				ED6229EB04FFAB2E76273589 /* VAGKnowledgeTests.swift */,
 				D859232FE734F7FAE6BA4621 /* VAGScanTests.swift */,
 				7A855FCF27108C3C74C2AB21 /* VAGToolsTests.swift */,
@@ -468,6 +477,7 @@
 				266F47DA37273BB24D8EC294 /* VAGGatewayTests.swift in Sources */,
 				3D628B68BDD9BF64B9B140D7 /* BMWScanTests.swift in Sources */,
 				4E83BDEBA84635D8C2C9ACB0 /* UDSIdentTests.swift in Sources */,
+				ACC41234496069EBE16CBB82 /* CodingWriteTests.swift in Sources */,
 				0D06220CD28D285EBFCA1D59 /* VAGKnowledgeTests.swift in Sources */,
 				8C17D198DBD1A4650B8AAF45 /* VAGScanTests.swift in Sources */,
 				2C623DB714D84B6521E61D48 /* VAGToolsTests.swift in Sources */,
@@ -494,6 +504,7 @@
 				413DEDD04FE09800EC16B47C /* Elm327Protocol.swift in Sources */,
 				61E464B21CE071E5C8C48DD1 /* Features.swift in Sources */,
 				9C2B7F496FF4A6BDE92160DB /* Garage.swift in Sources */,
+				A0FF58FADD0080669F0846AD /* WriteJournal.swift in Sources */,
 				EBEC479566CD990F15444C77 /* Gzip.swift in Sources */,
 				6380D855B820B9660FE06475 /* LiveView.swift in Sources */,
 				51AEC2E282B09DD4A76267D0 /* LogView.swift in Sources */,
@@ -521,6 +532,7 @@
 				606FDAED18E8606035FDF58E /* VAGGateway.swift in Sources */,
 				7D9D29EF8D65C93BE8D22A98 /* BMWScan.swift in Sources */,
 				39C3F73EEF33F014FA5D56CC /* UDSIdent.swift in Sources */,
+				6C866F3E42C507C51CC7B8DD /* CodingWrite.swift in Sources */,
 				40DF6C10C6AE491311C2DEBD /* VAGKnowledge.swift in Sources */,
 				78A4BBA08EAF64C6324F28F2 /* VAGModuleCatalog.swift in Sources */,
 				25700EA430BC30FD9726EF05 /* VAGScan.swift in Sources */,

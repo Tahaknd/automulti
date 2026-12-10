@@ -371,6 +371,80 @@ actor Elm327Adapter {
         return answer
     }
 
+    /// Pro-mode write of one data identifier (`2E <did> <value>`: VW coding 0600, an adaptation channel, or any
+    /// manufacturer DID), confirmed by the user. One exchange holding the adapter: extended session → the owner's
+    /// login when a code is given (27 03 seed → key = seed + code → 27 04) → read the current value (the backup)
+    /// → `onBackup` (the journal; if it throws, nothing is written) → write → read back → default session.
+    /// Nothing is written when the backup cannot be read, the value changed since `expectOld` was read, or the
+    /// length differs (`CodingWrite.shouldWrite`).
+    func writeDID(request: String, reply: String, did: UInt16, value: [UInt8], expectOld: [UInt8]?,
+                  loginCode: UInt32?, pro: Bool, confirmed: Bool,
+                  onBackup: @escaping @Sendable ([UInt8]) async throws -> Void) async throws -> CodingWrite.Result {
+        let write = CodingWrite.writeRequest(did: did, value: value)
+        guard confirmed, WritePolicy.mayApprove(write, pro: pro),
+              loginCode == nil || WritePolicy.mayApprove([0x27, CodingWrite.securityLevel], pro: pro) else {
+            throw TransportError.failed("writing to a module needs Pro mode and the user's confirmation")
+        }
+        guard Self.idFits(request, headerLen: headerLen), Self.idFits(reply, headerLen: headerLen) else {
+            throw TransportError.failed("module id \(request) does not fit this CAN bus")
+        }
+        let txParts = request.split(separator: ":").map(String.init)
+        let rxParts = reply.split(separator: ":").map(String.init)
+        let ext = txParts.count > 1 ? txParts[1] : nil
+        let extRx = rxParts.count > 1 ? UInt8(rxParts[1], radix: 16) : nil
+        let rx = rxParts[0]
+        let read = UDSIdent.request(did)
+        log.log(.info, String(format: "writing DID %04X of \(request), confirmed by the user", Int(did)))
+        await acquire()
+        defer { release() }
+        func ask(_ payload: [UInt8]) async throws -> [UInt8]? {
+            CodingWrite.decisive(try await scanRead(payload, extRx: extRx, timeout: 1.5), from: rx)
+        }
+        var result: CodingWrite.Result?
+        var failure: Error?
+        do {
+            try await setTarget(txID: txParts[0], rxID: rx, ext: ext, timeout: 1.5)
+            let session = try await ask([0x10, CodingWrite.securityLevel])
+            guard session?.first == 0x50 else { throw CodingWrite.Refusal.sessionRefused(CodingWrite.nrc(session)) }
+            if let loginCode {
+                let seedAnswer = try await ask([0x27, CodingWrite.securityLevel])
+                guard let sa = seedAnswer, sa.count >= 2, sa[0] == 0x67 else {
+                    throw CodingWrite.Refusal.loginRefused(CodingWrite.nrc(seedAnswer) ?? 0)
+                }
+                let seed = Array(sa.dropFirst(2))
+                if seed.contains(where: { $0 != 0 }) {  // an all-zero seed: already unlocked
+                    let key = CodingWrite.loginKey(seed: seed, code: loginCode)
+                    let keyAnswer = try await ask([0x27, CodingWrite.securityLevel + 1] + key)
+                    guard keyAnswer?.first == 0x67 else {
+                        throw CodingWrite.Refusal.loginRefused(CodingWrite.nrc(keyAnswer) ?? 0)
+                    }
+                }
+            }
+            let before = try await ask(read)
+            guard let b = before, b.count >= 3, b[0] == 0x62 else {
+                throw CodingWrite.Refusal.noBackup(CodingWrite.nrc(before).map { String(format: "NRC %02X", Int($0)) }
+                                                   ?? "no answer")
+            }
+            let old = Array(b.dropFirst(3))
+            if try CodingWrite.shouldWrite(current: old, expected: expectOld, new: value) {
+                try await onBackup(old)
+                let answer = try await ask(write)
+                guard answer?.first == 0x6E else { throw CodingWrite.Refusal.writeRefused(CodingWrite.nrc(answer)) }
+                let after = try await ask(read)
+                let readback = after.flatMap { $0.count >= 3 && $0[0] == 0x62 ? Array($0.dropFirst(3)) : nil }
+                result = CodingWrite.Result(unchanged: false, old: old, new: value, readback: readback)
+            } else {
+                result = CodingWrite.Result(unchanged: true, old: old, new: value, readback: old)
+            }
+        } catch {
+            failure = error
+        }
+        _ = try? await scanRead([0x10, 0x01], extRx: extRx, timeout: 1.0)
+        try await restoreScanState(extended: ext != nil)
+        if let failure { throw failure }
+        return result!
+    }
+
     /// Convenience: the first ECU answer, or nil when nobody answered.
     func exchangeFirst(_ payload: [UInt8]) async throws -> EcuResponse? {
         try await exchange(payload).first
