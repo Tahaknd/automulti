@@ -321,6 +321,7 @@
 "MON_O2_SENSOR" = "Oksijen sensörü";
 "MON_O2_HEATER" = "Oksijen sensörü ısıtıcısı";
 "MON_EGR" = "Egzoz gazı resirkülasyonu";
+"MON_GPF" = "Benzin partikül filtresi";
 "MON_NMHC_CATALYST" = "NMHC katalitik konvertörü";
 "MON_NOX_AFTERTREATMENT" = "NOx son işlem sistemi";
 "MON_BOOST_PRESSURE" = "Turbo basıncı";

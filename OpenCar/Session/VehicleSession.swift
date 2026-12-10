@@ -482,15 +482,20 @@ final class VehicleSession: ObservableObject {
     /// Reads the emissions self-test status: PID 01 since codes were cleared, PID 41 for this drive
     /// cycle. Both are plain mode 01 reads, so they are safe at any speed.
     private func readMonitorStatus(_ a: Elm327Adapter) async {
-        if supportedPids.contains(0x01),
-           let r = try? await a.exchangeFirst([0x01, 0x01]),
-           let data = try? OBD.pidData(r.payload, pid: 0x01) {
-            readiness = try? MonitorStatus(data: data, sinceCleared: true)
+        // Every ECU answers for itself; the one that runs the most monitors is shown (`ReadinessRead`).
+        var shown: String?
+        if supportedPids.contains(0x01), let responses = try? await a.exchange([0x01, 0x01]) {
+            let read = ReadinessRead(responses, pid: 0x01)
+            shown = read.primaryECU
+            readiness = read.primary
+            if !read.othersWithFaults.isEmpty {
+                log.record(.info, "monitor status: shown from ECU \(shown ?? "?"); \(read.othersWithFaults.joined(separator: ", ")) also report(s) the warning light or stored codes")
+            }
         }
-        if supportedPids.contains(0x41),
-           let r = try? await a.exchangeFirst([0x01, 0x41]),
-           let data = try? OBD.pidData(r.payload, pid: 0x41) {
-            readinessThisCycle = try? MonitorStatus(data: data, sinceCleared: false)
+        if supportedPids.contains(0x41), let responses = try? await a.exchange([0x01, 0x41]) {
+            let read = ReadinessRead(responses, pid: 0x41)
+            // The same ECU as above where it answered, so the two panels describe one control unit.
+            readinessThisCycle = shown.flatMap { read.byECU[$0] } ?? read.primary
         }
     }
 

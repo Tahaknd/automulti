@@ -321,6 +321,7 @@
 "MON_O2_SENSOR" = "Oxygen sensor";
 "MON_O2_HEATER" = "Oxygen sensor heater";
 "MON_EGR" = "Exhaust gas recirculation";
+"MON_GPF" = "Gasoline particulate filter";
 "MON_NMHC_CATALYST" = "NMHC catalytic converter";
 "MON_NOX_AFTERTREATMENT" = "NOx aftertreatment";
 "MON_BOOST_PRESSURE" = "Boost pressure";

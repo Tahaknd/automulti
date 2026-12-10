@@ -41,10 +41,13 @@ struct MonitorStatus: Equatable {
     /// The three monitors every OBD vehicle carries, in byte B.
     private static let common = ["MON_MISFIRE", "MON_FUEL_SYSTEM", "MON_COMPONENTS"]
 
-    /// Bytes C and D, for a petrol engine.
+    /// Bytes C and D, for a petrol engine. Bit 4 is the gasoline particulate filter, as the data package
+    /// decodes it (`pids/sae_j1979_mode01.json`, PID 01). That bit depends on the revision of the standard
+    /// — A/C refrigerant in J1979 2002, reserved later — so it is only to be trusted on recent model years;
+    /// it was skipped here before, which hid the monitor on the cars that do have it.
     private static let sparkMonitors = [
         "MON_CATALYST", "MON_HEATED_CATALYST", "MON_EVAP", "MON_SECONDARY_AIR",
-        nil, "MON_O2_SENSOR", "MON_O2_HEATER", "MON_EGR",
+        "MON_GPF", "MON_O2_SENSOR", "MON_O2_HEATER", "MON_EGR",
     ]
 
     /// Bytes C and D, for a diesel engine. The standard assigns these positions differently.
@@ -53,7 +56,20 @@ struct MonitorStatus: Equatable {
         nil, "MON_EXHAUST_SENSOR", "MON_PM_FILTER", "MON_EGR_VVT",
     ]
 
+    /// This type's keys against the data package's (`DataDecode.monitorStatus`), which a test holds equal
+    /// bit for bit. The decoder below stays self-contained so `tools/readiness-check` builds from this file.
+    static let packageKeys: [String: String] = [
+        "MON_MISFIRE": "misfire", "MON_FUEL_SYSTEM": "fuel_system", "MON_COMPONENTS": "components",
+        "MON_CATALYST": "catalyst", "MON_HEATED_CATALYST": "heated_catalyst", "MON_EVAP": "evap_system",
+        "MON_SECONDARY_AIR": "secondary_air", "MON_GPF": "gasoline_particulate_filter",
+        "MON_O2_SENSOR": "oxygen_sensor", "MON_O2_HEATER": "oxygen_sensor_heater", "MON_EGR": "egr_vvt",
+        "MON_NMHC_CATALYST": "nmhc_catalyst", "MON_NOX_AFTERTREATMENT": "nox_aftertreatment",
+        "MON_BOOST_PRESSURE": "boost_pressure", "MON_EXHAUST_SENSOR": "exhaust_gas_sensor",
+        "MON_PM_FILTER": "pm_filter", "MON_EGR_VVT": "egr_vvt",
+    ]
+
     /// - Parameter sinceCleared: true for PID 01, false for PID 41. Only changes whether byte A is read.
+    ///   For PID 41 the same bits mean "enabled this drive cycle" and "completed this drive cycle".
     init(data: [UInt8], sinceCleared: Bool) throws {
         guard data.count >= 4 else {
             throw ObdError.unexpected("monitor status needs 4 data bytes, got \(data.count)")
@@ -67,10 +83,12 @@ struct MonitorStatus: Equatable {
         var out: [Monitor] = []
         // Byte B: supported in bits 0-2, incomplete in bits 4-6.
         for (i, key) in Self.common.enumerated() {
+            // A monitor the vehicle does not have is not a completed one.
+            let supported = b & (1 << UInt8(i)) != 0
             out.append(Monitor(
                 key: key,
-                supported: b & (1 << UInt8(i)) != 0,
-                complete: b & (1 << UInt8(i + 4)) == 0))
+                supported: supported,
+                complete: supported && b & (1 << UInt8(i + 4)) == 0))
         }
         // Bytes C and D: supported in C, incomplete in D, same bit position.
         let rest = ignition == .compression ? Self.compressionMonitors : Self.sparkMonitors
@@ -80,7 +98,7 @@ struct MonitorStatus: Equatable {
             out.append(Monitor(
                 key: key,
                 supported: c & bit != 0,
-                complete: d & bit == 0))
+                complete: c & bit != 0 && d & bit == 0))
         }
         monitors = out
     }

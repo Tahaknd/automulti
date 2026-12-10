@@ -43,6 +43,15 @@ check("catalyst absent on diesel", !diesel.monitors.contains { $0.key == "MON_CA
 check("PM filter incomplete", diesel.incomplete.map(\.key) == ["MON_PM_FILTER"])
 check("NOx complete", diesel.monitors.first { $0.key == "MON_NOX_AFTERTREATMENT" }?.complete == true)
 
+// Spark bit 4 is the gasoline particulate filter (the data package's reading of PID 01).
+//   C = 0b0001_0001 = 0x11    catalyst(0), GPF(4)
+//   D = 0b0001_0000 = 0x10    GPF not complete
+let gpf = try! MonitorStatus(data: [0x00, 0x07, 0x11, 0x10], sinceCleared: true)
+print("petrol with a particulate filter")
+check("GPF present and incomplete", gpf.incomplete.map(\.key) == ["MON_GPF"])
+// A monitor the vehicle does not have is not a completed one.
+check("unsupported is not complete", petrol.monitors.first { $0.key == "MON_SECONDARY_AIR" }?.complete == false)
+
 // PID 41 carries no lamp state and no count.
 let cycle = try! MonitorStatus(data: [0xFF, 0x07, 0xE5, 0x04], sinceCleared: false)
 print("this drive cycle (PID 41)")
