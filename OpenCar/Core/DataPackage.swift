@@ -1,0 +1,754 @@
+import Foundation
+
+/// The shared OBD data package: the definitions both AutoMulti apps decode with.
+///
+/// The package lives in the automulti.com repository (`obd-data/`) and is vendored here byte for byte by
+/// `tools/sync-obd-data.sh` into `OpenCar/Resources/obd-data`, which is bundled as a folder so that its
+/// sub-directories survive. This file is the only loader: one root directory, typed tables, each read from
+/// disk the first time it is asked for and then kept.
+///
+/// Two rules shape it.
+///
+/// It never crashes and never throws. A table whose file is missing, unreadable, of another schema version
+/// or simply not JSON comes back empty, and the reason is kept in `diagnostics` for the traffic log. The
+/// callers all have a sensible answer for "the table does not know": a raw code, an English fallback, a
+/// compiled-in decoder.
+///
+/// It takes a plain directory. Nothing here needs a bundle, so the same code reads the package from the
+/// app, from the test bundle and from a checkout on a Mac without Xcode (`DataPackage(root:)`).
+///
+/// The write policy is deliberately not loaded from here (`WritePolicy` stays a literal): an allowlist that
+/// a resource file can change is not an allowlist. `service(_:)` exists so a test can hold the two against
+/// each other.
+final class DataPackage: @unchecked Sendable {
+    /// The `schema` value this loader understands. A file that states another one is not read.
+    static let supportedSchema = 1
+    static let folderName = "obd-data"
+
+    /// Nil when the package could not be found at all; every table is then empty.
+    let root: URL?
+
+    private let lock = NSRecursiveLock()
+    private var cache: [String: AnyObject] = [:]
+    private var problems: [String] = []
+
+    init(root: URL?) {
+        self.root = root
+        if root == nil { problems.append("data package not found: every table is empty") }
+    }
+
+    /// Why a table is empty or shorter than it should be. Empty when everything asked for so far loaded.
+    var diagnostics: [String] {
+        lock.lock(); defer { lock.unlock() }
+        return problems
+    }
+
+    // MARK: - The app's copy
+
+    private static let sharedLock = NSLock()
+    private static var shared: DataPackage?
+
+    /// The copy bundled with the app. Found on first use; a missing folder gives an empty package with a
+    /// diagnostic, never a crash.
+    static var bundled: DataPackage {
+        sharedLock.lock(); defer { sharedLock.unlock() }
+        if let shared { return shared }
+        let found = located(in: [.main])
+        shared = found
+        return found
+    }
+
+    /// Makes `package` the one `bundled` returns. For the test bundle, which is not always hosted by the
+    /// app, and for the command-line checks that read the package from a directory. Call it before
+    /// anything decodes: tables that were already built from another copy are not rebuilt.
+    static func install(_ package: DataPackage) {
+        sharedLock.lock(); defer { sharedLock.unlock() }
+        shared = package
+    }
+
+    /// The first of `bundles` that carries the package folder.
+    static func located(in bundles: [Bundle]) -> DataPackage {
+        for bundle in bundles {
+            let candidates = [
+                bundle.url(forResource: folderName, withExtension: nil),
+                bundle.resourceURL?.appendingPathComponent(folderName, isDirectory: true),
+            ]
+            for case let url? in candidates
+            where FileManager.default.fileExists(atPath: url.appendingPathComponent("MANIFEST.json").path) {
+                return DataPackage(root: url)
+            }
+        }
+        return DataPackage(root: nil)
+    }
+
+    // MARK: - Loading
+
+    private func note(_ message: String) {
+        lock.lock(); defer { lock.unlock() }
+        if !problems.contains(message) { problems.append(message) }
+    }
+
+    /// Builds a table once and keeps it. The lock is recursive because one table may be built from another.
+    private func table<T>(_ name: String, _ build: () -> T) -> T {
+        lock.lock(); defer { lock.unlock() }
+        // Boxed, because several tables are optionals and "not built yet" must not look like "built, nil".
+        if let hit = cache[name] as? Box<T> { return hit.value }
+        let made = build()
+        cache[name] = Box(value: made)
+        return made
+    }
+
+    private final class Box<T> {
+        let value: T
+        init(value: T) { self.value = value }
+    }
+
+    private func read<T: Decodable & PackageFile>(_ relative: String, as type: T.Type, optional: Bool = false) -> T? {
+        guard let root else { return nil }
+        let url = root.appendingPathComponent(relative)
+        guard let data = try? Data(contentsOf: url) else {
+            if !optional { note("\(relative): missing or unreadable") }
+            return nil
+        }
+        do {
+            let file = try JSONDecoder().decode(T.self, from: data)
+            guard file.schema == DataPackage.supportedSchema else {
+                note("\(relative): schema \(file.schema), this app reads schema \(DataPackage.supportedSchema)")
+                return nil
+            }
+            if file.dropped > 0 { note("\(relative): \(file.dropped) entries could not be read and were skipped") }
+            return file
+        } catch {
+            note("\(relative): not a readable data file (\(DataPackage.describe(error)))")
+            return nil
+        }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        switch error {
+        case DecodingError.keyNotFound(let key, _): return "missing key '\(key.stringValue)'"
+        case DecodingError.typeMismatch(_, let context), DecodingError.valueNotFound(_, let context):
+            return "wrong type at '\(context.codingPath.map(\.stringValue).joined(separator: "."))'"
+        case DecodingError.dataCorrupted: return "corrupt JSON"
+        default: return "decode error"
+        }
+    }
+
+    // MARK: - Package version
+
+    private struct Manifest: Decodable {
+        let package: String?
+        let version: String?
+        let files: [String: String]?
+    }
+
+    private var manifest: Manifest? {
+        table("manifest") { () -> Manifest? in
+            guard let root else { return nil }
+            guard let data = try? Data(contentsOf: root.appendingPathComponent("MANIFEST.json")),
+                  let manifest = try? JSONDecoder().decode(Manifest.self, from: data)
+            else {
+                note("MANIFEST.json: missing or unreadable")
+                return nil
+            }
+            return manifest
+        }
+    }
+
+    /// The package version the definitions came from (e.g. `2026.12.1`), for the session identity: a
+    /// recording should say which tables decoded it.
+    var version: String? { manifest?.version }
+
+    /// Relative path → SHA-256, as written by the package's `sync.py`. The tests re-hash against it.
+    var manifestFiles: [String: String] { manifest?.files ?? [:] }
+
+    // MARK: - Mode 01 / 02 PIDs
+
+    struct PIDTable {
+        let pids: [PIDDef]
+        let byID: [UInt8: PIDDef]
+        /// Field key or alias → where it is defined.
+        let byFieldKey: [String: (pid: PIDDef, field: FieldDef)]
+    }
+
+    var pidTable: PIDTable {
+        table("pids") {
+            let pids = read("pids/sae_j1979_mode01.json", as: PIDFile.self)?.pids.items ?? []
+            var byID: [UInt8: PIDDef] = [:]
+            var byKey: [String: (pid: PIDDef, field: FieldDef)] = [:]
+            for pid in pids {
+                if byID[pid.id] == nil { byID[pid.id] = pid }
+                for field in pid.fields {
+                    if byKey[field.key] == nil { byKey[field.key] = (pid, field) }
+                }
+            }
+            // Aliases second, so a legacy key can never shadow a current one.
+            for pid in pids {
+                for field in pid.fields {
+                    for alias in field.aliases where byKey[alias] == nil { byKey[alias] = (pid, field) }
+                }
+            }
+            return PIDTable(pids: pids, byID: byID, byFieldKey: byKey)
+        }
+    }
+
+    var pids: [PIDDef] { pidTable.pids }
+    func pid(_ id: UInt8) -> PIDDef? { pidTable.byID[id] }
+    /// A field by its key or by one of its aliases (the keys older recordings were stored under).
+    func field(_ key: String) -> (pid: PIDDef, field: FieldDef)? { pidTable.byFieldKey[key] }
+
+    // MARK: - UDS negative response codes
+
+    var nrcs: [UInt8: NRCDef] {
+        table("nrc") {
+            let list = read("uds/nrc.json", as: NRCFile.self)?.nrcs.items ?? []
+            return Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+
+    func nrc(_ id: UInt8) -> NRCDef? { nrcs[id] }
+
+    // MARK: - Services
+
+    var services: [UInt8: ServiceDef] {
+        table("services") {
+            let list = read("uds/services.json", as: ServiceFile.self)?.services.items ?? []
+            // One SID can be listed once per protocol (UDS, KWP2000, OBD); the first entry is the UDS/OBD one.
+            return Dictionary(list.map { ($0.sid, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+
+    func service(_ sid: UInt8) -> ServiceDef? { services[sid] }
+
+    // MARK: - Data identifiers
+
+    var dids: [DIDDef] {
+        table("dids") { read("uds/dids.json", as: DIDFile.self)?.dids.items ?? [] }
+    }
+
+    /// The entry for one DID: the one listed on its own when there is one, otherwise the range it falls in.
+    func did(_ id: UInt16) -> DIDDef? {
+        let all = dids
+        return all.first { $0.last == nil && $0.id == id }
+            ?? all.first { entry in entry.last.map { entry.id <= id && id <= $0 } ?? false }
+    }
+
+    // MARK: - Fault codes
+
+    var dtcRules: DTCRulesFile? {
+        table("dtc_rules") { read("dtc/dtc_rules.json", as: DTCRulesFile.self) }
+    }
+
+    var dtcRanges: [DTCRange] { dtcRules?.ranges.items ?? [] }
+    var statusBits: [StatusBitDef] { dtcRules?.statusBits.items ?? [] }
+
+    var failureTypes: [UInt8: FailureTypeDef] {
+        table("failure_types") {
+            Dictionary((dtcRules?.failureTypes.items ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+
+    func failureType(_ id: UInt8) -> FailureTypeDef? { failureTypes[id] }
+
+    /// `generic`, `manufacturer` or `reserved` from the package's ranges; `unknown` for anything that is
+    /// not a five-character J2012 code.
+    func dtcOwner(_ code: String) -> DataDecode.DTCOwner { DataDecode.dtcOwner(code, ranges: dtcRanges) }
+
+    private func titles(_ relative: String, optional: Bool) -> [String: String] {
+        table(relative) {
+            (read(relative, as: DTCFile.self, optional: optional)?.codes ?? [:]).mapValues(\.title)
+        }
+    }
+
+    /// The generic (ISO/SAE-controlled) title of a five-character code, e.g. `P0301`. Turkish when asked
+    /// for and the package carries it, English otherwise; nil when the package has no title — which is the
+    /// normal case for a manufacturer-controlled code.
+    func dtcTitle(_ code: String, turkish: Bool = false) -> String? {
+        let key = code.uppercased()
+        if turkish, let title = titles("dtc/generic_dtc.tr.json", optional: true)[key] { return title }
+        return titles("dtc/generic_dtc.json", optional: false)[key]
+    }
+
+    // MARK: - Mode 06
+
+    var mode06: Mode06File? {
+        table("mode06") { read("pids/mode06.json", as: Mode06File.self) }
+    }
+
+    var mode06Units: [UInt8: Mode06Unit] {
+        table("mode06_units") {
+            Dictionary((mode06?.units.items ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+
+    func mode06Unit(_ id: UInt8) -> Mode06Unit? { mode06Units[id] }
+
+    /// The monitor an on-board monitor ID belongs to. The package lists them as ranges.
+    func monitor(_ mid: UInt8) -> MIDDef? {
+        mode06?.mids.items.first { $0.first <= mid && mid <= $0.last }
+    }
+
+    /// A test ID. Standard TIDs are defined per monitor range; with `mid` given, the entry for that monitor
+    /// wins over one without a range.
+    func test(_ tid: UInt8, mid: UInt8? = nil) -> TIDDef? {
+        let candidates = (mode06?.tids.items ?? []).filter { $0.id == tid }
+        if let mid, let exact = candidates.first(where: { entry in
+            guard let first = entry.midFirst, let last = entry.midLast else { return false }
+            return first <= mid && mid <= last
+        }) { return exact }
+        return candidates.first { $0.midFirst == nil }
+    }
+
+    // MARK: - Mode 09
+
+    var infoTypes: [UInt8: InfoTypeDef] {
+        table("mode09") {
+            let list = read("pids/mode09.json", as: Mode09File.self)?.infotypes.items ?? []
+            return Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+    }
+
+    func infoType(_ id: UInt8) -> InfoTypeDef? { infoTypes[id] }
+}
+
+// MARK: - Language
+
+/// The app's language, read the way the rest of the app reads it (see `ModuleScanView`): the package's
+/// tables carry `name` and `name_tr` side by side, and this picks one.
+enum AppLanguage {
+    static var isTurkish: Bool { Bundle.main.preferredLocalizations.first == "tr" }
+
+    static func pick(_ english: String, _ turkish: String?) -> String {
+        if isTurkish, let turkish, !turkish.isEmpty { return turkish }
+        return english
+    }
+}
+
+// MARK: - File models
+//
+// Decodable only, and only the keys this app reads: a key the package adds later is ignored, and one bad
+// entry in a list is skipped (and counted) instead of losing the whole file.
+
+protocol PackageFile {
+    var schema: Int { get }
+    /// List entries that could not be decoded.
+    var dropped: Int { get }
+}
+
+/// A JSON array read entry by entry.
+struct LossyList<Element: Decodable>: Decodable {
+    let items: [Element]
+    let dropped: Int
+
+    private struct Skip: Decodable {}
+
+    init(from decoder: Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        var items: [Element] = []
+        var dropped = 0
+        while !container.isAtEnd {
+            if let item = try? container.decode(Element.self) {
+                items.append(item)
+            } else {
+                _ = try? container.decode(Skip.self)   // step over the entry that did not fit
+                dropped += 1
+            }
+        }
+        self.items = items
+        self.dropped = dropped
+    }
+}
+
+/// Identifiers are written as hex text in the package (`"0C"`, `"F190"`).
+private func hexValue<T: FixedWidthInteger>(_ container: KeyedDecodingContainer<AnyKey>, _ key: String, as: T.Type) throws -> T {
+    let text = try container.decode(String.self, forKey: AnyKey(key))
+    guard let value = T(text, radix: 16) else {
+        throw DecodingError.dataCorruptedError(forKey: AnyKey(key), in: container, debugDescription: "not hex: \(text)")
+    }
+    return value
+}
+
+private func optionalHex<T: FixedWidthInteger>(_ container: KeyedDecodingContainer<AnyKey>, _ key: String, as: T.Type) throws -> T? {
+    guard container.contains(AnyKey(key)) else { return nil }
+    return try hexValue(container, key, as: T.self)
+}
+
+struct AnyKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init(_ string: String) { stringValue = string }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
+private extension KeyedDecodingContainer where Key == AnyKey {
+    func string(_ key: String) throws -> String { try decode(String.self, forKey: AnyKey(key)) }
+    func optionalString(_ key: String) -> String? { try? decodeIfPresent(String.self, forKey: AnyKey(key)) }
+    func optionalInt(_ key: String) -> Int? { try? decodeIfPresent(Int.self, forKey: AnyKey(key)) }
+    func optionalDouble(_ key: String) -> Double? { try? decodeIfPresent(Double.self, forKey: AnyKey(key)) }
+    func optionalBool(_ key: String) -> Bool? { try? decodeIfPresent(Bool.self, forKey: AnyKey(key)) }
+}
+
+/// One value inside a PID (or, later, a brand parameter).
+struct FieldDef: Decodable {
+    struct Flag: Decodable {
+        let bit: Int
+        let key: String
+        let name: String
+        let nameTR: String?
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: AnyKey.self)
+            bit = try c.decode(Int.self, forKey: AnyKey("bit"))
+            key = try c.string("key")
+            name = try c.string("name")
+            nameTR = c.optionalString("name_tr")
+        }
+    }
+
+    let key: String
+    let name: String
+    let nameTR: String?
+    /// A FORMULA.md expression over the data bytes. Nil for a text field.
+    let formula: String?
+    let unit: String?
+    let min: Double?
+    let max: Double?
+    /// Formula result (an integer, written in decimal) → label.
+    let labels: [String: String]?
+    let flags: [Flag]?
+    /// `ascii` or `hex`: the bytes `[offset, offset + length)` shown as text instead of a number.
+    let text: String?
+    let offset: Int
+    let length: Int?
+    /// Other keys this value has been stored under.
+    let aliases: [String]
+    /// The field exists only when this formula is non-zero (a support bit, a not-used marker).
+    let validIf: String?
+    let notes: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+        formula = c.optionalString("formula")
+        unit = c.optionalString("unit")
+        min = c.optionalDouble("min")
+        max = c.optionalDouble("max")
+        labels = try? c.decodeIfPresent([String: String].self, forKey: AnyKey("enum"))
+        flags = (try? c.decodeIfPresent(LossyList<Flag>.self, forKey: AnyKey("flags")))?.items
+        text = c.optionalString("text")
+        offset = c.optionalInt("offset") ?? 0
+        length = c.optionalInt("length")
+        aliases = (try? c.decodeIfPresent([String].self, forKey: AnyKey("aliases"))) ?? []
+        validIf = c.optionalString("valid_if")
+        notes = c.optionalString("notes")
+        guard formula != nil || text != nil else {
+            throw DecodingError.dataCorruptedError(
+                forKey: AnyKey("formula"), in: c, debugDescription: "field '\(key)' has neither formula nor text")
+        }
+    }
+
+    /// Scaled number, as opposed to a code with labels, a bit set or text. Only these can be plotted.
+    var isNumeric: Bool { formula != nil && labels == nil && flags == nil && text == nil }
+}
+
+struct PIDDef: Decodable {
+    let id: UInt8
+    let key: String
+    let name: String
+    let nameTR: String?
+    let bytes: Int?
+    /// `supported_bitmap` or `monitor_status`: decoded natively, not by formulas.
+    let decoder: String?
+    let fields: [FieldDef]
+    let category: String?
+    /// How fast the value moves: `fast`, `medium`, `slow`, `static`.
+    let tier: String?
+    let fuel: String?
+    /// False for the PIDs a freeze frame never carries (PID 01, for one).
+    let freezeFrame: Bool?
+    let source: String?
+    let confidence: String?
+    let notes: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try hexValue(c, "id", as: UInt8.self)
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+        bytes = c.optionalInt("bytes")
+        self.decoder = c.optionalString("decoder")
+        fields = (try? c.decodeIfPresent(LossyList<FieldDef>.self, forKey: AnyKey("fields")))?.items ?? []
+        category = c.optionalString("category")
+        tier = c.optionalString("tier")
+        fuel = c.optionalString("fuel")
+        freezeFrame = c.optionalBool("freeze_frame")
+        source = c.optionalString("source")
+        confidence = c.optionalString("confidence")
+        notes = c.optionalString("notes")
+    }
+}
+
+struct PIDFile: Decodable, PackageFile {
+    let schema: Int
+    let pids: LossyList<PIDDef>
+    var dropped: Int { pids.dropped }
+}
+
+struct NRCDef: Decodable {
+    let id: UInt8
+    /// The ISO name in camelCase, e.g. `conditionsNotCorrect`.
+    let key: String
+    let name: String
+    let nameTR: String?
+    let meaning: String?
+    let meaningTR: String?
+    /// What a client does about it: wait, retry, retry_later, unsupported, refused, conditions, security, fail.
+    let action: String
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try hexValue(c, "id", as: UInt8.self)
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+        meaning = c.optionalString("meaning")
+        meaningTR = c.optionalString("meaning_tr")
+        action = try c.string("action")
+    }
+}
+
+struct NRCFile: Decodable, PackageFile {
+    let schema: Int
+    let nrcs: LossyList<NRCDef>
+    var dropped: Int { nrcs.dropped }
+}
+
+struct ServiceDef: Decodable {
+    let sid: UInt8
+    let key: String
+    let name: String
+    let nameTR: String?
+    /// read, session, write, actuate, security, flash, reset, clear or comms. Only `read` never changes the vehicle.
+    let access: String
+    let proto: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        sid = try hexValue(c, "sid", as: UInt8.self)
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+        access = try c.string("access")
+        proto = c.optionalString("protocol")
+    }
+}
+
+struct ServiceFile: Decodable, PackageFile {
+    let schema: Int
+    let services: LossyList<ServiceDef>
+    var dropped: Int { services.dropped }
+}
+
+struct DIDDef: Decodable {
+    let id: UInt16
+    /// Set for a range entry: the last DID of the range, inclusive.
+    let last: UInt16?
+    let key: String
+    let name: String
+    let nameTR: String?
+    /// ascii, hex, bcd_date, number or opaque.
+    let format: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try hexValue(c, "id", as: UInt16.self)
+        last = try optionalHex(c, "last", as: UInt16.self)
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+        format = c.optionalString("format")
+    }
+}
+
+struct DIDFile: Decodable, PackageFile {
+    let schema: Int
+    let dids: LossyList<DIDDef>
+    var dropped: Int { dids.dropped }
+}
+
+struct DTCRange: Decodable {
+    let first: String
+    let last: String
+    /// generic, manufacturer or reserved.
+    let owner: String
+}
+
+struct FailureTypeDef: Decodable {
+    let id: UInt8
+    let name: String
+    let nameTR: String?
+    let category: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try hexValue(c, "id", as: UInt8.self)
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+        category = c.optionalString("category")
+    }
+}
+
+struct StatusBitDef: Decodable {
+    let bit: Int
+    let key: String
+    let name: String
+    let nameTR: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        bit = try c.decode(Int.self, forKey: AnyKey("bit"))
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+    }
+}
+
+struct DTCRulesFile: Decodable, PackageFile {
+    let schema: Int
+    let ranges: LossyList<DTCRange>
+    let failureTypes: LossyList<FailureTypeDef>
+    let statusBits: LossyList<StatusBitDef>
+    var dropped: Int { ranges.dropped + failureTypes.dropped + statusBits.dropped }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        schema = try c.decode(Int.self, forKey: AnyKey("schema"))
+        ranges = try c.decode(LossyList<DTCRange>.self, forKey: AnyKey("ranges"))
+        failureTypes = try c.decode(LossyList<FailureTypeDef>.self, forKey: AnyKey("failure_types"))
+        statusBits = try c.decode(LossyList<StatusBitDef>.self, forKey: AnyKey("status_bits"))
+    }
+}
+
+/// A code's title: written either as a bare string or as an object with its own source.
+struct DTCTitle: Decodable {
+    let title: String
+
+    init(from decoder: Decoder) throws {
+        if let plain = try? decoder.singleValueContainer().decode(String.self) {
+            title = plain
+        } else {
+            title = try decoder.container(keyedBy: AnyKey.self).string("title")
+        }
+    }
+}
+
+struct DTCFile: Decodable, PackageFile {
+    let schema: Int
+    let language: String?
+    let codes: [String: DTCTitle]
+    var dropped: Int { 0 }
+}
+
+struct MIDDef: Decodable {
+    let first: UInt8
+    let last: UInt8
+    let key: String?
+    let name: String
+    let nameTR: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        first = try hexValue(c, "first", as: UInt8.self)
+        last = try hexValue(c, "last", as: UInt8.self)
+        key = c.optionalString("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+    }
+}
+
+struct TIDDef: Decodable {
+    let id: UInt8
+    let midFirst: UInt8?
+    let midLast: UInt8?
+    let name: String
+    let nameTR: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try hexValue(c, "id", as: UInt8.self)
+        midFirst = try optionalHex(c, "mid_first", as: UInt8.self)
+        midLast = try optionalHex(c, "mid_last", as: UInt8.self)
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+    }
+}
+
+/// A Unit-and-Scaling ID: how a Mode 06 test value and its limits are turned into a number with a unit.
+struct Mode06Unit: Decodable {
+    let id: UInt8
+    let name: String
+    let scale: Double
+    let offset: Double
+    let unit: String
+    /// The 16-bit word is two's complement (IDs 0x81-0xFE).
+    let signed: Bool
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try hexValue(c, "id", as: UInt8.self)
+        name = try c.string("name")
+        scale = try c.decode(Double.self, forKey: AnyKey("scale"))
+        offset = try c.decode(Double.self, forKey: AnyKey("offset"))
+        unit = c.optionalString("unit") ?? ""
+        signed = c.optionalBool("signed") ?? false
+    }
+
+    init(id: UInt8, name: String, scale: Double, offset: Double, unit: String, signed: Bool) {
+        self.id = id
+        self.name = name
+        self.scale = scale
+        self.offset = offset
+        self.unit = unit
+        self.signed = signed
+    }
+}
+
+struct Mode06File: Decodable, PackageFile {
+    let schema: Int
+    let mids: LossyList<MIDDef>
+    let tids: LossyList<TIDDef>
+    let units: LossyList<Mode06Unit>
+    var dropped: Int { mids.dropped + tids.dropped + units.dropped }
+}
+
+struct InfoTypeDef: Decodable {
+    let id: UInt8
+    let key: String
+    let name: String
+    let nameTR: String?
+    /// supported_bitmap, count, ascii, ascii_items, hex_items or counters.
+    let format: String
+    let itemBytes: Int?
+    let counterNames: [String]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try hexValue(c, "id", as: UInt8.self)
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+        format = try c.string("format")
+        itemBytes = c.optionalInt("item_bytes")
+        counterNames = (try? c.decodeIfPresent([String].self, forKey: AnyKey("counter_names"))) ?? []
+    }
+}
+
+struct Mode09File: Decodable, PackageFile {
+    let schema: Int
+    let infotypes: LossyList<InfoTypeDef>
+    var dropped: Int { infotypes.dropped }
+}

@@ -1,0 +1,297 @@
+import XCTest
+@testable import OpenCar
+
+/// Where the tests read the data package and its golden vectors from.
+///
+/// Both are folder references in the test bundle (`project.yml`). The source tree is the fallback, so the
+/// same files run under the command-line harness on a machine without Xcode; `testPackageIsBundled` is the
+/// one test that insists on the bundle, because a folder that silently failed to bundle would otherwise
+/// only show up as an app with empty tables.
+enum TestData {
+    private static let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+
+    static func bundled(_ folder: String) -> URL? {
+        for bundle in [Bundle(for: DataPackageTests.self), Bundle.main] {
+            if let url = bundle.url(forResource: folder, withExtension: nil),
+               FileManager.default.fileExists(atPath: url.appendingPathComponent("MANIFEST.json").path) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    static let packageRoot: URL = bundled("obd-data") ?? sourceRoot.appendingPathComponent("OpenCar/Resources/obd-data")
+    static let vectorRoot: URL = bundled("obd-vectors") ?? sourceRoot.appendingPathComponent("OpenCarTests/Fixtures/obd-vectors")
+
+    /// One package for the whole run, also installed as the app's copy so that the code under test
+    /// (`OBD.nrcText`, `Signals`, `DTCInfo`…) reads the same files whether or not the app hosts the tests.
+    static let package: DataPackage = {
+        let package = DataPackage(root: packageRoot)
+        DataPackage.install(package)
+        return package
+    }()
+
+    static func vectors(_ name: String, list: String = "vectors") throws -> [[String: Any]] {
+        let data = try Data(contentsOf: vectorRoot.appendingPathComponent("vectors/\(name).json"))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        return try XCTUnwrap(object[list] as? [[String: Any]])
+    }
+
+    static func bytes(_ hex: String) -> [UInt8] {
+        let digits = Array(hex)
+        return stride(from: 0, to: digits.count - 1, by: 2).compactMap { UInt8(String(digits[$0...$0 + 1]), radix: 16) }
+    }
+
+    /// The tolerance the package's own validator uses.
+    static func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-9 * max(1.0, abs(b)) }
+
+    static func number(_ any: Any?) -> Double? { (any as? NSNumber)?.doubleValue }
+}
+
+final class DataPackageTests: XCTestCase {
+    private var pack: DataPackage { TestData.package }
+
+    // MARK: - Loading
+
+    #if !CORE_HARNESS
+    func testPackageIsBundled() {
+        XCTAssertNotNil(TestData.bundled("obd-data"), "obd-data is not a folder in the bundle: run xcodegen generate")
+        XCTAssertNotNil(TestData.bundled("obd-vectors"), "obd-vectors is not a folder in the test bundle")
+    }
+    #endif
+
+    func testTablesLoad() {
+        XCTAssertEqual(pack.version, "2026.12.1")
+        XCTAssertEqual(pack.pids.count, 174)
+        XCTAssertEqual(pack.nrcs.count, 70)
+        XCTAssertEqual(pack.dids.count, 58)
+        XCTAssertEqual(pack.dtcRanges.count, 14)
+        XCTAssertEqual(pack.failureTypes.count, 100)
+        XCTAssertEqual(pack.statusBits.count, 8)
+        XCTAssertEqual(pack.mode06Units.count, 100)
+        XCTAssertEqual(pack.infoTypes.count, 20)
+        XCTAssertEqual(pack.diagnostics, [])
+    }
+
+    func testAccessors() {
+        XCTAssertEqual(pack.pid(0x0C)?.fields.first?.key, "rpm")
+        XCTAssertEqual(pack.field("rpm")?.pid.id, 0x0C)
+        // The keys this app stored before the package existed still resolve.
+        XCTAssertEqual(pack.field("distance_mil")?.field.key, "distance_with_mil")
+        XCTAssertEqual(pack.nrc(0x22)?.key, "conditionsNotCorrect")
+        XCTAssertEqual(pack.nrc(0x78)?.action, "wait")
+        XCTAssertEqual(pack.did(0xF190)?.key, "vin")
+        XCTAssertEqual(pack.did(0x0123)?.key, "vehicle_manufacturer_specific")   // a range entry
+        XCTAssertEqual(pack.failureType(0x13)?.name, "Circuit open")
+        XCTAssertNotNil(pack.dtcTitle("P0301"))
+        XCTAssertEqual(pack.dtcTitle("p0301"), pack.dtcTitle("P0301"))
+        // No Turkish file yet: asking for Turkish gives the English title, not nothing.
+        XCTAssertEqual(pack.dtcTitle("P0301", turkish: true), pack.dtcTitle("P0301"))
+        XCTAssertNil(pack.dtcTitle("P1234"))
+        XCTAssertEqual(pack.mode06Unit(0x24)?.unit, "counts")
+        XCTAssertNotNil(pack.monitor(0xA2))
+        XCTAssertEqual(pack.infoType(0x02)?.key, "vin")
+    }
+
+    /// The compiled-in write policy and the package must agree on what a read is.
+    ///
+    /// One difference is known and left as it is here, because changing the policy is its own decision:
+    /// the package classes 0x23 ReadMemoryByAddress as `security` (it can read out protected memory),
+    /// while `WritePolicy` allows it as a read. Anything else that drifts fails this test.
+    func testWritePolicyAgreesWithThePackage() {
+        let knownDifferences: Set<UInt8> = [0x23]
+        XCTAssertEqual(pack.service(0x02)?.access, "read", "freeze frame is a read")
+        XCTAssertEqual(pack.service(0x23)?.access, "security", "if the package changed its mind, drop the exception above")
+        for sid in WritePolicy.readServices.subtracting(knownDifferences) {
+            if let service = pack.service(sid) {
+                XCTAssertEqual(service.access, "read", "service \(String(format: "%02X", sid)) is a read in WritePolicy")
+            }
+        }
+        for sid in WritePolicy.proWriteServices.union([WritePolicy.obdClear]) {
+            if let service = pack.service(sid) {
+                XCTAssertNotEqual(service.access, "read", "service \(String(format: "%02X", sid)) is a write in WritePolicy")
+            }
+        }
+        XCTAssertEqual(pack.service(WritePolicy.sessionService)?.access, "session")
+    }
+
+    func testMissingPackageGivesEmptyTablesAndADiagnostic() {
+        let none = DataPackage(root: nil)
+        XCTAssertTrue(none.pids.isEmpty)
+        XCTAssertNil(none.nrc(0x22))
+        XCTAssertNil(none.dtcTitle("P0301"))
+        XCTAssertNil(none.version)
+        XCTAssertFalse(none.diagnostics.isEmpty)
+    }
+
+    func testCorruptFilesGiveEmptyTablesNotACrash() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("obd-data-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        for folder in ["uds", "pids"] {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        try "{ not json".write(to: root.appendingPathComponent("uds/nrc.json"), atomically: true, encoding: .utf8)
+        try #"{"schema": 2, "pids": []}"#
+            .write(to: root.appendingPathComponent("pids/sae_j1979_mode01.json"), atomically: true, encoding: .utf8)
+        // One good entry with a key from the future, one with a bad id, one that is not an object.
+        try #"{"schema": 1, "dids": [{"id": "F190", "key": "vin", "name": "VIN", "future": 1}, {"id": "ZZ", "key": "x", "name": "bad"}, 7]}"#
+            .write(to: root.appendingPathComponent("uds/dids.json"), atomically: true, encoding: .utf8)
+
+        let bad = DataPackage(root: root)
+        XCTAssertTrue(bad.nrcs.isEmpty)
+        XCTAssertTrue(bad.pids.isEmpty, "another schema version is not read")
+        XCTAssertEqual(bad.dids.map(\.key), ["vin"], "unknown keys are ignored and bad entries skipped")
+        XCTAssertTrue(bad.mode06Units.isEmpty)
+        XCTAssertNil(bad.dtcTitle("P0301"))
+        XCTAssertGreaterThanOrEqual(bad.diagnostics.count, 4)
+    }
+
+    /// A hand edit of a vendored file must fail here: definitions change in the package, then get synced.
+    func testVendoredFilesExistAsListedInTheManifest() {
+        XCTAssertFalse(pack.manifestFiles.isEmpty)
+        for relative in pack.manifestFiles.keys {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: TestData.packageRoot.appendingPathComponent(relative).path),
+                          "\(relative) is in MANIFEST.json but not in the package folder")
+        }
+    }
+
+    // MARK: - Golden vectors
+
+    func testFormulaConformanceVectors() throws {
+        let vectors = try TestData.vectors("formula_conformance")
+        XCTAssertEqual(vectors.count, 79)
+        for v in vectors {
+            let text = try XCTUnwrap(v["formula"] as? String)
+            let data = TestData.bytes(try XCTUnwrap(v["data"] as? String))
+            var outcome = "ok"
+            var value: Double?
+            do {
+                value = try Formula(text)(data)
+            } catch Formula.Failure.insufficientData {
+                outcome = "insufficient_data"
+            } catch {
+                outcome = "invalid"
+            }
+            if let wanted = v["error"] as? String {
+                XCTAssertEqual(outcome, wanted, "\(text) on \(data)")
+            } else {
+                let wanted = try XCTUnwrap(TestData.number(v["expect"]))
+                XCTAssertEqual(outcome, "ok", "\(text) on \(data)")
+                XCTAssertTrue(value.map { TestData.close($0, wanted) } ?? false, "\(text) on \(data): \(String(describing: value)), want \(wanted)")
+            }
+        }
+    }
+
+    func testMode01Vectors() throws {
+        let vectors = try TestData.vectors("mode01_pids")
+        XCTAssertEqual(vectors.count, 560)
+        var covered = Set<UInt8>()
+        for v in vectors {
+            let pidText = try XCTUnwrap(v["pid"] as? String)
+            let dataText = try XCTUnwrap(v["data"] as? String)
+            let id = try XCTUnwrap(UInt8(pidText, radix: 16))
+            let data = TestData.bytes(dataText)
+            let tag = "PID \(pidText) \(dataText)"
+            let pid = try XCTUnwrap(pack.pid(id), tag)
+            covered.insert(id)
+
+            if pid.decoder == "supported_bitmap" {
+                let got = DataDecode.supportedBitmap(data, base: Int(id)).map { String(format: "%02X", $0) }
+                XCTAssertEqual(got, v["expect_supported"] as? [String], tag)
+                continue
+            }
+            if pid.decoder == "monitor_status" {
+                let want = try XCTUnwrap(v["expect_status"] as? [String: Any], tag)
+                let wantMonitors = try XCTUnwrap(want["monitors"] as? [String: [String: Bool]], tag)
+                let got = try DataDecode.monitorStatus(data)
+                XCTAssertEqual(got.mil, want["mil"] as? Bool, tag)
+                XCTAssertEqual(got.dtcCount, (want["dtc_count"] as? NSNumber)?.intValue, tag)
+                XCTAssertEqual(got.ignition, want["ignition"] as? String, tag)
+                XCTAssertEqual(Set(got.monitors.map(\.key)), Set(wantMonitors.keys), tag)
+                for monitor in got.monitors {
+                    XCTAssertEqual(monitor.available, wantMonitors[monitor.key]?["available"], "\(tag) \(monitor.key)")
+                    XCTAssertEqual(monitor.complete, wantMonitors[monitor.key]?["complete"], "\(tag) \(monitor.key)")
+                }
+                continue
+            }
+
+            let got = Dictionary(uniqueKeysWithValues: try DataDecode.decodeFields(pid, data).map { ($0.key, $0) })
+            let want = try XCTUnwrap(v["expect"] as? [String: Any], tag)
+            // Exactly these fields: one that is absent (support bit clear, bytes missing) must not appear.
+            XCTAssertEqual(Set(got.keys), Set(want.keys), tag)
+            for (key, expected) in want {
+                guard let field = got[key] else { continue }
+                if let object = expected as? [String: Any] {
+                    if let flags = object["flags"] as? [String] { XCTAssertEqual(field.flags, flags, "\(tag) \(key)") }
+                    if object.keys.contains("label") { XCTAssertEqual(field.label, object["label"] as? String, "\(tag) \(key)") }
+                    if let text = object["value"] as? String {
+                        XCTAssertEqual(field.text, text, "\(tag) \(key)")
+                    } else if let number = TestData.number(object["value"]) {
+                        XCTAssertTrue(field.number.map { TestData.close($0, number) } ?? false, "\(tag) \(key): \(String(describing: field.number)), want \(number)")
+                    }
+                } else if let text = expected as? String {
+                    XCTAssertEqual(field.text, text, "\(tag) \(key)")
+                } else {
+                    let number = try XCTUnwrap(TestData.number(expected), "\(tag) \(key)")
+                    XCTAssertTrue(field.number.map { TestData.close($0, number) } ?? false, "\(tag) \(key): \(String(describing: field.number)), want \(number)")
+                }
+            }
+        }
+        // The vector file promises full coverage; hold it to that.
+        for pid in pack.pids where !pid.fields.isEmpty || pid.decoder != nil {
+            XCTAssertTrue(covered.contains(pid.id), "no golden vector for PID \(String(format: "%02X", pid.id))")
+        }
+    }
+
+    func testDTCVectors() throws {
+        let vectors = try TestData.vectors("dtc")
+        XCTAssertEqual(vectors.count, 54)
+        for v in vectors {
+            let code = try XCTUnwrap(v["code"] as? String)
+            if let raw = v["bytes"] as? String {
+                let b = TestData.bytes(raw)
+                XCTAssertEqual(DataDecode.dtcCode(b[0], b[1]), code, raw)
+                XCTAssertEqual(OBD.j2012Code(b[0], b[1]), code, "the Mode 03 renderer must agree: \(raw)")
+            }
+            if let owner = v["owner"] as? String {
+                XCTAssertEqual(pack.dtcOwner(code).rawValue, owner, code)
+            }
+        }
+        for malformed in ["P030", "X0300", "P4000", "P03G0", ""] {
+            XCTAssertEqual(pack.dtcOwner(malformed), .unknown, malformed)
+        }
+    }
+
+    func testMode06UnitVectors() throws {
+        let vectors = try TestData.vectors("mode06_units")
+        XCTAssertEqual(vectors.count, 55)
+        for v in vectors {
+            let unitText = try XCTUnwrap(v["unit"] as? String)
+            let rawText = try XCTUnwrap(v["raw"] as? String)
+            let unit = try XCTUnwrap(pack.mode06Unit(try XCTUnwrap(UInt8(unitText, radix: 16))), "unit \(unitText)")
+            let got = DataDecode.mode06Value(try XCTUnwrap(Int(rawText, radix: 16)), unit: unit)
+            let want = try XCTUnwrap(TestData.number(v["expect"]))
+            XCTAssertTrue(TestData.close(got, want), "unit \(unitText) raw \(rawText): \(got), want \(want)")
+        }
+    }
+
+    /// How a negative response is classified with the NRC table. The `sequences` list of the same file
+    /// (waiting out 0x78, retrying after 0x21) describes adapter behaviour this app does not have yet.
+    func testNRCClassificationVectors() throws {
+        let vectors = try TestData.vectors("uds_nrc")
+        XCTAssertEqual(vectors.count, 47)
+        for v in vectors {
+            let response = try XCTUnwrap(v["response"] as? String)
+            let got = DataDecode.negative(TestData.bytes(response), nrcs: pack.nrcs)
+            if v["malformed"] as? Bool == true || v["negative"] as? Bool == false {
+                XCTAssertNil(got, "\(response) is not a negative response")
+                continue
+            }
+            let negative = try XCTUnwrap(got, response)
+            XCTAssertEqual(String(format: "%02X", negative.service), v["service"] as? String, response)
+            XCTAssertEqual(String(format: "%02X", negative.nrc), v["nrc"] as? String, response)
+            XCTAssertEqual(negative.key, v["key"] as? String, response)
+            XCTAssertEqual(negative.action, v["action"] as? String, response)
+        }
+    }
+}
