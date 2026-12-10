@@ -50,6 +50,11 @@ enum WritePolicy {
         0x3d,  // WriteMemoryByAddress
     ]
 
+    /// SAE J1979 Mode 04, clear the emission fault codes on every OBD ECU (owner, 2026-12-10: like every
+    /// generic OBD app). Approvable without Pro mode, one confirmed request at a time, as on the desktop.
+    /// Mode 08 (on-board control) stays prohibited.
+    static let obdClear: UInt8 = 0x04
+
     enum Access: Equatable { case read, session, writePro, prohibited }
 
     static func classify(_ service: UInt8) -> Access {
@@ -71,6 +76,7 @@ enum WritePolicy {
     /// Mirrors desktop `SafetyPolicy.check_approvable(req, pro:)`.
     static func mayApprove(_ payload: [UInt8], pro: Bool) -> Bool {
         guard let service = payload.first else { return false }
+        if service == obdClear { return payload.count == 1 }  // Mode 04: the user's confirmation is the gate
         switch classify(service) {
         case .prohibited:
             return false

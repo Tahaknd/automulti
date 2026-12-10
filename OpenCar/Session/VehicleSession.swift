@@ -551,7 +551,13 @@ final class VehicleSession: ObservableObject {
     /// The scan is offered only on ISO 15765-4 CAN 11-bit, which is what VAG uses. On 29-bit or non-CAN the
     /// fixed request IDs and the `req + 0x6A` addressing do not apply, so the screen is hidden rather than
     /// shown and failing.
-    var vagApplicable: Bool { identity["protocol"]?.contains("11 bit") ?? false }
+    /// The module scan runs on ISO 15765-4 CAN. A 29-bit car gets the generic 18DAxxF1 scan; the VW-group
+    /// catalogue and BMW D-CAN are 11-bit.
+    var vagApplicable: Bool {
+        guard let p = identity["protocol"] else { return false }
+        return p.contains("11 bit") || p.contains("29 bit")
+    }
+    var is29Bit: Bool { identity["protocol"]?.contains("29 bit") ?? false }
 
     /// The car's VIN names a maker outside the VW group: the scan then reads every standard address with the
     /// standard UDS identity and fault reads, without the VW catalogue, gateway list, coding or fault environment.
@@ -571,15 +577,16 @@ final class VehicleSession: ObservableObject {
         vagModules = []
         vagNote = nil
         pollPaused = true
-        if ScanFamily.of(vin: vin) == .bmw {
+        if ScanFamily.of(vin: vin) == .bmw, !is29Bit {
             runBMWScan(a)
             return
         }
 
         // Identity (F187/F189/F191/F190/F197) and 19 02 are ISO 14229 standard: any make can be read. A VW-group car
         // also gets its catalogue, the gateway list, coding and the fault environment.
-        let vw = !vagOtherMake
-        let catalogue = !vw ? VAGCatalog.generic() : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
+        let vw = !vagOtherMake && !is29Bit
+        let catalogue = !vw ? VAGCatalog.generic(headerLen: is29Bit ? 8 : 3)
+                            : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
         let wide = sweep || !vw
         let known = vagCatalog.modules
         // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.
@@ -797,8 +804,16 @@ final class VehicleSession: ObservableObject {
         guard let a = adapter, isLive, !readingDtcs else { return }
         readingDtcs = true
         pollPaused = true  // dedicate the adapter to the DTC read; live polling would compete for it
-        dtcError = nil
         Task {
+            await readDTCsNow(a)
+            pollPaused = false
+            readingDtcs = false
+        }
+    }
+
+    /// One read of every OBD fault-code kind, stored as a snapshot. Caller has paused the poll.
+    private func readDTCsNow(_ a: Elm327Adapter) async {
+            dtcError = nil
             var results: [String: DTCOutcome] = [:]
             var problems: [String] = []
             for kind in DTCKind.allCases {
@@ -839,8 +854,97 @@ final class VehicleSession: ObservableObject {
                 if case .answered = v { return k } else { return nil }
             }
             try? store.recordDTCs(stored, kinds: answered, errors: problems, dataSource: "vehicle")
+    }
+
+    // MARK: - Clearing fault codes
+
+    /// Pro mode (Profile): widens what may be approved — module fault clearing here. Off by default.
+    static let proModeKey = "proMode"
+    var proMode: Bool { UserDefaults.standard.bool(forKey: Self.proModeKey) }
+
+    @Published var clearingCodes = false
+    @Published var clearNote: String?
+    @Published var clearingModules: Set<String> = []
+
+    /// Stationary as far as the car told us: no speed reading, or under 1 km/h.
+    var isStationary: Bool { (readings.first { $0.key == "vehicle_speed" }?.value ?? 0) < 1 }
+
+    /// OBD Mode 04 on every ECU, after the user confirmed it on screen. The codes are read (and stored) just
+    /// before and after, so what was cleared stays on record, as on the desktop. Stationary only.
+    func clearOBDCodes() {
+        guard let a = adapter, isLive, !clearingCodes, !readingDtcs else { return }
+        guard isStationary else {
+            clearNote = String(localized: "CLEAR_STOP_FIRST")
+            return
+        }
+        clearingCodes = true
+        readingDtcs = true
+        pollPaused = true
+        clearNote = nil
+        Task {
+            await readDTCsNow(a)
+            do {
+                let answers = try await a.clearEmissionCodes(confirmed: true)
+                let ok = answers.filter { $0.payload.first == 0x44 }.count
+                let engineRunning = answers.contains { $0.payload.count >= 3 && $0.payload[0] == 0x7F && $0.payload[2] == 0x22 }
+                log.record(.info, "Mode 04: \(ok) of \(answers.count) ECU(s) confirmed the clear")
+                if ok > 0 {
+                    clearNote = String(format: String(localized: "CLEAR_DONE"), ok)
+                } else {
+                    clearNote = String(localized: engineRunning ? "CLEAR_ENGINE_RUNNING" : "CLEAR_NO_ANSWER")
+                }
+            } catch {
+                clearNote = error.localizedDescription
+                log.record(.error, "Mode 04 failed: \(error.localizedDescription)")
+            }
+            await readDTCsNow(a)
             pollPaused = false
             readingDtcs = false
+            clearingCodes = false
+        }
+    }
+
+    /// Clears the fault memory of the given scanned modules, one at a time (Pro mode, confirmed by the user), then
+    /// reads each module's faults again so the list shows what came back.
+    func clearModules(_ targets: [VAGModuleResult]) {
+        guard let a = adapter, isLive, proMode, clearingModules.isEmpty, !vagScanning else { return }
+        guard isStationary else {
+            clearNote = String(localized: "CLEAR_STOP_FIRST")
+            return
+        }
+        clearingModules = Set(targets.map(\.req))
+        pollPaused = true
+        clearNote = nil
+        Task {
+            var cleared = 0
+            for m in targets {
+                defer { clearingModules.remove(m.req) }
+                do {
+                    let answer = try await a.clearModuleFaults(request: m.req, reply: m.resp, pro: proMode, confirmed: true)
+                    if answer?.first == 0x54 {
+                        cleared += 1
+                        log.record(.info, "\(m.req): fault memory cleared")
+                    } else {
+                        let why = answer.map { $0.count >= 3 && $0[0] == 0x7F ? String(format: "NRC %02X", $0[2]) : Bytes.hex($0) } ?? "no answer"
+                        log.record(.error, "\(m.req): not cleared (\(why))")
+                    }
+                    // Read the faults again: what is still there (or set again at once) is shown.
+                    let isBMW = m.bmw != nil
+                    if let again = try? await a.scanModule(request: m.req, reply: m.resp, reads: [VAGScan.dtcRequest],
+                                                           timeout: isBMW ? 0.5 : 2.0),
+                       let i = vagModules.firstIndex(where: { $0.req == m.req }) {
+                        let r = isBMW ? BMWScan.faults(again[0]) : VAGScan.faultsCounted(again[0])
+                        vagModules[i].faults = r.faults
+                        vagModules[i].faultsRead = r.read
+                        vagModules[i].dtcRecords = r.read ? r.records : nil
+                        vagModules[i].dtcMask = r.read ? "2D" : nil
+                    }
+                } catch {
+                    log.record(.error, "\(m.req): clear failed: \(error.localizedDescription)")
+                }
+            }
+            clearNote = String(format: String(localized: "CLEAR_MODULES_DONE"), cleared, targets.count)
+            pollPaused = false
         }
     }
 

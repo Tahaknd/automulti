@@ -52,4 +52,20 @@ final class WritePolicyTests: XCTestCase {
         XCTAssertFalse(WritePolicy.mayApprove([0x85, 0x02], pro: true))
         XCTAssertFalse(WritePolicy.mayApprove([], pro: true))
     }
+
+    func testObdClearNeedsOnlyConfirmation() {
+        XCTAssertTrue(WritePolicy.mayApprove([0x04], pro: false))     // Mode 04, after the user confirmed it
+        XCTAssertFalse(WritePolicy.mayApprove([0x04, 0x01], pro: true))
+        XCTAssertFalse(WritePolicy.isAllowedWithoutApproval([0x04]))  // never sent without that confirmation
+        XCTAssertFalse(WritePolicy.mayApprove([0x08, 0x01], pro: true))  // Mode 08 stays prohibited
+        XCTAssertFalse(WritePolicy.mayApprove([0x14, 0xff, 0xff, 0xff], pro: false))  // module clear needs Pro
+    }
+
+    func testIdsMustFitTheBus() {
+        XCTAssertTrue(Elm327Adapter.idFits("7E0", headerLen: 3))
+        XCTAssertTrue(Elm327Adapter.idFits("6F1:12", headerLen: 3))
+        XCTAssertFalse(Elm327Adapter.idFits("18DA10F1", headerLen: 3))
+        XCTAssertTrue(Elm327Adapter.idFits("18DA10F1", headerLen: 8))
+        XCTAssertFalse(Elm327Adapter.idFits("7E0", headerLen: 8))
+    }
 }

@@ -253,15 +253,15 @@ actor Elm327Adapter {
         guard let service = payload.first, Self.readOnlyServices.contains(service) else {
             throw TransportError.failed("service 0x\(Bytes.hx(Int(payload.first ?? 0))) will not be sent")
         }
-        guard headerLen == 3 else {
-            throw TransportError.failed("targeted requests need 11-bit CAN")
+        guard Self.idFits(request, headerLen: headerLen), Self.idFits(reply, headerLen: headerLen) else {
+            throw TransportError.failed("targeted requests need ids of this bus's width (11- or 29-bit CAN)")
         }
         await acquire()
         defer { release() }
         // `defer` cannot await, so the restore is written out on both paths: leaving the adapter
         // filtered to one ECU would break every request after this one.
         do {
-            _ = try await cmdRaw("ATSH\(request)")
+            try await setHeader(request)
             _ = try await cmdRaw("ATCRA\(reply)")
             for at in ["ATFCSH\(request)", "ATFCSD300000", "ATFCSM1"] {
                 if !(try await cmdRaw(at)).contains("OK") {
@@ -281,8 +281,94 @@ actor Elm327Adapter {
     /// Restores broadcast addressing. Always called after a targeted request.
     private func restoreBroadcast() async {
         _ = try? await cmdRaw("ATFCSM0")
-        _ = try? await cmdRaw("ATSH7DF")
+        if headerLen == 8 {
+            _ = try? await cmdRaw("ATCP18")  // the 29-bit OBD functional header 18DB33F1
+            _ = try? await cmdRaw("ATSHDB33F1")
+        } else {
+            _ = try? await cmdRaw("ATSH7DF")
+        }
         _ = try? await cmdRaw("ATAR")
+    }
+
+    /// Sets the request header. A 29-bit id goes in two parts: its priority byte with ATCP, the other
+    /// three bytes with ATSH (the ELM327 datasheet's 29-bit header). Caller holds the queue.
+    private func setHeader(_ id: String) async throws {
+        if id.count == 8 {
+            _ = try await cmdRaw("ATCP\(id.prefix(2))")
+            _ = try await cmdRaw("ATSH\(id.dropFirst(2))")
+        } else {
+            _ = try await cmdRaw("ATSH\(id)")
+        }
+    }
+
+    /// An 11-bit id (3 hex digits, optionally ":xx" extended address) on an 11-bit bus, or a 29-bit id
+    /// (8 hex digits) on a 29-bit bus.
+    static func idFits(_ id: String, headerLen: Int) -> Bool {
+        let base = id.split(separator: ":").first.map(String.init) ?? id
+        guard Bytes.isHex(base) else { return false }
+        return headerLen == 8 ? (base.count == 8 && !id.contains(":")) : base.count == 3
+    }
+
+    // MARK: - Clearing fault codes (writes: each one only after the user confirmed it on screen)
+
+    /// SAE J1979 Mode 04 to every OBD ECU: clears the emission fault codes, freeze frames and readiness. Not a
+    /// read, so it is not in `readOnlyServices`; `WritePolicy` allows it once the user confirmed it (no Pro mode
+    /// needed, the same as the desktop). Returns each ECU's answer (`44` = cleared, `7F 04 22` = engine running).
+    func clearEmissionCodes(confirmed: Bool) async throws -> [EcuResponse] {
+        let payload: [UInt8] = [0x04]
+        guard confirmed, WritePolicy.mayApprove(payload, pro: false) else {
+            throw TransportError.failed("clearing fault codes needs the user's confirmation")
+        }
+        log.log(.info, "clearing OBD fault codes (Mode 04), confirmed by the user")
+        await acquire()
+        defer { release() }
+        let wait = minInterval - Date().timeIntervalSince(lastRequest)
+        if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+        lastRequest = Date()
+        let text = try await cmdRaw("04", timeout: 5.0)
+        do {
+            return try Elm327.parseCanReply(Elm327.cleanLines(text), headerLen: headerLen)
+        } catch ElmError.noData {
+            return []
+        }
+    }
+
+    /// Clears one module's fault memory: extended session (10 03), then 14 FF FF FF, then the default session
+    /// (10 01) again. A Pro-mode write (`WritePolicy`), sent only after the user confirmed it. Works on every
+    /// addressing the scan finds: 11-bit, BMW D-CAN extended ("6F1:12" / "612:F1") and 29-bit. Returns the
+    /// module's answer to the clear (`54` = cleared, `7F 14 xx` = refused), or nil when it stayed silent.
+    func clearModuleFaults(request: String, reply: String, pro: Bool, confirmed: Bool) async throws -> [UInt8]? {
+        let clear: [UInt8] = [0x14, 0xFF, 0xFF, 0xFF]
+        guard confirmed, WritePolicy.mayApprove(clear, pro: pro) else {
+            throw TransportError.failed("clearing a module's fault memory needs Pro mode and the user's confirmation")
+        }
+        guard Self.idFits(request, headerLen: headerLen), Self.idFits(reply, headerLen: headerLen) else {
+            throw TransportError.failed("module id \(request) does not fit this CAN bus")
+        }
+        let txParts = request.split(separator: ":").map(String.init)
+        let rxParts = reply.split(separator: ":").map(String.init)
+        let ext = txParts.count > 1 ? txParts[1] : nil
+        let extRx = rxParts.count > 1 ? UInt8(rxParts[1], radix: 16) : nil
+        let rxID = rxParts[0]
+        log.log(.info, "clearing the fault memory of \(request), confirmed by the user")
+        await acquire()
+        defer { release() }
+        var answer: [UInt8]?
+        var failure: Error?
+        do {
+            try await setTarget(txID: txParts[0], rxID: rxID, ext: ext, timeout: 1.0)
+            _ = try await scanRead([0x10, 0x03], extRx: extRx, timeout: 1.0)
+            let replies = try await scanRead(clear, extRx: extRx, timeout: 1.0)
+            // Skip "response pending" (7F 14 78): the decisive answer follows it.
+            answer = replies.filter { $0.source.uppercased() == rxID.uppercased() }
+                .map(\.payload).last { !($0.count >= 3 && $0[0] == 0x7F && $0[2] == 0x78) }
+            _ = try? await scanRead([0x10, 0x01], extRx: extRx, timeout: 1.0)
+        } catch {
+            failure = error
+        }
+        try await restoreScanState(extended: ext != nil)
+        if let failure { throw failure }
+        return answer
     }
 
     /// Convenience: the first ECU answer, or nil when nobody answered.
@@ -315,8 +401,8 @@ actor Elm327Adapter {
                     "service 0x\(Bytes.hx(Int(payload.first ?? 0))) is not permitted by the module scan and will not be sent")
             }
         }
-        guard headerLen == 3 else {
-            throw TransportError.failed("the manufacturer module scan needs 11-bit CAN")
+        guard Self.idFits(request, headerLen: headerLen), Self.idFits(reply, headerLen: headerLen) else {
+            throw TransportError.failed("the module scan needs ids of this bus's width (11- or 29-bit CAN)")
         }
         // "6F1:12" / "612:F1": CAN id plus an extended address byte (ISO 15765-2, BMW D-CAN).
         let txParts = request.split(separator: ":").map(String.init)
@@ -399,7 +485,7 @@ actor Elm327Adapter {
 
     /// Points the adapter at one module. Caller holds the queue.
     private func setTarget(txID: String, rxID: String, ext: String?, timeout: TimeInterval) async throws {
-        _ = try await cmdRaw("ATSH\(txID)")
+        try await setHeader(txID)
         if let ext, !(try await cmdRaw("ATCEA\(ext)")).contains("OK") {
             throw TransportError.failed("the adapter does not support CAN extended addressing (ATCEA), needed for BMW D-CAN")
         }

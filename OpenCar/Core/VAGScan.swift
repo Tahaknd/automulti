@@ -212,9 +212,9 @@ struct VAGModuleResult: Identifiable, Equatable {
     /// DID F190. Shown as read: this app shows the owner their own car, and does not mask the local display.
     let vin: String?
     let coding: VAGScan.Coding
-    let faults: [UDSFault]
+    var faults: [UDSFault]
     /// True when service 0x19 returned a positive answer, so an empty `faults` means "none reported".
-    let faultsRead: Bool
+    var faultsRead: Bool
     /// What the module stored with each fault (19 06), keyed by the fault's raw DTC bytes.
     var environments: [String: FaultEnvironment] = [:]
     /// Read as a VW-group unit (coding 0600, named bits, fault environment). False on another make's generic scan.

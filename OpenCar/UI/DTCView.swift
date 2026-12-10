@@ -4,6 +4,7 @@ import SwiftUI
 /// ECU counted misfires on cylinder 1, not that a coil is bad, and this app does not pretend otherwise.
 struct DTCView: View {
     @EnvironmentObject var session: VehicleSession
+    @State private var confirmClear = false
 
     private func count(_ o: VehicleSession.DTCOutcome) -> String {
         if case .answered(let codes) = o { return "\(codes.count)" }
@@ -22,8 +23,24 @@ struct DTCView: View {
                     Button(session.readingDtcs ? "Reading…" : "Scan every ECU") { session.readUDSFaults() }
                         .buttonStyle(SecondaryButton())
                         .disabled(session.readingDtcs || !session.isLive)
+                    // Clearing is a write: always behind a confirmation that says what it resets.
+                    Button(session.clearingCodes ? String(localized: "CLEARING") : String(localized: "CLEAR_CODES")) {
+                        confirmClear = true
+                    }
+                    .buttonStyle(SecondaryButton())
+                    .disabled(session.readingDtcs || session.clearingCodes || !session.isLive)
                 }
                 .inset()
+                .confirmationDialog(String(localized: "CLEAR_CODES_TITLE"), isPresented: $confirmClear, titleVisibility: .visible) {
+                    Button(String(localized: "CLEAR_CODES"), role: .destructive) { session.clearOBDCodes() }
+                    Button(String(localized: "CANCEL"), role: .cancel) {}
+                } message: {
+                    Text(String(localized: "CLEAR_CODES_WARNING"))
+                }
+
+                if let note = session.clearNote {
+                    Banner(message: note, tone: Theme.inkSecondary, icon: "eraser.fill").inset()
+                }
 
                 if let err = session.dtcError { Banner(message: err).inset() }
 

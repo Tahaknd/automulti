@@ -283,7 +283,7 @@
 "CAP_3" = "Reads fault memory from the control units in the standard OBD address range, and says whether each fault is failing now or only remembered.";
 "CANT_1" = "Promise it found every control unit. The module scan does reach ABS, airbag, body and comfort modules, read-only, but only the ones that answer on an address pairing it tries and then name themselves. Anything else is simply not listed, which is not evidence the car does not have it.";
 "CANT_2" = "Name a specific fault code. The descriptions are licensed manufacturer data; codes are named by area instead.";
-"CANT_3" = "Write to the vehicle, clear a code, or tell you what is wrong with the car. It reports; it does not diagnose.";
+"CANT_3" = "Tell you what is wrong with the car. It reports; it does not diagnose. Clearing codes is the one write it does without Pro mode, and it always asks first.";
 "privacy" = "Privacy";
 "PRIVACY_BODY" = "There is no account. Everything the app records stays in its own storage on this phone and is gone when the app is deleted. Nothing leaves on its own: only if you turn on sharing above, or share a report yourself.";
 "getting started" = "Getting started";
@@ -483,7 +483,7 @@
 "VAG_SCANNING" = "Scanning…";
 "VAG_SCAN_PROGRESS" = "address %1$d of %2$d";
 "VAG_SCAN_SUMMARY" = "%1$d addresses scanned, %2$d modules answered";
-"VAG_SCAN_NOTE" = "Reads the manufacturer's control modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses: each one's identity, part and software numbers, coding and fault memory. Read-only (UDS services 22 and 19); it never writes, unlocks or clears. The full sweep tries every address and is much slower.";
+"VAG_SCAN_NOTE" = "Reads the manufacturer's control modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses: each one's identity, part and software numbers, coding and fault memory. The scan is read-only (UDS services 22 and 19). With Pro mode on, a module's fault memory can be cleared afterwards, each time after a confirmation. The full sweep tries every address and is much slower.";
 "VAG_SYSTEM_NAME" = "System name";
 "VAG_SYSTEM_UNREADABLE" = "the module answered but did not give its name";
 "VAG_PART_NUMBER" = "Part number";
@@ -561,7 +561,7 @@
 "TOOLS_VIN_CHECK_VALID" = "valid";
 "TOOLS_VIN_CHECK_INVALID" = "wrong (expected %@)";
 "TOOLS_VIN_CHECK_NOT_USED" = "not used (European VIN)";
-"VAG_SCAN_GENERIC" = "Not a Volkswagen-group car (VIN %@): every standard address is tried (700–7F7, reply +8), and each module's identity and fault memory are read with standard UDS. VW-only extras — coding, named settings, fault environment — do not apply.";
+"VAG_SCAN_GENERIC" = "Not a Volkswagen-group car (VIN %@): every standard address is tried (11-bit 700–7F7 with the reply on +8, or 29-bit 18DAxxF1), and each module's identity and fault memory are read with standard UDS. VW-only extras — coding, named settings, fault environment — do not apply.";
 "VAG_SCAN_BMW" = "BMW (VIN %@): every address 0x01–0xEF is checked over D-CAN (6F1 + address), then each module that answers is read: serial, supplier, manufacturing date, VIN and fault memory. Read-only. Needs an adapter with ATCEA (e.g. Vgate iCar Pro, vLinker, OBDLink). Takes about two minutes; keep the ignition on.";
 
 /* BMW module scan (D-CAN) */
@@ -575,3 +575,22 @@
 "BMW_DID_F190" = "VIN";
 "BMW_VIN_NOT_STORED" = "This module does not store the VIN (it answered zeros).";
 "BMW_VIN_DIFFERS" = "Differs from the car's VIN — this unit may come from another car.";
+
+/* Clearing fault codes */
+"CANCEL" = "Cancel";
+"CLEAR_CODES" = "Clear codes";
+"CLEARING" = "Clearing…";
+"CLEAR_CODES_TITLE" = "Clear the engine and emission fault codes?";
+"CLEAR_CODES_WARNING" = "Sends OBD Mode 04 to every engine and emission control unit. It erases the stored and pending codes and their freeze frames, and resets the readiness monitors: an emissions inspection then needs a full drive cycle first. Permanent codes stay until the car confirms the repair. Engine off, ignition on, car standing still. The codes are read and saved just before and after.";
+"CLEAR_STOP_FIRST" = "Stop the car first: fault codes are only cleared while it stands still.";
+"CLEAR_DONE" = "%d control unit(s) confirmed the clear. The codes read just before are saved in the history.";
+"CLEAR_ENGINE_RUNNING" = "Not cleared: the control unit refused while the engine runs. Switch the engine off, leave the ignition on, and try again.";
+"CLEAR_NO_ANSWER" = "No control unit confirmed the clear.";
+"CLEAR_MODULE" = "Clear fault memory";
+"CLEAR_ALL_MODULES" = "Clear faults in all %d modules";
+"CLEAR_MODULES_TITLE" = "Clear the fault memory of %d module(s)?";
+"CLEAR_MODULES_WARNING" = "A write to the car (Pro mode): sends 14 FF FF FF to each module in turn and erases its stored fault codes. A fault that is still there sets again, and the list shows what came back. Ignition on, car standing still.";
+"CLEAR_MODULES_DONE" = "%d of %d module(s) cleared. Their faults were read again.";
+"PRO_SECTION" = "Pro mode";
+"PRO_TOGGLE" = "Pro mode";
+"PRO_EXPLAIN" = "Off by default. When on, the module scan offers clearing a module's fault memory (UDS 14). Every write still asks you first, and only while the car stands still. Coding and adaptations come later, behind the same switch.";

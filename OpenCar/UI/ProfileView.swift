@@ -15,6 +15,7 @@ struct ProfileView: View {
     @ObservedObject private var sharing = DataSharing.shared
     @State private var confirmingShareDelete = false
     @State private var shareNotice: String?
+    @AppStorage(VehicleSession.proModeKey) private var proMode = false
 
     var body: some View {
         NavigationStack {
@@ -26,6 +27,7 @@ struct ProfileView: View {
                         if let failure { Banner(message: failure).inset() }
                         dataSection
                         sharingSection
+                        proSection
                         toolsSection
                         canDo
                         cannotDo
@@ -159,6 +161,27 @@ struct ProfileView: View {
                 .disabled(sharing.deleting)
                 .inset()
                 .padding(.top, 14)
+        }
+    }
+
+    private var proSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "PRO_SECTION")
+            Panel {
+                Toggle(isOn: $proMode) {
+                    Text("PRO_TOGGLE")
+                        .font(.text(.subheadline, .semibold))
+                        .foregroundStyle(Theme.ink)
+                }
+                .tint(Theme.signal)
+                .frame(minHeight: Theme.tapTarget)
+            }
+            Text("PRO_EXPLAIN")
+                .font(.text(.footnote))
+                .foregroundStyle(Theme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .inset()
+                .padding(.top, 10)
         }
     }
 

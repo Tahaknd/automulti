@@ -9,6 +9,16 @@ import SwiftUI
 /// itself reported is set in mono, the house rule for "the car said this".
 struct ModuleScanView: View {
     @EnvironmentObject var session: VehicleSession
+    @AppStorage(VehicleSession.proModeKey) private var proMode = false
+    @State private var clearTargets: [VAGModuleResult] = []
+    @State private var confirmClear = false
+
+    private var withFaults: [VAGModuleResult] { session.vagModules.filter { !$0.faults.isEmpty } }
+
+    private func askToClear(_ modules: [VAGModuleResult]) {
+        clearTargets = modules
+        confirmClear = true
+    }
 
     var body: some View {
         ScreenScroll {
@@ -36,11 +46,25 @@ struct ModuleScanView: View {
                         .inset()
                 }
 
+                if let note = session.clearNote {
+                    Banner(message: note, tone: Theme.inkSecondary, icon: "eraser.fill").inset()
+                }
+
                 ForEach(session.vagModules) { module in
                     if let info = module.bmw {
                         BMWModuleCard(module: module, info: info, carVIN: session.vin)
                     } else {
                         VAGModuleCard(module: module, vin: scanVIN)
+                    }
+                    // Pro mode: this module's fault memory can be cleared, after a confirmation.
+                    if proMode, !module.faults.isEmpty, !session.vagScanning {
+                        Button(session.clearingModules.contains(module.req) ? String(localized: "CLEARING")
+                                                                            : String(localized: "CLEAR_MODULE")) {
+                            askToClear([module])
+                        }
+                        .buttonStyle(SecondaryButton())
+                        .disabled(!session.isLive || !session.clearingModules.isEmpty)
+                        .inset()
                     }
                 }
             }
@@ -52,6 +76,14 @@ struct ModuleScanView: View {
                 .background(Theme.base)
         }
         .toolbar(.hidden, for: .navigationBar)
+        .confirmationDialog(String(format: String(localized: "CLEAR_MODULES_TITLE"), clearTargets.count),
+                            isPresented: $confirmClear, titleVisibility: .visible) {
+            Button(String(localized: "CLEAR_MODULE"), role: .destructive) { session.clearModules(clearTargets) }
+            Button(String(localized: "CANCEL"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "CLEAR_MODULES_WARNING") + "\n\n"
+                 + clearTargets.map { "\($0.friendlyName) · \($0.req)" }.joined(separator: "\n"))
+        }
     }
 
     /// The VIN the modules reported (F190): it picks the platform for named coding bits.
@@ -80,6 +112,13 @@ struct ModuleScanView: View {
                     Button("VAG_SCAN_SWEEP") { session.runVAGScan(sweep: true) }
                         .buttonStyle(SecondaryButton())
                         .disabled(!session.isLive)
+                }
+                if proMode, !withFaults.isEmpty {
+                    Button(String(format: String(localized: "CLEAR_ALL_MODULES"), withFaults.count)) {
+                        askToClear(withFaults)
+                    }
+                    .buttonStyle(SecondaryButton())
+                    .disabled(!session.isLive || !session.clearingModules.isEmpty)
                 }
             }
         }

@@ -93,15 +93,37 @@ struct VAGCatalog: Decodable, Equatable {
     /// Every standard 11-bit physical address for a car of any make: request 0x700–0x7F7 (not the 0x7DF
     /// broadcast) answering on `req + 8`, the common ISO 15765 pairing (7E0/7E8 is the OBD case). Each module that
     /// answers names itself via F197; what uses another pairing is not found. Same plan as the desktop engine.
-    static func generic() -> [VAGModule] {
-        (0x700...0x7F7).filter { $0 != 0x7DF }.map { req in
-            VAGModule(
+    static func generic(headerLen: Int = 3) -> [VAGModule] {
+        if headerLen == 8 {
+            // 29-bit (ISO 15765-4 normal fixed addressing): request 18DA<target>F1, reply 18DAF1<target>.
+            return (0x00...0xFF).filter { $0 != 0xF1 }.map { n in
+                let role = n >= 0x10 && n <= 0x17 ? obdRole(0x7E0 + n - 0x10) : nil
+                return VAGModule(
+                    req: String(format: "18DA%02XF1", n), resp: String(format: "18DAF1%02X", n), vagAddress: nil,
+                    name: role?.0 ?? "Address \(String(format: "%02X", n))",
+                    nameTR: role?.1 ?? "Adres \(String(format: "%02X", n))",
+                    obdRange: role != nil)
+            }
+        }
+        return (0x700...0x7F7).filter { $0 != 0x7DF }.map { req in
+            let role = obdRole(req)
+            return VAGModule(
                 req: String(format: "%03X", req),
                 resp: String(format: "%03X", req + 8),
                 vagAddress: nil,
-                name: "Address \(String(format: "%03X", req))",
-                nameTR: "Adres \(String(format: "%03X", req))",
-                obdRange: false)
+                name: role?.0 ?? "Address \(String(format: "%03X", req))",
+                nameTR: role?.1 ?? "Adres \(String(format: "%03X", req))",
+                obdRange: role != nil)
+        }
+    }
+
+    /// The legislated OBD addresses (ISO 15765-4 / SAE J1979): 7E0 (29-bit 0x10) is the engine ECU, 7E1 (0x11)
+    /// usually the transmission. Their typical role until the module names itself (F197); same as the desktop.
+    static func obdRole(_ req: Int) -> (String, String)? {
+        switch req {
+        case 0x7E0: ("Engine (OBD address)", "Motor (OBD adresi)")
+        case 0x7E1: ("Transmission (OBD address)", "Şanzıman (OBD adresi)")
+        default: nil
         }
     }
 

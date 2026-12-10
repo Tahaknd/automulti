@@ -283,7 +283,7 @@
 "CAP_3" = "Standart OBD adres aralığındaki kontrol ünitelerinin arıza hafızasını okur; her arızanın şu an mı olduğunu yoksa sadece hatırlandığını mı söyler.";
 "CANT_1" = "Bütün kontrol ünitelerini bulduğunu garanti edemez. Modül taraması ABS, airbag, gövde ve konfor modüllerine salt okuma olarak ulaşır, ama yalnızca denediği adres eşleşmesinde cevap verip kendini adlandıranlara. Diğerleri listede hiç görünmez; bu, araçta olmadıklarının kanıtı değildir.";
 "CANT_2" = "Belirli bir arıza kodunu adlandıramaz. Açıklamalar lisanslı üretici verisidir; kodlar bunun yerine alanıyla adlandırılır.";
-"CANT_3" = "Araca yazamaz, kod silemez, arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz.";
+"CANT_3" = "Arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz. Kod silme, Pro mod olmadan yaptığı tek yazmadır ve her seferinde önce sorar.";
 "privacy" = "Gizlilik";
 "PRIVACY_BODY" = "Hesap yok. Uygulamanın kaydettiği her şey bu telefondaki kendi alanında kalır ve uygulama silinince yok olur. Kendiliğinden hiçbir yere gitmez: yalnızca yukarıdaki paylaşımı açarsan ya da bir raporu kendin paylaşırsan çıkar.";
 "getting started" = "Nasıl başlanır";
@@ -483,7 +483,7 @@
 "VAG_SCANNING" = "Taranıyor…";
 "VAG_SCAN_PROGRESS" = "%2$d adresten %1$d.";
 "VAG_SCAN_SUMMARY" = "%1$d adres tarandı, %2$d modül cevap verdi";
-"VAG_SCAN_NOTE" = "Üreticinin kontrol modüllerini — ABS, airbag, gösterge, kapılar, radar ve diğerleri — kendi CAN adreslerinde okur: her birinin kimliği, parça ve yazılım numaraları, kodlaması ve arıza hafızası. Salt okunur (UDS servis 22 ve 19); hiçbir şey yazmaz, kilit açmaz, kod silmez. Tam süpürme her adresi dener ve çok daha yavaştır.";
+"VAG_SCAN_NOTE" = "Üreticinin kontrol modüllerini — ABS, airbag, gösterge, kapılar, radar ve diğerleri — kendi CAN adreslerinde okur: her birinin kimliği, parça ve yazılım numaraları, kodlaması ve arıza hafızası. Tarama salt okunurdur (UDS servis 22 ve 19). Pro mod açıksa, ardından bir modülün arıza hafızası silinebilir; her seferinde onay istenir. Tam süpürme her adresi dener ve çok daha yavaştır.";
 "VAG_SYSTEM_NAME" = "Sistem adı";
 "VAG_SYSTEM_UNREADABLE" = "modül cevap verdi ama adını vermedi";
 "VAG_PART_NUMBER" = "Parça numarası";
@@ -561,7 +561,7 @@
 "TOOLS_VIN_CHECK_VALID" = "geçerli";
 "TOOLS_VIN_CHECK_INVALID" = "hatalı (beklenen %@)";
 "TOOLS_VIN_CHECK_NOT_USED" = "kullanılmıyor (Avrupa VIN'i)";
-"VAG_SCAN_GENERIC" = "Volkswagen grubundan olmayan bir araç (VIN %@): tüm standart adresler denenir (700–7F7, cevap +8), her modülün kimliği ve arıza hafızası standart UDS ile okunur. VW'ye özel ekler — kodlama, isimli ayarlar, arıza ortamı — burada yok.";
+"VAG_SCAN_GENERIC" = "Volkswagen grubundan olmayan bir araç (VIN %@): tüm standart adresler denenir (11-bit 700–7F7, cevap +8; ya da 29-bit 18DAxxF1), her modülün kimliği ve arıza hafızası standart UDS ile okunur. VW'ye özel ekler — kodlama, isimli ayarlar, arıza ortamı — burada yok.";
 "VAG_SCAN_BMW" = "BMW (VIN %@): 0x01–0xEF arası her adres D-CAN üzerinden (6F1 + adres) denenir, cevap veren her modülden seri no, tedarikçi, üretim tarihi, VIN ve arıza hafızası okunur. Salt okunur. ATCEA destekleyen bir adaptör gerekir (örn. Vgate iCar Pro, vLinker, OBDLink). Yaklaşık iki dakika sürer; kontak açık kalsın.";
 
 /* BMW modül taraması (D-CAN) */
@@ -575,3 +575,22 @@
 "BMW_DID_F190" = "VIN";
 "BMW_VIN_NOT_STORED" = "Bu modül VIN saklamıyor (sıfır döndü).";
 "BMW_VIN_DIFFERS" = "Aracın VIN'inden farklı — bu ünite başka bir araçtan gelmiş olabilir.";
+
+/* Clearing fault codes */
+"CANCEL" = "Vazgeç";
+"CLEAR_CODES" = "Kodları sil";
+"CLEARING" = "Siliniyor…";
+"CLEAR_CODES_TITLE" = "Motor ve emisyon arıza kodları silinsin mi?";
+"CLEAR_CODES_WARNING" = "Tüm motor ve emisyon kontrol ünitelerine OBD Mode 04 gönderir. Kayıtlı ve bekleyen kodları ve donmuş kareleri siler, hazırlık monitörlerini sıfırlar: emisyon muayenesinden önce tam bir sürüş döngüsü gerekir. Kalıcı kodlar, araç onarımı doğrulayana kadar kalır. Motor kapalı, kontak açık, araç duruyor olmalı. Kodlar silmeden hemen önce ve sonra okunup kaydedilir.";
+"CLEAR_STOP_FIRST" = "Önce aracı durdurun: arıza kodları yalnızca araç dururken silinir.";
+"CLEAR_DONE" = "%d kontrol ünitesi silmeyi onayladı. Hemen önce okunan kodlar geçmişte saklı.";
+"CLEAR_ENGINE_RUNNING" = "Silinmedi: motor çalışırken kontrol ünitesi reddetti. Motoru kapatın, kontağı açık bırakın ve tekrar deneyin.";
+"CLEAR_NO_ANSWER" = "Hiçbir kontrol ünitesi silmeyi onaylamadı.";
+"CLEAR_MODULE" = "Arıza hafızasını sil";
+"CLEAR_ALL_MODULES" = "%d modülün hepsinde arızaları sil";
+"CLEAR_MODULES_TITLE" = "%d modülün arıza hafızası silinsin mi?";
+"CLEAR_MODULES_WARNING" = "Araca yazma (Pro mod): her modüle sırayla 14 FF FF FF gönderir ve kayıtlı arıza kodlarını siler. Hâlâ duran bir arıza yeniden oluşur; liste geri geleni gösterir. Kontak açık, araç duruyor olmalı.";
+"CLEAR_MODULES_DONE" = "%d / %d modül silindi. Arızaları yeniden okundu.";
+"PRO_SECTION" = "Pro mod";
+"PRO_TOGGLE" = "Pro mod";
+"PRO_EXPLAIN" = "Varsayılan olarak kapalı. Açıkken modül taraması bir modülün arıza hafızasını silmeyi (UDS 14) sunar. Her yazma yine önce sorar ve yalnızca araç dururken yapılır. Kodlama ve adaptasyonlar daha sonra aynı anahtarın arkasına gelecek.";

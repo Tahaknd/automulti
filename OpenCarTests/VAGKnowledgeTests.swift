@@ -104,6 +104,12 @@ final class VAGKnowledgeTests: XCTestCase {
         XCTAssertFalse(plan.contains { $0.req == "7DF" })
         XCTAssertEqual(plan.first { $0.req == "7E0" }?.resp, "7E8")
         XCTAssertEqual(plan.count, 247)
+        XCTAssertEqual(plan.first { $0.req == "7E0" }?.name, "Engine (OBD address)")
+        let wide = VAGCatalog.generic(headerLen: 8)
+        XCTAssertEqual(wide.count, 255)
+        XCTAssertEqual(wide.first { $0.req == "18DA10F1" }?.resp, "18DAF110")
+        XCTAssertEqual(wide.first { $0.req == "18DA10F1" }?.name, "Engine (OBD address)")
+        XCTAssertFalse(wide.contains { $0.req == "18DAF1F1" })
     }
 
     func testBMWDCANPlanAndExtendedFrames() throws {
