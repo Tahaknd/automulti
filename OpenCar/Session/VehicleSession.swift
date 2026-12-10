@@ -84,6 +84,8 @@ final class VehicleSession: ObservableObject {
     }
 
     @Published var dtcResults: [String: DTCOutcome] = [:]
+    /// The same reads per ECU, by kind: which ECU reported each code, and which could not be read.
+    @Published private(set) var dtcReads: [String: OBDFaultRead] = [:]
     @Published var dtcError: String?
     @Published var readingDtcs = false
     /// Fault codes read with ISO 14229 service 0x19, which says whether each one is failing now.
@@ -148,6 +150,7 @@ final class VehicleSession: ObservableObject {
         marks = []
         shareOffered = false
         dtcResults = [:]
+        dtcReads = [:]
         dtcError = nil
         vin = nil
         vinNote = nil
@@ -856,16 +859,26 @@ final class VehicleSession: ObservableObject {
     private func readDTCsNow(_ a: Elm327Adapter) async {
             dtcError = nil
             var results: [String: DTCOutcome] = [:]
+            var reads: [String: OBDFaultRead] = [:]
             var problems: [String] = []
             for kind in DTCKind.allCases {
                 do {
-                    let responses = try await a.exchange([kind.mode])
-                    var codes: [String] = []
-                    for r in responses {
-                        codes.append(contentsOf: (try? OBD.dtcs(r.payload, kind: kind)) ?? [])
+                    // Each ECU answers for itself; every answer is kept under its ECU, and one that does
+                    // not decode is reported rather than counted as "no codes" (see `OBDFaultRead`).
+                    let read = OBD.faultRead(try await a.exchange([kind.mode]), kind: kind)
+                    reads[kind.rawValue] = read
+                    if read.undecodable {
+                        results[kind.rawValue] = .failed(read.problemText)
+                        problems.append("\(kind.title): \(read.problemText)")
+                        log.record(.error, "\(kind.rawValue): no ECU's answer could be read (\(read.problemText))")
+                    } else if read.answered.isEmpty {
+                        results[kind.rawValue] = .noAnswer
+                        log.record(.info, "\(kind.rawValue): no answer from the vehicle")
+                    } else {
+                        results[kind.rawValue] = .answered(read.codes)
+                        if !read.problems.isEmpty { problems.append("\(kind.title): \(read.problemText)") }
+                        log.record(.info, "\(kind.rawValue): \(read.answered.count) ECU(s) answered with \(read.codes.count) code(s)")
                     }
-                    results[kind.rawValue] = .answered(codes)
-                    log.record(.info, "\(kind.rawValue): the vehicle answered with \(codes.count) code(s)")
                 } catch let e as ElmError {
                     if case .noData = e {
                         // The request went out and nothing came back. Not the same as a zero count.
@@ -882,11 +895,13 @@ final class VehicleSession: ObservableObject {
                 }
             }
             dtcResults = results
+            dtcReads = reads
             dtcError = problems.isEmpty ? nil : problems.joined(separator: "\n")
+            // One row per code per ECU that reported it.
             let stored = results.flatMap { kind, outcome -> [StoredDTC] in
-                guard case .answered(let codes) = outcome else { return [] }
-                return codes.map {
-                    StoredDTC(code: $0, raw: $0, kind: kind, ecu: "", statusByte: nil,
+                guard case .answered = outcome else { return [] }
+                return (reads[kind]?.faults ?? []).map {
+                    StoredDTC(code: $0.code, raw: $0.code, kind: kind, ecu: $0.ecu, statusByte: nil,
                               proto: identity["protocol"] ?? "OBD-II")
                 }
             }

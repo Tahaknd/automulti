@@ -116,6 +116,11 @@ struct DTCView: View {
                                                         Chip(text: "SAE J2012")
                                                     }
                                                     DTCMeaning(code: code)
+                                                    // Which ECU holds the code: the engine's P0301 and
+                                                    // the gearbox's are not the same finding.
+                                                    if let ecus = session.dtcReads[kind.rawValue]?.ecus(reporting: code), !ecus.isEmpty {
+                                                        Text("ECU \(ecus.joined(separator: ", "))").provenance()
+                                                    }
                                                 }
                                                 .padding(.horizontal, Theme.page)
                                                 .padding(.vertical, 12)
