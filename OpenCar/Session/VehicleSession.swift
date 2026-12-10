@@ -104,6 +104,13 @@ final class VehicleSession: ObservableObject {
     private let vagCatalog = VAGCatalog.bundled()
     /// Reply headers that answered anything during discovery.
     private var respondingECUs: Set<String> = []
+    /// Which ECU announced which Mode 01 PID / Mode 06 monitor. `supportedPids` and `supportedMids` are
+    /// the unions; these say whose answer to use when more than one ECU replies.
+    @Published private(set) var pidSupport = SupportMap()
+    @Published private(set) var midSupport = SupportMap()
+    /// The PID set as earlier versions discovered it (first answer only). Used for nothing but recognising
+    /// a vehicle that gives no VIN, whose stored fingerprint was made from that set.
+    private var fingerprintPids: Set<UInt8> = []
     @Published var marks: [ShakeMark] = []
     /// Whether this session shows the "share this session" tick box. Decided once, when it goes live, so
     /// the box does not vanish mid-session because it was the fifth time it was shown.
@@ -164,6 +171,9 @@ final class VehicleSession: ObservableObject {
         vehicle = nil
         supportedPids = []
         supportedMids = []
+        pidSupport = SupportMap()
+        midSupport = SupportMap()
+        fingerprintPids = []
         startedAt = Date()
         phase = .connecting(what)
 
@@ -264,25 +274,19 @@ final class VehicleSession: ObservableObject {
 
     /// Reads the Mode 01 and Mode 06 support bitmaps, the VIN and the ECU names — i.e. asks the car what it has.
     private func discover(_ a: Elm327Adapter) async {
-        for base in [UInt8(0x00), 0x20, 0x40, 0x60, 0x80, 0xa0] {
-            guard let responses = try? await a.exchange([0x01, base]), let r = responses.first else { break }
-            for resp in responses { respondingECUs.insert(resp.source) }
-            guard let data = try? OBD.pidData(r.payload, pid: base),
-                  let pids = try? OBD.supportedPids(data, base: base)
-            else { break }
-            supportedPids.formUnion(pids)
-            // Bit 32 of each bitmap announces the next one; stop when it is not set.
-            if !pids.contains(base &+ 0x20) { break }
-        }
-        log.record(.info, "the vehicle reports \(supportedPids.count) Mode 01 PIDs")
+        // Every ECU's bitmap, kept under the ECU that sent it (see `SupportMap`). The walk follows each
+        // bitmap's own "there is more" bit, up to E0.
+        let pids = await Discovery.walk(service: 0x01) { try await a.exchange($0) }
+        respondingECUs.formUnion(pids.responders)
+        pidSupport = pids.support
+        fingerprintPids = pids.firstResponder
+        supportedPids = pids.support.all
+        log.record(.info, "the vehicle reports \(supportedPids.count) Mode 01 PIDs across \(pids.support.byECU.count) ECU(s)")
 
-        for base in [UInt8(0x00), 0x20] {
-            guard let r = try? await a.exchangeFirst([0x06, base]),
-                  let mids = try? OBD.monitorBitmap(r.payload, base: base)
-            else { break }
-            supportedMids.formUnion(mids)
-            if !mids.contains(base &+ 0x20) { break }
-        }
+        let mids = await Discovery.walk(service: 0x06) { try await a.exchange($0) }
+        respondingECUs.formUnion(mids.responders)
+        midSupport = mids.support
+        supportedMids = mids.support.all
         if !supportedMids.isEmpty {
             log.record(.info, "Mode 06 monitors: \(supportedMids.count)")
         }
@@ -366,13 +370,17 @@ final class VehicleSession: ObservableObject {
         do {
             try Database.shared.open()
             let (record, isNew) = try Garage.recognise(
-                vin: vin, facts: vehicleFacts, ecus: Array(ecuNames.keys).sorted(), pids: supportedPids)
+                vin: vin, facts: vehicleFacts, ecus: Array(ecuNames.keys).sorted(), pids: fingerprintPids)
             vehicle = record
             log.record(.info, isNew ? "new vehicle recorded: \(record.title)" : "known vehicle: \(record.title)")
             try store.begin(
                 vehicleID: record.id, dataSource: "vehicle",
                 transport: identity["transport"], proto: identity["protocol"], identity: identity)
-            store.recordECUs(ecuNames.map { ($0.key, $0.value, [], []) })
+            // One row per ECU that answered, with what it announced — not only the ECUs that gave a name.
+            let addresses = Set(ecuNames.keys).union(pidSupport.byECU.keys).union(midSupport.byECU.keys).sorted()
+            store.recordECUs(addresses.map {
+                ($0, ecuNames[$0], (pidSupport.byECU[$0] ?? []).sorted(), (midSupport.byECU[$0] ?? []).sorted())
+            })
             shareOffered = DataSharing.shared.offerForNewSession()
         } catch {
             log.record(.error, "could not record this vehicle: \(error.localizedDescription)")
@@ -423,7 +431,11 @@ final class VehicleSession: ObservableObject {
 
                 let answer: EcuResponse?
                 do {
-                    answer = try await a.exchangeFirst(request)
+                    // Several ECUs may answer one request. The value shown is from an ECU that announced
+                    // this identifier, not from whichever frame happened to arrive first.
+                    let responses = try await a.exchange(request)
+                    let support = request[0] == 0x06 ? midSupport : pidSupport
+                    answer = support.choose(responses, for: request[1])
                 } catch let e as ElmError {
                     if case .adapter(let m) = e {
                         log.record(.error, "\(Bytes.hex(request)): \(m)")
