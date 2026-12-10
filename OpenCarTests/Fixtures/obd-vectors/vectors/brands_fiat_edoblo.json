@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Fiat e-Doblo",
+  "target": "brands/fiat/edoblo.json",
+  "notes": "Five vectors reuse the canned demo responses of evDash (MIT) for the same DIDs; one is synthetic.",
+  "sources": {
+    "ovms_fiatedoblo": {"name": "Open Vehicle Monitoring System 3, vehicle_fiatedoblo/src/vehicle_fiatedoblo.cpp (MIT header in the files used)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11"},
+    "evdash": {"name": "evDash (nickn17), src/CarPeugeotE208.cpp", "url": "https://github.com/nickn17/evDash", "license": "MIT", "use": "data", "retrieved": "2026-12-11", "notes": "Copyright (c) 2020 NiCK.n17. Commit 0f4ca24."}
+  },
+  "vectors": [
+    {"parameter": "pack_voltage", "response": "62D8151803", "expect": {"pack_voltage": 384.1875}, "why": "Response taken from the evDash demo fixture for the same e-CMP DID (evDash src/CarPeugeotE208.cpp:579, applyDemoResponse; a canned frame in the source, not a logged capture); expected value worked by hand: 0x1803=6147; 6147/16=384.1875 V."},
+    {"parameter": "pack_current", "response": "62D816000132D0", "expect": {"pack_current": 27.25}, "why": "Response taken from the evDash demo fixture for the same e-CMP DID (evDash src/CarPeugeotE208.cpp:580, applyDemoResponse; a canned frame in the source, not a logged capture); expected value worked by hand: bytes 1-3 = 0x0132D0 = 78544; 78544/64 = 1227.25; -1200 = 27.25 A (OVMS reading; evDash gives -31.392 A for the same frame)."},
+    {"parameter": "soh", "response": "62D860010634", "expect": {"soh": 99.25}, "why": "Response taken from the evDash demo fixture for the same e-CMP DID (evDash src/CarPeugeotE208.cpp:584, applyDemoResponse; a canned frame in the source, not a logged capture); expected value worked by hand: 0x010634=67124; 67124-65536=1588; 1588/16=99.25 %."},
+    {"parameter": "cell_voltage_min", "response": "62D86F0F44", "expect": {"cell_voltage_min": 3.908}, "why": "Response taken from the evDash demo fixture for the same e-CMP DID (evDash src/CarPeugeotE208.cpp:581, applyDemoResponse; a canned frame in the source, not a logged capture); expected value worked by hand: 0x0F44=3908 mV."},
+    {"parameter": "energy_available", "response": "62D8650916", "expect": {"energy_available": 36.34375}, "why": "Response taken from the evDash demo fixture for the same e-CMP DID (evDash src/CarPeugeotE208.cpp:586, applyDemoResponse; a canned frame in the source, not a logged capture); expected value worked by hand: 0x0916=2326; 2326/64=36.34375 kWh."},
+    {"parameter": "ambient_temperature", "response": "62D434F6", "expect": {"ambient_temp": -10}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0xF6 as signed byte = -10 °C."}
+  ]
+}

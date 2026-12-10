@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Nissan identification reads",
+  "target": "brands/nissan/addressing.json",
+  "notes": "Text vectors: firmware strings recorded in opendbc/car/nissan/fingerprints.py (MIT). The fingerprint table does not record whether a string came from 22 F188 or from KWP 21 83, so the SID + echo framing is ours.",
+  "sources": {
+    "opendbc": {"name": "commaai/opendbc (ECU address tables in opendbc/car/<brand>/fingerprints.py, identification requests in values.py and fw_query_definitions.py), clone of 2026-12-09", "url": "https://github.com/commaai/opendbc", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "ecu_software_number_abs", "response": "62F18834373636303553413143", "expect": {"ecu_software_number": "476605SA1C"}, "why": "Payload real: fingerprints.py:28 (Leaf ABS at 0x740); framing constructed."},
+    {"parameter": "ecu_software_number_engine", "response": "62F18832333731303647553342", "expect": {"ecu_software_number": "237106GU3B"}, "why": "Payload real: fingerprints.py:17 (Altima engine at 0x7E0); framing constructed."},
+    {"parameter": "ecu_software_number_gateway", "response": "62F18832383455323948453041", "expect": {"ecu_software_number": "284U29HE0A"}, "why": "Payload real: fingerprints.py:22 (Altima gateway at 0x18DAD0F1); framing constructed."}
+  ]
+}

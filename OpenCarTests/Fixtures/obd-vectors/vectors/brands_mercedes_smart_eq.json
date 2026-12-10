@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: smart EQ (453)",
+  "target": "brands/mercedes/smart_eq.json",
+  "notes": "All vectors synthetic. `response` is the full positive response including the echoed 61 + id or 62 + DID.",
+  "sources": {
+    "ovms_smarteq": {"name": "Open Vehicle Monitoring System 3, vehicle_smarteq/src/eq_can_poll.cpp (MIT header in the files used)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "battery_state", "response": "61070F000F335A005A405A00FF6002010100000FA000000370", "expect": {"cell_voltage_min": 3.75, "cell_voltage_max": 3.7998046875, "link_voltage": 360.0, "pack_voltage": 361.0, "pack_voltage_terminal": 360.0, "pack_current": -5.0, "hv_contactor_state": 2, "interlock_hv_plug": 1, "interlock_service": 1, "motor_rpm": 2000.0, "ev_mode": 3, "aux_voltage": 14.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x0F00=3840/1024=3.75 V; 0x0F33=3891/1024=3.7998 V; 0x5A00=23040/64=360 V; 0x5A40=23104/64=361 V; 0xFF60=-160/32=-5 A; byte 12=2 (closed); 0x0FA0=4000/2=2000 rpm; byte 21=3 (normal); byte 22=0x70=112/8=14.0 V."},
+    {"parameter": "soc", "response": "61088CA00500051005080020465044E802", "expect": {"ocv": 360.0, "soc_min": 80.0, "soc_max": 81.0, "soc": 80.5, "capacity_loss": 2.0, "capacity_initial": 50.0, "capacity_estimate": 49.0, "voltage_state": 2}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x8CA0=36000/100=360 V; 0x0500=1280/16=80; 0x0510=1296/16=81; 0x0508=1288/16=80.5; 0x0020=32/16=2; 0x4650=18000 As/10 -> 50 Ah; 0x44E8=17640 -> 49 Ah."},
+    {"parameter": "battery_health", "response": "616100000000000044E8C400007530000000", "expect": {"soh": 98.0, "capacity": 49.0, "battery_mileage": 30000}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: bytes 6-7=0x44E8=17640 -> 49 Ah; byte 8=0xC4=196/2=98 %; bytes 9-12=0x00007530=30000 km."},
+    {"parameter": "usable_energy", "response": "62320C0C80", "expect": {"energy_available": 16.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x0C80=3200; 3200*0.005=16.0 kWh."},
+    {"parameter": "charger_22kw_power", "response": "62504A6978", "expect": {"charger_ac_power": 7.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x6978=27000; (27000-20000)/1000=7.0 kW."},
+    {"parameter": "charger_22kw_current_1", "response": "6220011900", "expect": {"charger_ac_current_1": 200.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x1900=6400; (6400*0.625-2000)/10 = (4000-2000)/10 = 200.0 (formula check only; not a plausible mains current)."}
+  ]
+}

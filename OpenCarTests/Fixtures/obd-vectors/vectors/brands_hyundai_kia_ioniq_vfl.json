@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Hyundai Ioniq Electric 28 kWh module",
+  "target": "brands/hyundai_kia/ioniq_vfl.json",
+  "notes": "Responses are the full positive response (echo included). Real frames come from evDash loadTestData(); expected values were worked by hand.",
+  "sources": {
+    "evdash": {"name": "evDash (nickn17), commit 0f4ca24 (2026-11-17)", "url": "https://github.com/nickn17/evDash", "license": "MIT", "use": "data", "retrieved": "2026-12-11", "notes": "Decoders index the hex string of the whole response; byte = index/2, minus the echo length gives our data byte."}
+  },
+  "vectors": [
+    {"parameter": "bms_status", "response": "6101FFFFFFFFBD136826480300220F600B0B0B0B0B0B0B000CCD05CC0A00009100012C4A00012A1800006F37000069F700346CC30D01890000000003E800", "expect": {"soc_bms": 94.5, "available_charge_power": 49.68, "available_discharge_power": 98, "charge_state": 3, "pack_current": 3.4, "pack_voltage": 393.6, "battery_module_temp_1": 11, "battery_module_temp_5": 11, "battery_inlet_temp": 12, "cell_voltage_max": 4.1, "cell_voltage_min": 4.08, "battery_fan_status": 0, "battery_fan_feedback": 0, "aux_voltage": 14.5, "cumulative_charge_current": 7687.4, "cumulative_discharge_current": 7631.2, "cumulative_energy_charged": 2847.1, "cumulative_energy_discharged": 2712.7, "ignition": 1, "vehicle_speed": 0, "isolation_resistance": 1000}, "why": "Real frame: evDash src/CarHyundaiIoniq.cpp:529 (loadTestData). BD=189*0.5; 1368=4968/100; 2648=9800/100; 0022=34*0.1; 0F60=3936*0.1; CD=205/50; CC=204/50; 91=145/10; 00012C4A=76874*0.1; 00012A18=76312*0.1; 00006F37=28471*0.1; 000069F7=27127*0.1; 0D bit 2; 03E8=1000."},
+    {"parameter": "bms_health", "response": "6105FFFFFFFF00000000000B0B0B0B0B0B0B136826480001500B0B03E80203E831C60031000000000000000000000000", "expect": {"battery_module_temp_6": 11, "battery_module_temp_12": 11, "battery_heater_temp": 11, "soh": 100, "soc": 99}, "why": "Real frame: evDash src/CarHyundaiIoniq.cpp:545. 0B=11; 03E8=1000*0.1; C6=198*0.5."},
+    {"parameter": "bms_cells_33_64", "response": "6103FFFFFFFFCDCDCDCDCDCDCCCDCDCDCDCDCDCDCDCDCCCDCDCCCDCDCDCDCDCDCDCCCDCDCDCC000000", "expect": {"cell_voltage_33": 4.1, "cell_voltage_39": 4.08, "cell_voltage_64": 4.08}, "why": "Real frame: evDash src/CarHyundaiIoniq.cpp:537. CD=205*0.02; CC=204*0.02."},
+    {"parameter": "odometer", "response": "62B002E000000000AA003B0B0000000000000000", "expect": {"odometer": 15115}, "why": "Real frame: evDash src/CarHyundaiIoniq.cpp:559. 003B0B=15115 km."},
+    {"parameter": "tpms_temperature", "response": "62C00BFFFF0000B73D0100B63D0100B43D0100B53C0100AAAAAAAA", "expect": {"tpms_temp_fl": 6, "tpms_temp_fr": 6, "tpms_temp_rr": 6, "tpms_temp_rl": 5}, "why": "Real frame: evDash src/CarHyundaiIoniq.cpp:552, decoded with the OVMS offset: 3D=61-55; 3C=60-55 (evDash's -50 would give 11/11/11/10: recorded conflict)."},
+    {"parameter": "hvac_temperatures", "response": "6201007E5007C8FF7A665D00A981FFFF81FF10FFFFFFFFFFFFFFFFFF44CAA7AD00FFFF01FFFF000000", "expect": {"cabin_temp": 21, "ambient_temp": 11}, "why": "Real frame: evDash src/CarHyundaiIoniq.cpp:518. 7A=122/2-40; 66=102/2-40."}
+  ]
+}

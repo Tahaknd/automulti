@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kind": "brand",
+  "title": "PSA (Peugeot / Citroën / DS / Opel on PSA platforms) identification read used by openpilot",
+  "notes": "The only licence-clean PSA addressing / identification facts available: openpilot identifies a Peugeot 208 (2019-25) by sending tester present 3E 00 and then 22 F181 (ISO 14229 application software identification) to the front radar at 6B6 and expects 9 ASCII digits (opendbc psa/values.py:44-52 fw_version_regex, fingerprints.py:9-10 example value). The response id is not stated in the source and is left out (the e-CMP ECUs in ecmp_ev.json answer on request id - 0x20). No byte-offset conversion: the value is the whole payload after the echoed 62 F1 81. Excluded for licence reasons: the PSA ECU address list (arduino-psa-diag, GPL), PSA-RE DID / LID definitions (provenance under legal review), OBDb Peugeot / Citroën / Vauxhall signal sets (CC-BY-SA). Schema gap: a 3E 00 pre-request cannot be expressed.",
+  "sources": {
+    "opendbc": {"name": "commaai/opendbc, opendbc/car/psa/values.py and fingerprints.py", "url": "https://github.com/commaai/opendbc", "license": "MIT", "use": "data", "retrieved": "2026-12-11", "notes": "Commit 3846073."}
+  },
+  "brand": "psa_opel",
+  "module": "identification", "status": "community",
+  "makes": ["Peugeot", "Citroën", "DS", "Opel", "Vauxhall"],
+  "wmi": ["VF3", "VF7", "W0L", "W0V"],
+  "applies_to": "Verified by the source only for the Peugeot 208 (2019-25); listed brand-wide because it is the only identification row an allowed source provides.",
+  "ecus": [
+    {"key": "front_radar", "name": "Front radar (ACC)", "name_tr": "Ön radar (ACC)", "tx": "6B6", "bus": "obd_can", "source": "opendbc#opendbc/car/psa/fingerprints.py:9", "confidence": "from_repo"}
+  ],
+  "parameters": [
+    {"key": "front_radar_software", "name": "Front radar application software identification", "name_tr": "Ön radar uygulama yazılımı kimliği", "ecu": "front_radar", "service": "22", "request": "22F181", "fields": [{"key": "software_version", "name": "Application software identification", "name_tr": "Uygulama yazılımı kimliği", "text": "ascii"}], "session": "default", "category": "identification", "notes": "Example value in the source: 212053276.", "source": "opendbc#opendbc/car/psa/values.py:48", "confidence": "from_repo"}
+  ]
+}

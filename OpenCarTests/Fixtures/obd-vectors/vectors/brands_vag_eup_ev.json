@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: VW e-Up EV module",
+  "target": "brands/vag/eup_ev.json",
+  "notes": "`response` is the full positive response including the echoed 62 <DID>. All vectors are synthetic and worked by hand from the formulas; OVMS vehicle_vweup ships no example frames.",
+  "sources": {
+    "ovms_vweup": {"name": "Open Vehicle Monitoring System 3, vehicle_vweup (VW e-Up / Seat Mii electric / Skoda Citigo-e iV) at commit 0d4f8b9", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11", "notes": "MIT header in every file of the module (vweup_obd.h, vweup_obd.cpp, poll_reply_helper.cpp opened). Paths are relative to the repository root; the line is the decoder `case` in vweup_obd.cpp, DID constants are in vweup_obd.h:91-198, ECU IDs in vweup_obd.h:44-67."}
+  },
+  "vectors": [
+    {"parameter": "bms_pack_voltage", "response": "621E3B05A0", "expect": {"pack_voltage": 360.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x05A0 = 1440; 1440 / 4 = 360.0 V."},
+    {"parameter": "bms_pack_current", "response": "621E3D0844", "expect": {"pack_current": -18.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x0844 = 2116; (2044 - 2116) / 4 = -18.0 A (charging)."},
+    {"parameter": "bms_pack_current", "response": "621E3D0734", "expect": {"pack_current": 50.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x0734 = 1844; (2044 - 1844) / 4 = 50.0 A (discharging)."},
+    {"parameter": "bms_soc", "response": "62028CC8", "expect": {"soc": 80.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0xC8 = 200; 200 / 2.5 = 80 %."},
+    {"parameter": "bms_odometer", "response": "6202BD0000C350", "expect": {"odometer": 50000}, "why": "Synthetic response built for this vector (the source repository has no captured frames). First data byte skipped; 0x00C350 = 50000 km."},
+    {"parameter": "bms_energy_counters", "response": "621E32000F4240FFF0BDC000989680FF676980", "expect": {"coulomb_received_total": 1820.4444, "coulomb_used_total": 1820.4444, "energy_received_total": 1165.084, "energy_used_total": 1165.084}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x000F4240 = 1,000,000 x 0.0018204444 = 1820.4444 Ah; 0xFFF0BDC0 = -1,000,000, negated; 0x00989680 = 10,000,000 x 0.0001165084 = 1165.084 kWh; 0xFF676980 = -10,000,000, negated."},
+    {"parameter": "bms_cell_voltage_max", "response": "621E333C00", "expect": {"cell_voltage_max": 3.75}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x3C00 = 15360; 15360 / 4096 = 3.75 V."},
+    {"parameter": "bms_battery_temp", "response": "622A0BFFC0", "expect": {"battery_temp_avg": -1.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0xFFC0 as signed 16-bit = -64; -64 / 64 = -1.0 degC."},
+    {"parameter": "bms_capacity", "response": "6274CB2D500054", "expect": {"capacity": 116.0, "soh_gen2": 96.66666666666667, "soh_gen1": 232.0, "cell_count": 84}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x2D50 = 11600; / 100 = 116.0 Ah; / 120 = 96.667 % (36.8 kWh pack); the gen1 field decodes the same bytes (11600 / 50 = 232) and is meaningless on this pack; 0x0054 = 84 cells."},
+    {"parameter": "bms_cell_voltage_001", "response": "621E403B33", "expect": {"cell_voltage_001": 3.699951171875}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x3B33 = 15155; 15155 / 4096 = 3.699951171875 V."},
+    {"parameter": "mot_inverter_power", "response": "62147EFB1E", "expect": {"motor_power": -5.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0xFB1E as signed 16-bit = -1250; -1250 / 250 = -5.0 kW (regeneration)."},
+    {"parameter": "mot_dcdc_temp", "response": "62116F0BB8", "expect": {"dcdc_temp": 26.9}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x0BB8 = 3000; 3000 / 10 - 273.1 = 26.9 degC."},
+    {"parameter": "chg_dc_current_gen1", "response": "6242370230", "expect": {"charger_dc_current": 10.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x0230 = 560; (560 - 510) / 5 = 10.0 A."},
+    {"parameter": "chg_efficiency", "response": "6215D6AA", "expect": {"charger_efficiency": 92.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0xAA = 170; 170 / 10 + 75 = 92.0 %."},
+    {"parameter": "chgmgmt_soc", "response": "621DD0A1", "expect": {"soc_display": 80.5}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0xA1 = 161; 161 / 2 = 80.5 %."},
+    {"parameter": "chgmgmt_remaining_time", "response": "621DE418", "expect": {"charge_time_remaining": 120}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x18 = 24; 24 x 5 = 120 min."}
+  ]
+}

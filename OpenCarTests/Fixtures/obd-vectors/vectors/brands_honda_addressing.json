@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Honda identification reads",
+  "target": "brands/honda/addressing.json",
+  "notes": "Text vectors: firmware strings recorded in opendbc/car/honda/fingerprints.py (MIT), which opendbc obtains with 22 F181; the SID + echo framing is added by us.",
+  "sources": {
+    "opendbc": {"name": "commaai/opendbc (ECU address tables in opendbc/car/<brand>/fingerprints.py, identification requests in values.py and fw_query_definitions.py), clone of 2026-12-09", "url": "https://github.com/commaai/opendbc", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "application_software_id_vsa", "response": "62F18135373131342D5454412D4A3033300000", "expect": {"application_software_id": "57114-TTA-J030"}, "why": "Payload real: fingerprints.py:16 (N-Box VSA at 18DA28F1). 14 ASCII characters; the two 00 pad bytes are dropped."},
+    {"parameter": "application_software_id_eps", "response": "62F18133393939302D5454412D4A3034300000", "expect": {"application_software_id": "39990-TTA-J040"}, "why": "Payload real: fingerprints.py:19 (N-Box EPS at 18DA30F1)."},
+    {"parameter": "application_software_id_srs", "response": "62F18137373935392D5454412D4E3933300000", "expect": {"application_software_id": "77959-TTA-N930"}, "why": "Payload real: fingerprints.py:22 (N-Box SRS at 18DA53F1)."}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Toyota identification reads",
+  "target": "brands/toyota/addressing.json",
+  "notes": "Text vectors: the value strings are firmware versions recorded in opendbc/car/toyota/fingerprints.py (MIT); the fingerprint table does not record which of the two requests produced a string, so the response framing (SID + echo) is ours.",
+  "sources": {
+    "opendbc": {"name": "commaai/opendbc (ECU address tables in opendbc/car/<brand>/fingerprints.py, identification requests in values.py and fw_query_definitions.py), clone of 2026-12-09", "url": "https://github.com/commaai/opendbc", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "firmware_version_kwp_abs", "response": "5A880146313532363037303630000000000000", "expect": {"firmware_version_kwp": "F152607060"}, "why": "Payload real (fingerprints.py:10, Avalon ABS at 0x7B0), framing constructed. 10 ASCII characters, six 00 pad bytes dropped."},
+    {"parameter": "application_software_id_engine_7e0", "response": "62F181023330373231313030000000000000000041304330313030300000000000000000", "expect": {"application_software_id": "30721100A0C01000"}, "why": "Payload real (fingerprints.py:21, Avalon engine at 0x7E0), framing constructed. Leading length code 02 and the 00 padding are non-printable and dropped, leaving the two 16-byte chunks' text joined."},
+    {"parameter": "firmware_version_kwp_fwd_radar", "response": "5A880138383231463437303230303000000000", "expect": {"firmware_version_kwp": "8821F4702000"}, "why": "Payload real (fingerprints.py:25, front radar at 0x750 sub-address 0x0F), framing constructed; the extended-address byte is assumed already removed by the adapter."}
+  ]
+}

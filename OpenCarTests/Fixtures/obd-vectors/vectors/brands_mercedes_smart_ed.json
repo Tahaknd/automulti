@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: smart ED (451)",
+  "target": "brands/mercedes/smart_ed.json",
+  "notes": "All vectors synthetic. `response` is the full positive response including the echoed 62 + DID.",
+  "sources": {
+    "ovms_smarted": {"name": "Open Vehicle Monitoring System 3, vehicle_smarted/src/ed_can_poll.cpp (MIT header in the files used)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "pack_current", "response": "620203FF60", "expect": {"pack_current": -5.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0xFF60 = -160 signed; -160/32 = -5.0 A."},
+    {"parameter": "hv_status", "response": "62020400000000000000005A00", "expect": {"pack_voltage": 360.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: bytes 8-9 = 0x5A00 = 23040; 23040/64 = 360.0 V."},
+    {"parameter": "battery_temperatures", "response": "620201054004C005000480", "expect": {"battery_temp_max": 21.0, "battery_temp_min": 19.0, "battery_temp_avg": 20.0, "battery_coolant_in_temp": 18.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x0540=1344/64=21; 0x04C0=1216/64=19; 0x0500=1280/64=20; 0x0480=1152/64=18."},
+    {"parameter": "capacity", "response": "62031000000000000000000000FF000046B4000045EC4650", "expect": {"soh_flags": 255, "capacity_max": 50.27777777777778, "capacity_min": 49.72222222222222, "capacity_avg": 50.0, "ocv_timer": 0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: byte 10 = 0xFF; bytes 13-14 = 0x46B4 = 18100 -> 50.2778 Ah; bytes 17-18 = 0x45EC = 17900 -> 49.7222 Ah; bytes 19-20 = 0x4650 = 18000 -> 50.0 Ah."},
+    {"parameter": "cooling_temp", "response": "62204700C8", "expect": {"coolant_temp": 25.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x00C8 = 200; 200/8 = 25.0 °C."},
+    {"parameter": "charger_voltages_nlg6", "response": "62022600000000900E100906091008FC", "expect": {"aux_voltage": 14.4, "charger_dc_voltage": 360.0, "charger_ac_voltage_l1": 231.0, "charger_ac_voltage_l2": 232.0, "charger_ac_voltage_l3": 230.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: byte 4 = 0x90 = 144 -> 14.4 V; 0x0E10 = 3600 -> 360.0 V; 0x0906 = 2310 -> 231.0; 0x0910 = 2320 -> 232.0; 0x08FC = 2300 -> 230.0."},
+    {"parameter": "cell_voltages", "response": "6202080FA00F9B", "expect": {"cell_voltage_1": 4.0, "cell_voltage_2": 3.995}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: truncated to two cells; 0x0FA0 = 4000 mV, 0x0F9B = 3995 mV; later cells are absent (insufficient data)."}
+  ]
+}

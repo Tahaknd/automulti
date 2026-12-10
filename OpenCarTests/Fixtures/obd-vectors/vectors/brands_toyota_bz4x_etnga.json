@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Toyota bZ4X / Subaru Solterra reads",
+  "target": "brands/toyota/bz4x_etnga.json",
+  "notes": "`response` is the full positive response (62 + DID + data). Expected values are worked by hand from the formulas (arithmetic in `why`). Only the 106E response is a real capture quoted in the source; the others are synthetic.",
+  "sources": {
+    "ovms_toyota_etnga": {"name": "OVMS v3 vehicle_toyota_etnga (vehicle_toyota_etnga.h/.cpp, etnga_metrics.cpp, etnga_poll_processor.cpp, etnga_tpms.cpp, etnga_charge_report.cpp; each carries the MIT header, (C) 2023 Jerry Kezar), clone of 2026-12-06 (0d4f8b9)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11", "notes": "etnga_charge_dump.cpp and etnga_charge_io.cpp have no licence header and were not used."}
+  },
+  "vectors": [
+    {"parameter": "hvac_power_ev", "response": "62106E0B", "expect": {"hvac_power": 0.55}, "why": "Real: candump quoted at etnga_metrics.cpp:489-490 (`62106E0B`). 0x0B = 11; 11 * 0.05 = 0.55 kW."},
+    {"parameter": "pack_voltage_current", "response": "621F9A00005980FF9C", "expect": {"pack_voltage": 358.0, "pack_current": -10.0}, "why": "Synthetic. Voltage = 0x5980 = 22912 / 64 = 358.0 V; current = 0xFF9C signed = -100 / 10 = -10.0 A."},
+    {"parameter": "odometer", "response": "621FA600030D40", "expect": {"odometer": 20000.0}, "why": "Synthetic. 0x00030D40 = 200000 / 10 = 20000.0 km."},
+    {"parameter": "soc_bms", "response": "621F5BCC", "expect": {"soc": 80.0}, "why": "Synthetic. 0xCC = 204; 204 * 100 / 255 = 80.0 %."},
+    {"parameter": "aux_battery_voltage", "response": "6215EE2800", "expect": {"aux_voltage": 12.5}, "why": "Synthetic. 0x2800 = 10240; 10240 * 5 / 4096 = 12.5 V."},
+    {"parameter": "aux_battery_current", "response": "6215F78400", "expect": {"aux_current": 3.9062528}, "why": "Synthetic. 0x8400 = 33792; 33792 - 32768 = 1024; 1024 * 0.0038147 = 3.9062528 A."},
+    {"parameter": "battery_temperatures", "response": "6218144B004A80", "expect": {"battery_temp_01": 25.0, "battery_temp_02": 24.5}, "why": "Synthetic, two sensors. 0x4B00 = 19200 / 256 = 75 - 50 = 25.0; 0x4A80 = 19072 / 256 = 74.5 - 50 = 24.5."},
+    {"parameter": "cell_voltages", "response": "62182ECCCC9999", "expect": {"cell_voltage_001": 4.0, "cell_voltage_002": 3.0}, "why": "Synthetic, two cells. 0xCCCC = 52428; 52428 * 5 / 65535 = 262140 / 65535 = 4.0 V; 0x9999 = 39321; 196605 / 65535 = 3.0 V."},
+    {"parameter": "min_permission_power", "response": "6216A11D4C", "expect": {"permission_power": 75.0}, "why": "Synthetic. 0x1D4C = 7500 / 100 = 75.0 kW (0x8000 would make the field absent)."},
+    {"parameter": "tpms_pressures", "response": "62100500B40000", "expect": {"tpms_slot_1_pressure": 259.58760105}, "why": "Synthetic. Slot 1 raw = 0xB4 = 180; 180 * 0.25 - 7.35 = 37.65 psi; 37.65 * 6.894757 = 259.58760105 kPa. Slot 2 raw 0 = no sensor, field absent."}
+  ]
+}

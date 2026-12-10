@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: BMW identification DIDs",
+  "target": "brands/bmw/identification.json",
+  "notes": "`response` is the full positive response including the echoed 62 <DID>. Synthetic frames shaped like the G20 answers (our scan log keeps decoded values, not raw frames); the VIN and serial are made up.",
+  "sources": {
+    "own_g20": {"name": "AutoMulti on-car observation: BMW G20 over ENET/HSFZ, 2026-11-10 and 2026-11-22 (kb-desktop docs/adr/0004-bmw-enet.md, engine/src/opencar/services/bmw_scan.py)", "url": "https://github.com/shibby/opencar", "license": "own work", "use": "own", "retrieved": "2026-12-11", "notes": "25 ECUs answered 3E 00 with the engine running; every one answered F186, F18A, F18B, F18C and F190 in the default session."}
+  },
+  "vectors": [
+    {"parameter": "active_session", "response": "62F18601", "expect": {"active_session": 1}, "why": "The G20 ECUs answered session 01 (default); A = 0x01."},
+    {"parameter": "manufacturing_date", "response": "62F18B201115", "expect": {"manufacturing_date": "201115", "manufacturing_year": 2020, "manufacturing_month": 11, "manufacturing_day": 15}, "why": "Synthetic BCD date inside the range seen on the car (2020-11): 0x20 -> 2*10+0 = 20 -> 2020; 0x11 -> 11; 0x15 -> 15."},
+    {"parameter": "supplier_id", "response": "62F18A000008", "expect": {"supplier_id": "000008"}, "why": "Synthetic supplier code, rendered as hex."},
+    {"parameter": "vin", "response": "62F1905742413030303030303030303030303030", "expect": {"vin": "WBA00000000000000"}, "why": "Synthetic 17-character VIN (not a real vehicle)."}
+  ]
+}

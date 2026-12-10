@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Honda e:Ny1 reads",
+  "target": "brands/honda/eny1.json",
+  "notes": "All synthetic: the ABRP repository contains no captured frames. `response` = 62 + DID + data; expected values worked by hand (arithmetic in `why`).",
+  "sources": {
+    "abrp": {"name": "Iternio-Planning-AB/ev-obd-pids (ABRP PID lists), clone of 2026-10-17", "url": "https://github.com/Iternio-Planning-AB/ev-obd-pids", "license": "Apache-2.0", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "battery_record", "response": "62202A00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004B000001001E78FF38000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000CC", "expect": {"soc": 75, "park_state_raw": 1, "pack_voltage": 390.0, "pack_current": -2.0, "charging_state_raw": 0, "dc_fast_charge_raw": 100, "soh": 80.0}, "why": "Synthetic 243-byte record, zero except: byte 50 (AY) = 0x4B = 75 %; byte 53 (BB) = 1; bytes 55-56 (BD,BE) = 0x1E78 = 7800 / 20 = 390.0 V; bytes 57-58 (BF,BG) = 0xFF38 signed = -200 / 100 = -2.0 A; byte 147 (ER) = 0; byte 165 (FJ) = 0x64 = 100; byte 242 (II) = 0xCC = 204 * 100 / 255 = 80.0 %."},
+    {"parameter": "meter_record", "response": "627022000000000000003039003C", "expect": {"odometer": 19867.3023, "vehicle_speed": 96.5604}, "why": "Synthetic. Bytes 6-8 (G,H,I) = 0x003039 = 12345 mi * 1.60934 = 19867.3023 km; byte 10 (K) = 0x3C = 60 mph * 1.60934 = 96.5604 km/h."},
+    {"parameter": "ambient_temp", "response": "627028000000000000000000000000000000000015", "expect": {"ambient_temp": 21}, "why": "Synthetic. Byte 17 (R) = 0x15 = 21 °C."}
+  ]
+}

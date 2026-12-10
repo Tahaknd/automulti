@@ -703,12 +703,12 @@
       "key": "ReadDataByPeriodicIdentifier",
       "name": "Read data by periodic identifier",
       "name_tr": "Periyodik tanımlayıcıyla veri okuma",
-      "access": "read",
+      "access": "comms",
       "has_subfunction": false,
       "protocol": "uds",
       "source": "pyuds#service.rst lines 3940-3950",
       "confidence": "standard",
-      "notes": "A read, but it makes the ECU transmit on its own and so changes bus load (the knowledge note gates it as 'READ (sensitive)', expert mode). Leading parameter transmissionMode (not a sub-function byte): 01 sendAtSlowRate, 02 sendAtMediumRate, 03 sendAtFastRate, 04 stopSending; then periodic DID low bytes (high byte fixed F2)."
+      "notes": "A read, but it makes the ECU transmit on its own and so changes bus load (the knowledge note gates it as 'READ (sensitive)', expert mode). Leading parameter transmissionMode (not a sub-function byte): 01 sendAtSlowRate, 02 sendAtMediumRate, 03 sendAtFastRate, 04 stopSending; then periodic DID low bytes (high byte fixed F2). Gated: it starts periodic transmission on the bus, so it is not a plain read."
     },
     {
       "sid": "2C",
@@ -796,8 +796,8 @@
           "id": "03",
           "key": "requestRoutineResults",
           "name": "Request routine results",
-          "access": "read",
-          "notes": "Only reads the result of a routine; start/stop stay actuate."
+          "access": "actuate",
+          "notes": "Only reads the result of a routine; start/stop stay actuate. Classed with the service: in KWP2000 the byte after 31 is a routine number, so \"31 03\" cannot be exempted by its bytes alone."
         }
       ],
       "protocol": "uds",
@@ -903,7 +903,7 @@
       "key": "RequestRoutineResultsByAddress",
       "name": "Request routine results by address (KWP2000)",
       "name_tr": "Adresle rutin sonucunu isteme (KWP2000)",
-      "access": "read",
+      "access": "security",
       "protocol": "kwp2000",
       "source": "iso14230_3_preview#Table 7",
       "confidence": "standard",
@@ -950,7 +950,7 @@
       "protocol": "uds",
       "source": "udsoncan#udsoncan/services/TesterPresent.py:11",
       "confidence": "standard",
-      "notes": "Changes nothing in the default session. In a non-default session it is the keep-alive that holds that session open (S3 server timeout 5000 ms, client period 2000 ms): only send it when idle in a session the app opened on purpose. KWP2000: same SID; KWP sub-function values differ (background knowledge)."
+      "notes": "Changes nothing in the default session. In a non-default session it is the keep-alive that holds that session open (S3 server timeout 5000 ms, client period 2000 ms): only send it when idle in a session the app opened on purpose. KWP2000: same SID; KWP sub-function values differ (background knowledge). Read-class as a presence probe (3E 00 / 3E 80); note that sending it periodically keeps a non-default session open."
     },
     {
       "sid": "80",

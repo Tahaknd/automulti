@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Opel Ampera / Chevrolet Volt",
+  "target": "brands/psa_opel/ampera_volt.json",
+  "notes": "All vectors synthetic.",
+  "sources": {
+    "ovms_voltampera": {"name": "Open Vehicle Monitoring System 3, vehicle_voltampera/src/vehicle_voltampera.cpp (MIT header in the files used)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "pack_voltage", "response": "62432D02B4", "expect": {"pack_voltage": 359.84}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x02B4=692; 692*0.52=359.84 V."},
+    {"parameter": "pack_current", "response": "6240D4FF38", "expect": {"pack_current": 10.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0xFF38=-200 signed; -(-200)/20=10.0 A (discharge)."},
+    {"parameter": "soc", "response": "6243AFFFFF", "expect": {"soc": 100.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0xFFFF=65535; 65535*100/65535=100.0 %."},
+    {"parameter": "soc_display", "response": "62833480", "expect": {"soc_display": 50.19607843137255}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x80=128; 128*100/255=50.196 %."},
+    {"parameter": "battery_temperature", "response": "62434F41", "expect": {"battery_temp_avg": 25}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x41=65; 65-40=25 °C."},
+    {"parameter": "charge_mode", "response": "5A7602", "expect": {"charge_mode": 2}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: service 1A reply 5A 76, data byte 0x02 = deferred."},
+    {"parameter": "charge_energy_session", "response": "62437D04D2", "expect": {"charge_energy": 12.34}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x04D2=1234 (not the FFFF 'not available' marker); 1234*10/1000=12.34 kWh."}
+  ]
+}

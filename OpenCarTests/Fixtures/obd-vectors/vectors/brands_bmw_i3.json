@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: BMW i3 module",
+  "target": "brands/bmw/i3.json",
+  "notes": "`response` is the full positive response including the echoed 62 <DID> (extended-address byte already removed). All vectors are synthetic and worked by hand; evDash CarBmwI3.cpp has an empty loadTestData().",
+  "sources": {
+    "evdash": {"name": "evDash at commit 0f4ca24", "url": "https://github.com/nickn17/evDash", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "sme_soc", "response": "62DDBC032003E800320000", "expect": {"soc_display": 80.0, "soc_max": 100.0, "soc_min": 5.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x0320 = 800 -> 80.0 %; 0x03E8 = 1000 -> 100.0 %; 0x0032 = 50 -> 5.0 %; two trailing unknown bytes."},
+    {"parameter": "sme_pack_voltage", "response": "62DDB49C40", "expect": {"pack_voltage": 400.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x9C40 = 40000; 40000 / 100 = 400.0 V."},
+    {"parameter": "sme_pack_current", "response": "62DD69FFFFF83000000000", "expect": {"pack_current": -20.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0xFFFFF830 as signed 32-bit = -2000; -2000 / 100 = -20.0 A; four trailing unknown bytes."},
+    {"parameter": "sme_cell_voltage", "response": "62DDBF0E740FA000000000", "expect": {"cell_voltage_min": 3.7, "cell_voltage_max": 4.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x0E74 = 3700 -> 3.7 V; 0x0FA0 = 4000 -> 4.0 V."},
+    {"parameter": "sme_cell_temp", "response": "62DDC007D009C408FC0000", "expect": {"battery_temp_min": 20.0, "battery_temp_max": 25.0, "battery_temp_avg": 23.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x07D0 = 2000 -> 20.0; 0x09C4 = 2500 -> 25.0; 0x08FC = 2300 -> 23.0 degC."},
+    {"parameter": "edme_aux_battery", "response": "62402B00FA61A809C40000000000000000000000000000000000000000000000000000", "expect": {"aux_temp": 25.0, "aux_voltage": 12.25, "aux_current": 0.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x00FA = 250 -> 25.0 degC; 0x61A8 = 25000 -> 25000 / 4000 + 6 = 12.25 V; 0x09C4 = 2500 -> 200 - 2500 / 12.5 = 0.0 A; 26 trailing bytes to reach the 32-byte payload."},
+    {"parameter": "kombi_speed", "response": "62D10703E8", "expect": {"speed": 100.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x03E8 = 1000; 1000 / 10 = 100.0 km/h."},
+    {"parameter": "kombi_odometer", "response": "62D10D0000C3500000C350", "expect": {"odometer": 50000, "odometer_copy": 50000}, "why": "Synthetic response built for this vector (the source repository has no captured frames). Both copies 0x0000C350 = 50000 km."},
+    {"parameter": "ihka_ambient_temp", "response": "62D96B0064", "expect": {"ambient_temp": 10.0}, "why": "Synthetic response built for this vector (the source repository has no captured frames). 0x0064 = 100; 100 / 2 - 40 = 10.0 degC."}
+  ]
+}

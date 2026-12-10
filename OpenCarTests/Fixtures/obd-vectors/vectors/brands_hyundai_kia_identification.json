@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Hyundai/Kia identification",
+  "target": "brands/hyundai_kia/identification.json",
+  "notes": "Text-field vectors; the version string is a real fingerprint from opendbc, the others are synthetic.",
+  "sources": {
+    "opendbc": {"name": "opendbc (commaai), commit 3846073 (2026-12-09)", "url": "https://github.com/commaai/opendbc", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "ecu_version", "response": "62F100444565762053434320462D435550202020202020312E303020312E30302039393131302D5134303030202020202020202020", "expect": {"ecu_version": "DEev SCC F-CUP      1.00 1.00 99110-Q4000"}, "why": "Real value: opendbc/car/hyundai/fingerprints.py:750 (Kia Niro EV front radar; the fingerprint stores F1 00 + text). Trailing spaces trimmed."},
+    {"parameter": "vin", "response": "62F1904B4E444333444C43354E35303030303031", "expect": {"vin": "KNDC3DLC5N5000001"}, "why": "Synthetic: made-up 17-character VIN."},
+    {"parameter": "ecu_manufacturing_date", "response": "62F18B20210315", "expect": {"ecu_manufacturing_date": "20210315"}, "why": "Synthetic: four date bytes shown as hex."}
+  ]
+}

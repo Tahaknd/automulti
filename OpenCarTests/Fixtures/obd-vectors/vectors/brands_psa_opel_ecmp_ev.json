@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Stellantis e-CMP EV",
+  "target": "brands/psa_opel/ecmp_ev.json",
+  "notes": "All responses are the canned demo frames shipped in evDash (MIT) for these DIDs.",
+  "sources": {
+    "evdash": {"name": "evDash (nickn17), src/CarPeugeotE208.cpp", "url": "https://github.com/nickn17/evDash", "license": "MIT", "use": "data", "retrieved": "2026-12-11", "notes": "Copyright (c) 2020 NiCK.n17. Commit 0f4ca24."}
+  },
+  "vectors": [
+    {"parameter": "soc", "response": "62D410A90C", "expect": {"soc": 84.5234375}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:578 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0xA90C=43276; 43276/512=84.5234375 %."},
+    {"parameter": "pack_voltage", "response": "62D8151803", "expect": {"pack_voltage": 384.1875}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:579 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x1803=6147; 6147/16=384.1875 V."},
+    {"parameter": "pack_current", "response": "62D816000132D0", "expect": {"pack_current": -31.392}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:580 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x000132D0=78544; 76800-78544=-1744; -1744*0.018=-31.392 A (evDash reading; OVMS gives +27.25 A for the same frame)."},
+    {"parameter": "soh", "response": "62D860010634", "expect": {"soh": 99.25}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:584 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x010634=67124; (67124-65536)/16=99.25 %."},
+    {"parameter": "aux_voltage", "response": "62D8223873", "expect": {"aux_voltage": 14.451}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:587 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x3873=14451 mV."},
+    {"parameter": "max_charge_power", "response": "62D8710000AA84", "expect": {"max_charge_power": 43.652}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:588 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x0000AA84=43652 W."},
+    {"parameter": "battery_temp_min", "response": "62D87D39", "expect": {"battery_temp_min": 17}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:590 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x39=57; 57-40=17 °C."},
+    {"parameter": "vehicle_speed", "response": "62D402385E", "expect": {"speed": 114.57419999999999}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:575 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x385E=14430; 14430*0.00794=114.5742 km/h."},
+    {"parameter": "motor_rpm", "response": "62D8CF1814", "expect": {"motor_rpm": 6164}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:577 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x1814=6164 rpm."},
+    {"parameter": "cell_voltage_min_index", "response": "62D43C6A", "expect": {"cell_voltage_min_index": 107}, "why": "Canned demo response from evDash src/CarPeugeotE208.cpp:583 (applyDemoResponse; a fixture in the source, not a logged capture); expected value worked by hand: 0x6A=106; +1 = cell 107."}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Ford Mustang Mach-E reads",
+  "target": "brands/ford/mach_e.json",
+  "notes": "All synthetic: the ABRP repository contains no captured frames. `response` = 62 + DID + data; expected values worked by hand (arithmetic in `why`).",
+  "sources": {
+    "abrp": {"name": "Iternio-Planning-AB/ev-obd-pids (ABRP PID lists), clone of 2026-10-17", "url": "https://github.com/Iternio-Planning-AB/ev-obd-pids", "license": "Apache-2.0", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "pack_current", "response": "6248F9FF38", "expect": {"pack_current": -20.0}, "why": "Synthetic. 0xFF38 signed = -200; -200 * 0.1 = -20.0 A."},
+    {"parameter": "pack_voltage", "response": "62480D8CA0", "expect": {"pack_voltage": 360.0}, "why": "Synthetic. 0x8CA0 = 36000; 36000 * 0.01 = 360.0 V."},
+    {"parameter": "soc", "response": "624845A0", "expect": {"soc": 80.0}, "why": "Synthetic. 0xA0 = 160; 160 * 0.5 = 80.0 %."},
+    {"parameter": "soh", "response": "62490CC4", "expect": {"soh": 98.0}, "why": "Synthetic. 0xC4 = 196; 196 * 0.5 = 98.0 %."},
+    {"parameter": "battery_temp", "response": "6248004B", "expect": {"battery_temp_avg": 25}, "why": "Synthetic. 0x4B = 75; 75 - 50 = 25 °C."},
+    {"parameter": "vehicle_speed", "response": "6215053200", "expect": {"vehicle_speed": 100.0}, "why": "Synthetic. 0x3200 = 12800; 12800 / 128 = 100.0 km/h."},
+    {"parameter": "charging_status", "response": "62485108", "expect": {"charging_status": 8}, "why": "Synthetic. Raw 8 = DC fast charging per the ABRP is_dcfc rule."}
+  ]
+}

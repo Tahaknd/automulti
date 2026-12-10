@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: VAG identification DIDs",
+  "target": "brands/vag/identification.json",
+  "notes": "`response` is the full positive response including the echoed 62 <DID>. The strings are the values our Audi A3 8Y gateway returned on 2026-12-08 (docs/manufacturer-diagnostics.md:111); the scan log keeps decoded text, so the hex framing is reconstructed from the text.",
+  "sources": {
+    "own_a3_8y": {"name": "AutoMulti on-car observation: Audi A3 8Y (MQB evo, 2024) module scan of 2026-12-08 (docs/manufacturer-diagnostics.md, docs/vag-module-catalog.json)", "url": "https://github.com/shibby/automulti.com", "license": "own work", "use": "own", "retrieved": "2026-12-11", "notes": "23 modules answered; identification DIDs read in the default session."}
+  },
+  "vectors": [
+    {"parameter": "system_name", "response": "62F1974757323032302048696768", "expect": {"system_name": "GW2020 High"}, "why": "A3 8Y gateway (710/77A) system name; 47 57 32 30 32 30 20 48 69 67 68 read as ASCII."},
+    {"parameter": "part_number", "response": "62F1873557413930373533304142", "expect": {"part_number": "5WA907530AB"}, "why": "A3 8Y gateway part number."},
+    {"parameter": "software_version", "response": "62F18937313035", "expect": {"software_version": "7105"}, "why": "A3 8Y gateway software version: 37 31 30 35."},
+    {"parameter": "active_session", "response": "62F18601", "expect": {"active_session": 1}, "why": "Synthetic: default session, A = 0x01."},
+    {"parameter": "engine_vehicle_speed", "response": "62F40D5A", "expect": {"speed": 90}, "why": "Synthetic: A = 0x5A = 90 km/h."}
+  ]
+}

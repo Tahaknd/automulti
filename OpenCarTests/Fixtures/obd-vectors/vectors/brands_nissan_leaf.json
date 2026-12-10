@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Nissan Leaf battery controller and VCM reads",
+  "target": "brands/nissan/leaf.json",
+  "notes": "`response` is the full positive response (SID + echoed identifier + data). Expected values are worked by hand from the formulas; the arithmetic is in `why`. Responses marked 'real' are the frames quoted in comments of OVMS vehicle_nissanleaf.cpp (MIT).",
+  "sources": {
+    "ovms_nissanleaf": {"name": "OVMS v3 vehicle_nissanleaf (vehicle_nissanleaf.cpp, MIT header: (C) Stegen / Webb-Johnson / Chen / Tom Parker), clone of 2026-12-06 (0d4f8b9)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "lbc_battery_ze1", "response": "6101FFFFFC1802AFFFFFFB62FFFFF0DD0B1C30D4951D3306039500017000269A000C44B500110BB8800001FFFFFB62FFFFFCAA01AD", "expect": {"hx": 96.50390625, "soc": 80.4021, "capacity_ah": 111.7112}, "why": "Real: ZE1 frame dump at vehicle_nissanleaf.cpp:783-790 (51 data bytes). hx = 0x269A = 9882 / 102.4 = 96.50390625; soc = 0x0C44B5 = 804021 / 10000 = 80.4021; Ah = 0x110BB8 = 1117112 / 10000 = 111.7112."},
+    {"parameter": "lbc_battery_ze0", "response": "61010000020D028700000363FFFFFFFF001C2AF89A892E4B03A4005C269A000ECF810009D7B0800001", "expect": {"hx": 98.82, "capacity_ah": 64.504}, "why": "Real: 39-byte example at vehicle_nissanleaf.cpp:764-768. hx = bytes 26-27 = 0x269A = 9882 / 100 = 98.82; Ah = bytes 33-35 = 0x09D7B0 = 645040 / 10000 = 64.504."},
+    {"parameter": "lbc_battery_ze0", "response": "6101FFFFFC4E028AFFFFFF46FFFFFFFF12902AF88FCD32DE038B005C1F3D000896C6000B32908000010000", "expect": {"hx": 79.97, "capacity_ah": 73.384}, "why": "Real: 41-byte example at vehicle_nissanleaf.cpp:773-778. hx = 0x1F3D = 7997 / 100 = 79.97; Ah = 0x0B3290 = 733840 / 10000 = 73.384."},
+    {"parameter": "lbc_temperatures", "response": "610402510C024D0DFFFFFF024D0D0C00", "expect": {"thermistor_1_temp": 11.934, "pack_temp_1": 12, "thermistor_2_temp": 12.342, "pack_temp_2": 13, "thermistor_4_temp": 12.342, "pack_temp_4": 13, "pack_temp_5": 12}, "why": "Real: first 14-byte example at vehicle_nissanleaf.cpp:911. Thermistor 1 = 0x0251 = 593 -> -0.102 * (593 - 710) = 11.934; thermistor 2 and 4 = 0x024D = 589 -> -0.102 * -121 = 12.342; pack 3 is FF FF FF and absent."},
+    {"parameter": "vcm_aux_current", "response": "621183FF72", "expect": {"aux_current": -0.5546875}, "why": "Real: example at vehicle_nissanleaf.cpp:1003. 0xFF72 signed = -142; -142 / 256 = -0.5546875 A."},
+    {"parameter": "vcm_quick_charge_count", "response": "621203000C", "expect": {"quick_charge_count": 12}, "why": "First two bytes of the example at vehicle_nissanleaf.cpp:972 (the comment shows 4 bytes, the code accepts 2). 0x000C = 12."},
+    {"parameter": "vcm_ac_charge_count", "response": "621205005D", "expect": {"ac_charge_count": 93}, "why": "First two bytes of the example at vehicle_nissanleaf.cpp:990. 0x005D = 93."},
+    {"parameter": "lbc_soh_ze1", "response": "6161000022920000", "expect": {"soh": 88.5}, "why": "Synthetic (truncated to 6 data bytes; a real reply is 329 bytes). Bytes 2-3 = 0x2292 = 8850 / 100 = 88.5."},
+    {"parameter": "lbc_cell_voltages", "response": "61020F3C0F501388", "expect": {"cell_voltage_01": 3.9, "cell_voltage_02": 3.92}, "why": "Synthetic, truncated to three cells. 0x0F3C = 3900 mV = 3.9 V; 0x0F50 = 3920 mV = 3.92 V; the third cell is 0x1388 = 5000 mV, which the source treats as invalid, so cell_voltage_03 is absent."}
+  ]
+}

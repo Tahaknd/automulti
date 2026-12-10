@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Renault ZOE Ph1 / Kangoo Z.E.",
+  "target": "brands/renault/zoe_ph1.json",
+  "notes": "All vectors synthetic.",
+  "sources": {
+    "ovms_renaultzoe": {"name": "Open Vehicle Monitoring System 3, vehicle_renaultzoe/src/vehicle_renaultzoe.cpp (MIT header in the files used)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "pack_current", "response": "62320480A0", "expect": {"pack_current": 40.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x80A0=32928; (32928-32768)*0.25=40.0 A."},
+    {"parameter": "pack_voltage", "response": "62320302D0", "expect": {"pack_voltage": 360.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x02D0=720; 720*0.5=360.0 V."},
+    {"parameter": "odometer", "response": "62200600C350", "expect": {"odometer": 50000}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x00C350=50000 km."},
+    {"parameter": "module_temperatures_zoe", "response": "6104000041000042000041000041000041000041000041000041000041000041000041000041", "expect": {"module_temp_1": 25, "module_temp_2": 26, "module_temp_12": 25}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: bytes 2, 5, 8 ... carry the temperatures; 0x41=65-40=25 °C, 0x42=66-40=26 °C."},
+    {"parameter": "cell_voltages_1", "response": "61410FA00F9B", "expect": {"cell_voltage_1": 4.0, "cell_voltage_2": 3.995}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: truncated to two cells; 0x0FA0=4000 mV, 0x0F9B=3995 mV."}
+  ]
+}

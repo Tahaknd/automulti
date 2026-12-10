@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Ford identification reads",
+  "target": "brands/ford/addressing.json",
+  "notes": "Text vectors: firmware strings recorded in opendbc/car/ford/fingerprints.py (MIT), which opendbc obtains with 22 F188; the SID + echo framing is added by us.",
+  "sources": {
+    "opendbc": {"name": "commaai/opendbc (ECU address tables in opendbc/car/<brand>/fingerprints.py, identification requests in values.py and fw_query_definitions.py), clone of 2026-12-09", "url": "https://github.com/commaai/opendbc", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "ecu_software_number_eps", "response": "62F1884C5836432D3134443030332D414800000000000000000000", "expect": {"ecu_software_number": "LX6C-14D003-AH"}, "why": "Payload real: fingerprints.py:11 (Bronco Sport EPS at 0x730). 14 ASCII characters + ten 00 pad bytes, which are dropped."},
+    {"parameter": "ecu_software_number_abs", "response": "62F1884C5836432D32443035332D52440000000000000000000000", "expect": {"ecu_software_number": "LX6C-2D053-RD"}, "why": "Payload real: fingerprints.py:16 (Bronco Sport ABS at 0x760)."},
+    {"parameter": "ecu_software_number_fwd_radar", "response": "62F1884C4235542D3134443034392D414200000000000000000000", "expect": {"ecu_software_number": "LB5T-14D049-AB"}, "why": "Payload real: fingerprints.py:21 (Bronco Sport front radar at 0x764)."}
+  ]
+}

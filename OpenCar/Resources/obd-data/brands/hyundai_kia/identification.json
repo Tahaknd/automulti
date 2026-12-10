@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "kind": "brand",
+  "title": "Hyundai / Kia / Genesis: diagnostic addressing and identification",
+  "notes": "Addressing: 11-bit CAN at 500 kbit/s, physical request 0x7xx, response = request + 8 (opendbc/car/fw_query_definitions.py:90, rx_offset 0x8). The ECU list is what openpilot fingerprints through the OBD port (opendbc/car/hyundai/values.py:736-796); engine 7E0, BMS 7E4 and the other EV ECUs are in the EV module files. opendbc notes that an ECU on CAN-FD cars may send unsolicited flow-control frames (30 08 0A AA..) while being queried (values.py:734). Identification parameters are text fields; byte A = first byte after the echoed 62 F1 xx. WMI prefixes are the Hyundai/Kia entries of the iOS app's table (OpenCar/Core/VehicleID.swift:210,233,235).",
+  "sources": {
+    "opendbc": {"name": "opendbc (commaai), commit 3846073 (2026-12-09)", "url": "https://github.com/commaai/opendbc", "license": "MIT", "use": "data", "retrieved": "2026-12-11"},
+    "iso14229": {"name": "ISO 14229-1 standard identification DIDs as named by udsoncan (python-udsoncan)", "url": "https://github.com/pylessard/python-udsoncan", "license": "MIT", "use": "facts", "retrieved": "2026-12-11", "notes": "Same reference as uds/dids.json; the paywalled standard was not read."}
+  },
+  "brand": "hyundai_kia",
+  "module": "identification", "status": "community",
+  "makes": ["Hyundai", "Kia", "Genesis"],
+  "wmi": ["KMH", "KNA", "KND", "NLH", "MAL"],
+  "applies_to": "All UDS-era Hyundai, Kia and Genesis cars (about 2015+); ADAS ECUs only where fitted.",
+  "ecus": [
+    {"key": "fwd_radar", "name": "Front radar (SCC)", "name_tr": "Ön radar (SCC)", "tx": "7D0", "rx": "7D8", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/fingerprints.py:13", "confidence": "from_repo"},
+    {"key": "fwd_camera", "name": "Front camera (LKAS / MFC)", "name_tr": "Ön kamera (LKAS)", "tx": "7C4", "rx": "7CC", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/fingerprints.py:19", "confidence": "from_repo"},
+    {"key": "eps", "name": "Electric power steering (MDPS)", "name_tr": "Elektrikli direksiyon (MDPS)", "tx": "7D4", "rx": "7DC", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/fingerprints.py:16", "confidence": "from_repo"},
+    {"key": "abs", "name": "ABS / ESC", "name_tr": "ABS / ESC", "tx": "7D1", "rx": "7D9", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/fingerprints.py:180", "confidence": "from_repo"},
+    {"key": "transmission", "name": "Transmission control unit (TCU)", "name_tr": "Şanzıman kontrol ünitesi (TCU)", "tx": "7E1", "rx": "7E9", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/fingerprints.py:1323", "confidence": "from_repo"},
+    {"key": "adas", "name": "ADAS driving ECU", "name_tr": "ADAS sürüş ünitesi", "tx": "730", "rx": "738", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/values.py:791", "confidence": "from_repo", "notes": "Platforms with LKA steering."},
+    {"key": "parking_adas", "name": "ADAS parking ECU", "name_tr": "ADAS park ünitesi", "tx": "7B1", "rx": "7B9", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/values.py:792", "confidence": "from_repo"},
+    {"key": "hvac", "name": "HVAC control assembly", "name_tr": "Klima kontrol ünitesi", "tx": "7B3", "rx": "7BB", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/values.py:793", "confidence": "from_repo"},
+    {"key": "corner_radar", "name": "Corner radar (blind spot)", "name_tr": "Köşe radarı (kör nokta)", "tx": "7B7", "rx": "7BF", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/values.py:794", "confidence": "from_repo"},
+    {"key": "cluster", "name": "Instrument cluster", "name_tr": "Gösterge paneli", "tx": "7C6", "rx": "7CE", "bus": "obd_can", "source": "opendbc#opendbc/car/hyundai/values.py:795", "confidence": "from_repo"}
+  ],
+  "parameters": [
+    {"key": "ecu_version", "name": "ECU version string (long description)", "name_tr": "Kontrol ünitesi sürüm bilgisi (uzun)", "ecu": "fwd_radar", "service": "22", "request": "22F100", "fields": [{"key": "ecu_version", "name": "ECU version string", "name_tr": "Kontrol ünitesi sürüm bilgisi", "text": "ascii", "offset": 0}], "session": "default", "category": "identification", "source": "opendbc#opendbc/car/hyundai/values.py:705", "confidence": "from_repo", "notes": "Works on every ECU of the `ecus` list (the schema binds a parameter to one ECU: send it to each). Text holds platform code, software version and part number, e.g. 'DEev SCC F-CUP      1.00 1.00 99110-Q4000'."},
+    {"key": "ecu_version_alt", "name": "ECU version string (alternative)", "name_tr": "Kontrol ünitesi sürüm bilgisi (alternatif)", "ecu": "hvac", "service": "22", "request": "22F110", "fields": [{"key": "ecu_version_alt", "name": "ECU version string (alternative)", "name_tr": "Kontrol ünitesi sürüm bilgisi (alternatif)", "text": "ascii", "offset": 0}], "session": "default", "category": "identification", "source": "opendbc#opendbc/car/hyundai/values.py:708", "confidence": "from_repo", "notes": "opendbc logs it for the HVAC and parking-ADAS ECUs of CAN-FD cars (values.py:768-781)."},
+    {"key": "ecu_manufacturing_date", "name": "ECU manufacturing date", "name_tr": "Kontrol ünitesi üretim tarihi", "ecu": "fwd_camera", "service": "22", "request": "22F18B", "fields": [{"key": "ecu_manufacturing_date", "name": "ECU manufacturing date", "name_tr": "Kontrol ünitesi üretim tarihi", "text": "hex", "offset": 0}], "session": "default", "category": "identification", "source": "opendbc#opendbc/car/hyundai/values.py:711", "confidence": "from_repo", "notes": "ISO 14229 DID F18B; encoding not documented by the source (shown as hex)."},
+    {"key": "vin", "name": "VIN", "name_tr": "Şasi numarası (VIN)", "ecu": "cluster", "service": "22", "request": "22F190", "fields": [{"key": "vin", "name": "VIN", "name_tr": "Şasi numarası (VIN)", "text": "ascii", "offset": 0, "length": 17}], "session": "default", "category": "identification", "source": "iso14229#F190", "confidence": "standard", "notes": "ISO 14229 standard DID; evDash reads it from the cluster 7C6 on E-GMP cars (src/CarHyundaiEgmp.cpp:268). Pre-2018 KWP cars answer `1A 80` on 7E2 instead (see the EV modules)."}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Renault ZOE Ph2",
+  "target": "brands/renault/zoe_ph2.json",
+  "notes": "All vectors synthetic.",
+  "sources": {
+    "ovms_renaultzoe_ph2": {"name": "Open Vehicle Monitoring System 3, vehicle_renaultzoe_ph2/src/*.cpp (MIT header in the files used)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "soc", "response": "6290021F40", "expect": {"soc": 80.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x1F40=8000; 8000*0.01=80.0 %."},
+    {"parameter": "soh", "response": "6290032648", "expect": {"soh": 98.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x2648=9800; 9800*0.01=98.0 %."},
+    {"parameter": "pack_voltage", "response": "6290050E10", "expect": {"pack_voltage": 360.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x0E10=3600; 3600*0.1=360.0 V."},
+    {"parameter": "pack_current", "response": "62925D7E00", "expect": {"pack_current": 12.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x7E00=32256; 32256*0.03125=1008; 1020-1008=12.0 A (discharge)."},
+    {"parameter": "battery_temp_avg", "response": "6290120410", "expect": {"battery_temp_avg": 25.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x0410=1040; 1040*0.0625=65; 65-40=25.0 °C."},
+    {"parameter": "inverter_temperature", "response": "62700C008000", "expect": {"inverter_temp": 24.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x008000=32768; 32768*0.001953125=64; 64-40=24.0 °C."},
+    {"parameter": "abrp_pack_current", "response": "6221CC07A0", "expect": {"pack_current": 12.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x07A0=1952; 0.25*1952=488; -(488-500)=12.0 A."},
+    {"parameter": "tpms_pressure_fl", "response": "626300012C", "expect": {"tpms_pressure_fl": 225.0}, "why": "Synthetic response built for this test (no captured frames in the source repo); expected values worked by hand: 0x012C=300; 300*0.75=225.0 kPa."}
+  ]
+}

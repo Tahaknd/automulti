@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Kia Soul EV 27/30 kWh module",
+  "target": "brands/hyundai_kia/soul_ev.json",
+  "notes": "All responses are synthetic (constructed from the layout in OVMS vehicle_kiasoulev; no captured frame exists in an allowed source). Expected values worked by hand.",
+  "sources": {
+    "ovms": {"name": "Open Vehicle Monitoring System 3 (vehicle_kiasoulev), commit 0d4f8b9 (2026-12-06)", "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3", "license": "MIT", "use": "data", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"parameter": "bms_status", "response": "610100000000000BB80000A0FF380E74000000000000000000C80CC64F32138F000123450001117000004E20000046500036EE800000", "expect": {"available_charge_power": 30, "charge_state": 160, "pack_current": -20, "pack_voltage": 370, "cell_voltage_max": 4, "cell_voltage_max_no": 12, "cell_voltage_min": 3.96, "cell_voltage_min_no": 79, "battery_fan_feedback": 50, "battery_fan_status": 3, "aux_voltage": 14.3, "cumulative_charge_current": 7456.5, "cumulative_discharge_current": 7000, "cumulative_energy_charged": 2000, "cumulative_energy_discharged": 1800, "operating_time": 3600000}, "why": "Synthetic (no captured Soul EV frame in the allowed sources). 0BB8=3000/100; A0 = pilot+J1772; FF38=-200/10; 0E74=3700/10; C8=200/50; C6=198/50; 13&0F=3; 8F=143/10; 00012345=74565/10; 00011170=70000/10; 00004E20=20000/10; 00004650=18000/10; 0036EE80=3600000."},
+    {"parameter": "bms_cells_01_32", "response": "610200000000C8C7C900000000000000000000000000000000000000000000000000000000BE0000", "expect": {"cell_voltage_01": 4.0, "cell_voltage_02": 3.98, "cell_voltage_03": 4.02, "cell_voltage_04": 0, "cell_voltage_32": 3.8}, "why": "Synthetic. C8=200*0.02; C7=199*0.02; C9=201*0.02; BE=190*0.02 at data byte 35."},
+    {"parameter": "bms_health", "response": "610500000000000000000000000000000000000000000000000AFB00641100322A00", "expect": {"battery_heater_temp": 10, "battery_heater_temp_2": -5, "cell_deterioration_max": 10, "cell_deterioration_max_no": 17, "cell_deterioration_min": 5, "cell_deterioration_min_no": 42}, "why": "Synthetic. 0A=10; FB=-5 (s8); 0064=100/10; 0032=50/10."},
+    {"parameter": "obc_status", "response": "610200000000000008FC0000000000000000004B1E2022000000", "expect": {"charger_ac_voltage": 230, "pilot_duty": 25, "charger_temp_1": 30, "charger_temp_2": 32, "charger_temp_3": 34}, "why": "Synthetic. 08FC=2300/10; 4B=75/3."},
+    {"parameter": "tpms_pressure", "response": "6106000000008C3C0000000000008A3D0000000000000000000000000000903E0000", "expect": {"tpms_pressure_fl": 241.3166, "tpms_pressure_fr": 237.86922, "tpms_pressure_rr": 248.21136}, "why": "Synthetic. 8C=140 (35 psi)*1.72369; 8A=138*1.72369; 90=144*1.72369; rear-left raw 0 = no reading (field absent)."}
+  ]
+}
