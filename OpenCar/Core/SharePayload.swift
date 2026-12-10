@@ -267,13 +267,32 @@ struct SharePayload: Codable, Equatable {
         /// True when the coding is behind an SFD lock (NRC 0x31). Then `coding` is nil.
         var codingLocked: Bool
         var dtcs: [ModuleDTC]
+        // The same identification fields as the desktop sends (nil where the module was not asked or did not say).
+        var bmwAddress: String? = nil
+        var supplier: String? = nil
+        var serial: String? = nil
+        var manufactured: String? = nil
+        var session: String? = nil
+        /// False when the module answered F190 with zeros (it does not store the VIN).
+        var vinStored: Bool? = nil
+        /// Whether the module's VIN equals the car's. The VIN itself is never sent here.
+        var vinMatches: Bool? = nil
+        /// The 19 02 status mask that answered ("2D" faults only, or "FF" every record), and how many records came.
+        var dtcMask: String? = nil
+        var dtcRecords: Int? = nil
+        var truncated: Bool = false
 
         enum CodingKeys: String, CodingKey {
-            case req, resp, name, software, hardware, coding, dtcs
+            case req, resp, name, software, hardware, coding, dtcs, supplier, serial, manufactured, session, truncated
             case vagAddress = "vag_address"
             case systemName = "system_name"
             case partNumber = "part_number"
             case codingLocked = "coding_locked"
+            case bmwAddress = "bmw_address"
+            case vinStored = "vin_stored"
+            case vinMatches = "vin_matches"
+            case dtcMask = "dtc_mask"
+            case dtcRecords = "dtc_records"
         }
 
         func encode(to encoder: Encoder) throws {
@@ -288,6 +307,16 @@ struct SharePayload: Codable, Equatable {
             try c.encode(hardware, forKey: .hardware)
             try c.encode(coding, forKey: .coding)
             try c.encode(codingLocked, forKey: .codingLocked)
+            try c.encode(bmwAddress, forKey: .bmwAddress)
+            try c.encode(supplier, forKey: .supplier)
+            try c.encode(serial, forKey: .serial)
+            try c.encode(manufactured, forKey: .manufactured)
+            try c.encode(session, forKey: .session)
+            try c.encode(vinStored, forKey: .vinStored)
+            try c.encode(vinMatches, forKey: .vinMatches)
+            try c.encode(dtcMask, forKey: .dtcMask)
+            try c.encode(dtcRecords, forKey: .dtcRecords)
+            try c.encode(truncated, forKey: .truncated)
             try c.encode(dtcs, forKey: .dtcs)
         }
     }
@@ -299,10 +328,36 @@ struct SharePayload: Codable, Equatable {
         var raw: String
         var statusByte: Int?
         var status: String
+        var warningLamp: Bool = false
+        var environment: Environment? = nil
+
+        /// The decoded VW fault environment (19 06): the same keys as the desktop sends.
+        struct Environment: Codable, Equatable {
+            var priority: Int?
+            var occurrences: Int?
+            var aging: Int?
+            var mileageKm: Int?
+            var date: String?
+
+            enum CodingKeys: String, CodingKey {
+                case priority, occurrences, aging, date
+                case mileageKm = "mileage_km"
+            }
+
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(priority, forKey: .priority)
+                try c.encode(occurrences, forKey: .occurrences)
+                try c.encode(aging, forKey: .aging)
+                try c.encode(mileageKm, forKey: .mileageKm)
+                try c.encode(date, forKey: .date)
+            }
+        }
 
         enum CodingKeys: String, CodingKey {
-            case code, raw, status
+            case code, raw, status, environment
             case statusByte = "status_byte"
+            case warningLamp = "warning_lamp"
         }
 
         func encode(to encoder: Encoder) throws {
@@ -311,6 +366,8 @@ struct SharePayload: Codable, Equatable {
             try c.encode(raw, forKey: .raw)
             try c.encode(statusByte, forKey: .statusByte)
             try c.encode(status, forKey: .status)
+            try c.encode(warningLamp, forKey: .warningLamp)
+            try c.encode(environment, forKey: .environment)
         }
     }
 }

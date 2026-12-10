@@ -203,7 +203,7 @@ enum ShareBuilder {
             }
             return t
         }
-        return results.prefix(moduleLimit).map { m in
+        return results.prefix(moduleLimit).map { m -> SharePayload.Module in
             let coding: String?
             let codingLocked: Bool
             switch m.coding {
@@ -217,16 +217,35 @@ enum ShareBuilder {
                 coding = nil
                 codingLocked = false
             }
-            let dtcs = m.faults.prefix(moduleDTCLimit).map {
-                SharePayload.ModuleDTC(
-                    code: $0.code, raw: $0.raw,
-                    statusByte: Int($0.status.raw), status: moduleStatus($0.status))
+            let dtcs = m.faults.prefix(moduleDTCLimit).map { f -> SharePayload.ModuleDTC in
+                let env = m.environments[f.raw].map {
+                    SharePayload.ModuleDTC.Environment(priority: $0.priority, occurrences: $0.occurrences,
+                                                       aging: $0.aging, mileageKm: $0.mileageKm, date: $0.date)
+                }
+                return SharePayload.ModuleDTC(
+                    code: f.code, raw: f.raw,
+                    statusByte: Int(f.status.raw), status: moduleStatus(f.status),
+                    warningLamp: f.status.warningIndicator, environment: env)
             }
-            return SharePayload.Module(
+            var out = SharePayload.Module(
                 req: m.req, resp: m.resp, vagAddress: m.vagAddress, name: m.friendlyName,
                 systemName: maskText(m.systemName), partNumber: maskText(m.partNumber),
                 software: maskText(m.software), hardware: maskText(m.hardware),
                 coding: coding, codingLocked: codingLocked, dtcs: dtcs)
+            out.vinStored = m.vinStored
+            if let mv = m.vin, let car = vin { out.vinMatches = mv.uppercased() == car.uppercased() }
+            out.dtcMask = m.dtcMask
+            out.dtcRecords = m.dtcRecords
+            out.supplier = m.supplier
+            out.serial = maskText(m.serial)
+            if let b = m.bmw {
+                out.bmwAddress = String(format: "%02X", b.address)
+                out.serial = maskText(b.value(.serial))
+                out.supplier = b.value(.supplier)
+                out.manufactured = b.value(.manufactured)
+                out.session = b.value(.session)
+            }
+            return out
         }
     }
 

@@ -46,14 +46,34 @@ enum VAGScan {
         /// The gateway's installation list (bitmap of fitted control units), and its older fallback DID.
         case installationList = 0x2A26
         case installationListFallback = 0x04A3
+        /// ISO 14229-1 Annex C supplier and serial, read on other makes (as the desktop does).
+        case supplier = 0xF18A
+        case serial = 0xF18C
 
         /// `22 <hi> <lo>`.
         var request: [UInt8] { [0x22, UInt8(rawValue >> 8), UInt8(rawValue & 0xFF)] }
     }
 
-    /// Service 0x19 sub-function 0x02, reportDTCByStatusMask, mask 0xFF — every stored code whatever its
-    /// state. Shared with the standard-range reader in `UDS`.
-    static let dtcRequest: [UInt8] = UDS.readByStatusMask
+    /// Service 0x19 sub-function 0x02 with status mask 0x2D: only faults (failed now, pending, confirmed,
+    /// failed since clear). With 0xFF a module also lists every test that merely has not run yet — a real VW
+    /// gateway returned 115 such records, a BMW airbag module 34 — which are not faults and make replies big
+    /// enough to time out. Same as the desktop. A module that refuses 2D is asked again with 0xFF.
+    static let dtcRequest: [UInt8] = [0x19, 0x02, 0x2D]
+    static let dtcRequestAll: [UInt8] = UDS.readByStatusMask
+
+    /// True when the module refused a 19 request outright (`7F 19 <nrc>`, not "response pending").
+    static func refused(_ responses: [EcuResponse]) -> Bool {
+        responses.contains { $0.payload.count >= 3 && $0.payload[0] == 0x7F && $0.payload[1] == 0x19 && $0.payload[2] != 0x78 }
+    }
+
+    /// A fault: any of testFailed, pending, confirmed, failed-since-clear, or the warning lamp.
+    static func isFault(_ s: DTCStatus) -> Bool { s.raw & (0x01 | 0x04 | 0x08 | 0x20 | 0x80) != 0 }
+
+    /// A VIN answer of zeros means "this module does not store the VIN".
+    static func isZeroVIN(_ text: String?) -> Bool {
+        guard let text else { return false }
+        return !text.isEmpty && text.allSatisfy { $0 == "0" || $0 == " " }
+    }
 
     // MARK: - Response classification
 
@@ -160,6 +180,16 @@ enum VAGScan {
         }
         return (false, [])
     }
+
+    /// As `faults`, keeping only records with a fault bit, plus how many records the module listed.
+    static func faultsCounted(_ responses: [EcuResponse]) -> (read: Bool, faults: [UDSFault], records: Int) {
+        for r in responses {
+            if let decoded = try? UDS.faults(r.payload, ecu: r.source) {
+                return (true, decoded.filter { isFault($0.status) }, decoded.count)
+            }
+        }
+        return (false, [], 0)
+    }
 }
 
 /// Everything one module reported, decoded. The authoritative identity is `systemName` (DID F197), stated by
@@ -191,6 +221,14 @@ struct VAGModuleResult: Identifiable, Equatable {
     var vw: Bool = true
     /// Set on a BMW D-CAN scan: the module's address and its ISO 14229 identification.
     var bmw: BMWModuleInfo? = nil
+    /// "2D" or "FF": the 19 02 status mask that answered; and how many records the module listed.
+    var dtcMask: String? = nil
+    var dtcRecords: Int? = nil
+    /// False when the module answered F190 with zeros.
+    var vinStored: Bool? = nil
+    /// Other makes: F18A supplier and F18C serial, as the module sent them.
+    var supplier: String? = nil
+    var serial: String? = nil
 
     var id: String { req }
 

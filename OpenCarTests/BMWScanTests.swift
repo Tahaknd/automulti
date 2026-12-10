@@ -57,3 +57,30 @@ final class BMWScanTests: XCTestCase {
         }
     }
 }
+
+/// Fault reads with status mask 2D and the FF fallback; the shared module carries the desktop's fields.
+final class ModuleParityTests: XCTestCase {
+    func testMask2DAndFallback() throws {
+        let d2 = try Elm327.parseCanReply(["601F10759022D930BD109"], headerLen: 3, extRx: 0xF1)
+        XCTAssertEqual(BMWScan.faults(d2).faults.map(\.code), ["930BD1"])
+        XCTAssertTrue(VAGScan.refused(try Elm327.parseCanReply(["601F1037F1931"], headerLen: 3, extRx: 0xF1)))
+        XCTAssertEqual(VAGScan.dtcRequest, [0x19, 0x02, 0x2D])
+        XCTAssertTrue(VAGScan.isZeroVIN("00000000000000000"))
+    }
+
+    func testSharedModuleFields() throws {
+        let d2 = try Elm327.parseCanReply(["601F10759022D930BD109"], headerLen: 3, extRx: 0xF1)
+        let mod = VAGModuleResult(
+            req: "6F1:01", resp: "601:F1", vagAddress: nil, friendlyName: "ACSM", friendlyNameTR: "ACSM",
+            systemName: nil, partNumber: nil, software: nil, hardware: nil, vin: nil, coding: .unsupported,
+            faults: BMWScan.faults(d2).faults, faultsRead: true, vw: false,
+            bmw: BMWModuleInfo(address: 1, ident: [(.serial, "1234"), (.manufactured, "2020-11-05")], faultRecords: 1),
+            dtcMask: "2D", dtcRecords: 1, vinStored: false)
+        let shared = try XCTUnwrap(ShareBuilder.modulePayload([mod], scanRan: true, vin: "WBA5F5108MF000000", otherVIN: nil))
+        let json = String(decoding: try JSONEncoder().encode(shared), as: UTF8.self)
+        for part in ["\"bmw_address\":\"01\"", "\"serial\":\"1234\"", "\"vin_stored\":false", "\"dtc_mask\":\"2D\"",
+                     "\"manufactured\":\"2020-11-05\"", "\"warning_lamp\":false"] {
+            XCTAssertTrue(json.contains(part), part)
+        }
+    }
+}

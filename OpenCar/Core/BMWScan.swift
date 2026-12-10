@@ -106,6 +106,7 @@ enum BMWScan {
     /// Decodes `59 02 <mask> [DTC(3) status]…` into BMW faults (six-hex-digit codes) and the total number of
     /// records the module listed. `read` is false when no positive answer came back.
     static func faults(_ responses: [EcuResponse]) -> (read: Bool, faults: [UDSFault], records: Int) {
+        // (Works for either status mask: with 2D every record listed is a fault; with FF the rest are dropped.)
         for r in responses {
             let p = r.payload
             guard p.count >= 3, p[0] == 0x59, p[1] == 0x02 else { continue }

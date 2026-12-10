@@ -584,7 +584,7 @@ final class VehicleSession: ObservableObject {
         let known = vagCatalog.modules
         // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.
         let bodyDIDs: [VAGScan.DID] = vw ? [.partNumber, .software, .hardware, .vin, .coding]
-                                          : [.partNumber, .software, .hardware, .vin]
+                                          : [.partNumber, .software, .hardware, .vin, .supplier, .serial]
         let reads = bodyDIDs.map(\.request) + [VAGScan.dtcRequest]
         vagProgress = (0, catalogue.count)
 
@@ -621,7 +621,15 @@ final class VehicleSession: ObservableObject {
                         guard let idx = bodyDIDs.firstIndex(of: did) else { return .silent }
                         return VAGScan.classify(answers[idx], did: did)
                     }
-                    let dtc = VAGScan.faults(answers[bodyDIDs.count])
+                    var dtcAnswer = answers[bodyDIDs.count]
+                    var dtcMask = "2D"
+                    if VAGScan.refused(dtcAnswer), let all = try? await a.scanModule(
+                        request: module.req, reply: module.resp, reads: [VAGScan.dtcRequestAll], timeout: 2.0) {
+                        dtcAnswer = all[0]
+                        dtcMask = "FF"
+                    }
+                    let dtc = VAGScan.faultsCounted(dtcAnswer)
+                    let moduleVIN = VAGScan.text(outcome(.vin))
                     // Fault environment (read-only 19 06 per fault): one probe first, so a module that does not
                     // offer it costs one timeout rather than one per fault; the rest in a single exchange.
                     var environments: [String: FaultEnvironment] = [:]
@@ -648,9 +656,12 @@ final class VehicleSession: ObservableObject {
                         partNumber: VAGScan.text(outcome(.partNumber)),
                         software: VAGScan.text(outcome(.software)),
                         hardware: VAGScan.text(outcome(.hardware)),
-                        vin: VAGScan.text(outcome(.vin)),
+                        vin: VAGScan.isZeroVIN(moduleVIN) ? nil : moduleVIN,
                         coding: VAGScan.coding(outcome(.coding)),
-                        faults: dtc.faults, faultsRead: dtc.read, environments: environments, vw: vw))
+                        faults: dtc.faults, faultsRead: dtc.read, environments: environments, vw: vw,
+                        dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil,
+                        vinStored: moduleVIN.map { !VAGScan.isZeroVIN($0) },
+                        supplier: Self.supplierText(outcome(.supplier)), serial: VAGScan.text(outcome(.serial))))
                     present += 1
                 } catch is CancellationError {
                     break
@@ -679,6 +690,13 @@ final class VehicleSession: ObservableObject {
             pollPaused = false
             vagScanning = false
         }
+    }
+
+    /// F18A as text where the module sends text, else its hex code (some makes send a numeric supplier code).
+    static func supplierText(_ o: VAGScan.DIDOutcome) -> String? {
+        guard case .positive(let b) = o, !b.isEmpty else { return nil }
+        if b.allSatisfy({ ($0 >= 0x20 && $0 < 0x7F) || $0 == 0 }), let t = VAGScan.asciiField(b) { return t }
+        return Bytes.hex(b)
     }
 
     /// The BMW / MINI scan over D-CAN (see `BMWScan`). First a quick presence sweep of every extended address
@@ -715,7 +733,7 @@ final class VehicleSession: ObservableObject {
             log.record(.info, "BMW sweep: \(present.count) module(s) at \(present.map { String(format: "%02X", $0) }.joined(separator: " "))")
 
             // 2. Identification and fault memory of each module found.
-            let reads = BMWScan.DID.allCases.map(\.request) + [UDS.readByStatusMask]
+            let reads = BMWScan.DID.allCases.map(\.request) + [VAGScan.dtcRequest]
             for (n, addr) in present.enumerated() {
                 if Task.isCancelled { break }
                 vagProgress = (all.count + n, all.count + present.count)
@@ -727,7 +745,17 @@ final class VehicleSession: ObservableObject {
                     for (k, did) in BMWScan.DID.allCases.enumerated() {
                         if let v = BMWScan.ident(did, BMWScan.classify(answers[k], did: did)) { ident.append((did, v)) }
                     }
-                    let dtc = BMWScan.faults(answers[BMWScan.DID.allCases.count])
+                    var dtcAnswer = answers[BMWScan.DID.allCases.count]
+                    var dtcMask = "2D"
+                    if VAGScan.refused(dtcAnswer), let all = try? await a.scanModule(
+                        request: "6F1:\(hex)", reply: "6\(hex):F1", reads: [VAGScan.dtcRequestAll], timeout: 0.5) {
+                        dtcAnswer = all[0]
+                        dtcMask = "FF"
+                    }
+                    let dtc = BMWScan.faults(dtcAnswer)
+                    let vinOutcome = BMWScan.classify(answers[BMWScan.DID.allCases.firstIndex(of: .vin)!], did: .vin)
+                    var vinStored: Bool?
+                    if case .positive(let bytes) = vinOutcome { vinStored = !VAGScan.isZeroVIN(VAGScan.asciiField(bytes)) }
                     let label = "BMW 0x\(hex)"
                     vagModules.append(VAGModuleResult(
                         req: "6F1:\(hex)", resp: "6\(hex):F1", vagAddress: nil,
@@ -736,7 +764,9 @@ final class VehicleSession: ObservableObject {
                         systemName: nil, partNumber: nil, software: nil, hardware: nil,
                         vin: ident.first { $0.did == .vin }?.value,
                         coding: .unsupported, faults: dtc.faults, faultsRead: dtc.read, vw: false,
-                        bmw: BMWModuleInfo(address: addr, ident: ident, faultRecords: dtc.records)))
+                        bmw: BMWModuleInfo(address: addr, ident: ident, faultRecords: dtc.records),
+                        dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil,
+                        vinStored: vinStored))
                 } catch is CancellationError {
                     break
                 } catch {

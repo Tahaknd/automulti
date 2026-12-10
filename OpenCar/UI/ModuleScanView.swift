@@ -127,6 +127,19 @@ struct VAGModuleCard: View {
                         DataRow(label: "vin", value: vin, tone: Theme.verified, source: "22 F190",
                                 note: (try? VINDecoder.bundled?.decode(vin))?.title)
                     }
+                    if module.vinStored == false {
+                        Hairline()
+                        DataRow(label: "vin", value: "—", tone: Theme.inkTertiary, source: "22 F190",
+                                note: String(localized: "BMW_VIN_NOT_STORED"))
+                    }
+                    if let supplier = module.supplier {
+                        Hairline()
+                        DataRow(label: "BMW_DID_F18A", value: supplier, source: "22 F18A")
+                    }
+                    if let serial = module.serial {
+                        Hairline()
+                        DataRow(label: "BMW_DID_F18C", value: serial, source: "22 F18C")
+                    }
                     if module.vw {
                         Hairline()
                         coding
