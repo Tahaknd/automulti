@@ -217,6 +217,8 @@ struct VAGModuleResult: Identifiable, Equatable {
     var faultsRead: Bool
     /// What the module stored with each fault (19 06), keyed by the fault's raw DTC bytes.
     var environments: [String: FaultEnvironment] = [:]
+    /// What the module froze with each fault (ISO 14229 19 04, other makes), keyed by the fault's raw DTC bytes.
+    var snapshots: [String: FaultSnapshot] = [:]
     /// Read as a VW-group unit (coding 0600, named bits, fault environment). False on another make's generic scan.
     var vw: Bool = true
     /// Set on a BMW D-CAN scan: the module's address and its ISO 14229 identification.

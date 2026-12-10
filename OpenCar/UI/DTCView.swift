@@ -141,6 +141,8 @@ struct UDSFaultRow: View {
     let fault: UDSFault
     /// What the module stored with the fault (19 06), when it was read.
     var environment: FaultEnvironment? = nil
+    /// What the module froze with the fault (19 04, other makes), when it was read.
+    var snapshot: FaultSnapshot? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -170,6 +172,12 @@ struct UDSFaultRow: View {
                     .font(.data(.footnote))
                     .foregroundStyle(Theme.ink)
                     .accessibilityLabel(Text("FAULT_ENVIRONMENT"))
+            }
+            if let snapshot, !snapshot.summary.isEmpty {
+                Text(String(localized: "FAULT_SNAPSHOT") + " · " + snapshot.summary)
+                    .font(.data(.footnote))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text("ECU \(fault.ecu) · status 0x\(String(format: "%02X", fault.status.raw)) · \(fault.status.setBits.joined(separator: ", "))")
                 .provenance()

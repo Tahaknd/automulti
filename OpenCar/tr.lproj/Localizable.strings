@@ -594,3 +594,13 @@
 "PRO_SECTION" = "Pro mod";
 "PRO_TOGGLE" = "Pro mod";
 "PRO_EXPLAIN" = "Varsayılan olarak kapalı. Açıkken modül taraması bir modülün arıza hafızasını silmeyi (UDS 14) sunar. Her yazma yine önce sorar ve yalnızca araç dururken yapılır. Kodlama ve adaptasyonlar daha sonra aynı anahtarın arkasına gelecek.";
+
+/* Module reads (ISO 14229 identification, single DID, 19 04 snapshot) */
+"FAULT_SNAPSHOT" = "Anlık veri";
+"MODULE_IDENT" = "Tam kimlik";
+"MODULE_READING" = "Okunuyor…";
+"MODULE_IDENT_NONE" = "Modül standart kimlik DID'lerinin hiçbirine cevap vermedi.";
+"MODULE_READ_DID" = "DID oku";
+"MODULE_DID_REFUSED" = "22 %@ → reddedildi (NRC %02X)";
+"MODULE_DID_SILENT" = "22 %@ → cevap yok";
+"NOT_CONNECTED" = "Önce araca bağlanın.";

@@ -656,6 +656,8 @@ final class VehicleSession: ObservableObject {
                             }
                         }
                     }
+                    let snapshots = vw ? [:] : await Self.readSnapshots(a, request: module.req, reply: module.resp,
+                                                                         faults: dtc.faults, timeout: 1.5)
                     vagModules.append(VAGModuleResult(
                         req: module.req, resp: module.resp, vagAddress: module.vagAddress,
                         friendlyName: module.name, friendlyNameTR: module.nameTR,
@@ -665,7 +667,8 @@ final class VehicleSession: ObservableObject {
                         hardware: VAGScan.text(outcome(.hardware)),
                         vin: VAGScan.isZeroVIN(moduleVIN) ? nil : moduleVIN,
                         coding: VAGScan.coding(outcome(.coding)),
-                        faults: dtc.faults, faultsRead: dtc.read, environments: environments, vw: vw,
+                        faults: dtc.faults, faultsRead: dtc.read, environments: environments,
+                        snapshots: snapshots, vw: vw,
                         dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil,
                         vinStored: moduleVIN.map { !VAGScan.isZeroVIN($0) },
                         supplier: Self.supplierText(outcome(.supplier)), serial: VAGScan.text(outcome(.serial))))
@@ -700,6 +703,27 @@ final class VehicleSession: ObservableObject {
     }
 
     /// F18A as text where the module sends text, else its hex code (some makes send a numeric supplier code).
+    /// Fault snapshots (read-only 19 04 per fault, any make). One probe first, so a module that does not offer
+    /// them costs one timeout rather than one per fault; the rest in a single exchange. At most 16 faults.
+    static func readSnapshots(_ a: Elm327Adapter, request: String, reply: String, faults: [UDSFault],
+                              timeout: TimeInterval) async -> [String: FaultSnapshot] {
+        let withBytes: [(String, [UInt8])] = faults.prefix(16).compactMap { f in VAGTools.hexBytes(f.raw).map { (f.raw, $0) } }
+        guard let first = withBytes.first,
+              let probe = try? await a.scanModule(request: request, reply: reply,
+                                                  reads: [FaultSnapshot.request(dtc: first.1)], timeout: timeout),
+              let snap = FaultSnapshot.from(probe[0], dtc: first.1) else { return [:] }
+        var out = [first.0: snap]
+        let rest = Array(withBytes.dropFirst())
+        if !rest.isEmpty, let more = try? await a.scanModule(request: request, reply: reply,
+                                                             reads: rest.map { FaultSnapshot.request(dtc: $0.1) },
+                                                             timeout: timeout) {
+            for (i, f) in rest.enumerated() where i < more.count {
+                if let s = FaultSnapshot.from(more[i], dtc: f.1) { out[f.0] = s }
+            }
+        }
+        return out
+    }
+
     static func supplierText(_ o: VAGScan.DIDOutcome) -> String? {
         guard case .positive(let b) = o, !b.isEmpty else { return nil }
         if b.allSatisfy({ ($0 >= 0x20 && $0 < 0x7F) || $0 == 0 }), let t = VAGScan.asciiField(b) { return t }
@@ -764,13 +788,15 @@ final class VehicleSession: ObservableObject {
                     var vinStored: Bool?
                     if case .positive(let bytes) = vinOutcome { vinStored = !VAGScan.isZeroVIN(VAGScan.asciiField(bytes)) }
                     let label = "BMW 0x\(hex)"
+                    let snapshots = await Self.readSnapshots(a, request: "6F1:\(hex)", reply: "6\(hex):F1",
+                                                             faults: dtc.faults, timeout: 0.5)
                     vagModules.append(VAGModuleResult(
                         req: "6F1:\(hex)", resp: "6\(hex):F1", vagAddress: nil,
                         friendlyName: BMWScan.typicalName(addr, turkish: false) ?? label,
                         friendlyNameTR: BMWScan.typicalName(addr, turkish: true) ?? label,
                         systemName: nil, partNumber: nil, software: nil, hardware: nil,
                         vin: ident.first { $0.did == .vin }?.value,
-                        coding: .unsupported, faults: dtc.faults, faultsRead: dtc.read, vw: false,
+                        coding: .unsupported, faults: dtc.faults, faultsRead: dtc.read, snapshots: snapshots, vw: false,
                         bmw: BMWModuleInfo(address: addr, ident: ident, faultRecords: dtc.records),
                         dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil,
                         vinStored: vinStored))
@@ -904,6 +930,36 @@ final class VehicleSession: ObservableObject {
         }
     }
 
+    /// Every ISO 14229-1 identification DID (F180–F19F) a scanned module answers. Read-only: one exchange of
+    /// `22 <DID>` requests holding the adapter. DIDs the module refuses or ignores are left out.
+    func readModuleIdent(_ m: VAGModuleResult) async throws -> [UDSIdent.Entry] {
+        guard let a = adapter, isLive else { throw TransportError.failed(String(localized: "NOT_CONNECTED")) }
+        let dids = UDSIdent.dids.map(\.0)
+        let answers = try await a.scanModule(request: m.req, reply: m.resp, reads: dids.map(UDSIdent.request),
+                                             timeout: m.bmw != nil ? 0.5 : 1.0)
+        return zip(dids, answers).compactMap { did, replies in
+            UDSIdent.data(replies, did: did).map { UDSIdent.entry(did, $0) }
+        }
+    }
+
+    /// One `22 <DID>` from a scanned module (read-only). Returns the data of a positive answer, or the refusal.
+    enum DIDRead: Equatable {
+        case value(UDSIdent.Entry)
+        case refused(UInt8)
+        case silent
+    }
+
+    func readModuleDID(_ m: VAGModuleResult, did: UInt16) async throws -> DIDRead {
+        guard let a = adapter, isLive else { throw TransportError.failed(String(localized: "NOT_CONNECTED")) }
+        let answers = try await a.scanModule(request: m.req, reply: m.resp, reads: [UDSIdent.request(did)],
+                                             timeout: m.bmw != nil ? 0.5 : 1.5)
+        if let data = UDSIdent.data(answers[0], did: did) { return .value(UDSIdent.entry(did, data)) }
+        if let p = answers[0].map(\.payload).last(where: { $0.count >= 3 && $0[0] == 0x7F && $0[2] != 0x78 }) {
+            return .refused(p[2])
+        }
+        return .silent
+    }
+
     /// Clears the fault memory of the given scanned modules, one at a time (Pro mode, confirmed by the user), then
     /// reads each module's faults again so the list shows what came back.
     func clearModules(_ targets: [VAGModuleResult]) {
@@ -938,6 +994,8 @@ final class VehicleSession: ObservableObject {
                         vagModules[i].faultsRead = r.read
                         vagModules[i].dtcRecords = r.read ? r.records : nil
                         vagModules[i].dtcMask = r.read ? "2D" : nil
+                        vagModules[i].environments = vagModules[i].environments.filter { k, _ in r.faults.contains { $0.raw == k } }
+                        vagModules[i].snapshots = vagModules[i].snapshots.filter { k, _ in r.faults.contains { $0.raw == k } }
                     }
                 } catch {
                     log.record(.error, "\(m.req): clear failed: \(error.localizedDescription)")

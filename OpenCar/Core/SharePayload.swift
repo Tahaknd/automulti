@@ -330,6 +330,30 @@ struct SharePayload: Codable, Equatable {
         var status: String
         var warningLamp: Bool = false
         var environment: Environment? = nil
+        var snapshot: Snapshot? = nil
+
+        /// The fault snapshot (ISO 14229 19 04, other makes): its header and bytes, as the desktop sends them.
+        struct Snapshot: Codable, Equatable {
+            var record: Int?
+            var identifiers: Int?
+            var firstDID: String?
+            var raw: String
+
+            static let maxChars = 2048
+
+            enum CodingKeys: String, CodingKey {
+                case record, identifiers, raw
+                case firstDID = "first_did"
+            }
+
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(record, forKey: .record)
+                try c.encode(identifiers, forKey: .identifiers)
+                try c.encode(firstDID, forKey: .firstDID)
+                try c.encode(raw, forKey: .raw)
+            }
+        }
 
         /// The decoded VW fault environment (19 06): the same keys as the desktop sends.
         struct Environment: Codable, Equatable {
@@ -355,7 +379,7 @@ struct SharePayload: Codable, Equatable {
         }
 
         enum CodingKeys: String, CodingKey {
-            case code, raw, status, environment
+            case code, raw, status, environment, snapshot
             case statusByte = "status_byte"
             case warningLamp = "warning_lamp"
         }
@@ -368,6 +392,7 @@ struct SharePayload: Codable, Equatable {
             try c.encode(status, forKey: .status)
             try c.encode(warningLamp, forKey: .warningLamp)
             try c.encode(environment, forKey: .environment)
+            try c.encode(snapshot, forKey: .snapshot)
         }
     }
 }

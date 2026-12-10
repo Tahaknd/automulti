@@ -222,10 +222,15 @@ enum ShareBuilder {
                     SharePayload.ModuleDTC.Environment(priority: $0.priority, occurrences: $0.occurrences,
                                                        aging: $0.aging, mileageKm: $0.mileageKm, date: $0.date)
                 }
+                let snap = m.snapshots[f.raw].map {
+                    SharePayload.ModuleDTC.Snapshot(
+                        record: $0.record, identifiers: $0.identifiers, firstDID: $0.firstDID,
+                        raw: String(UDSIdent.hex($0.raw, separator: " ").prefix(SharePayload.ModuleDTC.Snapshot.maxChars)))
+                }
                 return SharePayload.ModuleDTC(
                     code: f.code, raw: f.raw,
                     statusByte: Int(f.status.raw), status: moduleStatus(f.status),
-                    warningLamp: f.status.warningIndicator, environment: env)
+                    warningLamp: f.status.warningIndicator, environment: env, snapshot: snap)
             }
             var out = SharePayload.Module(
                 req: m.req, resp: m.resp, vagAddress: m.vagAddress, name: m.friendlyName,

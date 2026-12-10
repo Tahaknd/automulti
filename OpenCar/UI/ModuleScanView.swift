@@ -56,6 +56,9 @@ struct ModuleScanView: View {
                     } else {
                         VAGModuleCard(module: module, vin: scanVIN)
                     }
+                    if session.isLive, !session.vagScanning {
+                        ModuleReadsPanel(module: module)
+                    }
                     // Pro mode: this module's fault memory can be cleared, after a confirmation.
                     if proMode, !module.faults.isEmpty, !session.vagScanning {
                         Button(session.clearingModules.contains(module.req) ? String(localized: "CLEARING")
@@ -271,7 +274,8 @@ struct VAGModuleCard: View {
                 Panel(inset: false) {
                     VStack(spacing: 0) {
                         ForEach(Array(module.faults.enumerated()), id: \.element.id) { n, f in
-                            UDSFaultRow(fault: f, environment: module.environments[f.raw])
+                            UDSFaultRow(fault: f, environment: module.environments[f.raw],
+                                        snapshot: module.snapshots[f.raw])
                             if n != module.faults.count - 1 { Hairline() }
                         }
                     }
@@ -341,7 +345,7 @@ struct BMWModuleCard: View {
                         Panel(inset: false) {
                             VStack(spacing: 0) {
                                 ForEach(Array(module.faults.enumerated()), id: \.element.id) { n, f in
-                                    UDSFaultRow(fault: f, environment: nil)
+                                    UDSFaultRow(fault: f, snapshot: module.snapshots[f.raw])
                                     if n != module.faults.count - 1 { Hairline() }
                                 }
                             }
@@ -372,6 +376,100 @@ struct BMWModuleCard: View {
         } else {
             DataRow(label: label, value: "—", tone: Theme.inkTertiary, source: did.source,
                     note: did == .vin ? String(localized: "BMW_VIN_NOT_STORED") : nil)
+        }
+    }
+}
+
+/// Reads on demand from one scanned module, all read-only: every ISO 14229-1 identification DID it answers
+/// (F180–F19F, any make), and one data identifier the user types in (`22 <DID>`), e.g. a value a
+/// manufacturer's documentation names.
+struct ModuleReadsPanel: View {
+    @EnvironmentObject var session: VehicleSession
+    let module: VAGModuleResult
+    @State private var ident: [UDSIdent.Entry]?
+    @State private var didText = ""
+    @State private var didResult: String?
+    @State private var busy = false
+    @State private var error: String?
+
+    private var turkish: Bool { Bundle.main.preferredLocalizations.first == "tr" }
+    private var did: UInt16? {
+        let t = didText.trimmingCharacters(in: .whitespaces)
+        return t.count == 4 ? UInt16(t, radix: 16) : nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(busy ? String(localized: "MODULE_READING") : String(localized: "MODULE_IDENT")) {
+                Task { await readIdent() }
+            }
+            .buttonStyle(SecondaryButton())
+            .disabled(busy)
+
+            if let ident {
+                if ident.isEmpty {
+                    Text("MODULE_IDENT_NONE").font(.text(.footnote)).foregroundStyle(Theme.inkTertiary)
+                } else {
+                    Panel(inset: false) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(ident.enumerated()), id: \.element.id) { n, e in
+                                if n > 0 { Hairline() }
+                                DataRow(label: e.label(turkish: turkish), value: e.value ?? e.hex,
+                                        source: "22 \(e.didText)")
+                            }
+                        }
+                    }
+                }
+            }
+
+            HStack(spacing: 10) {
+                TextField("F190", text: $didText)
+                    .font(.data(.body))
+                    .autocorrectionDisabled()
+                    .frame(maxWidth: 90)
+                Button(String(localized: "MODULE_READ_DID")) { Task { await readDID() } }
+                    .buttonStyle(SecondaryButton())
+                    .disabled(busy || did == nil)
+            }
+            if let didResult {
+                Text(didResult).font(.data(.footnote)).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let error {
+                Text(error).font(.text(.footnote)).foregroundStyle(Theme.alert)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .inset()
+    }
+
+    private func readIdent() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            ident = try await session.readModuleIdent(module)
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    private func readDID() async {
+        guard let did else { return }
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            switch try await session.readModuleDID(module, did: did) {
+            case .value(let e):
+                didResult = "22 \(e.didText) → \(e.value ?? e.hex)" + (e.value != nil && e.value != e.hex.replacingOccurrences(of: " ", with: "") ? "  (\(e.hex))" : "")
+            case .refused(let nrc):
+                didResult = String(format: String(localized: "MODULE_DID_REFUSED"), String(format: "%04X", did), Int(nrc))
+            case .silent:
+                didResult = String(format: String(localized: "MODULE_DID_SILENT"), String(format: "%04X", did))
+            }
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 }

@@ -594,3 +594,13 @@
 "PRO_SECTION" = "Pro mode";
 "PRO_TOGGLE" = "Pro mode";
 "PRO_EXPLAIN" = "Off by default. When on, the module scan offers clearing a module's fault memory (UDS 14). Every write still asks you first, and only while the car stands still. Coding and adaptations come later, behind the same switch.";
+
+/* Module reads (ISO 14229 identification, single DID, 19 04 snapshot) */
+"FAULT_SNAPSHOT" = "Snapshot";
+"MODULE_IDENT" = "Full identification";
+"MODULE_READING" = "Reading…";
+"MODULE_IDENT_NONE" = "The module answered none of the standard identification DIDs.";
+"MODULE_READ_DID" = "Read DID";
+"MODULE_DID_REFUSED" = "22 %@ → refused (NRC %02X)";
+"MODULE_DID_SILENT" = "22 %@ → no answer";
+"NOT_CONNECTED" = "Connect to the car first.";
