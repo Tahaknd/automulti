@@ -3,7 +3,17 @@
 # add a version for review without it.
 COPYRIGHT = "2026 Taha Çalışkan"
 
-SUBTITLE = {"en-US": "Read what your car reports", "tr": "Arabanın söylediğini oku"}
+# The App Store indexes the name, the subtitle and the keyword field — and nothing else. The
+# description is not searched, only read. So the 30 characters of each of these are the whole of
+# this app's discoverability, and a name that is only the brand spends them on a word nobody
+# searches for (ASO audit, docs/store/aso-audit.md, 2026-12-11).
+#
+# Deliberately absent from the name and the subtitle: "diagnosis" / "teşhis". The app does not
+# diagnose, and the listing is not the place to start claiming it. The word stays in KEYWORDS,
+# where it matches a search without making a claim on the page.
+NAME = {"en-US": "AutoMulti: OBD2 Live Car Data", "tr": "AutoMulti: OBD2 Araç Verisi"}
+
+SUBTITLE = {"en-US": "Live OBD2 data and readiness", "tr": "Canlı OBD2 verisi ve muayene"}
 
 DESC_EN = """AutoMulti reads your car through a standard OBD-II adapter and shows you what the car itself reported. Nothing more.
 
@@ -45,16 +55,20 @@ Hesap yok. Sen açmadıkça her şey telefonunda kalır; isteğe bağlı oturum 
 
 Ayrı bir OBD-II adaptörü gerekir (Bluetooth LE veya Wi-Fi). Dâhil değildir."""
 
+# No word that the name or the subtitle already carries: Apple matches across all three fields, so
+# repeating one here spends characters twice. "fault"/"code" and "arıza"/"kod" are honest — the
+# module scan does read a module's fault memory — and two-word terms are split, because the space
+# costs a character Apple does not need.
 KEYWORDS = {
-    "en-US": "obd2,obd,elm327,diagnostic,can bus,engine,scan tool,car,ecu,vehicle,sensor,inspection",
-    "tr": "obd2,obd,elm327,araç,teşhis,can bus,motor,tarayıcı,araba,ecu,sensör,muayene",
+    "en-US": "obd,elm327,obdii,scanner,diagnostic,dtc,fault,code,ecu,engine,vehicle,sensor,inspection,bluetooth",
+    "tr": "obd,elm327,obdii,teşhis,arıza,kod,hata,dtc,motor,tarayıcı,araba,ecu,sensör,bluetooth,okuyucu",
 }
-
+# Promotional text sits above the description and is the one field that can be changed without
+# shipping a version, so it carries whatever is newest.
 PROMO = {
-    "en-US": "Every number carries the OBD request that produced it. No account, no diagnosis — only what the vehicle reported.",
-    "tr": "Her sayının yanında onu üreten OBD isteği yazar. Hesap yok, teşhis yok — yalnızca aracın bildirdiği.",
+    "en-US": "The module scan now reaches every make: ABS, airbag, body and comfort units, each with its own part number, software version and fault memory. Read-only by default.",
+    "tr": "Modül taraması artık her markada: ABS, airbag, gövde ve konfor üniteleri, her biri kendi parça numarası, yazılım sürümü ve arıza hafızasıyla. Varsayılan salt-okunur.",
 }
-
 REVIEW_NOTES = """AutoMulti reads a car through a separate OBD-II adapter (Bluetooth LE or Wi-Fi) plugged into the car's diagnostic port. The adapter is third-party hardware and is not included with the app. Hardware is required to see live vehicle data.
 
 WITHOUT AN ADAPTER, which is how you will see the app:

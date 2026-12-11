@@ -3,7 +3,7 @@ import re
 import urllib.error
 
 from asc import call, app_id
-from texts import COPYRIGHT, SUBTITLE, DESC_EN, DESC_TR, KEYWORDS, PROMO
+from texts import COPYRIGHT, NAME, SUBTITLE, DESC_EN, DESC_TR, KEYWORDS, PROMO
 
 PRIVACY = "https://tahaknd.github.io/automulti/site/privacy.html"
 SUPPORT = "https://tahaknd.github.io/automulti/site/index.html"
@@ -37,14 +37,15 @@ print("copyright set:", COPYRIGHT)
 # Categories.
 call("PATCH", f"/v1/appInfos/{info}", {"data": {"type": "appInfos", "id": info, "relationships": {
     "primaryCategory": {"data": {"type": "appCategories", "id": "UTILITIES"}},
-    "secondaryCategory": {"data": {"type": "appCategories", "id": "DEVELOPER_TOOLS"}}}}})
+    "secondaryCategory": {"data": {"type": "appCategories", "id": "REFERENCE"}}}}})
 print("categories set")
 
 # App-level localisations: name and subtitle. The URLs follow at the end.
 have = {l["attributes"]["locale"]: l["id"]
         for l in call("GET", f"/v1/appInfos/{info}/appInfoLocalizations")["data"]}
 for loc, sub in SUBTITLE.items():
-    attrs = {"name": "AutoMulti", "subtitle": sub}
+    attrs = {"name": NAME[loc], "subtitle": sub}
+    assert len(NAME[loc]) <= 30, (loc, len(NAME[loc]))
     if loc in have:
         call("PATCH", f"/v1/appInfoLocalizations/{have[loc]}",
              {"data": {"type": "appInfoLocalizations", "id": have[loc], "attributes": attrs}})
