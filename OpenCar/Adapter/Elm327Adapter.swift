@@ -36,6 +36,11 @@ actor Elm327Adapter {
     var isCAN: Bool { settings.can }
     /// Classic OBD services, or the same questions asked through UDS (`ObdOnUds`).
     private(set) var dialect: ProtocolDetect.Dialect = .classic
+    /// OBD on UDS: the reply headers of the ECUs that answered `22 F8 10`. Requests J1979-2 does not allow
+    /// functionally go to each of them on its physical id.
+    private(set) var udsResponders: [String] = []
+    /// OBD on UDS: each responder's OBD requirement (`22 F4 1C`, PID 1C's value), read after detection.
+    private(set) var udsRequirements: [String: UInt8] = [:]
     private(set) var protocolID: String?
     private(set) var connected = false
     /// The adapter said it restarted or went to sleep (`LV RESET`, `LP ALERT`, `ERR94`, or its `ELM327 vX`
@@ -467,6 +472,8 @@ actor Elm327Adapter {
             protocolID = found.protocolID
             settings = ProtocolDetect.settings(found.protocolID, protocols: protocols)
             dialect = found.dialect
+            udsResponders = found.dialect == .obdOnUds ? found.responders : []
+            udsRequirements = [:]
             // The CAN descriptions keep their old wording: screens and stored sessions match on it.
             let name = found.protocolID.first.flatMap { Elm327.canProtocols[$0]?.0 }
                 ?? protocols.first { $0.id == found.protocolID }?.name
@@ -477,11 +484,31 @@ actor Elm327Adapter {
             identity["obd_dialect"] = found.dialect.rawValue
             log.log(.info, "protocol: \(name) (\(found.automatic ? "found by the adapter" : "found by trying each protocol")), "
                 + (found.dialect == .obdOnUds ? "OBD on UDS" : "classic OBD"))
+            if found.dialect == .obdOnUds { await readRequirements() }
         } catch {
             await disconnect()
             throw error
         }
     }
+
+    /// `22 F4 1C` to each OBD-on-UDS responder, physically: the OBD requirement it is certified to, which
+    /// tells a ZEVonUDS ECU (J1979-3) from a combustion one (J1979-2).
+    private func readRequirements() async {
+        for ecu in udsResponders {
+            guard let answers = try? await readUDS(ObdOnUds.readRequest([ObdOnUds.requirementDID]), ecu: ecu),
+                  let p = answers.first(where: { $0.payload.count >= 4 && $0.payload[0] == 0x62 && $0.payload[1] == 0xF4 && $0.payload[2] == 0x1C })?.payload
+            else { continue }
+            udsRequirements[ecu] = p[3]
+            identity["obd_requirement_\(ecu)"] = String(p[3])
+        }
+        if !udsRequirements.isEmpty {
+            log.log(.info, "OBD requirement per ECU (F41C): " + udsRequirements.sorted { $0.key < $1.key }
+                .map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+        }
+    }
+
+    /// True when a responder reported a ZEV requirement (`ObdOnUds.zevRequirements`): SAE J1979-3.
+    var isZEV: Bool { udsRequirements.values.contains { ObdOnUds.zevRequirements.contains($0) } }
 
     /// One read during detection, parsed with the framing of the protocol being tried. A read the adapter
     /// does not finish in time (a K-line initialisation can hang) is stopped and counts as no answer.
@@ -527,6 +554,18 @@ actor Elm327Adapter {
         let wire = try onTheWire(payload)
         await acquire()
         defer { release() }
+        if dialect == .obdOnUds, !udsResponders.isEmpty, !ObdOnUds.isFunctional(wire) {
+            // J1979-2: only four requests may go functionally; the rest is asked of each ECU on its own id.
+            var all: [EcuResponse] = []
+            for ecu in udsResponders {
+                guard let request = ObdOnUds.requestID(forReply: ecu) else { continue }
+                all += (try? await ResponsePending.repeatingBusy {
+                    try await self.targetedLocked(wire, to: request, from: ecu, timeout: 3.0)
+                }) ?? []
+            }
+            if all.isEmpty { throw ElmError.noData("no answer to \(Bytes.hex(wire))") }
+            return try asAsked(all, classic: payload, wire: wire)
+        }
         var first = true
         let responses = try await ResponsePending.repeatingBusy {
             let isFirst = first
@@ -655,6 +694,16 @@ actor Elm327Adapter {
         let wire = try onTheWire(payload)
         await acquire()
         defer { release() }
+        return try asAsked(try await targetedLocked(wire, to: request, from: reply, timeout: timeout), classic: payload, wire: wire)
+    }
+
+    /// One read to one ECU on its physical id, the adapter set up for it and back to broadcast afterwards
+    /// on every path. Caller holds the queue. The answers to `wire` as sent (no translation).
+    private func targetedLocked(_ wire: [UInt8], to request: String, from reply: String,
+                                timeout: TimeInterval) async throws -> [EcuResponse] {
+        guard let service = wire.first, Self.readOnlyServices.contains(service) else {
+            throw TransportError.failed("service 0x\(Bytes.hx(Int(wire.first ?? 0))) will not be sent")
+        }
         // `defer` cannot await, so the restore is written out on both paths: leaving the adapter
         // filtered to one ECU would break every request after this one.
         do {
@@ -669,13 +718,53 @@ actor Elm327Adapter {
             let target = Addressing.module(tx: request, rx: reply, ext: nil)
             addressing = target
             let text = try await transmit(wire, grant: .read, timeout: timeout, on: target)
-            let responses = try asAsked(try parse(text, request: wire).responses(), classic: payload, wire: wire)
+            let responses = try parse(text, request: wire).responses()
             await restoreBroadcast()
             return responses
         } catch {
             await restoreBroadcast()
             throw error
         }
+    }
+
+    /// A UDS read (`19 …`, `22 …`) to one OBD-on-UDS responder, physically, as J1979-2 asks for everything
+    /// but its four functional requests. Busy answers are repeated as in `exchange`. Raw UDS answers.
+    func readUDS(_ wire: [UInt8], ecu reply: String, timeout: TimeInterval = 3.0) async throws -> [EcuResponse] {
+        guard let service = wire.first, service == ObdOnUds.readDTC || service == ObdOnUds.readDID else {
+            throw TransportError.failed("only UDS reads (19, 22) go through this path")
+        }
+        guard let request = ObdOnUds.requestID(forReply: reply), fits(request), fits(reply) else {
+            throw TransportError.failed("\(reply) is not an OBD responder id on this bus")
+        }
+        await acquire()
+        defer { release() }
+        return try await ResponsePending.repeatingBusy {
+            try await self.targetedLocked(wire, to: request, from: reply, timeout: timeout)
+        }
+    }
+
+    /// How many DIDs one physical `22` carries through this adapter: six (J1979-2 6.3.1.1) on an STN,
+    /// which sends a long request as ISO-TP segments; three on an ELM327, whose request is one frame.
+    var didsPerRequest: Int {
+        segmentsLongRequests ? ObdOnUds.maxDIDsPhysical : (Self.singleFrameLimit(extended: false) - 1) / 2
+    }
+
+    /// Several DIDs from one OBD-on-UDS responder, `didsPerRequest` per physical request. Each DID's
+    /// data, split with the package's lengths.
+    func readDIDs(_ dids: [UInt16], ecu: String, package: DataPackage = .bundled) async throws -> [UInt16: [UInt8]] {
+        var out: [UInt16: [UInt8]] = [:]
+        let lengths = package.udsDIDLengths
+        let per = didsPerRequest
+        for start in stride(from: 0, to: dids.count, by: per) {
+            let chunk = Array(dids[start..<min(start + per, dids.count)])
+            guard let answers = try? await readUDS(ObdOnUds.readRequest(chunk), ecu: ecu) else { continue }
+            for a in answers where a.payload.first == 0x62 {
+                for item in (try? DataDecode.udsReadDIDs(a.payload, didLengths: lengths)) ?? [] where chunk.contains(item.did) {
+                    out[item.did] = item.data
+                }
+            }
+        }
+        return out
     }
 
     /// Restores broadcast addressing. Always called after a targeted request.
@@ -748,9 +837,19 @@ actor Elm327Adapter {
     /// request counts (`parse`); silence, a refusal, a late frame for something else and every failure on
     /// the way are "unknown", and unknown does not allow a write.
     private func speedNow() async -> Stationary.Verdict {
-        guard let wire = try? onTheWire(Stationary.request),
-              let text = try? await transmit(wire, grant: .read, timeout: 3.0, on: .broadcast) else { return .unknown }
-        let answers = (try? asAsked(parse(text, request: wire).messages, classic: Stationary.request, wire: wire)) ?? []
+        guard let wire = try? onTheWire(Stationary.request) else { return .unknown }
+        var answers: [EcuResponse] = []
+        if dialect == .obdOnUds, !udsResponders.isEmpty {
+            // `22 F4 0D` is not a functional request in J1979-2: asked of each responder on its own id.
+            for ecu in udsResponders {
+                guard let request = ObdOnUds.requestID(forReply: ecu),
+                      let got = try? await targetedLocked(wire, to: request, from: ecu, timeout: 3.0) else { continue }
+                answers += (try? asAsked(got, classic: Stationary.request, wire: wire)) ?? []
+            }
+        } else {
+            guard let text = try? await transmit(wire, grant: .read, timeout: 3.0, on: .broadcast) else { return .unknown }
+            answers = (try? asAsked(parse(text, request: wire).messages, classic: Stationary.request, wire: wire)) ?? []
+        }
         let verdict = Stationary.verdict(answers)
         if verdict != .stationary {
             log.log(.info, "speed check: \(verdict == .unknown ? "the vehicle gave no speed" : "the vehicle is moving")")
@@ -774,20 +873,31 @@ actor Elm327Adapter {
         guard confirmed else {
             throw TransportError.failed("clearing fault codes needs the user's confirmation")
         }
-        guard dialect == .classic else {
-            // The OBD-on-UDS clear is `14 FF FF 33`, a module write this path does not send.
-            throw TransportError.failed("clearing fault codes is not available on an OBD-on-UDS vehicle")
-        }
+        // On OBD on UDS the same clear is `14 FF FF 33`, functional (J1979-2 7.4), behind exactly the same
+        // gate: the user's confirmation, then the speed asked now, inside this hold of the adapter.
+        let uds = dialect == .obdOnUds
+        let wire = uds ? ObdOnUds.clear : payload
         await acquire()
         defer { release() }
         try await requireStationary()
-        log.log(.info, "clearing OBD fault codes (Mode 04), confirmed by the user")
-        // Not Pro: Mode 04 is the one request the policy lets through on the confirmation alone.
-        let text = try await transmit(payload, grant: .approved(pro: false), timeout: 5.0, on: .broadcast)
+        log.log(.info, uds ? "clearing emission fault codes (14 FF FF 33), confirmed by the user"
+                           : "clearing OBD fault codes (Mode 04), confirmed by the user")
+        // Not Pro: the emission clear is the one request the policy lets through on the confirmation alone.
+        let text = try await transmit(wire, grant: .approved(pro: false), timeout: 5.0, on: .broadcast)
+        let answers: [EcuResponse]
         do {
-            return try parse(text, request: payload).responses()
+            answers = try parse(text, request: wire).responses()
         } catch ElmError.noData {
             return []
+        }
+        guard uds else { return answers }
+        // In the classic shape for the caller: `54` → `44`, `7F 14 nrc` → `7F 04 nrc`.
+        return answers.compactMap { a in
+            if a.payload.first == 0x54 { return EcuResponse(source: a.source, payload: [0x44]) }
+            if a.payload.count >= 3, a.payload[0] == 0x7F, a.payload[1] == 0x14 {
+                return EcuResponse(source: a.source, payload: [0x7F, 0x04, a.payload[2]])
+            }
+            return nil
         }
     }
 

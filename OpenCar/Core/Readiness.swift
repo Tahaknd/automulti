@@ -95,6 +95,35 @@ struct MonitorStatus: Equatable {
         "MON_PM_FILTER": "pm_filter", "MON_EGR_VVT": "egr_vvt",
     ]
 
+    /// DID F501 (SAE J1979-DA Annex B), I/M readiness of an OBD-on-UDS ECU: byte A MIL + DTC count, then
+    /// five bytes of four monitors each, low nibble supported, high nibble not complete. The keys follow
+    /// the package's flag order for `F501` (`pids/j1979_2_dids.json`), which a test holds them to.
+    static let f501Monitors: [[String]] = [
+        ["MON_MISFIRE", "MON_FUEL_SYSTEM", "MON_COMPONENTS", "MON_ENGINE_COOLING"],
+        ["MON_CATALYST", "MON_HEATED_CATALYST", "MON_NMHC_CATALYST", "MON_NOX_CATALYST"],
+        ["MON_EVAP", "MON_SECONDARY_AIR", "MON_BOOST_PRESSURE", "MON_PM_FILTER"],
+        ["MON_EXHAUST_SENSOR", "MON_PCV", "MON_EGR", "MON_VVT"],
+        ["MON_DOR", "MON_COLD_START", "MON_NOX_ADSORBER", "MON_OTHER"],
+    ]
+
+    init(f501 data: [UInt8]) throws {
+        guard data.count >= 6 else {
+            throw ObdError.unexpected("F501 readiness needs 6 data bytes, got \(data.count)")
+        }
+        var out: [Monitor] = []
+        for (n, keys) in Self.f501Monitors.enumerated() {
+            let byte = data[n + 1]
+            for (i, key) in keys.enumerated() {
+                let supported = byte & (1 << UInt8(i)) != 0
+                out.append(Monitor(key: key, supported: supported, complete: supported && byte & (1 << UInt8(i + 4)) == 0))
+            }
+        }
+        // Compression ignition when a diesel-only monitor is supported (NMHC / NOx catalyst, NOx adsorber).
+        let diesel = out.contains { $0.supported && ["MON_NMHC_CATALYST", "MON_NOX_CATALYST", "MON_NOX_ADSORBER"].contains($0.key) }
+        self.init(milOn: data[0] & 0x80 != 0, storedFaultCount: Int(data[0] & 0x7F),
+                  ignition: diesel ? .compression : .spark, monitors: out)
+    }
+
     /// - Parameter sinceCleared: true for PID 01, false for PID 41. Only changes whether byte A is read.
     ///   For PID 41 the same bits mean "enabled this drive cycle" and "completed this drive cycle".
     init(data: [UInt8], sinceCleared: Bool) throws {

@@ -23,6 +23,19 @@ enum ProtocolDetect {
         let dialect: Dialect
         /// Whether the adapter's own search found it (false: the sweep did).
         let automatic: Bool
+        /// OBD on UDS: the ECUs that answered `62 F8 10` (their reply headers). Not part of equality.
+        var responders: [String] = []
+
+        init(protocolID: String, dialect: Dialect, automatic: Bool, responders: [String] = []) {
+            self.protocolID = protocolID
+            self.dialect = dialect
+            self.automatic = automatic
+            self.responders = responders
+        }
+
+        static func == (a: Result, b: Result) -> Bool {
+            a.protocolID == b.protocolID && a.dialect == b.dialect && a.automatic == b.automatic
+        }
     }
 
     enum Failure: Error, Equatable {
@@ -109,14 +122,26 @@ enum ProtocolDetect {
             }
             return parsed
         }
-        /// The OBD-on-UDS probes on a protocol that is already selected.
-        func speaksUDS(_ id: String) async throws -> Bool {
+        /// The OBD-on-UDS probes on a protocol that is already selected: the ECUs that confirmed, nil when
+        /// none did. ECUs still starting may answer `F810` busy (`7F 22 21`) up to five times; the probe is
+        /// repeated after 200 ms meanwhile, as for `01 00`.
+        func udsResponders(_ id: String) async throws -> [String]? {
             for probe in ObdOnUds.probes {
-                let parsed = try await link.ask(probe, id, 3.0)
+                var parsed = try await link.ask(probe, id, 3.0)
                 try check(parsed)
-                if parsed.messages.contains(where: { ObdOnUds.confirms($0.payload, probe: probe) }) { return true }
+                var repeats = 0
+                while repeats < ResponsePending.busyRepeats, ResponsePending.anyBusy(parsed.messages) {
+                    try await Task.sleep(nanoseconds: UInt64(ResponsePending.busyWait * 1_000_000_000))
+                    let again = try await link.ask(probe, id, 3.0)
+                    try check(again)
+                    parsed.messages = ResponsePending.merge(parsed.messages, again.messages)
+                    repeats += 1
+                }
+                let confirmed = parsed.messages.filter { ObdOnUds.confirms($0.payload, probe: probe) }.map(\.source)
+                var seen = Set<String>()
+                if !confirmed.isEmpty { return confirmed.filter { seen.insert($0).inserted } }
             }
-            return false
+            return nil
         }
 
         // 0. A protocol the person chose.
@@ -127,7 +152,7 @@ enum ProtocolDetect {
             let parsed = try await askOBD(id, firstAnswerTimeout(def(id)))
             if isPositive(parsed, to: [0x01, 0x00]) { return Result(protocolID: id, dialect: .classic, automatic: false) }
             let bus = isCAN(id) && busAcknowledged(parsed)
-            if bus, try await speaksUDS(id) { return Result(protocolID: id, dialect: .obdOnUds, automatic: false) }
+            if bus, let who = try await udsResponders(id) { return Result(protocolID: id, dialect: .obdOnUds, automatic: false, responders: who) }
             _ = try? await link.at("ATSP0")
             throw Failure.nothingAnswered(sawBus: bus)
         }
@@ -154,8 +179,8 @@ enum ProtocolDetect {
             }
             // The search settled on a CAN protocol and nobody answered the classic request.
             if isCAN(found.id), busAcknowledged(first) { ackedRate = canBitRate[found.id] }
-            if isCAN(found.id), busAcknowledged(first), try await speaksUDS(found.id) {
-                return Result(protocolID: found.id, dialect: .obdOnUds, automatic: true)
+            if isCAN(found.id), busAcknowledged(first), let who = try await udsResponders(found.id) {
+                return Result(protocolID: found.id, dialect: .obdOnUds, automatic: true, responders: who)
             }
         }
 
@@ -174,8 +199,8 @@ enum ProtocolDetect {
             guard isCAN(id), busAcknowledged(parsed) else { continue }
             sawBus = true
             ackedRate = canBitRate[id]
-            if try await speaksUDS(id) {
-                return Result(protocolID: id, dialect: .obdOnUds, automatic: false)
+            if let who = try await udsResponders(id) {
+                return Result(protocolID: id, dialect: .obdOnUds, automatic: false, responders: who)
             }
         }
         // Leave the adapter searching by itself again, as it was found.

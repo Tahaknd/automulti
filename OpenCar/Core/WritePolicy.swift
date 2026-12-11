@@ -63,6 +63,8 @@ enum WritePolicy {
     /// generic OBD app). Approvable without Pro mode, one confirmed request at a time, as on the desktop.
     /// Mode 08 (on-board control) stays prohibited.
     static let obdClear: UInt8 = 0x04
+    /// SAE J1979-2's replacement for Mode 04 (group FFFF33 only; any other 14 stays Pro-only).
+    static let udsEmissionClear: [UInt8] = [0x14, 0xFF, 0xFF, 0x33]
 
     enum Access: Equatable { case read, session, writePro, prohibited }
 
@@ -88,6 +90,8 @@ enum WritePolicy {
     static func mayApprove(_ payload: [UInt8], pro: Bool) -> Bool {
         guard let service = payload.first else { return false }
         if service == obdClear { return payload.count == 1 }  // Mode 04: the user's confirmation is the gate
+        // The OBD-on-UDS emission clear, exactly `14 FF FF 33`: Mode 04 by another name, same gate.
+        if payload == udsEmissionClear { return true }
         switch classify(service) {
         case .prohibited:
             return false

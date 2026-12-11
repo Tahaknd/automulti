@@ -143,4 +143,68 @@ enum FreezeFrame {
         read.frames = records.values.sorted { $0.ecu < $1.ecu }
         return read
     }
+
+    // MARK: - OBD on UDS (SAE J1979-2 7.2)
+
+    /// DTCs per ECU that get snapshots read: the first five eligible ones (status bit 2 pending or 3
+    /// confirmed), the number J1979-2 guarantees snapshots for.
+    static let udsDTCsPerECU = 5
+
+    /// Freeze frames of an OBD-on-UDS vehicle. Per responder: its stored DTCs (`19 42 33 0C 02`), then for
+    /// each eligible DTC the records 00 (first) and F0 (latest) with `19 04 <DTC> <record>`, all asked
+    /// physically. The DIDs inside are F4xx PIDs, decoded with their Mode 01 definitions; `frame` of a
+    /// record is its record number. A DTC without a stored snapshot costs one request and adds nothing.
+    static func readUDS(responders: [String], package: DataPackage = .bundled,
+                        ask: (_ wire: [UInt8], _ ecu: String) async throws -> [EcuResponse]) async -> FreezeFrameRead {
+        var read = FreezeFrameRead()
+        let lengths = package.udsDIDLengths
+        for ecu in responders {
+            guard let answers = try? await ask(ObdOnUds.storedRequest, ecu),
+                  let list = answers.compactMap({ try? DataDecode.udsDTCList($0.payload) }).first else { continue }
+            read.answered.append(ecu)
+            let format = list.format ?? DataDecode.dtcFormatJ2012
+            let eligible = list.dtcs.filter { $0.status & (ObdOnUds.pendingBit | ObdOnUds.confirmedBit) != 0 }
+            for dtc in eligible.prefix(udsDTCsPerECU) {
+                for record in ObdOnUds.snapshotRecords {
+                    let reply: [EcuResponse]
+                    do {
+                        reply = try await ask(ObdOnUds.snapshotRequest(dtc.bytes, record: record), ecu)
+                    } catch {
+                        continue
+                    }
+                    for r in reply {
+                        if r.payload.first == 0x7F { continue }  // 31: no such record for this DTC
+                        do {
+                            let snap = try DataDecode.udsSnapshots(r.payload, didLengths: lengths, format: format)
+                            for rec in snap.records {
+                                var frame = FreezeFrameRecord(ecu: ecu, frame: rec.record, dtc: displayCode(snap.dtc))
+                                for item in rec.dids {
+                                    guard item.did >> 8 == 0xF4, let entry = package.pid(UInt8(item.did & 0xFF)) else { continue }
+                                    let names = Dictionary(entry.fields.map { ($0.key, AppLanguage.pick($0.name, $0.nameTR)) },
+                                                           uniquingKeysWith: { a, _ in a })
+                                    for v in (try? DataDecode.decodeFields(entry, item.data)) ?? [] {
+                                        frame.items.append(.init(pid: entry.id, key: v.key, name: names[v.key] ?? v.key, value: v))
+                                    }
+                                }
+                                read.frames.append(frame)
+                            }
+                        } catch {
+                            read.problems.append(.init(ecu: ecu, message: "19 04 \(snap(dtc)) \(String(format: "%02X", record)): \(error)"))
+                        }
+                    }
+                }
+            }
+        }
+        return read
+    }
+
+    private static func snap(_ dtc: DataDecode.UDSDTC) -> String { dtc.raw }
+
+    /// `P0142-11` for a J2012 code with its failure type, the decoder's text otherwise (J1939 SPN/FMI).
+    static func displayCode(_ dtc: DataDecode.UDSDTC) -> String {
+        if dtc.code.count == 7, "PCBU".contains(dtc.code.first ?? " ") {
+            return String(dtc.code.prefix(5)) + "-" + String(dtc.code.suffix(2))
+        }
+        return dtc.code
+    }
 }
