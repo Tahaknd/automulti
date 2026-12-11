@@ -419,6 +419,8 @@ actor Elm327Adapter {
     /// more is asked of it, and its wait stays at the default — which `profile.readTimeout` then assumes.
     private func setWait(_ hex: String) async throws {
         guard profile.setTimeout else { return }
+        // Already what the adapter has (and it said OK to it): one command less per module of a scan.
+        if hex == baseST, !slow, !needsSetup { return }
         let lines = ElmReply.lines(try await at("ATST\(hex)")).map(ElmReply.normalized)
         if lines.contains("OK") {
             baseST = hex
@@ -1478,6 +1480,67 @@ actor Elm327Adapter {
             try? await restoreScanState(extended: module.ext != nil)
             throw error
         }
+    }
+
+    /// A module's presence probe and, when it is there, the rest of its reads, in one hold of the command
+    /// queue and one set-up of the adapter: the probe goes out first, `isPresent` judges its answer, and
+    /// only then are `reads` sent. Used by the VW-group scan, where a probe and a read each used to pay for
+    /// their own set-up and restore (ten adapter commands, a third of a second on a Bluetooth clone).
+    ///
+    /// `timeout` is the adapter's own wait for the probe and the reads alike. A module that is there
+    /// answers within tens of milliseconds, with "response pending" if the real answer takes longer — and
+    /// a read answered only with that is asked again under the long wait (`afterPending`) — so the wait can
+    /// be the adapter's default, and a silent address then costs a fifth of a second instead of a whole one.
+    ///
+    /// With `restore: false` the adapter is left pointed at the module when this returns: the next module
+    /// of the scan sets its own target, a read on the broadcast address restores it for itself
+    /// (`transmit`), and anything that is not a read is refused while the adapter points elsewhere. The
+    /// scan ends with `endModuleScan()` on every path.
+    ///
+    /// Returns nil for `reads` when the module was judged absent.
+    func scanModule(request: String, reply: String, probe: [UInt8], isPresent: ([EcuResponse]) -> Bool,
+                    reads: [[UInt8]], timeout: TimeInterval, restore: Bool = true)
+        async throws -> (probe: [EcuResponse], reads: [[EcuResponse]]?) {
+        for payload in [probe] + reads {
+            guard VAGScan.isReadOnly(payload) else {
+                throw TransportError.failed(
+                    "service 0x\(Bytes.hx(Int(payload.first ?? 0))) is not permitted by the module scan and will not be sent")
+            }
+        }
+        guard fits(request), fits(reply) else {
+            throw TransportError.failed("the module scan needs ids of this bus's width (11- or 29-bit CAN)")
+        }
+        let module = Module(request: request, reply: reply)
+        await acquire()
+        defer { release() }
+        do {
+            try await setTarget(module, timeout: timeout)
+            let first = try await scanRead(probe, module: module, timeout: timeout)
+            var rest: [[EcuResponse]]?
+            if isPresent(first) {
+                var out: [[EcuResponse]] = []
+                out.reserveCapacity(reads.count)
+                for payload in reads {
+                    // A read asked again under the long wait leaves the adapter's wait as it was before;
+                    // a restart in between has voided the target, and `transmit` refuses then.
+                    out.append(try await scanRead(payload, module: module, timeout: timeout))
+                }
+                rest = out
+            }
+            if restore { try await restoreScanState(extended: module.ext != nil) }
+            return (first, rest)
+        } catch {
+            try? await restoreScanState(extended: module.ext != nil)
+            throw error
+        }
+    }
+
+    /// Points the adapter back at the broadcast address after a scan that left it at its last module.
+    func endModuleScan() async {
+        await acquire()
+        defer { release() }
+        guard addressing != .broadcast else { return }
+        try? await restoreScanState(extended: false)
     }
 
     /// BMW D-CAN presence sweep: one request to each extended address on 6F1, holding the command queue
