@@ -507,7 +507,7 @@ struct ModuleWritePanel: View {
         if module.vw, case .bytes(let hex) = module.coding { return VAGTools.hexBytes(hex) }
         return nil
     }
-    private var critical: String? { VAGTools.safetyCritical(module.req) }
+    private var critical: String? { ModuleSafety.critical(module) }
     private var loginCode: UInt32? { UInt32(loginText.trimmingCharacters(in: .whitespaces)) }
     private var busy: Bool { session.writingModule != nil }
     private var journal: [WriteJournal.Entry] { session.writeJournal.forModule(module.req) }

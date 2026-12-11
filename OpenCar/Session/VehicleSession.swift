@@ -1409,7 +1409,7 @@ final class VehicleSession: ObservableObject {
         case .moving: throw WriteBlock.moving
         case .unknown: throw WriteBlock.speedUnknown
         }
-        if let system = VAGTools.safetyCritical(m.req), !safetyAcknowledged { throw WriteBlock.safetyAck(system) }
+        if let system = ModuleSafety.critical(m), !safetyAcknowledged { throw WriteBlock.safetyAck(system) }
         if did == CodingWrite.codingDID, m.vw, let old = expectOld {
             let problems = VAGTools.codingWriteGuard(vagAddress: m.vagAddress, oldHex: VAGTools.spaced(old),
                                                      newHex: VAGTools.spaced(value), vin: vin)

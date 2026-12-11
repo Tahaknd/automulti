@@ -149,7 +149,9 @@ enum VAGTools {
 
     /// Control units where a wrong coding changes how the car brakes, steers, protects or starts (request CAN
     /// ids). A write there needs an explicit safety acknowledgement on top of Pro mode and per-action approval.
-    /// Same list as the desktop's `vag_tools.SAFETY_CRITICAL_MODULES`.
+    /// Same list as the desktop's `vag_tools.SAFETY_CRITICAL_MODULES`. These are VW-group addresses: whether a
+    /// scanned module of any make needs the acknowledgement is `ModuleSafety.critical`, which uses this list
+    /// for a VW-group unit only.
     static let safetyCriticalModules: [String: String] = [
         "7E0": "engine", "7E1": "transmission", "712": "steering assist", "713": "ABS / ESP",
         "715": "airbag", "731": "steering column lock", "732": "keyless entry / start",
