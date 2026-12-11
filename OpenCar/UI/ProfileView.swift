@@ -29,6 +29,7 @@ struct ProfileView: View {
                         sharingSection
                         proSection
                         toolsSection
+                        dataSourcesSection
                         canDo
                         cannotDo
                         privacy
@@ -115,6 +116,20 @@ struct ProfileView: View {
             }
             .inset()
             .padding(.top, 16)
+        }
+    }
+
+    /// Whose work the bundled data is, and under which licence. Some of it (the CC-BY-SA packs) may
+    /// only be shipped with its attribution, so this is a screen in the app and not a file in the bundle.
+    private var dataSourcesSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "DATA_SOURCES")
+            NavigationLink { DataSourcesView() } label: {
+                Label("DATA_SOURCES_OPEN", systemImage: "books.vertical")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(SecondaryButton())
+            .inset()
         }
     }
 

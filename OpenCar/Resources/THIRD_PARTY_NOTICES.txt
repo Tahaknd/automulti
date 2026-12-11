@@ -15,6 +15,15 @@ obd-data/ — the shared AutoMulti OBD data package (PIDs, DTC rules and titles,
   OBDex (github.com/foerbsnavi/OBDex), data dedicated to the public domain under CC0 1.0; see
   obd-data/dtc/NOTICE.md.
 
+obd-data/brands/*/obdb_*.json — manufacturer parameter data, adapted from OBDb (https://github.com/OBDb),
+  (c) OBDb contributors, licensed CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+  Changes: format conversion. These files remain under CC-BY-SA-4.0. The full notice, with every OBDb
+  repository and commit, is obd-data/brands/NOTICE.md; the app shows it under Profile > Data sources & licences.
+
+obd-data/brands/renault/can_ecus.json — Renault CAN addressing facts (request / response ids, diagnostic
+  addresses, ECU names) taken from ddt4all (https://github.com/cedricp/ddt4all, GPL-3.0). No ddt4all code
+  and none of its ECU definition files are included. See obd-data/brands/NOTICE.md.
+
 ------------------------------------------------------------------ orviwan/vibesODB2
 MIT License
 
