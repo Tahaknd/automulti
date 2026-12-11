@@ -441,13 +441,16 @@ actor Elm327Adapter {
         guard WritePolicy.isAllowedWithoutApproval(payload) else {
             throw TransportError.failed("\(Bytes.hex(payload)) is not a read and is not sent through the read path")
         }
+        // Legislated OBD is the functional request; an answer from one addressed module is not checked
+        // for DLC 8 (a manufacturer's ECU may send short frames).
+        let legislated = expected == .broadcast
         var parsed = parse(try await transmit(payload, grant: .read, timeout: timeout, on: expected, extRx: extRx),
-                           request: payload, extRx: extRx)
+                           request: payload, extRx: extRx, dlc8: legislated)
         if parsed.messages.isEmpty, let error = parsed.error, ElmFault(error).isTransient, !needsSetup {
             log.log(.info, "adapter: \(error.key); asking \(Bytes.hex(payload)) once more")
             try await Task.sleep(nanoseconds: 300_000_000)
             parsed = parse(try await transmit(payload, grant: .read, timeout: timeout, on: expected, extRx: extRx),
-                           request: payload, extRx: extRx)
+                           request: payload, extRx: extRx, dlc8: legislated)
         }
         return try await afterPending(parsed, payload: payload, timeout: timeout, on: expected, extRx: extRx)
     }
@@ -514,10 +517,20 @@ actor Elm327Adapter {
     /// Parses an answer with the framing of the detected protocol and keeps only what answers `request`:
     /// the positive response to that very service and identifier, or `7F <that service> <nrc>`. Anything
     /// else is a late frame for an earlier request; it is discarded and the line is marked out of step.
-    private func parse(_ text: String, request: [UInt8], extRx: UInt8? = nil) -> ElmReply.Parsed {
+    private func parse(_ text: String, request: [UInt8], extRx: UInt8? = nil, dlc8: Bool = false) -> ElmReply.Parsed {
         var framing = settings
         framing.extRx = extRx
+        framing.dlc8 = dlc8 && settings.can
         var parsed = ElmReply.parse(text, request: Bytes.hex(request), settings: framing, errors: errors)
+        if !parsed.shortIgnored.isEmpty {
+            let known = Set((identity["short_dlc_ignored"] ?? "").split(separator: " ").map(String.init))
+            identity["short_dlc_ignored"] = known.union(parsed.shortIgnored).sorted().joined(separator: " ")
+            log.log(.info, "frames shorter than 8 bytes from \(parsed.shortIgnored.joined(separator: ", ")) ignored (ISO 15765-4: DLC 8)")
+        }
+        if parsed.shortDLC, identity["short_dlc"] == nil {
+            identity["short_dlc"] = "true"
+            log.log(.info, "no ECU pads its frames to 8 bytes (ISO 15765-4 asks for DLC 8): not conformant, read anyway")
+        }
         if let error = parsed.error, !error.isStatus {
             log.log(.info, "adapter: \(error.key)")
         }

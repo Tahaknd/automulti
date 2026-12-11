@@ -182,6 +182,25 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(answers.map(\.payload), [[0x7F, 0x22, 0x78], [0x62, 0xF1, 0x90, 0x41]])
     }
 
+    /// ISO 15765-4 §11 through the adapter: on a functional request a short frame is dropped when another
+    /// ECU visibly pads, and noted with the connection; when nobody pads the answers are read and flagged.
+    @MainActor
+    func testDLC8IsCheckedOnFunctionalReplies() async throws {
+        let stream = ScriptedStream()
+        stream.script["0100"] = ok("7E8 06 41 00 BE 3F A8 13 00", "7E9 06 41 00 80 00 00 01")
+        stream.script["0120"] = ok("7E8 06 41 20 80 00 00 01", "7E9 06 41 20 80 00 00 00")
+        let a = adapter(stream)
+        let first = try await a.exchange([0x01, 0x00])
+        XCTAssertEqual(first.map(\.source), ["7E8"])
+        var identity = await a.currentIdentity()
+        XCTAssertEqual(identity["short_dlc_ignored"], "7E9")
+        XCTAssertNil(identity["short_dlc"])
+        let second = try await a.exchange([0x01, 0x20])
+        XCTAssertEqual(second.map(\.source), ["7E8", "7E9"])
+        identity = await a.currentIdentity()
+        XCTAssertEqual(identity["short_dlc"], "true")
+    }
+
     /// A timeout with nothing pending is a timeout.
     @MainActor
     func testATimeoutWithoutPendingIsATimeout() async {

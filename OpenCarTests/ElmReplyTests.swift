@@ -133,3 +133,61 @@ final class ElmReplyTests: XCTestCase {
         XCTAssertEqual(two.messages.map(\.source), ["7E8", "7E9"], "another ECU's answer does not finish this one")
     }
 }
+
+/// ISO 15765-4 §11: on legislated OBD every diagnostic frame has DLC 8 and a receiver ignores shorter ones.
+final class ElmReplyDLCTests: XCTestCase {
+    private var obd: ElmReply.Settings { var s = ElmReply.Settings(); s.dlc8 = true; return s }
+
+    /// One ECU pads (an eight-byte frame carrying less than it could), another sends a short frame: the
+    /// padded one proves the bus is conformant, so the short answer is not legislated OBD and is dropped.
+    func testAShortFrameIsDroppedWhenAnotherECUVisiblyPads() {
+        let block = "7E8 06 41 00 BE 3F A8 13 00\r7E9 06 41 00 80 00 00 01\r\r>"
+        let parsed = ElmReply.parse(block, request: "0100", settings: obd)
+        XCTAssertEqual(parsed.messages.map(\.source), ["7E8"])
+        XCTAssertEqual(parsed.shortIgnored, ["7E9"])
+        XCTAssertFalse(parsed.shortDLC)
+        XCTAssertTrue(parsed.partial, "something was discarded")
+        // Not asked for (a request to one module): both are read, nothing is flagged.
+        let plain = ElmReply.parse(block, request: "0100")
+        XCTAssertEqual(plain.messages.map(\.source), ["7E8", "7E9"])
+        XCTAssertEqual(plain.shortIgnored, [])
+    }
+
+    /// Nobody pads: not conformant, but it is the only answer there is. Read, and flagged.
+    func testShortFramesAreReadAndFlaggedWhenNobodyPads() {
+        let parsed = ElmReply.parse("7E8 06 41 00 BE 3F A8 13\r7E9 06 41 00 80 00 00 01\r\r>", request: "0100", settings: obd)
+        XCTAssertEqual(parsed.messages.map(\.source), ["7E8", "7E9"])
+        XCTAssertTrue(parsed.shortDLC)
+        XCTAssertEqual(parsed.shortIgnored, [])
+        XCTAssertFalse(parsed.partial)
+    }
+
+    /// A full frame alone proves nothing: seven payload bytes fill it without padding. So a short frame
+    /// beside it is still read.
+    func testAFullUnpaddedFrameIsNotProofOfPadding() {
+        let parsed = ElmReply.parse("7E8 07 41 00 BE 3F A8 13 00\r7E9 03 41 0D 00\r\r>", settings: obd)
+        XCTAssertEqual(parsed.messages.map(\.source), ["7E8", "7E9"])
+        XCTAssertTrue(parsed.shortDLC)
+    }
+
+    /// Multi-frame: a last consecutive frame padded past the announced length counts as padding; a short
+    /// last consecutive frame makes its sender short.
+    func testMultiFrameAnswers() {
+        let padded = "7E8 10 0A 49 02 01 41 42 43\r7E8 21 44 45 46 47 AA AA AA\r"
+        let short = "7E9 10 0A 49 02 01 41 42 43\r7E9 21 44 45 46 47\r"
+        let both = ElmReply.parse(padded + short + "\r>", settings: obd)
+        XCTAssertEqual(both.messages.map(\.source), ["7E8"])
+        XCTAssertEqual(both.shortIgnored, ["7E9"])
+        let alone = ElmReply.parse(short + "\r>", settings: obd)
+        XCTAssertEqual(alone.messages.map(\.payload), [[0x49, 0x02, 0x01, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47]])
+        XCTAssertTrue(alone.shortDLC)
+    }
+
+    /// All conformant: nothing to say.
+    func testConformantRepliesAreUntouched() {
+        let parsed = ElmReply.parse("7E8 06 41 00 BE 3F A8 13 00\r7E9 06 41 00 80 00 00 01 55\r\r>", settings: obd)
+        XCTAssertEqual(parsed.messages.count, 2)
+        XCTAssertFalse(parsed.shortDLC)
+        XCTAssertEqual(parsed.shortIgnored, [])
+    }
+}

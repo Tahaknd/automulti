@@ -27,6 +27,9 @@ enum ElmReply {
         var idBits = 11
         /// ISO 15765-2 extended addressing (BMW D-CAN): each frame starts with this address byte, dropped.
         var extRx: UInt8?
+        /// The request was legislated OBD on CAN (a functional request): every diagnostic frame there has
+        /// DLC 8 and a receiver ignores shorter ones (ISO 15765-4 §11). See `Parsed.shortIgnored`.
+        var dlc8 = false
 
         var headerLen: Int { idBits == 29 ? 8 : 3 }
     }
@@ -42,6 +45,13 @@ enum ElmReply {
         /// Something was discarded (junk, a cut line, a broken or unfinished sequence) while the rest was
         /// delivered. With no messages and no error it is the caller's cue that an answer was lost.
         var partial = false
+        /// `dlc8` only. Senders whose answer was dropped because their frames were shorter than 8 bytes
+        /// while another ECU of the same reply visibly padded its frames: that one shows the bus is
+        /// conformant, so the short frames are not legislated OBD.
+        var shortIgnored: [String] = []
+        /// `dlc8` only. Short frames were seen and nobody padded: not conformant, but the only answer
+        /// there is, so it is read and this says so.
+        var shortDLC = false
     }
 
     // MARK: - Lines
@@ -142,6 +152,10 @@ enum ElmReply {
         // Headers off, CAN: the adapter's own segmented output, one message at a time.
         var segmented: Reception?
         var lastSingle: String?
+        // Legislated OBD: who sent a frame of fewer than 8 bytes, and who was seen to pad (an 8-byte
+        // frame that carries less than it could — a full frame alone proves nothing).
+        var short = Set<String>()
+        var padded = Set<String>()
 
         func junk() { parsed.partial = true }
 
@@ -174,6 +188,8 @@ enum ElmReply {
                       var frame = Bytes.fromHex(String(line.dropFirst(idLen))), !frame.isEmpty
                 else { junk(); lastSingle = nil; continue }
                 let source = String(line.prefix(idLen))
+                let dlc = frame.count
+                if dlc < 8 { short.insert(source) }
                 var addressed = false
                 if let ext = settings.extRx {
                     // Extended addressing: a frame that does not start with the tester's address is not
@@ -188,6 +204,7 @@ enum ElmReply {
                     // SF_DL 0 is not a classic single frame, and one that promises more bytes than the
                     // line holds is cut: never deliver a short payload.
                     guard length >= 1, length <= frame.count - 1 else { junk(); lastSingle = nil; continue }
+                    if dlc == 8, length < frame.count - 1 { padded.insert(source) }
                     // The same line twice in a row from one sender is one answer delivered twice.
                     if lastSingle == line { continue }
                     lastSingle = line
@@ -217,6 +234,7 @@ enum ElmReply {
                     reception.nextSN = (reception.nextSN + 1) % 16
                     reception.data.append(contentsOf: frame.dropFirst())
                     if reception.data.count >= reception.expected {
+                        if dlc == 8, reception.data.count > reception.expected { padded.insert(source) }
                         messages.append(Message(source: source, payload: Array(reception.data.prefix(reception.expected)), order: reception.order))
                         receptions.removeValue(forKey: source)
                     } else {
@@ -274,6 +292,16 @@ enum ElmReply {
                 messages.append(Message(source: Bytes.hx(Int(bytes[2])), payload: Array(bytes[3..<(bytes.count - 1)]), order: index))
             } else {
                 messages.append(Message(source: "", payload: bytes, order: index))
+            }
+        }
+
+        if settings.dlc8, settings.can, settings.headers, messages.contains(where: { short.contains($0.source) }) {
+            if messages.contains(where: { padded.contains($0.source) && !short.contains($0.source) }) {
+                parsed.shortIgnored = Set(messages.map(\.source)).filter { short.contains($0) }.sorted()
+                messages.removeAll { short.contains($0.source) }
+                parsed.partial = true
+            } else {
+                parsed.shortDLC = true
             }
         }
 
