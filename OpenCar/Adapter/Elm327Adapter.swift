@@ -449,7 +449,7 @@ actor Elm327Adapter {
             parsed = parse(try await transmit(payload, grant: .read, timeout: timeout, on: expected, extRx: extRx),
                            request: payload, extRx: extRx)
         }
-        return await afterPending(parsed, payload: payload, timeout: timeout, on: expected, extRx: extRx)
+        return try await afterPending(parsed, payload: payload, timeout: timeout, on: expected, extRx: extRx)
     }
 
     /// The services an ECU answers with "response pending": UDS, and Mode 09 (a CVN being computed).
@@ -461,10 +461,14 @@ actor Elm327Adapter {
     /// A read came back with nothing but `7F xx 78` from some ECU: the adapter returned to its prompt
     /// before that ECU's final answer (an ELM327 before v2.1 and most clones wait only their normal 0.2 s
     /// after the pending frame). The read is asked once more with the adapter's long wait, and each ECU
-    /// keeps its final answer from either try. When the second try brings nothing better the pending
-    /// frame stays in the result, which tells the caller the outcome is unknown — not that it was refused.
+    /// keeps its final answer from either try.
+    ///
+    /// When the second try brings no final answer from anyone either, that is said in so many words
+    /// (`tooSlow`): the ECU is slower than this adapter can be made to wait, which is neither a refusal
+    /// nor silence, and a generic "NRC 78" or "no data" would send the reader looking in the wrong place.
+    /// When some ECU did answer, its answer is returned and the slow one's pending frame stays beside it.
     private func afterPending(_ parsed: ElmReply.Parsed, payload: [UInt8], timeout: TimeInterval,
-                              on expected: Addressing, extRx: UInt8?) async -> ElmReply.Parsed {
+                              on expected: Addressing, extRx: UInt8?) async throws -> ElmReply.Parsed {
         guard settings.can, Self.mayPend(payload), profile.setTimeout, !needsSetup,
               parsed.messages.contains(where: { ElmReply.isPending($0.payload) }) else { return parsed }
         log.log(.info, "\(Bytes.hex(payload)): only \"response pending\" before the adapter stopped listening; "
@@ -476,7 +480,18 @@ actor Elm327Adapter {
             settled.partial = parsed.partial || again.partial
         }
         await longTimeout(false)
+        let slow = settled.messages.filter { ElmReply.isPending($0.payload) }.map(\.source)
+        if !slow.isEmpty {
+            log.log(.error, "\(Bytes.hex(payload)): \(slow.joined(separator: ", ")) still only \"response pending\" with the adapter's longest wait (\(profile.chip.rawValue))")
+            if slow.count == settled.messages.count { throw Self.tooSlow(slow) }
+        }
         return settled
+    }
+
+    /// "ECU too slow for this adapter": the read was answered with "response pending" twice, the second
+    /// time with the adapter's longest wait, and no final answer arrived. The value is unknown.
+    static func tooSlow(_ ecus: [String]) -> ElmError {
+        .adapter(String(format: String(localized: "ECU_TOO_SLOW"), ecus.filter { !$0.isEmpty }.joined(separator: ", ")))
     }
 
     /// Per sender, the answer that is not "response pending" where either try has one — the second try's

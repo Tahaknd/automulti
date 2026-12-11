@@ -161,9 +161,25 @@ final class AdapterTests: XCTestCase {
         let stream = ScriptedStream()
         stream.script["22F190"] = ok("7E8 03 7F 22 78")
         let a = adapter(stream)
-        let answer = try await a.exchange([0x22, 0xF1, 0x90])
-        XCTAssertEqual(answer.map(\.payload), [[0x7F, 0x22, 0x78]])
+        // Pending both times, the second with the adapter's longest wait: said as what it is, an ECU too
+        // slow for this adapter — not a refusal, not silence, and not asked a third time.
+        do {
+            _ = try await a.exchange([0x22, 0xF1, 0x90])
+            XCTFail("expected the read to fail as too slow")
+        } catch let error as ElmError {
+            XCTAssertEqual(error.errorDescription, Elm327Adapter.tooSlow(["7E8"]).errorDescription)
+            XCTAssertEqual(error.adapterMessage, String(format: String(localized: "ECU_TOO_SLOW"), "7E8"), "shown, not swallowed as silence")
+        } catch { XCTFail("\(error)") }
         XCTAssertEqual(stream.requests, ["22F190", "22F190"])
+        XCTAssertEqual(stream.sent.filter { $0 == "ATSTFF" }.count, 1)
+        XCTAssertEqual(stream.sent.last { $0.hasPrefix("ATST") }, "ATST32", "the adapter's normal wait is back")
+
+        // Another ECU's final answer is not lost to the slow one.
+        let two = ScriptedStream()
+        two.script["22F190"] = ok("7E8 03 7F 22 78", "7E9 04 62 F1 90 41")
+        let b = adapter(two)
+        let answers = try await b.exchange([0x22, 0xF1, 0x90])
+        XCTAssertEqual(answers.map(\.payload), [[0x7F, 0x22, 0x78], [0x62, 0xF1, 0x90, 0x41]])
     }
 
     /// A timeout with nothing pending is a timeout.

@@ -772,3 +772,4 @@
 "READINESS_CYCLE_DONE" = "Bu sürüşte etkin olan testlerden tamamlanan";
 "READINESS_OTHER_UNITS" = "Diğer kontrol üniteleri";
 "READINESS_OTHER_UNIT_LINE" = "%1$@ · kayıtlı arıza: %2$d · tamamlanan test: %3$d / %4$d";
+"ECU_TOO_SLOW" = "Kontrol ünitesi bu adaptör için fazla yavaş: %@ ünitesi \"cevap bekleniyor\" dedi ve asıl cevabı, adaptörün en uzun beklemesiyle bile gelmedi. Değer bilinmiyor; reddedilmedi. Bekleme cevabından sonra dinlemeyi sürdüren bir adaptör (STN tabanlı ya da ELM327 v2.1 ve sonrası) bunu okuyabilir.";
