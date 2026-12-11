@@ -262,7 +262,7 @@ private struct SVMTool: View {
                                 source: "ISO 3779 · 9")
                     }
                 }
-                Text("Bitwerk VAGKit (MIT)").provenance().inset()
+                Text("Bitwerk VAGKit").provenance().inset()
             }
             toolNote("TOOLS_VIN_CRC_NOTE")
             if let vinCRC {
@@ -319,7 +319,7 @@ private struct PRTool: View {
                         .provenance()
                         .inset()
                 }
-                Text("obd-tools (MIT) · 14k")
+                Text("obd-tools · 14k")
                     .provenance()
                     .inset()
             }

@@ -44,17 +44,22 @@ final class BrandLargeModuleTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(packs.count, 14)
         for entry in packs {
             XCTAssertEqual(entry.license, "CC-BY-SA-4.0", entry.id)
-            XCTAssertEqual(entry.credit, "CC-BY-SA-4.0 — OBDb contributors", entry.id)
+            XCTAssertEqual(entry.credit, "OBDb contributors", entry.id)
             XCTAssertTrue(entry.isCommunity, entry.id)
             XCTAssertTrue(entry.path.split(separator: "/").last?.hasPrefix("obdb_") ?? false, entry.id)
         }
         for entry in pack.brandIndex where entry.license == nil {
             XCTAssertFalse(entry.path.contains("/obdb_"), entry.id)
-            XCTAssertFalse(entry.credit.contains("CC-BY-SA"), entry.id)
+        }
+        // Licences are not shown in the app: the credit line names only whose work it is.
+        for entry in pack.brandIndex {
+            for licence in ["CC-BY-SA", "GPL", "MIT", "Apache", "CC0"] {
+                XCTAssertFalse(entry.credit.contains(licence), "\(entry.id) \(licence)")
+            }
         }
         XCTAssertEqual(BrandCredit.holder("OBDb contributors, Audi (signalsets/v3/default.json) at commit 13997b7"), "OBDb contributors")
         XCTAssertEqual(BrandCredit.holder("evDash at commit 0f4ca24"), "evDash")
-        XCTAssertEqual(pack.brandIndex.first { $0.id == "renault/can_ecus" }?.credit, "GPL-3.0 — ddt4all")
+        XCTAssertEqual(pack.brandIndex.first { $0.id == "renault/can_ecus" }?.credit, "ddt4all")
     }
 
     /// Several modules match one vehicle, and all of them are listed, by brand.
