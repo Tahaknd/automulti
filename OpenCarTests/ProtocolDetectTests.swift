@@ -160,6 +160,58 @@ final class ProtocolDetectTests: XCTestCase {
         XCTAssertTrue(search.atLog.contains("ATTP8"))
     }
 
+    /// A clone that prints NO DATA where a real chip prints CAN ERROR: at 500 kbit/s nobody acknowledged,
+    /// but the walk believes the bus runs there and skips 250 kbit/s, where the car is. When everything
+    /// else has been tried the skipped rate is asked once — on an adapter that is not an STN.
+    func testTheSkippedBitRateIsTriedOnceAtTheEndOnAClone() async throws {
+        let car = Car(pack)
+        car.answers["auto 0100"] = "SEARCHING...\rUNABLE TO CONNECT\r\r>"
+        car.answers["6 0100"] = "NO DATA\r\r>"      // the clone's word for a frame nobody acknowledged
+        car.answers["7 0100"] = "NO DATA\r\r>"
+        car.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, retrySkippedRate: true)
+        XCTAssertEqual(found, .init(protocolID: "8", dialect: .classic, automatic: false))
+        // The whole ladder first (250 kbit/s skipped), then protocol 8 — after J1850, not before.
+        XCTAssertEqual(car.atLog.filter { $0.hasPrefix("ATTP") },
+                       ["ATTP6", "ATTP7", "ATTP3", "ATTP4", "ATTP5", "ATTP1", "ATTP2", "ATTP8"])
+        XCTAssertEqual(car.asked.filter { $0 == "8 0100" }.count, 1)
+    }
+
+    /// The same car through an STN (or with the hatch closed): the skipped rate stays skipped.
+    func testTheSkippedBitRateStaysSkippedOnAnSTN() async {
+        let car = Car(pack)
+        car.answers["6 0100"] = "NO DATA\r\r>"
+        car.answers["7 0100"] = "NO DATA\r\r>"
+        car.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        do {
+            _ = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, retrySkippedRate: false)
+            XCTFail("expected a failure")
+        } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) {
+            XCTAssertTrue(sawBus)
+        } catch { XCTFail("\(error)") }
+        XCTAssertFalse(car.atLog.contains("ATTP8"))
+        XCTAssertFalse(car.atLog.contains("ATTP9"))
+    }
+
+    /// The retry is one pass: a car that is not there at the other rate either ends the search, with
+    /// each skipped protocol asked once and the OBD-on-UDS probes sent only where the bus acknowledged.
+    func testTheSkippedBitRateIsNotTriedTwice() async {
+        let car = Car(pack)
+        car.answers["6 0100"] = "NO DATA\r\r>"
+        car.answers["7 0100"] = "NO DATA\r\r>"
+        car.answers["8 0100"] = "CAN ERROR\r\r>"
+        car.answers["9 0100"] = "CAN ERROR\r\r>"
+        do {
+            _ = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, retrySkippedRate: true)
+            XCTFail("expected a failure")
+        } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) {
+            XCTAssertTrue(sawBus)
+        } catch { XCTFail("\(error)") }
+        XCTAssertEqual(car.atLog.filter { $0 == "ATTP8" || $0 == "ATTP9" }, ["ATTP8", "ATTP9"])
+        XCTAssertEqual(car.asked.filter { $0.hasPrefix("8 ") || $0.hasPrefix("9 ") }, ["8 0100", "9 0100"])
+        XCTAssertEqual(car.atLog.last, "ATSP0")
+    }
+
     func testSweepReachesJ1850Last() async throws {
         let car = Car(pack)
         car.answers["2 0100"] = "48 6B 10 41 00 BE 1F B8 11 AA\r\r>"
