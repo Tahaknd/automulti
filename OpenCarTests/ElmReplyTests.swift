@@ -70,6 +70,10 @@ final class ElmReplyTests: XCTestCase {
         // BMW extended addressing: the address byte is dropped before the PCI.
         var ext = ElmReply.Settings(); ext.extRx = 0xF1
         XCTAssertEqual(ElmReply.parse("612F1037F2231\r>", settings: ext, errors: errors).messages.first?.payload, [0x7F, 0x22, 0x31])
+        // A reserved frame type (PCI 4–F) is ignored without a word: the answer beside it is whole.
+        let reserved = ElmReply.parse("7E8 06 41 00 BE 1F A8 13\r7E8 40 11 22 33\r7E9 F0 00\r\r>", errors: errors)
+        XCTAssertEqual(reserved.messages.map(\.source), ["7E8"])
+        XCTAssertFalse(reserved.partial)
     }
 
     /// The five `sequences` of `vectors/uds_nrc.json`.

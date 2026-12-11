@@ -219,8 +219,9 @@ enum ElmReply {
                 case 0x3:
                     lastSingle = nil   // a flow-control frame is traffic, not an answer and not junk
                 default:
+                    // PCI types 4–F are reserved: ignored without a word, like any unknown PDU
+                    // (ISO 15765-2 Table 23). Nothing was lost, so the block is not marked partial.
                     lastSingle = nil
-                    junk()
                 }
                 continue
             }
