@@ -792,3 +792,14 @@
 /* Bağlantı: sıfırlama yedekleri, hatırlanan protokol */
 "ADAPTER_REFUSED_RESET" = "Adaptör bütün sıfırlama komutlarını reddetti (ATZ, ATWS, ATD). ELM327 gibi davranmıyor.";
 "PROTOCOL_MEMORY_OTHER_VEHICLE" = "Bu adaptör en son başka bir araçta kullanıldı. Protokol önce o aracınki denenerek bulundu; burada gösterilen her şey bu araçtan okundu.";
+
+/* Oturum karşılaştırma */
+"COMPARE_WITH" = "başka bir oturumla karşılaştır";
+"COMPARE_TITLE" = "Karşılaştır";
+"COMPARE_PREAMBLE" = "Aynı aracın iki kaydı, A ve B. Δ, kayıtlı örneklerin ortalamasında B eksi A'dır. İki sürüş arasındaki fark tek başına arıza değildir: koşullar farklı olmuş olabilir.";
+"COMPARE_SIGNALS" = "iki oturumda da olan sinyaller";
+"COMPARE_STATS" = "ortalama %1$@ · %2$@ – %3$@ · %4$d örnek";
+"COMPARE_NOT_MEASURED" = "bu oturumda kaydedilmedi";
+"COMPARE_FAULTS_BOTH" = "İki oturumda da";
+"COMPARE_FAULTS_ONLY_A" = "Yalnızca A'da";
+"COMPARE_FAULTS_ONLY_B" = "Yalnızca B'de";

@@ -792,3 +792,14 @@
 /* Connect: reset fallbacks, remembered protocol */
 "ADAPTER_REFUSED_RESET" = "The adapter refused every reset command (ATZ, ATWS, ATD). It does not behave like an ELM327.";
 "PROTOCOL_MEMORY_OTHER_VEHICLE" = "This adapter was last used on another vehicle. The protocol was found by trying that vehicle's first; everything shown here was read from this one.";
+
+/* Session compare */
+"COMPARE_WITH" = "compare with another session";
+"COMPARE_TITLE" = "Compare";
+"COMPARE_PREAMBLE" = "Two recordings of the same vehicle, A and B. Δ is B minus A, of the mean of the stored samples. A difference between two drives is not a fault by itself: the conditions may have been different.";
+"COMPARE_SIGNALS" = "signals in both";
+"COMPARE_STATS" = "mean %1$@ · %2$@ to %3$@ · %4$d samples";
+"COMPARE_NOT_MEASURED" = "not recorded in this session";
+"COMPARE_FAULTS_BOTH" = "In both sessions";
+"COMPARE_FAULTS_ONLY_A" = "Only in A";
+"COMPARE_FAULTS_ONLY_B" = "Only in B";
