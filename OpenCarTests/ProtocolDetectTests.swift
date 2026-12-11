@@ -384,29 +384,37 @@ final class ProtocolDetectTests: XCTestCase {
         XCTAssertEqual(junk.asked, ["auto 0100"])
     }
 
-    /// UNABLE TO CONNECT (the ignition still coming on): the automatic search is run again after a pause,
-    /// a bounded number of times; any other outcome is not searched again.
-    func testTheAutomaticSearchIsRepeatedABoundedNumberOfTimes() async throws {
+    /// UNABLE TO CONNECT with no bus anywhere (the ignition still coming on): after the sweep the automatic
+    /// search is run once more, after a pause. Bounded, and any other outcome is not searched again.
+    func testTheAutomaticSearchIsRepeatedOnceAfterASweepThatSawNoBus() async throws {
         let car = Car(pack)
-        car.turns["auto 0100"] = ["UNABLE TO CONNECT\r\r>", "UNABLE TO CONNECT\r\r>", "7E8 06 41 00 BE 1F A8 13\r\r>"]
-        car.dpn = "A6"
+        car.turns["auto 0100"] = ["UNABLE TO CONNECT\r\r>", "7E8 06 41 00 BE 1F A8 13\r\r>"]
+        car.dpn = "0"
         var pauses: [TimeInterval] = []
         var link = car.link
-        link.pause = { pauses.append($0) }
-        let found = try await ProtocolDetect.run(link, protocols: pack.elmProtocols, searchAttempts: 3)
+        link.pause = { pauses.append($0); car.dpn = "A6" }   // the ignition comes on during the pause
+        let found = try await ProtocolDetect.run(link, protocols: pack.elmProtocols, searchAttempts: ProtocolDetect.searchAttempts)
         XCTAssertEqual(found, ProtocolDetect.Result(protocolID: "6", dialect: .classic, automatic: true))
-        XCTAssertEqual(car.asked, ["auto 0100", "auto 0100", "auto 0100"])
-        XCTAssertEqual(pauses, [ProtocolDetect.searchRetryPause, ProtocolDetect.searchRetryPause])
+        XCTAssertEqual(car.asked.filter { $0 == "auto 0100" }.count, 2)
+        XCTAssertEqual(car.asked.first, "auto 0100")
+        XCTAssertEqual(car.asked.last, "auto 0100", "the second search comes after the sweep")
+        XCTAssertEqual(car.asked.count, 2 + ProtocolDetect.ladder.count, "one sweep between the two searches")
+        XCTAssertEqual(pauses, [ProtocolDetect.searchRetryPause])
 
-        // Never more than the bound: then the sweep, then an honest failure.
+        // Never more than the bound, whatever is asked for: two searches, one sweep, an honest failure.
+        XCTAssertEqual(ProtocolDetect.searchAttempts, 2)
         let dead = Car(pack)
         var deadLink = dead.link
-        deadLink.pause = { _ in }
+        var deadPauses = 0
+        deadLink.pause = { _ in deadPauses += 1 }
         do {
-            _ = try await ProtocolDetect.run(deadLink, protocols: pack.elmProtocols, searchAttempts: 3)
+            _ = try await ProtocolDetect.run(deadLink, protocols: pack.elmProtocols, searchAttempts: ProtocolDetect.searchAttempts)
             XCTFail("nothing answered")
-        } catch ProtocolDetect.Failure.nothingAnswered {}
-        XCTAssertEqual(dead.asked.filter { $0 == "auto 0100" }.count, 3)
+        } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) { XCTAssertFalse(sawBus) }
+        XCTAssertEqual(dead.asked.filter { $0 == "auto 0100" }.count, 2)
+        XCTAssertEqual(dead.atLog.filter { $0.hasPrefix("ATTP") }.count, ProtocolDetect.ladder.count, "one sweep, not two")
+        XCTAssertEqual(deadPauses, 1)
+        XCTAssertEqual(dead.atLog.last, "ATSP0", "the adapter is left searching by itself")
 
         // NO DATA is an answer about the bus, not "try again".
         let quiet = Car(pack)
@@ -414,6 +422,31 @@ final class ProtocolDetectTests: XCTestCase {
         var quietLink = quiet.link
         quietLink.pause = { _ in XCTFail("no pause without UNABLE TO CONNECT") }
         _ = try? await ProtocolDetect.run(quietLink, protocols: pack.elmProtocols, searchAttempts: 3)
+        XCTAssertEqual(quiet.asked.filter { $0 == "auto 0100" }.count, 1)
+    }
+
+    /// A car that speaks only OBD on UDS ends the adapter's search in UNABLE TO CONNECT every time. The
+    /// sweep finds it; its first connect pays for one search, with no pause and no repeat.
+    func testAnObdOnUdsCarIsNotSearchedTwice() async throws {
+        let car = Car(pack)
+        car.answers["6 0100"] = "NO DATA\r\r>"
+        car.answers["6 22F810"] = "7E8 04 62 F8 10 01\r\r>"
+        var link = car.link
+        link.pause = { _ in XCTFail("no pause on the way to an OBD-on-UDS car") }
+        let found = try await ProtocolDetect.run(link, protocols: pack.elmProtocols, searchAttempts: ProtocolDetect.searchAttempts)
+        XCTAssertEqual(found, .init(protocolID: "6", dialect: .obdOnUds, automatic: false))
+        XCTAssertEqual(car.asked, ["auto 0100", "6 0100", "6 22F810"])
+
+        // A live bus with no OBD ECU on it: the search said UNABLE TO CONNECT, the sweep saw the bus —
+        // the ignition is on, so waiting and searching again would only make the failure slower.
+        let quiet = Car(pack)
+        quiet.answers["6 0100"] = "NO DATA\r\r>"
+        var quietLink = quiet.link
+        quietLink.pause = { _ in XCTFail("no pause when the sweep saw a bus") }
+        do {
+            _ = try await ProtocolDetect.run(quietLink, protocols: pack.elmProtocols, searchAttempts: ProtocolDetect.searchAttempts)
+            XCTFail("nothing answered")
+        } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) { XCTAssertTrue(sawBus) }
         XCTAssertEqual(quiet.asked.filter { $0 == "auto 0100" }.count, 1)
     }
 
