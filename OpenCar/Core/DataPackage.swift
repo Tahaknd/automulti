@@ -393,6 +393,11 @@ final class DataPackage: @unchecked Sendable {
         table("obd_tables") { read("pids/j1979_da_tables.json", as: ObdTablesFile.self, optional: true) }
     }
 
+    /// `brands/renault/can_ecus.json`: the Renault / Dacia request / response id pairs (`RenaultECUs`).
+    var renaultCanECUs: RenaultECUFile? {
+        table("renault_can_ecus") { read("brands/renault/can_ecus.json", as: RenaultECUFile.self, optional: true) }
+    }
+
     /// A UDS DID of either file (J1979-2 first). F4xx/F5xx that stand for a classic PID resolve to it.
     func udsDID(_ id: UInt16) -> UdsDIDDef? {
         obdOnUds?.dids.items.first { $0.id == id } ?? zevOnUds?.dids.items.first { $0.id == id }
@@ -1296,6 +1301,36 @@ struct ZevOnUdsFile: Decodable, PackageFile {
         services = (try? c.decodeIfPresent(LossyList<UdsServiceDef>.self, forKey: AnyKey("services"))) ?? LossyList(items: [], dropped: 0)
         rules = (try? c.decodeIfPresent(LossyList<UdsRuleDef>.self, forKey: AnyKey("rules"))) ?? LossyList(items: [], dropped: 0)
         dids = (try? c.decodeIfPresent(LossyList<UdsDIDDef>.self, forKey: AnyKey("dids"))) ?? LossyList(items: [], dropped: 0)
+    }
+}
+
+/// `brands/renault/can_ecus.json`: an addressing table (request id, response id, the table's own label).
+struct RenaultECUFile: Decodable, PackageFile {
+    struct ECU: Decodable {
+        let key: String
+        let name: String
+        let tx: String
+        let rx: String
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: AnyKey.self)
+            key = try c.string("key")
+            name = try c.string("name")
+            tx = try c.string("tx").uppercased()
+            rx = try c.string("rx").uppercased()
+        }
+    }
+
+    let schema: Int
+    let wmi: [String]
+    let ecus: LossyList<ECU>
+    var dropped: Int { ecus.dropped }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        schema = try c.decode(Int.self, forKey: AnyKey("schema"))
+        wmi = (try? c.decodeIfPresent([String].self, forKey: AnyKey("wmi"))) ?? []
+        ecus = (try? c.decodeIfPresent(LossyList<ECU>.self, forKey: AnyKey("ecus"))) ?? LossyList(items: [], dropped: 0)
     }
 }
 

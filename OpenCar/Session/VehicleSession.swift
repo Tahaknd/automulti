@@ -1233,8 +1233,12 @@ final class VehicleSession: ObservableObject {
         // Identity (F187/F189/F191/F190/F197) and 19 02 are ISO 14229 standard: any make can be read. A VW-group car
         // also gets its catalogue, the gateway list, coding and the fault environment.
         let vw = !vagOtherMake && !is29Bit
-        let catalogue = !vw ? VAGCatalog.generic(headerLen: is29Bit ? 8 : 3)
+        // A Renault or Dacia: after the generic addresses, the package's id pairs that scan walks past.
+        let renault = !vw && RenaultECUs.applies(vin: vin) ? RenaultECUs.extra(headerLen: is29Bit ? 8 : 3) : []
+        let renaultPairs = Set(renault.map { "\($0.req)>\($0.resp)" })
+        let catalogue = !vw ? VAGCatalog.generic(headerLen: is29Bit ? 8 : 3) + renault
                             : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
+        if !renault.isEmpty { log.record(.info, "Renault / Dacia: \(renault.count) more request / reply pairs from the data package") }
         let wide = sweep || !vw
         let known = vagCatalog.modules
         // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.
@@ -1270,7 +1274,8 @@ final class VehicleSession: ObservableObject {
                         reads: [VAGScan.DID.systemName.request],
                         timeout: wide ? 0.6 : 1.5)
                     let systemName = VAGScan.classify(probe[0], did: .systemName)
-                    guard VAGScan.isPresent(systemName) else { continue }
+                    guard renaultPairs.contains("\(module.req)>\(module.resp)")
+                            ? RenaultECUs.isPresent(probe[0]) : VAGScan.isPresent(systemName) else { continue }
 
                     let answers = try await a.scanModule(
                         request: module.req, reply: module.resp, reads: reads, timeout: 2.0)
