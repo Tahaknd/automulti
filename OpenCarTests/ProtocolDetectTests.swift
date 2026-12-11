@@ -132,6 +132,34 @@ final class ProtocolDetectTests: XCTestCase {
         XCTAssertEqual(Array(car.asked.suffix(3)), ["7 0100", "7 22F810", "7 22F400"])
     }
 
+    /// Once the bus acknowledged a frame at 500 kbit/s (NO DATA is an acknowledgement), 250 kbit/s is not
+    /// tried, and the other way round; only a CAN error leaves the other rate open.
+    func testTheBitRateIsKeptOnceTheBusAcknowledged() async throws {
+        let quiet = Car(pack)
+        quiet.answers["6 0100"] = "NO DATA\r\r>"
+        quiet.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        _ = try? await ProtocolDetect.run(quiet.link, protocols: pack.elmProtocols)
+        let tried = quiet.atLog.filter { $0.hasPrefix("ATTP") }.map { String($0.dropFirst(4)) }
+        XCTAssertTrue(tried.contains("7"), "the other width at the same rate is still tried")
+        XCTAssertFalse(tried.contains("8") || tried.contains("9"), "\(tried)")
+        XCTAssertFalse(quiet.asked.contains("8 0100"))
+
+        let wrongRate = Car(pack)
+        wrongRate.answers["6 0100"] = "CAN ERROR\r\r>"
+        wrongRate.answers["7 0100"] = "BUS ERROR\r\r>"
+        wrongRate.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        let found = try await ProtocolDetect.run(wrongRate.link, protocols: pack.elmProtocols)
+        XCTAssertEqual(found.protocolID, "8")
+
+        // The automatic search settled on 250 kbit/s with silence: 6 and 7 are not tried by hand.
+        let search = Car(pack)
+        search.answers["auto 0100"] = "NO DATA\r\r>"
+        search.dpn = "A8"
+        _ = try? await ProtocolDetect.run(search.link, protocols: pack.elmProtocols)
+        XCTAssertFalse(search.atLog.contains("ATTP6") || search.atLog.contains("ATTP7"), "\(search.atLog)")
+        XCTAssertTrue(search.atLog.contains("ATTP8"))
+    }
+
     func testSweepReachesJ1850Last() async throws {
         let car = Car(pack)
         car.answers["2 0100"] = "48 6B 10 41 00 BE 1F B8 11 AA\r\r>"

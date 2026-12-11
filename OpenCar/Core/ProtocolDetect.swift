@@ -66,6 +66,9 @@ enum ProtocolDetect {
         return error.action == "no_data"
     }
 
+    /// The bit rate of each CAN protocol on the ladder, kbit/s: 6/7 at 500, 8/9 at 250.
+    static let canBitRate: [String: Int] = ["6": 500, "7": 500, "8": 250, "9": 250]
+
     /// How long to wait for the first answer on a protocol: K-line initialisation alone takes seconds.
     static func firstAnswerTimeout(_ def: ElmProtocolDef?) -> TimeInterval {
         (def?.bus ?? "can") == "can" ? 6.0 : 12.0
@@ -129,6 +132,11 @@ enum ProtocolDetect {
             throw Failure.nothingAnswered(sawBus: bus)
         }
 
+        // The bit rate at which the bus acknowledged a frame. Once one has, the bus runs at that rate and
+        // the other is not tried: a frame at the wrong rate disturbs a running bus (ISO 15765-4 Figure 3).
+        // Only a CAN or bus error (no acknowledgement) leaves the other rate open.
+        var ackedRate: Int?
+
         // 1. The adapter's own search.
         let first = try await askOBD(nil, 10.0)
         let found = protocolNumber((try? await link.at("ATDPN")) ?? "")
@@ -145,6 +153,7 @@ enum ProtocolDetect {
                 }
             }
             // The search settled on a CAN protocol and nobody answered the classic request.
+            if isCAN(found.id), busAcknowledged(first) { ackedRate = canBitRate[found.id] }
             if isCAN(found.id), busAcknowledged(first), try await speaksUDS(found.id) {
                 return Result(protocolID: found.id, dialect: .obdOnUds, automatic: true)
             }
@@ -154,6 +163,7 @@ enum ProtocolDetect {
         var sawBus = false
         for id in ladder {
             try Task.checkCancellation()
+            if let acked = ackedRate, let rate = canBitRate[id], rate != acked { continue }
             // `ATTP` tries the protocol without storing it in the adapter. An adapter that does not know
             // the number answers `?`.
             guard let reply = try? await link.at("ATTP\(id)"), ElmReply.normalized(reply).contains("OK") else { continue }
@@ -163,6 +173,7 @@ enum ProtocolDetect {
             }
             guard isCAN(id), busAcknowledged(parsed) else { continue }
             sawBus = true
+            ackedRate = canBitRate[id]
             if try await speaksUDS(id) {
                 return Result(protocolID: id, dialect: .obdOnUds, automatic: false)
             }
