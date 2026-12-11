@@ -21,6 +21,11 @@ final class ScriptedStream: ByteStream {
     private var used: [String: Int] = [:]
     private var pendingRead: [String] = []
     private var partial = ""
+    /// Bytes that arrived without being asked for and have not been read: what `discardBuffered` finds.
+    private(set) var unread = ""
+    /// Command → text the adapter prints by itself once that command has been answered (a restart banner,
+    /// a late answer, a second prompt). Used once.
+    var unsolicitedAfter: [String: String] = [:]
 
     /// Requests to the vehicle: everything that is not an adapter command.
     var requests: [String] { sent.filter { !$0.hasPrefix("AT") && !$0.hasPrefix("ST") && !$0.isEmpty } }
@@ -32,8 +37,10 @@ final class ScriptedStream: ByteStream {
         let command = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         sent.append(command)
         partial = ""
-        if command.isEmpty { pendingRead = ["STOPPED\r>"]; return }   // the resync nudge
-        let replies = script[command] ?? [.text(command.hasPrefix("AT") || command.hasPrefix("ST") ? "OK\r\r>" : "NO DATA\r\r>")]
+        // A bare CR makes an idle ELM327 repeat its last command. Nothing may ever send one.
+        if command.isEmpty { sent[sent.count - 1] = "<bare CR>"; pendingRead = ["STOPPED\r>"]; return }
+        let fallback = command == "ATRV" ? "12.6V\r\r>" : command.hasPrefix("AT") || command.hasPrefix("ST") ? "OK\r\r>" : "NO DATA\r\r>"
+        let replies = script[command] ?? [.text(fallback)]
         let index = min(used[command, default: 0], replies.count - 1)
         used[command, default: 0] += 1
         switch replies[index] {
@@ -47,10 +54,16 @@ final class ScriptedStream: ByteStream {
         let next = pendingRead.removeFirst()
         if next.isEmpty { throw TransportError.timeout("scripted: no prompt yet") }
         partial = ""
+        if pendingRead.isEmpty, let last = sent.last, let extra = unsolicitedAfter.removeValue(forKey: last) { unread += extra }
         return Array(next.utf8)
     }
 
-    func buffered() -> [UInt8] { Array(partial.utf8) }
+    func buffered() -> [UInt8] { Array((unread + partial).utf8) }
+
+    func discardBuffered() -> [UInt8] {
+        defer { unread = ""; partial = "" }
+        return Array((unread + partial).utf8)
+    }
 }
 
 /// What actually leaves the phone, through the real `Elm327Adapter`.
@@ -61,7 +74,7 @@ final class AdapterTests: XCTestCase {
         return Elm327Adapter(stream: stream, log: TrafficLog())
     }
 
-    private func ok(_ lines: String...) -> [ScriptedStream.Reply] { [.text(lines.joined(separator: "\r") + "\r\r>")] }
+    func ok(_ lines: String...) -> [ScriptedStream.Reply] { [.text(lines.joined(separator: "\r") + "\r\r>")] }
 
     // MARK: - The one send path
 
@@ -97,6 +110,7 @@ final class AdapterTests: XCTestCase {
     @MainActor
     func testConfirmedClearsAreSent() async throws {
         let stream = ScriptedStream()
+        stream.script["010D"] = ok("7E8 03 41 0D 00")
         stream.script["04"] = ok("7E8 01 44")
         stream.script["1003"] = ok("77D 02 50 03")
         stream.script["14FFFFFF"] = ok("77D 01 54")
@@ -104,8 +118,9 @@ final class AdapterTests: XCTestCase {
         let cleared = try await a.clearEmissionCodes(confirmed: true)
         XCTAssertEqual(cleared.map(\.payload), [[0x44]])
         let module = try await a.clearModuleFaults(request: "713", reply: "77D", pro: true, confirmed: true)
-        XCTAssertEqual(module, [0x54])
-        XCTAssertEqual(stream.requests, ["04", "1003", "14FFFFFF", "1001"])
+        XCTAssertEqual(module, .cleared)
+        // Each of the two is preceded by its own speed check.
+        XCTAssertEqual(stream.requests, ["010D", "04", "010D", "1003", "14FFFFFF", "1001"])
     }
 
     // MARK: - Response pending
@@ -167,7 +182,8 @@ final class AdapterTests: XCTestCase {
 
     // MARK: - A write whose answer is pending
 
-    private func writeScript(_ stream: ScriptedStream, write: String, readback: String) {
+    func writeScript(_ stream: ScriptedStream, write: String, readback: String) {
+        stream.script["010D"] = ok("7E8 03 41 0D 00")
         stream.script["1003"] = ok("77D 02 50 03")
         stream.script["220600"] = [.text("77D 04 62 06 00 AA\r\r>"), .text(readback + "\r\r>")]
         stream.script["2E0600BB"] = ok(write)
@@ -341,7 +357,11 @@ final class AdapterTests: XCTestCase {
         } catch { XCTFail("\(error)") }
         let again = try await a.exchange([0x01, 0x0C])
         XCTAssertEqual(again.map(\.payload), [[0x41, 0x0C, 0x0B, 0xB8]])
-        XCTAssertEqual(stream.sent, ["010C", "ATE0", "ATL0", "ATS0", "ATH1", "010C"])
+        // Everything the adapter held is sent again: echo, line feeds, spaces, headers, the forgotten
+        // events, the timeout, and the broadcast addressing. (The first three commands are this test's
+        // adapter being pointed at the broadcast address for the first time: it was never opened.)
+        XCTAssertEqual(stream.sent, ["ATFCSM0", "ATSH7DF", "ATAR", "010C",
+                                     "ATE0", "ATL0", "ATS0", "ATH1", "ATFE", "ATST32", "ATFCSM0", "ATSH7DF", "ATAR", "010C"])
     }
 
     // MARK: - Brand modules
@@ -381,10 +401,11 @@ final class AdapterTests: XCTestCase {
 
         let stream = ScriptedStream()
         stream.script["22F190"] = ok("7E8 05 62 F1 90 41 42")
+        stream.script["010D"] = ok("7E8 03 41 0D 00")
         stream.script["1003"] = ok("7E8 02 50 03")
         let a = adapter(stream)
         let answers = try await a.readBrand(plan.ecus[0])
-        XCTAssertEqual(stream.requests, ["22F190", "2101", "1003", "22F191", "1001"])
+        XCTAssertEqual(stream.requests, ["22F190", "2101", "010D", "1003", "22F191", "1001"])
         XCTAssertFalse(answers.sessionRefused)
         XCTAssertEqual(answers.answers["good"], [0x62, 0xF1, 0x90, 0x41, 0x42])
         XCTAssertEqual(answers.answers["kwp"], .some(nil))
@@ -414,6 +435,7 @@ final class AdapterTests: XCTestCase {
         for wide in [false, true] {
             let stream = ScriptedStream()
             stream.script["1003"] = ok(wide ? "18DAF110 02 50 03" : "7E8 02 50 03")
+            stream.script["010D"] = ok(wide ? "18DAF110 03 41 0D 00" : "7E8 03 41 0D 00")
             let a = adapter(stream)
             if wide {
                 stream.script["0100"] = ok("18 DA F1 10 06 41 00 BE 1F A8 13")
@@ -436,7 +458,7 @@ final class AdapterTests: XCTestCase {
                     _ = try await a.readBrand(ecu, timeout: 0.1)
                 }
             }
-            let requests = stream.requests.filter { $0 != "0100" }
+            let requests = stream.requests.filter { $0 != "0100" && $0 != "010D" }
             sentRequests += requests.count
             for request in requests {
                 let bytes = TestData.bytes(request)

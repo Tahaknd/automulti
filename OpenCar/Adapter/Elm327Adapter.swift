@@ -38,9 +38,33 @@ actor Elm327Adapter {
     private(set) var dialect: ProtocolDetect.Dialect = .classic
     private(set) var protocolID: String?
     private(set) var connected = false
-    /// The adapter said it restarted or went to sleep (`LV RESET`, `LP ALERT`, `ERR94`): its settings are
-    /// gone and are sent again before the next request.
+    /// The adapter said it restarted or went to sleep (`LV RESET`, `LP ALERT`, `ERR94`, or its `ELM327 vX`
+    /// banner where nobody asked for one): every setting it held is gone — echo, headers, protocol, request
+    /// header, receive filter, flow control. They are all sent again before the next request, and nothing
+    /// that was cached about them is believed in the meantime.
     private var needsSetup = false
+    /// Where the adapter is known to be pointed. `unknown` after a restart, a failed set-up or a failed
+    /// restore: a request is only sent when this equals what its caller expects, and it is only ever set
+    /// from the adapter's own `OK`.
+    enum Addressing: Equatable {
+        case unknown
+        case broadcast
+        case module(tx: String, rx: String, ext: String?)
+    }
+    private(set) var addressing: Addressing = .unknown
+    /// Requests to the vehicle that reached `stream.write`. A caller that must know whether a failed write
+    /// was sent at all compares this before and after.
+    private var requestsWritten = 0
+    /// A frame arrived that did not answer the request before it: the reply stream may be one answer
+    /// behind. The adapter is brought back in step before the next request.
+    private var outOfStep = false
+    /// The adapter restarted and no request that is not a read has been told so yet. The next one is
+    /// refused once, even though the settings have been sent again by then: whoever asked for it decided
+    /// on what the screen showed before the restart, and decides again.
+    private var restartUnreported = false
+    /// `ATRV` gives a voltage on this adapter (every real ELM327 does). `resync` recognises its own answer
+    /// by it; on a clone without it, any answer that is not `STOPPED` has to do.
+    private var voltageAnswers = true
     private let errors: [ElmErrorDef]
     private let protocols: [ElmProtocolDef]
     /// Cheap clones overrun their own buffers if hammered; the desktop allows 10 requests/s.
@@ -93,11 +117,29 @@ actor Elm327Adapter {
     /// An adapter-local command (`AT…`, or `ST…` on an STN chip). Caller already holds the queue. Refuses
     /// anything else, so a request to the vehicle cannot be sent from here by mistake: those go through
     /// `transmit`, which asks the policy.
+    ///
+    /// The command is letters and digits only. Several are built from data (a module's CAN ids, a protocol
+    /// number); a carriage return or anything else in one of those would be a second command.
     private func at(_ command: String, timeout: TimeInterval = 2.0) async throws -> String {
         let upper = command.uppercased()
         guard upper.hasPrefix("AT") || upper.hasPrefix("ST") else {
             throw TransportError.failed("'\(command)' is not an adapter command and will not be sent")
         }
+        guard Self.isPlainCommand(upper) else {
+            throw TransportError.failed("the adapter command is not letters and digits only and will not be sent")
+        }
+        // After ATZ whatever was on the line is void anyway; everything else must start on a quiet line.
+        if upper == "ATZ" { _ = stream.discardBuffered() } else { try await quietLine() }
+        let text = try await rawCommand(command, timeout: timeout)
+        if !Self.printsBanner(upper), let sign = resetSign(in: text) {
+            noteRestart(sign)
+            throw ElmError.adapter("the adapter restarted (\(sign)) while answering \(command)")
+        }
+        return text
+    }
+
+    /// Writes one adapter command and reads to the prompt. No checks: `at` and `resync` build on it.
+    private func rawCommand(_ command: String, timeout: TimeInterval) async throws -> String {
         log.log(.tx, command)
         try await stream.write(Bytes.ascii(command + "\r"))
         let raw = try await stream.readUntil(elmPrompt, timeout: timeout)
@@ -106,15 +148,84 @@ actor Elm327Adapter {
         return text
     }
 
+    /// An adapter command whose answer must be `OK`. A `?` (or anything else) means the setting was not
+    /// taken, and what is sent next would go out with the old one.
+    @discardableResult
+    private func atOK(_ command: String) async throws -> String {
+        let text = try await at(command)
+        guard ElmReply.lines(text).map(ElmReply.normalized).contains("OK") else {
+            throw ElmError.adapter("the adapter did not accept \(command)")
+        }
+        return text
+    }
+
+    static func isPlainCommand(_ command: String) -> Bool {
+        !command.isEmpty && command.count <= 24 && command.unicodeScalars.allSatisfy {
+            ("A"..."Z").contains($0) || ("0"..."9").contains($0)
+        }
+    }
+
+    /// Commands that print the `ELM327 vX` banner because they were asked to.
+    private static func printsBanner(_ upper: String) -> Bool {
+        ["ATZ", "ATI", "ATWS"].contains(upper)
+    }
+
+    /// The line that shows the adapter restarted, if `text` has one: an entry of the error table whose
+    /// action is `reinit` (`LV RESET`, `LP ALERT`, `ERR94`, `ERRxx`), or the start-up banner.
+    private func resetSign(in text: String) -> String? {
+        for line in ElmReply.lines(text) {
+            let normal = ElmReply.normalized(line)
+            if normal.hasPrefix("ELM327") { return line }
+            if let entry = ElmReply.classify(normal, errors: errors), entry.action == "reinit" { return line }
+        }
+        return nil
+    }
+
+    private func noteRestart(_ sign: String) {
+        needsSetup = true
+        restartUnreported = true
+        addressing = .unknown
+        log.log(.info, "adapter restarted (\(sign)): its settings are gone and will be sent again")
+    }
+
+    /// Makes sure nothing unread is on the line before a command is written. Caller holds the queue.
+    ///
+    /// Bytes that are here were not asked for by the command about to be sent: a late answer to an earlier
+    /// request, a second prompt, or a line the adapter printed by itself (a restart). Read as the next
+    /// answer they would put every later answer one behind — which is how a speed of zero from one request
+    /// ends up approving another. They are discarded, a restart among them is noted, and the adapter is
+    /// brought back to a known prompt.
+    private func quietLine() async throws {
+        let stale = stream.discardBuffered()
+        let text = Bytes.asciiString(stale)
+        let empty = text.unicodeScalars.allSatisfy { " \r\n\t\u{0}\u{FFFD}".unicodeScalars.contains($0) }
+        if empty && !outOfStep { return }
+        if !empty {
+            log.log(.info, "discarded unasked input: "
+                + text.replacingOccurrences(of: "\r", with: " ").trimmingCharacters(in: .whitespacesAndNewlines))
+            if let sign = resetSign(in: text) { noteRestart(sign) }
+        }
+        try await resync()
+    }
+
     /// The only way a request reaches the vehicle. Caller holds the queue.
     ///
     /// The policy is asked here and nowhere else on the way out: a read (or a read session) passes, anything
     /// else needs `grant` to carry the user's confirmation and, except Mode 04, Pro mode.
     ///
+    /// `on` is where the caller needs the adapter to be pointed. The request is sent only when the adapter
+    /// is known to be pointed there (`addressing`, set from the adapter's own `OK` and forgotten on any
+    /// restart). A read on the broadcast address has the addressing restored for it; anything else is
+    /// refused, so a request meant for one module can never leave on the functional header 7DF after the
+    /// adapter lost its settings. After a restart the settings are sent again first, and a request that is
+    /// not a read is then refused once: it is for the user to send it again, never for this code.
+    ///
     /// The answer is read up to the prompt. When the adapter is still waiting because an ECU answered
-    /// "response pending" (`7F xx 78`), the wait is extended — by P2* for each pending frame seen, a bounded
-    /// number of times — and the request is never sent a second time.
-    private func transmit(_ payload: [UInt8], grant: Grant, timeout: TimeInterval) async throws -> String {
+    /// "response pending" (`7F <sid> 78`), the wait is extended — by P2* for each pending frame seen, a
+    /// bounded number of times — and the request is never sent a second time. A wait that ends without a
+    /// prompt leaves the adapter stopped and back at a known prompt before the timeout is reported.
+    private func transmit(_ payload: [UInt8], grant: Grant, timeout: TimeInterval, on expected: Addressing,
+                          extRx: UInt8? = nil) async throws -> String {
         let approved: Bool, pro: Bool
         switch grant {
         case .read: (approved, pro) = (false, false)
@@ -124,27 +235,60 @@ actor Elm327Adapter {
             throw TransportError.failed(
                 "service 0x\(Bytes.hx(Int(payload.first ?? 0))) is not a read and was not approved; it will not be sent")
         }
-        if needsSetup { await setUpAgain() }
+        let isRead = WritePolicy.isAllowedWithoutApproval(payload)
+        let command = Bytes.hex(payload)
+        try await quietLine()
+        if needsSetup { try await setUpAgain() }
+        if !isRead, restartUnreported {
+            restartUnreported = false
+            throw ElmError.adapter("the adapter restarted; \(command) was not sent. Check the vehicle, then do it again if it is still wanted")
+        }
+        if addressing != expected {
+            if expected == .broadcast, isRead { await restoreBroadcast() }
+            guard addressing == expected else {
+                throw ElmError.adapter("the adapter is not set up for this request any more; \(command) was not sent")
+            }
+        }
         let wait = minInterval - Date().timeIntervalSince(lastRequest)
         if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+        // The pacing wait is an await too: look once more, with no await between this and the write.
+        if !stream.buffered().isEmpty { try await quietLine() }
+        guard !needsSetup, addressing == expected, isRead || !restartUnreported else {
+            if !isRead { restartUnreported = false }
+            throw ElmError.adapter("the adapter restarted; \(command) was not sent")
+        }
         lastRequest = Date()
 
-        let command = Bytes.hex(payload)
         log.log(.tx, command)
+        requestsWritten += 1
         try await stream.write(Bytes.ascii(command + "\r"))
+        var framing = settings
+        framing.extRx = extRx
         var granted = 0
         var patience = timeout
         while true {
             do {
                 let text = Bytes.asciiString(try await stream.readUntil(elmPrompt, timeout: patience))
                 log.log(.rx, text.replacingOccurrences(of: "\r", with: " ").trimmingCharacters(in: .whitespacesAndNewlines))
+                if let sign = resetSign(in: text) {
+                    noteRestart(sign)
+                    // A request that is not a read and was in flight learns of it from its own answer.
+                    if !isRead { restartUnreported = false }
+                }
                 return text
             } catch TransportError.timeout(let message) {
-                // No prompt yet. If what has arrived so far shows another pending frame, the ECU is working
-                // and the adapter is waiting for it: so do we. Otherwise it is a timeout like any other.
-                let seen = ElmReply.pendingCount(Bytes.asciiString(stream.buffered()), settings: settings)
+                // No prompt yet. If what has arrived so far shows another pending frame for this request,
+                // the ECU is working and the adapter is waiting for it: so do we. Otherwise it is a timeout
+                // like any other.
+                let seen = ElmReply.pendingCount(Bytes.asciiString(stream.buffered()), settings: framing,
+                                                 service: payload.first)
                 let extra = seen > granted ? ResponsePending.extraWait(pendingSeen: seen) : 0
-                guard extra > 0 else { throw TransportError.timeout(message) }
+                guard extra > 0 else {
+                    // The adapter may still be busy, or its answer may arrive late: either way the line is
+                    // brought back to a known prompt now, not by whatever command happens to come next.
+                    try await resync()
+                    throw TransportError.timeout(message)
+                }
                 granted = seen
                 patience = extra
                 log.log(.info, "\(command): response pending (\(seen)); waiting, not sending again")
@@ -152,25 +296,51 @@ actor Elm327Adapter {
         }
     }
 
-    /// Parses an answer with the framing of the detected protocol, and notes an adapter that restarted.
+    /// Parses an answer with the framing of the detected protocol and keeps only what answers `request`:
+    /// the positive response to that very service and identifier, or `7F <that service> <nrc>`. Anything
+    /// else is a late frame for an earlier request; it is discarded and the line is marked out of step.
     private func parse(_ text: String, request: [UInt8], extRx: UInt8? = nil) -> ElmReply.Parsed {
         var framing = settings
         framing.extRx = extRx
-        let parsed = ElmReply.parse(text, request: Bytes.hex(request), settings: framing, errors: errors)
+        var parsed = ElmReply.parse(text, request: Bytes.hex(request), settings: framing, errors: errors)
         if let error = parsed.error, !error.isStatus {
-            if error.action == "reinit" { needsSetup = true }
             log.log(.info, "adapter: \(error.key)")
+        }
+        let mine = parsed.messages.filter { ElmReply.answers($0.payload, to: request) }
+        if mine.count != parsed.messages.count {
+            let stale = parsed.messages.filter { !ElmReply.answers($0.payload, to: request) }
+            log.log(.info, "discarded \(stale.count) frame(s) that do not answer \(Bytes.hex(request)): "
+                + stale.map { "\($0.source) \(Bytes.hex($0.payload))" }.joined(separator: ", "))
+            parsed.messages = mine
+            parsed.partial = true
+            outOfStep = true
         }
         return parsed
     }
 
-    /// Sends the settings again after the adapter lost them. Caller holds the queue. Best effort: if the
-    /// adapter is still not answering, the request that follows fails on its own and says so.
-    private func setUpAgain() async {
-        needsSetup = false
+    /// Sends every setting again after the adapter lost them, and points it back at the broadcast address.
+    /// Caller holds the queue. Throws when the adapter does not take them: nothing is sent to the vehicle
+    /// through an adapter in an unknown state.
+    private func setUpAgain() async throws {
         log.log(.info, "the adapter restarted; sending its settings again")
-        for c in ["ATE0", "ATL0", "ATS0", "ATH1"] { _ = try? await at(c) }
-        if let protocolID { _ = try? await at("ATTP\(protocolID)") }
+        addressing = .unknown
+        needsSetup = false
+        do {
+            for c in ["ATE0", "ATL0", "ATS0", "ATH1"] { try await atOK(c) }
+            // ERR94 and LV RESET block the CAN protocols until the events are forgotten (ELM327 1.3a+;
+            // an older chip answers `?`, which is fine).
+            _ = try? await at("ATFE")
+            if let protocolID { try await atOK("ATTP\(protocolID)") }
+            _ = try? await at("ATST32")
+            await restoreBroadcast()
+            guard addressing == .broadcast, !needsSetup else {
+                throw ElmError.adapter("the adapter restarted and did not take its settings again")
+            }
+        } catch {
+            needsSetup = true
+            addressing = .unknown
+            throw error
+        }
     }
 
     // MARK: - Connect
@@ -205,9 +375,14 @@ actor Elm327Adapter {
             }
             let sti = Elm327.cleanLines(try await cmd("STI"))
             if let v = sti.last, v != "?" { identity["stn_version"] = v }
-            if let v = Elm327.parseVoltage(try await cmd("ATRV")) {
-                identity["voltage_v"] = String(format: "%.1f", v)
-            }
+            let voltage = Elm327.parseVoltage(try await cmd("ATRV"))
+            if let v = voltage { identity["voltage_v"] = String(format: "%.1f", v) }
+            voltageAnswers = voltage != nil
+            // Fresh from ATZ: the functional header, the automatic receive filter, no flow-control override.
+            needsSetup = false
+            outOfStep = false
+            restartUnreported = false
+            addressing = .broadcast
         } catch {
             await disconnect()
             throw error
@@ -230,6 +405,9 @@ actor Elm327Adapter {
                 throw TransportError.failed(String(localized: sawBus ? "NO_VEHICLE" : "NO_BUS"))
             } catch ProtocolDetect.Failure.adapterReset(let fault) {
                 throw TransportError.failed(fault.meaning)
+            } catch TransportError.timeout(let message) {
+                // Not "the connection timed out": the adapter itself stopped answering during the search.
+                throw TransportError.failed("the adapter stopped answering while the vehicle's protocol was being searched (\(message))")
             }
             protocolID = found.protocolID
             settings = ProtocolDetect.settings(found.protocolID, protocols: protocols)
@@ -258,9 +436,9 @@ actor Elm327Adapter {
         settings = ProtocolDetect.settings(id, protocols: protocols)
         let text: String
         do {
-            text = try await transmit(payload, grant: .read, timeout: timeout)
+            text = try await transmit(payload, grant: .read, timeout: timeout, on: .broadcast)
         } catch TransportError.timeout {
-            try await resync()
+            // `transmit` has already stopped the adapter and brought it back to its prompt.
             return ElmReply.Parsed()
         }
         var parsed = parse(text, request: payload)
@@ -293,10 +471,11 @@ actor Elm327Adapter {
         let wire = try onTheWire(payload)
         await acquire()
         defer { release() }
-        var responses = try parse(try await transmit(wire, grant: .read, timeout: search ? 10.0 : 3.0), request: wire).responses()
+        var responses = try parse(try await transmit(wire, grant: .read, timeout: search ? 10.0 : 3.0, on: .broadcast),
+                                  request: wire).responses()
         if !responses.isEmpty, responses.allSatisfy({ ResponsePending.step($0.payload) == .retry }) {
             try await Task.sleep(nanoseconds: 200_000_000)
-            responses = try parse(try await transmit(wire, grant: .read, timeout: 3.0), request: wire).responses()
+            responses = try parse(try await transmit(wire, grant: .read, timeout: 3.0, on: .broadcast), request: wire).responses()
         }
         return try asAsked(responses, classic: payload, wire: wire)
     }
@@ -403,7 +582,7 @@ actor Elm327Adapter {
         guard let service = payload.first, Self.readOnlyServices.contains(service) else {
             throw TransportError.failed("service 0x\(Bytes.hx(Int(payload.first ?? 0))) will not be sent")
         }
-        guard fits(request), fits(reply) else {
+        guard fits(request), fits(reply), !request.contains(":"), !reply.contains(":") else {
             throw TransportError.failed("targeted requests need ids of this bus's width (11- or 29-bit CAN)")
         }
         let wire = try onTheWire(payload)
@@ -412,14 +591,17 @@ actor Elm327Adapter {
         // `defer` cannot await, so the restore is written out on both paths: leaving the adapter
         // filtered to one ECU would break every request after this one.
         do {
+            addressing = .unknown
             try await setHeader(request)
-            _ = try await at("ATCRA\(reply)")
+            try await atOK("ATCRA\(reply)")
             for command in ["ATFCSH\(request)", "ATFCSD300000", "ATFCSM1"] {
                 if !(try await at(command)).contains("OK") {
                     throw TransportError.failed("the adapter does not support \(command.prefix(6))")
                 }
             }
-            let text = try await transmit(wire, grant: .read, timeout: timeout)
+            let target = Addressing.module(tx: request, rx: reply, ext: nil)
+            addressing = target
+            let text = try await transmit(wire, grant: .read, timeout: timeout, on: target)
             let responses = try asAsked(try parse(text, request: wire).responses(), classic: payload, wire: wire)
             await restoreBroadcast()
             return responses
@@ -430,34 +612,54 @@ actor Elm327Adapter {
     }
 
     /// Restores broadcast addressing. Always called after a targeted request.
+    /// `addressing` becomes `.broadcast` only when the adapter said OK to the header and to the filter.
     private func restoreBroadcast() async {
+        addressing = .unknown
         _ = try? await at("ATFCSM0")
+        var ok = true
         if headerLen == 8 {
-            _ = try? await at("ATCP18")  // the 29-bit OBD functional header 18DB33F1
-            _ = try? await at("ATSHDB33F1")
+            // the 29-bit OBD functional header 18DB33F1
+            ok = (try? await atOK("ATCP18")) != nil && ok
+            ok = (try? await atOK("ATSHDB33F1")) != nil && ok
         } else {
-            _ = try? await at("ATSH7DF")
+            ok = (try? await atOK("ATSH7DF")) != nil && ok
         }
-        _ = try? await at("ATAR")
+        ok = (try? await atOK("ATAR")) != nil && ok
+        if ok && !needsSetup { addressing = .broadcast }
     }
 
     /// Sets the request header. A 29-bit id goes in two parts: its priority byte with ATCP, the other
-    /// three bytes with ATSH (the ELM327 datasheet's 29-bit header). Caller holds the queue.
+    /// three bytes with ATSH (the ELM327 datasheet's 29-bit header). Caller holds the queue. The adapter
+    /// must say OK: a header it did not take would send the request to whoever the last header named.
     private func setHeader(_ id: String) async throws {
+        guard Self.idFits(id, headerLen: id.count == 8 ? 8 : 3), !id.contains(":") else {
+            throw TransportError.failed("'\(id)' is not a CAN id and will not be sent to the adapter")
+        }
         if id.count == 8 {
-            _ = try await at("ATCP\(id.prefix(2))")
-            _ = try await at("ATSH\(id.dropFirst(2))")
+            try await atOK("ATCP\(id.prefix(2))")
+            try await atOK("ATSH\(id.dropFirst(2))")
         } else {
-            _ = try await at("ATSH\(id)")
+            try await atOK("ATSH\(id)")
         }
     }
 
-    /// An 11-bit id (3 hex digits, optionally ":xx" extended address) on an 11-bit bus, or a 29-bit id
-    /// (8 hex digits) on a 29-bit bus.
+    /// An 11-bit id (exactly 3 hex digits, at most 7FF, optionally ":xx" — one extended address byte) on
+    /// an 11-bit bus, or a 29-bit id (exactly 8 hex digits, at most 1FFFFFFF) on a 29-bit bus. Nothing else:
+    /// these strings end up inside AT commands.
     static func idFits(_ id: String, headerLen: Int) -> Bool {
-        let base = id.split(separator: ":").first.map(String.init) ?? id
-        guard Bytes.isHex(base) else { return false }
-        return headerLen == 8 ? (base.count == 8 && !id.contains(":")) : base.count == 3
+        let parts = id.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 1 || parts.count == 2, parts.allSatisfy(isHexASCII) else { return false }
+        if headerLen == 8 {
+            return parts.count == 1 && parts[0].count == 8 && (UInt32(parts[0], radix: 16) ?? .max) <= 0x1FFF_FFFF
+        }
+        guard parts[0].count == 3, (UInt32(parts[0], radix: 16) ?? .max) <= 0x7FF else { return false }
+        return parts.count == 1 || parts[1].count == 2
+    }
+
+    private static func isHexASCII(_ text: String) -> Bool {
+        !text.isEmpty && text.unicodeScalars.allSatisfy {
+            ("0"..."9").contains($0) || ("A"..."F").contains($0) || ("a"..."f").contains($0)
+        }
     }
 
     /// The id fits this connection: a CAN vehicle, and the id is of the bus's width. On K-line and J1850
@@ -466,9 +668,40 @@ actor Elm327Adapter {
 
     // MARK: - Clearing fault codes (writes: each one only after the user confirmed it on screen)
 
+    /// A write or a clear was not sent because the vehicle did not say it is standing still.
+    struct NotStationary: LocalizedError, Equatable {
+        let verdict: Stationary.Verdict
+        var errorDescription: String? {
+            String(localized: verdict == .unknown ? "CLEAR_SPEED_UNKNOWN" : "CLEAR_STOP_FIRST")
+        }
+    }
+
+    /// Asks the vehicle for its speed now (`01 0D` on the broadcast address). Caller holds the queue, so
+    /// nothing can come between this and the request it guards. Only a `41 0D` that answers this very
+    /// request counts (`parse`); silence, a refusal, a late frame for something else and every failure on
+    /// the way are "unknown", and unknown does not allow a write.
+    private func speedNow() async -> Stationary.Verdict {
+        guard let wire = try? onTheWire(Stationary.request),
+              let text = try? await transmit(wire, grant: .read, timeout: 3.0, on: .broadcast) else { return .unknown }
+        let answers = (try? asAsked(parse(text, request: wire).messages, classic: Stationary.request, wire: wire)) ?? []
+        let verdict = Stationary.verdict(answers)
+        if verdict != .stationary {
+            log.log(.info, "speed check: \(verdict == .unknown ? "the vehicle gave no speed" : "the vehicle is moving")")
+        }
+        return verdict
+    }
+
+    /// Throws unless the vehicle says, now, that it is standing still. Caller holds the queue.
+    private func requireStationary() async throws {
+        let verdict = await speedNow()
+        guard verdict.allowsWrites else { throw NotStationary(verdict: verdict) }
+    }
+
     /// SAE J1979 Mode 04 to every OBD ECU: clears the emission fault codes, freeze frames and readiness. Not a
     /// read, so it is not in `readOnlyServices`; `WritePolicy` allows it once the user confirmed it (no Pro mode
-    /// needed, the same as the desktop). Returns each ECU's answer (`44` = cleared, `7F 04 22` = engine running).
+    /// needed, the same as the desktop). The speed is asked immediately before, inside the same hold of the
+    /// adapter, and the clear is not sent unless the vehicle is standing still. Returns each ECU's answer
+    /// (`44` = cleared, `7F 04 22` = engine running).
     func clearEmissionCodes(confirmed: Bool) async throws -> [EcuResponse] {
         let payload: [UInt8] = [0x04]
         guard confirmed else {
@@ -478,11 +711,12 @@ actor Elm327Adapter {
             // The OBD-on-UDS clear is `14 FF FF 33`, a module write this path does not send.
             throw TransportError.failed("clearing fault codes is not available on an OBD-on-UDS vehicle")
         }
-        log.log(.info, "clearing OBD fault codes (Mode 04), confirmed by the user")
         await acquire()
         defer { release() }
+        try await requireStationary()
+        log.log(.info, "clearing OBD fault codes (Mode 04), confirmed by the user")
         // Not Pro: Mode 04 is the one request the policy lets through on the confirmation alone.
-        let text = try await transmit(payload, grant: .approved(pro: false), timeout: 5.0)
+        let text = try await transmit(payload, grant: .approved(pro: false), timeout: 5.0, on: .broadcast)
         do {
             return try parse(text, request: payload).responses()
         } catch ElmError.noData {
@@ -490,11 +724,22 @@ actor Elm327Adapter {
         }
     }
 
+    /// What a module said to a confirmed clear.
+    enum ClearOutcome: Equatable {
+        /// `54`.
+        case cleared
+        /// `7F 14 <nrc>`.
+        case refused(UInt8)
+        /// The clear was sent and no final answer came (silence, only "response pending", a lost link).
+        /// Not a refusal: the memory may or may not have been cleared.
+        case unknown
+    }
+
     /// Clears one module's fault memory: extended session (10 03), then 14 FF FF FF, then the default session
-    /// (10 01) again. A Pro-mode write (`WritePolicy`), sent only after the user confirmed it. Works on every
-    /// addressing the scan finds: 11-bit, BMW D-CAN extended ("6F1:12" / "612:F1") and 29-bit. Returns the
-    /// module's answer to the clear (`54` = cleared, `7F 14 xx` = refused), or nil when it stayed silent.
-    func clearModuleFaults(request: String, reply: String, pro: Bool, confirmed: Bool) async throws -> [UInt8]? {
+    /// (10 01) again. A Pro-mode write (`WritePolicy`), sent only after the user confirmed it and only to a
+    /// vehicle that says it is standing still. Works on every addressing the scan finds: 11-bit, BMW D-CAN
+    /// extended ("6F1:12" / "612:F1") and 29-bit.
+    func clearModuleFaults(request: String, reply: String, pro: Bool, confirmed: Bool) async throws -> ClearOutcome {
         let clear: [UInt8] = [0x14, 0xFF, 0xFF, 0xFF]
         guard confirmed, WritePolicy.mayApprove(clear, pro: pro) else {
             throw TransportError.failed("clearing a module's fault memory needs Pro mode and the user's confirmation")
@@ -502,38 +747,50 @@ actor Elm327Adapter {
         guard fits(request), fits(reply) else {
             throw TransportError.failed("module id \(request) does not fit this CAN bus")
         }
-        let txParts = request.split(separator: ":").map(String.init)
-        let rxParts = reply.split(separator: ":").map(String.init)
-        let ext = txParts.count > 1 ? txParts[1] : nil
-        let extRx = rxParts.count > 1 ? UInt8(rxParts[1], radix: 16) : nil
-        let rxID = rxParts[0]
-        log.log(.info, "clearing the fault memory of \(request), confirmed by the user")
+        let module = Module(request: request, reply: reply)
         await acquire()
         defer { release() }
-        var answer: [UInt8]?
+        try await requireStationary()
+        log.log(.info, "clearing the fault memory of \(request), confirmed by the user")
+        var outcome = ClearOutcome.unknown
         var failure: Error?
         do {
-            try await setTarget(txID: txParts[0], rxID: rxID, ext: ext, timeout: 1.0)
-            _ = try await scanRead([0x10, 0x03], extRx: extRx, timeout: 1.0)
-            let replies = try await scanRead(clear, extRx: extRx, timeout: 1.0, grant: .approved(pro: pro))
-            // Skip "response pending" (7F 14 78): the decisive answer follows it.
-            answer = replies.filter { $0.source.uppercased() == rxID.uppercased() }
-                .map(\.payload).last { !($0.count >= 3 && $0[0] == 0x7F && $0[2] == 0x78) }
-            _ = try? await scanRead([0x10, 0x01], extRx: extRx, timeout: 1.0)
+            try await setTarget(module, timeout: 1.0)
+            _ = try await scanRead([0x10, 0x03], module: module, timeout: 1.0)
+            // The header, filter and flow control are set again immediately before the write, from the
+            // adapter's own OK and not from what was true a request ago.
+            try await setTarget(module, timeout: 1.0)
+            let before = requestsWritten
+            do {
+                let replies = try await scanRead(clear, module: module, timeout: 1.0, grant: .approved(pro: pro))
+                // "Response pending" (7F 14 78) is not an answer: the decisive one follows it, or nothing does.
+                let answer = CodingWrite.decisive(replies, from: module.rx)
+                if answer?.first == 0x54 { outcome = .cleared }
+                else if let nrc = CodingWrite.nrc(answer) { outcome = .refused(nrc) }
+            } catch {
+                // Not sent at all is a failure to report; sent and then lost is an unknown outcome.
+                if requestsWritten == before { throw error }
+                log.log(.info, "the clear was sent and its answer was lost: \(error.localizedDescription)")
+            }
+            _ = try? await scanRead([0x10, 0x01], module: module, timeout: 1.0)
         } catch {
             failure = error
         }
-        try await restoreScanState(extended: ext != nil)
+        do { try await restoreScanState(extended: module.ext != nil) } catch { failure = failure ?? error }
         if let failure { throw failure }
-        return answer
+        return outcome
     }
 
     /// Pro-mode write of one data identifier (`2E <did> <value>`: VW coding 0600, an adaptation channel, or any
-    /// manufacturer DID), confirmed by the user. One exchange holding the adapter: extended session → the owner's
-    /// login when a code is given (27 03 seed → key = seed + code → 27 04) → read the current value (the backup)
-    /// → `onBackup` (the journal; if it throws, nothing is written) → write → read back → default session.
-    /// Nothing is written when the backup cannot be read, the value changed since `expectOld` was read, or the
-    /// length differs (`CodingWrite.shouldWrite`).
+    /// manufacturer DID), confirmed by the user. One exchange holding the adapter: the speed check → extended
+    /// session → the owner's login when a code is given (27 03 seed → key = seed + code → 27 04) → read the
+    /// current value (the backup) → `onBackup` (the journal; if it throws, nothing is written) → write → read
+    /// back → default session.
+    ///
+    /// Nothing is written when the vehicle does not say it is standing still, the backup cannot be read, the
+    /// value changed since `expectOld` was read, or the length differs (`CodingWrite.shouldWrite`). Before
+    /// every request that is not a read the adapter is pointed at the module again and must say OK. The write
+    /// is sent once. If its answer is lost in any way the result is `outcomeUnknown`, never a refusal.
     func writeDID(request: String, reply: String, did: UInt16, value: [UInt8], expectOld: [UInt8]?,
                   loginCode: UInt32?, pro: Bool, confirmed: Bool,
                   onBackup: @escaping @Sendable ([UInt8]) async throws -> Void) async throws -> CodingWrite.Result {
@@ -545,23 +802,23 @@ actor Elm327Adapter {
         guard fits(request), fits(reply) else {
             throw TransportError.failed("module id \(request) does not fit this CAN bus")
         }
-        let txParts = request.split(separator: ":").map(String.init)
-        let rxParts = reply.split(separator: ":").map(String.init)
-        let ext = txParts.count > 1 ? txParts[1] : nil
-        let extRx = rxParts.count > 1 ? UInt8(rxParts[1], radix: 16) : nil
-        let rx = rxParts[0]
+        let module = Module(request: request, reply: reply)
         let read = UDSIdent.request(did)
-        log.log(.info, String(format: "writing DID %04X of \(request), confirmed by the user", Int(did)))
         await acquire()
         defer { release() }
-        // Every step of a confirmed write carries the grant; the policy still decides each request.
+        try await requireStationary()
+        log.log(.info, String(format: "writing DID %04X of \(request), confirmed by the user", Int(did)))
+        // The grant goes with the requests that need it and no others; the policy still decides each one.
         func ask(_ payload: [UInt8]) async throws -> [UInt8]? {
-            CodingWrite.decisive(try await scanRead(payload, extRx: extRx, timeout: 1.5, grant: .approved(pro: pro)), from: rx)
+            let isRead = WritePolicy.isAllowedWithoutApproval(payload)
+            if !isRead { try await setTarget(module, timeout: 1.5) }
+            return CodingWrite.decisive(
+                try await scanRead(payload, module: module, timeout: 1.5, grant: isRead ? .read : .approved(pro: pro)),
+                from: module.rx)
         }
-        var result: CodingWrite.Result?
-        var failure: Error?
+        var outcome: Result<CodingWrite.Result, Error>
         do {
-            try await setTarget(txID: txParts[0], rxID: rx, ext: ext, timeout: 1.5)
+            try await setTarget(module, timeout: 1.5)
             let session = try await ask([0x10, CodingWrite.securityLevel])
             guard session?.first == 0x50 else { throw CodingWrite.Refusal.sessionRefused(CodingWrite.nrc(session)) }
             if let loginCode {
@@ -586,27 +843,42 @@ actor Elm327Adapter {
             let old = Array(b.dropFirst(3))
             if try CodingWrite.shouldWrite(current: old, expected: expectOld, new: value) {
                 try await onBackup(old)
-                let answer = try await ask(write)
-                // An explicit refusal is a refusal. Anything else — the positive answer, silence, or a
-                // module that was still answering "response pending" when the adapter stopped listening —
-                // is settled by reading the value back, never by sending the write again.
+                let written = requestsWritten
+                var answer: [UInt8]?
+                do {
+                    answer = try await ask(write)
+                } catch {
+                    // Refused before it left (the adapter restarted, would not take the header, the
+                    // policy): nothing was written and the error says so. Once it has left, a failure is
+                    // a lost answer, and a lost answer is not a refusal.
+                    if requestsWritten == written { throw error }
+                    log.log(.info, "the write was sent and its answer was lost: \(error.localizedDescription)")
+                }
+                // An explicit refusal of this very request is a refusal. Anything else — the positive
+                // answer, silence, a module still answering "response pending" when the adapter stopped
+                // listening, an adapter that restarted — is settled by reading the value back, never by
+                // sending the write again.
                 if let nrc = CodingWrite.nrc(answer) { throw CodingWrite.Refusal.writeRefused(nrc) }
-                let after = try await ask(read)
-                let readback = after.flatMap { $0.count >= 3 && $0[0] == 0x62 ? Array($0.dropFirst(3)) : nil }
+                let after = try? await ask(read)
+                let readback = after.flatMap { $0 }.flatMap { $0.count >= 3 && $0[0] == 0x62 ? Array($0.dropFirst(3)) : nil }
                 if answer?.first != 0x6E, readback != value {
                     throw CodingWrite.Refusal.outcomeUnknown(readback: readback)
                 }
-                result = CodingWrite.Result(unchanged: false, old: old, new: value, readback: readback)
+                outcome = .success(CodingWrite.Result(unchanged: false, old: old, new: value, readback: readback))
             } else {
-                result = CodingWrite.Result(unchanged: true, old: old, new: value, readback: old)
+                outcome = .success(CodingWrite.Result(unchanged: true, old: old, new: value, readback: old))
             }
         } catch {
-            failure = error
+            outcome = .failure(error)
         }
-        _ = try? await scanRead([0x10, 0x01], extRx: extRx, timeout: 1.0)
-        try await restoreScanState(extended: ext != nil)
-        if let failure { throw failure }
-        return result!
+        _ = try? await scanRead([0x10, 0x01], module: module, timeout: 1.0)
+        do {
+            try await restoreScanState(extended: module.ext != nil)
+        } catch {
+            // What happened to the write is the news; a failed restore must not replace it.
+            if case .success = outcome { outcome = .failure(error) }
+        }
+        return try outcome.get()
     }
 
     /// Convenience: the first ECU answer, or nil when nobody answered.
@@ -642,26 +914,22 @@ actor Elm327Adapter {
             throw TransportError.failed("the module scan needs ids of this bus's width (11- or 29-bit CAN)")
         }
         // "6F1:12" / "612:F1": CAN id plus an extended address byte (ISO 15765-2, BMW D-CAN).
-        let txParts = request.split(separator: ":").map(String.init)
-        let rxParts = reply.split(separator: ":").map(String.init)
-        let txID = txParts[0], rxID = rxParts[0]
-        let ext = txParts.count > 1 ? txParts[1] : nil
-        let extRx = rxParts.count > 1 ? UInt8(rxParts[1], radix: 16) : nil
+        let module = Module(request: request, reply: reply)
         await acquire()
         defer { release() }
         // `defer` cannot await, so the restore is written on both paths: leaving the adapter filtered to
         // one module (or with extended addressing still on) would break every request after this one.
         do {
-            try await setTarget(txID: txID, rxID: rxID, ext: ext, timeout: timeout)
+            try await setTarget(module, timeout: timeout)
             var out: [[EcuResponse]] = []
             out.reserveCapacity(reads.count)
             for payload in reads {
-                out.append(try await scanRead(payload, extRx: extRx, timeout: timeout))
+                out.append(try await scanRead(payload, module: module, timeout: timeout))
             }
-            try await restoreScanState(extended: ext != nil)
+            try await restoreScanState(extended: module.ext != nil)
             return out
         } catch {
-            try? await restoreScanState(extended: ext != nil)
+            try? await restoreScanState(extended: module.ext != nil)
             throw error
         }
     }
@@ -675,12 +943,15 @@ actor Elm327Adapter {
         guard VAGScan.isReadOnly(probe) else {
             throw TransportError.failed("the sweep probe must be a read")
         }
-        guard isCAN, headerLen == 3 else { throw TransportError.failed("the BMW D-CAN sweep needs 11-bit CAN") }
+        guard isCAN, headerLen == 3, Self.idFits(txID, headerLen: 3), !txID.contains(":") else {
+            throw TransportError.failed("the BMW D-CAN sweep needs 11-bit CAN and an 11-bit request id")
+        }
         await acquire()
         defer { release() }
         var found: [UInt8: [EcuResponse]] = [:]
         do {
-            _ = try await at("ATSH\(txID)")
+            addressing = .unknown
+            try await setHeader(txID)
             _ = try await at("ATST\(Self.elmTimeoutHex(timeout))")
             for command in ["ATFCSH\(txID)", "ATFCSM1"] {
                 if !(try await at(command)).contains("OK") {
@@ -693,9 +964,12 @@ actor Elm327Adapter {
                 if !(try await at("ATCEA\(ext)")).contains("OK") {
                     throw TransportError.failed("the adapter does not support CAN extended addressing (ATCEA), needed for BMW D-CAN")
                 }
-                _ = try await at("ATCRA6\(ext)")
-                _ = try await at("ATFCSD\(ext)300000")
-                let replies = try await scanRead(probe, extRx: 0xF1, timeout: timeout)
+                let module = Module(tx: txID, rx: "6\(ext)", ext: ext, extRx: 0xF1)
+                addressing = .unknown
+                try await atOK("ATCRA\(module.rx)")
+                try await atOK("ATFCSD\(ext)300000")
+                addressing = module.addressing
+                let replies = try await scanRead(probe, module: module, timeout: timeout)
                 if !replies.isEmpty { found[a] = replies }
             }
             try await restoreScanState(extended: true)
@@ -720,55 +994,107 @@ actor Elm327Adapter {
         Double(Int(elmTimeoutHex(timeout), radix: 16) ?? 0x32) * 0.004 + 1.5
     }
 
-    /// Points the adapter at one module. Caller holds the queue.
-    private func setTarget(txID: String, rxID: String, ext: String?, timeout: TimeInterval) async throws {
-        try await setHeader(txID)
-        if let ext, !(try await at("ATCEA\(ext)")).contains("OK") {
-            throw TransportError.failed("the adapter does not support CAN extended addressing (ATCEA), needed for BMW D-CAN")
+    /// One module as the adapter is pointed at it: the request id, the reply id, and with ISO 15765-2
+    /// extended addressing (BMW D-CAN) the address byte each way.
+    struct Module: Equatable {
+        let tx: String
+        let rx: String
+        /// Extended address of the module, two hex digits (ATCEA). Nil for normal addressing.
+        let ext: String?
+        /// The address byte that starts each of the module's frames.
+        let extRx: UInt8?
+
+        init(tx: String, rx: String, ext: String?, extRx: UInt8?) {
+            self.tx = tx.uppercased()
+            self.rx = rx.uppercased()
+            self.ext = ext?.uppercased()
+            self.extRx = extRx
         }
-        _ = try await at("ATCRA\(rxID)")
-        _ = try await at("ATST\(Self.elmTimeoutHex(timeout))")
+
+        /// From "713" / "77D", or "6F1:12" / "612:F1". The caller has checked both with `idFits`.
+        init(request: String, reply: String) {
+            let txParts = request.split(separator: ":").map(String.init)
+            let rxParts = reply.split(separator: ":").map(String.init)
+            self.init(tx: txParts.first ?? "", rx: rxParts.first ?? "",
+                      ext: txParts.count > 1 ? txParts[1] : nil,
+                      extRx: rxParts.count > 1 ? UInt8(rxParts[1], radix: 16) : nil)
+        }
+
+        var addressing: Addressing { .module(tx: tx, rx: rx, ext: ext) }
+    }
+
+    /// Points the adapter at one module. Caller holds the queue. Every setting must be answered with OK;
+    /// `addressing` names the module only after the last one was, and is unknown from the first.
+    private func setTarget(_ module: Module, timeout: TimeInterval) async throws {
+        addressing = .unknown
+        try await setHeader(module.tx)
+        if let ext = module.ext {
+            guard ext.count == 2, Self.isHexASCII(ext) else {
+                throw TransportError.failed("'\(ext)' is not an extended address byte")
+            }
+            if !(try await at("ATCEA\(ext)")).contains("OK") {
+                throw TransportError.failed("the adapter does not support CAN extended addressing (ATCEA), needed for BMW D-CAN")
+            }
+        }
+        guard Self.idFits(module.rx, headerLen: module.rx.count == 8 ? 8 : 3), !module.rx.contains(":") else {
+            throw TransportError.failed("'\(module.rx)' is not a CAN id and will not be sent to the adapter")
+        }
+        try await atOK("ATCRA\(module.rx)")
+        try await atOK("ATST\(Self.elmTimeoutHex(timeout))")
         // With extended addressing the flow control frame carries the module's address byte first as well.
-        for command in ["ATFCSH\(txID)", "ATFCSD\(ext ?? "")300000", "ATFCSM1"] {
+        for command in ["ATFCSH\(module.tx)", "ATFCSD\(module.ext ?? "")300000", "ATFCSM1"] {
             if !(try await at(command)).contains("OK") {
                 throw TransportError.failed("the adapter does not support \(command.prefix(6))")
             }
         }
+        if !needsSetup { addressing = module.addressing }
     }
 
     /// One request inside a scan or a confirmed write. Silence and an undecodable answer are "nothing here"
-    /// (empty). A read that outlives the adapter's own timeout is resynchronised — the adapter is stopped
-    /// and its prompt awaited — and also counts as silence; only a link that will not come back throws.
-    /// `grant` is `.read` unless the caller holds the user's confirmation; either way `transmit` asks the
-    /// policy, so this cannot send what was not permitted.
-    private func scanRead(_ payload: [UInt8], extRx: UInt8?, timeout: TimeInterval,
+    /// (empty). A read that outlives the adapter's own timeout also counts as silence: `transmit` has
+    /// stopped the adapter and brought it back to its prompt by then; only a link that will not come back
+    /// throws. `grant` is `.read` unless the caller holds the user's confirmation; either way `transmit`
+    /// asks the policy, so this cannot send what was not permitted, and it sends only while the adapter is
+    /// known to be pointed at `module`. What comes back is what answers this request, and nothing else.
+    private func scanRead(_ payload: [UInt8], module: Module, timeout: TimeInterval,
                           grant: Grant = .read) async throws -> [EcuResponse] {
         let text: String
         do {
-            text = try await transmit(payload, grant: grant, timeout: Self.readTimeout(forElm: timeout))
+            text = try await transmit(payload, grant: grant, timeout: Self.readTimeout(forElm: timeout),
+                                      on: module.addressing, extRx: module.extRx)
         } catch TransportError.timeout {
-            try await resync()
             return []
         }
-        return parse(text, request: payload, extRx: extRx).messages
+        return parse(text, request: payload, extRx: module.extRx).messages
     }
 
     // MARK: - Brand modules (data package)
 
     static let brandSilenceLimit = 3
+    /// How long the extended-session rows of one ECU may go on before the speed is asked again.
+    static let brandSpeedRecheck: TimeInterval = 3.0
 
     /// What one ECU of a brand module answered: parameter key → the ECU's answer (nil = silent).
     struct BrandAnswers: Equatable {
         var answers: [String: [UInt8]?] = [:]
         /// The ECU refused `10 03`, so its extended-session rows were not asked.
         var sessionRefused = false
+        /// The vehicle was moving, or did not give its speed: the extended session was not opened, or was
+        /// closed early. The extended rows without an entry in `answers` were not asked for this reason.
+        var sessionBlocked: Stationary.Verdict?
     }
 
     /// Reads the rows of one ECU of a brand module. Read-only by construction: every request must pass
     /// `BrandRead.isPermitted` (services 01, 21, 22, 1A) before anything is sent, and `transmit` asks the
-    /// policy again with no grant. The rows that need the extended diagnostic session are asked inside
-    /// `10 03` … `10 01`, and only when the policy lets a read session go without approval.
-    func readBrand(_ plan: BrandRead.ECUPlan, timeout: TimeInterval = 1.0) async throws -> BrandAnswers {
+    /// policy again with no grant.
+    ///
+    /// The rows that need the extended diagnostic session are asked inside `10 03` … `10 01`, and only when
+    /// the policy lets a read session go without approval. A session change is still a change of state in
+    /// a control unit, so it is sent only to a vehicle that says — to a `01 0D` asked immediately before —
+    /// that it is standing still; an unknown speed counts as moving. While the rows are read the speed is
+    /// asked again every `recheckEvery` seconds, and the session is closed at once if the answer changes.
+    func readBrand(_ plan: BrandRead.ECUPlan, timeout: TimeInterval = 1.0,
+                   recheckEvery: TimeInterval = Elm327Adapter.brandSpeedRecheck) async throws -> BrandAnswers {
         for step in plan.steps + plan.extendedSteps {
             guard BrandRead.isPermitted(step.request) else {
                 throw TransportError.failed(
@@ -779,17 +1105,18 @@ actor Elm327Adapter {
             throw TransportError.failed("module id \(plan.tx) does not fit this connection")
         }
         let extended = WritePolicy.isAllowedWithoutApproval(BrandRead.extendedSession) ? plan.extendedSteps : []
+        let module = Module(tx: plan.tx, rx: plan.rx, ext: nil, extRx: nil)
         await acquire()
         defer { release() }
         var out = BrandAnswers()
         func ask(_ payload: [UInt8]) async throws -> [UInt8]? {
-            CodingWrite.decisive(try await scanRead(payload, extRx: nil, timeout: timeout), from: plan.rx)
+            CodingWrite.decisive(try await scanRead(payload, module: module, timeout: timeout), from: module.rx)
         }
         do {
-            try await setTarget(txID: plan.tx, rxID: plan.rx, ext: nil, timeout: timeout)
             // An ECU that is not fitted answers nothing; three silences in a row from the start and the
             // rest of its rows are not asked (each would cost a full timeout).
             var heard = false
+            if !plan.steps.isEmpty { try await setTarget(module, timeout: timeout) }
             for (n, step) in plan.steps.enumerated() {
                 if Task.isCancelled || (!heard && n >= Self.brandSilenceLimit) { break }
                 let answer = try await ask(step.request)
@@ -797,32 +1124,71 @@ actor Elm327Adapter {
                 out.answers[step.parameter] = answer
             }
             if !extended.isEmpty, !Task.isCancelled, heard || plan.steps.isEmpty {
-                if try await ask(BrandRead.extendedSession)?.first == 0x50 {
-                    for step in extended {
-                        if Task.isCancelled { break }
-                        out.answers[step.parameter] = try await ask(step.request)
+                // The speed is asked on the broadcast address, so the adapter is pointed back first.
+                try await restoreScanState(extended: false)
+                var verdict = await speedNow()
+                if verdict.allowsWrites {
+                    try await setTarget(module, timeout: timeout)
+                    if try await ask(BrandRead.extendedSession)?.first == 0x50 {
+                        var checked = Date()
+                        for step in extended {
+                            if Task.isCancelled { break }
+                            if Date().timeIntervalSince(checked) >= recheckEvery {
+                                try await restoreScanState(extended: false)
+                                verdict = await speedNow()
+                                try await setTarget(module, timeout: timeout)
+                                checked = Date()
+                                if !verdict.allowsWrites { break }
+                            }
+                            out.answers[step.parameter] = try await ask(step.request)
+                        }
+                    } else {
+                        out.sessionRefused = true
                     }
-                } else {
-                    out.sessionRefused = true
+                    // Back to the default session whatever happened; a session left open times out by itself
+                    // (S3, five seconds) but is not left to.
+                    _ = try? await ask(BrandRead.defaultSession)
                 }
-                // Back to the default session whatever happened; a session left open times out by itself
-                // (S3, five seconds) but is not left to.
-                _ = try? await ask(BrandRead.defaultSession)
+                if !verdict.allowsWrites { out.sessionBlocked = verdict }
             }
             try await restoreScanState(extended: false)
             return out
         } catch {
+            // The ECU may be in the extended session: close it if the adapter still points at it.
+            if addressing == module.addressing { _ = try? await ask(BrandRead.defaultSession) }
             try? await restoreScanState(extended: false)
             throw error
         }
     }
 
-    /// Brings a busy adapter back to its prompt: any character stops what it is doing, and it then prints
-    /// STOPPED and '>'. Throws if the prompt never comes, which means the link itself is gone.
+    /// Brings the adapter back to a known prompt after it was late or printed something nobody asked for.
+    ///
+    /// Not with a bare carriage return: to an ELM327 that is idle, a lone CR means "repeat the last
+    /// command", and the last command may have been a write. A harmless adapter command is sent instead
+    /// (`ATRV`, the supply voltage). If the adapter was busy, the first character stops it and what is
+    /// left of the command earns a `?`; so the exchange is repeated until an answer comes back that is an
+    /// answer to it. Throws when the adapter does not come back, which means the link itself is gone.
     private func resync() async throws {
-        log.log(.info, "adapter late; stopping it and waiting for its prompt")
-        try await stream.write(Bytes.ascii("\r"))
-        _ = try await stream.readUntil(elmPrompt, timeout: 3.0)
+        log.log(.info, "adapter out of step; bringing it back to its prompt")
+        for attempt in 0..<4 {
+            if attempt > 0 { try await Task.sleep(nanoseconds: 150_000_000) }
+            let dropped = Bytes.asciiString(stream.discardBuffered())
+            if let sign = resetSign(in: dropped) { noteRestart(sign) }
+            let text: String
+            do {
+                text = try await rawCommand("ATRV", timeout: 3.0)
+            } catch TransportError.timeout {
+                continue
+            }
+            if let sign = resetSign(in: text) { noteRestart(sign) }
+            let lines = ElmReply.lines(text).map(ElmReply.normalized)
+            let stopped = lines.contains { $0.contains("STOPPED") }
+            if !stopped, Elm327.parseVoltage(text) != nil || (!voltageAnswers && attempt > 0) {
+                outOfStep = false
+                return
+            }
+        }
+        throw TransportError.failed("the adapter stopped answering in step; the link has to be opened again")
     }
 
     /// Undoes everything a scan changed, verifying the one setting that silently breaks all later OBD
@@ -835,6 +1201,9 @@ actor Elm327Adapter {
         }
         _ = try? await at("ATST32")  // the ELM default (≈200 ms), which the live poll was tuned against
         await restoreBroadcast()
-        if !ceaOff { throw TransportError.failed("the adapter did not switch CAN extended addressing off") }
+        if !ceaOff {
+            addressing = .unknown
+            throw TransportError.failed("the adapter did not switch CAN extended addressing off")
+        }
     }
 }

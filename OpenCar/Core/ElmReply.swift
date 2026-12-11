@@ -175,7 +175,8 @@ enum ElmReply {
                       var frame = Bytes.fromHex(String(line.dropFirst(idLen))), !frame.isEmpty
                 else { junk(); lastSingle = nil; continue }
                 let source = String(line.prefix(idLen))
-                if let ext = settings.extRx, frame.count > 1, frame[0] == ext { frame.removeFirst() }
+                var addressed = false
+                if let ext = settings.extRx, frame.count > 1, frame[0] == ext { frame.removeFirst(); addressed = true }
                 switch frame[0] >> 4 {
                 case 0x0:
                     let length = Int(frame[0] & 0x0F)
@@ -193,8 +194,10 @@ enum ElmReply {
                     lastSingle = nil
                     guard frame.count >= 2 else { junk(); continue }
                     let length = (Int(frame[0] & 0x0F) << 8) | Int(frame[1])
-                    // FF_DL below 8 belongs in a single frame; 0 announces a length this app does not read.
-                    guard length >= 8 else { junk(); continue }
+                    // FF_DL below 8 belongs in a single frame (below 7 with extended addressing, where the
+                    // address byte takes one of a single frame's seven); 0 announces a 32-bit length this
+                    // app does not read.
+                    guard length >= (addressed ? 7 : 8) else { junk(); continue }
                     if receptions[source] != nil { junk() }
                     receptions[source] = Reception(expected: length, data: Array(frame.dropFirst(2)), nextSN: 1, order: index)
                 case 0x2:
@@ -283,8 +286,12 @@ enum ElmReply {
 
     /// How many response-pending frames a block (possibly unfinished, no prompt yet) shows. Counted on
     /// the lines themselves, before anything is dropped.
-    static func pendingCount(_ raw: String, settings: Settings = Settings()) -> Int {
-        lines(raw).map(normalized).filter { line in
+    ///
+    /// `service` is the request's service byte: only `7F <service> 78` counts. A pending frame for some
+    /// other request (a late one, or another tester's) says nothing about this one.
+    static func pendingCount(_ raw: String, settings: Settings = Settings(), service: UInt8? = nil) -> Int {
+        let wanted = service.map { "7F" + Bytes.hx(Int($0)) } ?? "7F"
+        return lines(raw).map(normalized).filter { line in
             var body = Substring(line)
             if settings.can {
                 if settings.headers { body = body.dropFirst(settings.headerLen) }
@@ -296,7 +303,7 @@ enum ElmReply {
             } else if settings.headers {
                 body = body.dropFirst(6)
             }
-            return body.hasPrefix("7F") && body.dropFirst(4).hasPrefix("78")
+            return body.hasPrefix(wanted) && body.dropFirst(4).hasPrefix("78")
         }.count
     }
 
@@ -308,13 +315,49 @@ enum ElmReply {
     /// Per sender: response-pending frames are dropped when anything else from that sender follows them;
     /// when a sender sent nothing but pending frames, only its last one stays.
     private static func dropPending(_ messages: [Message]) -> [Message] {
+        // Back to front, remembering who spoke later: one pass, however many lines the adapter printed.
         var out: [Message] = []
-        for (i, message) in messages.enumerated() {
-            guard isPending(message.payload) else { out.append(message); continue }
-            let later = messages[(i + 1)...].contains { $0.source == message.source }
-            if !later { out.append(message) }
+        var spokeLater = Set<String>()
+        for message in messages.reversed() {
+            if !isPending(message.payload) || !spokeLater.contains(message.source) { out.append(message) }
+            spokeLater.insert(message.source)
         }
-        return out
+        return out.reversed()
+    }
+
+    // MARK: - Does this answer that?
+
+    /// How many bytes after the service byte a positive response repeats from its request: the PID, the
+    /// data identifier, the sub-function. Services not listed repeat nothing this app relies on.
+    private static let echoed: [UInt8: Int] = [
+        0x01: 1, 0x02: 1, 0x06: 1, 0x08: 1, 0x09: 1,
+        0x10: 1, 0x11: 1, 0x19: 1, 0x1A: 1, 0x21: 1, 0x22: 2, 0x27: 1,
+        0x2E: 2, 0x2F: 2, 0x31: 3, 0x3E: 1,
+    ]
+
+    /// Whether `payload` is an answer to `request` and not a late frame for something else: the positive
+    /// response (service + 0x40, repeating the identifier or sub-function that was asked) or the negative
+    /// response to that very service (`7F <service> <nrc>`).
+    ///
+    /// Mode 01 and service 22 may be asked for several identifiers at once; the answer then starts with
+    /// one of them.
+    static func answers(_ payload: [UInt8], to request: [UInt8]) -> Bool {
+        guard let service = request.first, let first = payload.first else { return false }
+        if first == 0x7F { return payload.count >= 3 && payload[1] == service }
+        guard service < 0xC0, first == service + 0x40 else { return false }
+        let width = min(echoed[service] ?? 0, request.count - 1)
+        guard width > 0 else { return true }
+        guard payload.count >= 1 + width else { return false }
+        let got = Array(payload[1...width])
+        if service == 0x01 || service == 0x22 {
+            var at = 1
+            while at + width <= request.count {
+                if Array(request[at..<(at + width)]) == got { return true }
+                at += width
+            }
+            return false
+        }
+        return got == Array(request[1...width])
     }
 }
 

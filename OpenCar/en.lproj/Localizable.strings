@@ -671,6 +671,9 @@
 "BRAND_SKIP_SESSION" = "needs a diagnostic session that is not permitted";
 "BRAND_SKIP_REQUEST" = "the request in the data is not one this app sends";
 "BRAND_SKIP_ECU" = "the data names a control unit it does not define";
+"BRAND_SKIP_RESTRAINT" = "needs a diagnostic session in the airbag control unit, which is only opened in Pro mode";
+"BRAND_SKIP_MOVING" = "needs a diagnostic session, which is only opened while the vehicle is standing still";
+"BRAND_SKIP_SPEED_UNKNOWN" = "needs a diagnostic session, and the vehicle did not give its speed, so it was not opened";
 "FREEZE_FRAME" = "Freeze frame";
 "FREEZE_FRAME_READ" = "Read freeze frame";
 "FREEZE_FRAME_NONE" = "The vehicle answered: no freeze frame is stored.";

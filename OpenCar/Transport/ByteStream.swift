@@ -34,10 +34,15 @@ protocol ByteStream: AnyObject {
     /// What has arrived and not been read yet, left in place. Used after a timeout to see whether the
     /// adapter is silent or in the middle of an answer.
     func buffered() -> [UInt8]
+    /// Removes and returns what has arrived and not been read. Called before every command: anything
+    /// still here was not asked for by the command about to be sent, and left in place it would be read
+    /// as that command's answer, leaving every later answer one behind.
+    func discardBuffered() -> [UInt8]
 }
 
 extension ByteStream {
     func buffered() -> [UInt8] { [] }
+    func discardBuffered() -> [UInt8] { [] }
 }
 
 /// Accumulates bytes delivered by a callback-based transport (CoreBluetooth, Network.framework) and hands
@@ -49,9 +54,18 @@ final class ReadBuffer {
     private let lock = NSLock()
     private let pollInterval: UInt64 = 10_000_000  // 10 ms
 
+    /// More unread bytes than any answer has: an adapter left printing without a prompt (monitor mode, a
+    /// clone gone wrong). The link is failed instead of the memory being filled.
+    static let limit = 1 << 20
+
     func append(_ incoming: [UInt8]) {
         lock.lock()
-        data.append(contentsOf: incoming)
+        if data.count + incoming.count > Self.limit {
+            data.removeAll()
+            failure = "the adapter kept sending without ever finishing an answer; the link was given up"
+        } else {
+            data.append(contentsOf: incoming)
+        }
         lock.unlock()
     }
 

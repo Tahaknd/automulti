@@ -109,4 +109,6 @@ final class TCPStream: ByteStream {
     }
 
     func buffered() -> [UInt8] { buffer.peek() }
+
+    func discardBuffered() -> [UInt8] { buffer.drain() }
 }

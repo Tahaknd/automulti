@@ -168,6 +168,12 @@ enum BrandRead {
         /// The request in the file is not one this app sends. The text says why.
         case invalidRequest(String)
         case unknownECU(String)
+        /// The row needs `10 03` in the airbag / restraint control unit, which is only sent in Pro mode.
+        case restraintECU
+        /// The row needs `10 03` and the vehicle was moving when it was to be sent.
+        case vehicleMoving
+        /// The row needs `10 03` and the vehicle did not give its speed.
+        case speedUnknown
 
         /// Stable key for the strings files.
         var stringKey: String {
@@ -180,6 +186,9 @@ enum BrandRead {
             case .sessionNotPermitted: return "BRAND_SKIP_SESSION"
             case .invalidRequest: return "BRAND_SKIP_REQUEST"
             case .unknownECU: return "BRAND_SKIP_ECU"
+            case .restraintECU: return "BRAND_SKIP_RESTRAINT"
+            case .vehicleMoving: return "BRAND_SKIP_MOVING"
+            case .speedUnknown: return "BRAND_SKIP_SPEED_UNKNOWN"
             }
         }
     }
@@ -253,10 +262,22 @@ enum BrandRead {
         return nil
     }
 
+    /// Whether a control unit is the airbag / restraint system, going by the key and names the file gives
+    /// it (`srs`, `airbag`, `restraint`, BMW's `acsm`, Turkish "hava yastığı"). Whole words only: `srs_784`
+    /// is one, a key that merely contains the letters is not.
+    static func isRestraint(_ ecu: BrandECU) -> Bool {
+        let text = ([ecu.key, ecu.name, ecu.nameTR ?? ""]).joined(separator: " ").lowercased()
+        if text.contains("hava yast") { return true }
+        let words = Set(text.split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init))
+        return !words.isDisjoint(with: ["srs", "airbag", "airbags", "restraint", "restraints", "acsm"])
+    }
+
     /// Turns a module into requests, ECU by ECU in file order, and a reason for every row left out.
     /// `headerLen` is the connection's CAN id width in hex digits (3 or 8); `extendedSessionPermitted` is
     /// the policy's answer for `10 03` (`WritePolicy.isAllowedWithoutApproval`), asked by the caller so this stays pure.
-    static func plan(_ module: BrandModule, headerLen: Int, extendedSessionPermitted: Bool) -> Plan {
+    /// `pro` is the Pro-mode switch: without it no session change is sent to the airbag control unit, so
+    /// its extended-session rows are left out with that reason (its default-session rows are still read).
+    static func plan(_ module: BrandModule, headerLen: Int, extendedSessionPermitted: Bool, pro: Bool = false) -> Plan {
         var plan = Plan()
         var index: [String: Int] = [:]
         for parameter in module.parameters {
@@ -280,6 +301,10 @@ enum BrandRead {
             }
             if parameter.needsExtendedSession && !extendedSessionPermitted {
                 plan.skipped[parameter.key] = .sessionNotPermitted
+                continue
+            }
+            if parameter.needsExtendedSession && !pro && isRestraint(ecu) {
+                plan.skipped[parameter.key] = .restraintECU
                 continue
             }
             guard let tx = ecu.tx, let rx = ecu.rx else { continue }

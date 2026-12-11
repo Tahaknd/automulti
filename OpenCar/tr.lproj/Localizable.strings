@@ -671,6 +671,9 @@
 "BRAND_SKIP_SESSION" = "izin verilmeyen bir teşhis oturumu gerekiyor";
 "BRAND_SKIP_REQUEST" = "verideki istek bu uygulamanın gönderdiği türden değil";
 "BRAND_SKIP_ECU" = "veri, tanımlamadığı bir kontrol ünitesini anıyor";
+"BRAND_SKIP_RESTRAINT" = "hava yastığı kontrol ünitesinde tanılama oturumu gerektiriyor; bu oturum yalnızca Pro modda açılır";
+"BRAND_SKIP_MOVING" = "tanılama oturumu gerektiriyor; bu oturum yalnızca araç dururken açılır";
+"BRAND_SKIP_SPEED_UNKNOWN" = "tanılama oturumu gerektiriyor; araç hızını bildirmediği için oturum açılmadı";
 "FREEZE_FRAME" = "Dondurulmuş veri";
 "FREEZE_FRAME_READ" = "Dondurulmuş veriyi oku";
 "FREEZE_FRAME_NONE" = "Araç yanıt verdi: kayıtlı dondurulmuş veri yok.";

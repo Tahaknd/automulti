@@ -46,7 +46,7 @@ final class BrandDisplayTests: XCTestCase {
         var extended = 0
         for module in pack.brandModules {
             for headerLen in [3, 8] {
-                let plan = BrandRead.plan(module, headerLen: headerLen, extendedSessionPermitted: true)
+                let plan = BrandRead.plan(module, headerLen: headerLen, extendedSessionPermitted: true, pro: true)
                 let asked = plan.ecus.flatMap { $0.steps + $0.extendedSteps }.map(\.parameter)
                 XCTAssertEqual(Set(asked).union(plan.skipped.keys), Set(module.parameters.map(\.key)), module.id)
                 XCTAssertTrue(Set(asked).isDisjoint(with: plan.skipped.keys), module.id)

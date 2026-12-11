@@ -647,7 +647,8 @@ final class VehicleSession: ObservableObject {
         readingBrand = module.id
         pollPaused = true
         let plan = BrandRead.plan(module, headerLen: is29Bit ? 8 : 3,
-                                  extendedSessionPermitted: WritePolicy.isAllowedWithoutApproval(BrandRead.extendedSession))
+                                  extendedSessionPermitted: WritePolicy.isAllowedWithoutApproval(BrandRead.extendedSession),
+                                  pro: proMode)
         Task {
             var result = BrandModuleResult(skipped: plan.skipped)
             for ecu in plan.ecus {
@@ -657,6 +658,13 @@ final class VehicleSession: ObservableObject {
                     if answers.sessionRefused { result.sessionRefused.insert(ecu.ecu) }
                     for step in ecu.steps + ecu.extendedSteps {
                         guard let parameter = module.parameter(step.parameter) else { continue }
+                        // An extended-session row that was not asked because the vehicle was moving, or
+                        // would not say, is "not asked" with that reason, not an ECU that stayed silent.
+                        if let blocked = answers.sessionBlocked, answers.answers[step.parameter] == nil,
+                           ecu.extendedSteps.contains(step) {
+                            result.skipped[step.parameter] = blocked == .unknown ? .speedUnknown : .vehicleMoving
+                            continue
+                        }
                         // A row that was not reached (the ECU stayed silent, or refused the session) is silent.
                         let response = answers.answers[step.parameter] ?? nil
                         result.outcomes[step.parameter] = BrandRead.decode(parameter, request: step.request, response: response)
@@ -670,7 +678,7 @@ final class VehicleSession: ObservableObject {
             }
             brandResults[module.id] = result
             let read = result.outcomes.values.filter { if case .values = $0 { return true }; return false }.count
-            log.record(.info, "\(module.id): \(read) of \(module.parameters.count) row(s) read, \(plan.skipped.count) not asked")
+            log.record(.info, "\(module.id): \(read) of \(module.parameters.count) row(s) read, \(result.skipped.count) not asked")
             pollPaused = false
             readingBrand = nil
         }
@@ -1274,13 +1282,16 @@ final class VehicleSession: ObservableObject {
             for m in targets {
                 defer { clearingModules.remove(m.req) }
                 do {
-                    let answer = try await a.clearModuleFaults(request: m.req, reply: m.resp, pro: proMode, confirmed: true)
-                    if answer?.first == 0x54 {
+                    switch try await a.clearModuleFaults(request: m.req, reply: m.resp, pro: proMode, confirmed: true) {
+                    case .cleared:
                         cleared += 1
                         log.record(.info, "\(m.req): fault memory cleared")
-                    } else {
-                        let why = answer.map { $0.count >= 3 && $0[0] == 0x7F ? OBD.nrcLabel($0[2]) : Bytes.hex($0) } ?? "no answer"
-                        log.record(.error, "\(m.req): not cleared (\(why))")
+                    case .refused(let nrc):
+                        log.record(.error, "\(m.req): not cleared (\(OBD.nrcLabel(nrc)))")
+                    case .unknown:
+                        // Sent, and no final answer: not a refusal. The faults read below say what is there now.
+                        log.record(.error, "\(m.req): the clear was sent but the module gave no final answer; "
+                                   + "the outcome is unknown, see the fault list read again below")
                     }
                     // Read the faults again: what is still there (or set again at once) is shown.
                     let isBMW = m.bmw != nil

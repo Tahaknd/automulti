@@ -358,6 +358,8 @@ final class BLEStream: NSObject, ByteStream {
     }
 
     func buffered() -> [UInt8] { buffer.peek() }
+
+    func discardBuffered() -> [UInt8] { buffer.drain() }
 }
 
 // MARK: - CoreBluetooth delegates
