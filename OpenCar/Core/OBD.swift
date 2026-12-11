@@ -116,29 +116,12 @@ enum OBD {
         return try supportedPids(Array(payload[2..<6]), base: base)
     }
 
-    /// Decodes a CAN Mode 06 response: `46 MID` then 9-byte records
-    /// `TID UASID value(2) min(2) max(2)` repeated. Returns TID -> (uasid, value, min, max).
-    static func monitorTests(_ payload: [UInt8], mid: UInt8) throws -> [UInt8: (UInt8, Int, Int, Int)] {
-        try check(payload, 0x06)
-        var out: [UInt8: (UInt8, Int, Int, Int)] = [:]
-        var i = 1
-        while i + 9 <= payload.count {
-            guard payload[i] == mid else {
-                throw ObdError.unexpected(
-                    "Mode 06 record for MID 0x\(Bytes.hx(Int(payload[i]))), expected 0x\(Bytes.hx(Int(mid)))")
-            }
-            out[payload[i + 1]] = (
-                payload[i + 2],
-                Bytes.uint(payload, i + 3, 2),
-                Bytes.uint(payload, i + 5, 2),
-                Bytes.uint(payload, i + 7, 2)
-            )
-            i += 9
-        }
-        return out
-    }
-
-    /// Decodes Mode 03/07/0A. On CAN (ISO 15765-4) the first data byte is the DTC count.
+    /// Decodes Mode 03/07/0A.
+    ///
+    /// On CAN (ISO 15765-4) the first data byte is the number of codes and the pairs follow. On K-line and
+    /// J1850 (ISO 9141-2, ISO 14230-4, SAE J1850) there is no count: every message is `43` and three
+    /// pairs, padded with `00 00`, and an ECU with more than three codes sends several messages, which
+    /// arrive here one at a time.
     static func dtcs(_ payload: [UInt8], kind: DTCKind, can: Bool = true) throws -> [String] {
         try check(payload, kind.mode)
         var data = Array(payload.dropFirst())

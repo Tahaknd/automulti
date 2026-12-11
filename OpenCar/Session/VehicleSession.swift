@@ -1325,12 +1325,14 @@ final class VehicleSession: ObservableObject {
             var results: [String: DTCOutcome] = [:]
             var reads: [String: OBDFaultRead] = [:]
             var problems: [String] = []
+            // K-line and J1850 answers carry no count byte (AUD-37).
+            let can = await a.isCAN
             // ZEVonUDS has no permanent codes (no 19 55): not asked, not shown as "none".
             for kind in DTCKind.allCases where !(zev && kind == .permanent) {
                 do {
                     // Each ECU answers for itself; every answer is kept under its ECU, and one that does
                     // not decode is reported rather than counted as "no codes" (see `OBDFaultRead`).
-                    let read = OBD.faultRead(try await a.exchange([kind.mode]), kind: kind)
+                    let read = OBD.faultRead(try await a.exchange([kind.mode]), kind: kind, can: can)
                     reads[kind.rawValue] = read
                     if read.undecodable {
                         results[kind.rawValue] = .failed(read.problemText)

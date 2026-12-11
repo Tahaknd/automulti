@@ -73,4 +73,23 @@ final class OBDFaultReadTests: XCTestCase {
         let read = OBD.faultRead([r("7E8", [0x47, 0x01, 0x03, 0x01])], kind: .stored)
         XCTAssertTrue(read.undecodable)
     }
+
+    /// K-line and J1850 (AUD-37): no count byte, three pairs per message padded with zeros, and an ECU
+    /// with more than three codes sends several messages. Read as CAN, the first pair was taken for a count.
+    func testNonCANAnswersCarryNoCountByte() {
+        var kline = ElmReply.Settings(); kline.can = false
+        let block = "48 6B 10 43 01 33 03 01 04 20 AE\r48 6B 10 43 01 71 00 00 00 00 78\r48 6B 18 43 00 00 00 00 00 00 0E\r\r>"
+        let parsed = ElmReply.parse(block, request: "03", settings: kline, errors: TestData.package.elmErrors)
+        XCTAssertEqual(parsed.messages.map(\.source), ["10", "10", "18"])
+
+        let read = OBD.faultRead(parsed.messages, kind: .stored, can: false)
+        XCTAssertEqual(read.codes, ["P0133", "P0301", "P0420", "P0171"])
+        XCTAssertEqual(read.answered, ["10", "18"], "the second ECU answered: no codes")
+        XCTAssertEqual(read.ecus(reporting: "P0171"), ["10"])
+        XCTAssertTrue(read.problems.isEmpty)
+
+        // The same bytes read the CAN way lose the first code to the count and keep one pair.
+        XCTAssertEqual(try OBD.dtcs([0x43, 0x01, 0x33, 0x03, 0x01, 0x04, 0x20], kind: .stored, can: true), ["P3303"])
+        XCTAssertEqual(try OBD.dtcs([0x43, 0x01, 0x33, 0x03, 0x01, 0x04, 0x20], kind: .stored, can: false), ["P0133", "P0301", "P0420"])
+    }
 }

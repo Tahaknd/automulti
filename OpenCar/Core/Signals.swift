@@ -467,11 +467,12 @@ enum Signals {
     /// Decodes a full positive response (`41 PID ...` / `46 MID ...`).
     static func decode(_ s: SignalDef, _ payload: [UInt8]) throws -> Double {
         if let mid = s.mid {
-            let tests = try OBD.monitorTests(payload, mid: mid)
-            guard let tid = s.tid, let rec = tests[tid] else {
+            // The same decoder as the monitor-test screen: a record for another monitor in the same answer
+            // is skipped, and the value is scaled by its Unit-and-Scaling ID (24 = counts, as sent).
+            guard let tid = s.tid, let test = try Mode06.tests(payload, mid: mid).first(where: { $0.tid == tid }) else {
                 throw ObdError.unexpected("MID 0x\(Bytes.hx(Int(mid))) has no TID 0x\(Bytes.hx(Int(s.tid ?? 0)))")
             }
-            return Double(rec.1)
+            return test.value ?? Double(test.rawValue)
         }
         guard let pid = s.pid, let decoder = s.decoder else {
             throw ObdError.unexpected("signal '\(s.key)' has no decoder")
