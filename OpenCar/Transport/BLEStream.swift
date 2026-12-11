@@ -32,6 +32,18 @@ enum KnownGATT {
     /// scanner also lists unfiltered results.
     static var serviceFilter: [CBUUID] { layouts.map(\.service) }
 
+    /// Why a device cannot be used as an ELM327, judged from its advertised name; nil when nothing rules it
+    /// out. An OBDeleven dongle uses the HM-10 layout (FFE0 / FFE1) but speaks its own protocol, not the
+    /// ELM327 AT commands: taken for an HM-10 it would fail at `ATZ` with no useful message (AUD-33).
+    static func notAnELM327(name: String) -> String? {
+        let upper = name.uppercased().replacingOccurrences(of: " ", with: "")
+        if upper.contains("OBDELEVEN") || upper.hasPrefix("OBD11") {
+            return "this is an OBDeleven dongle: it speaks its own protocol, not ELM327 AT commands, so this app "
+                + "cannot use it. An ELM327-compatible adapter (Vgate, vLinker, OBDLink, Veepeak…) is needed."
+        }
+        return nil
+    }
+
     /// Generic GATT services that are never the serial port.
     static let ignored: Set<CBUUID> = [
         short("1800"), short("1801"), short("180A"), short("180F"), short("1805"),
@@ -251,6 +263,7 @@ final class BLEStream: NSObject, ByteStream {
 
     func open() async throws {
         buffer.reset()
+        if let reason = KnownGATT.notAnELM327(name: label) { throw TransportError.failed(reason) }
         try await waitFor("Bluetooth power-on", timeout: 10) {
             self.manager = CBCentralManager(delegate: self, queue: self.queue)
         }
@@ -267,6 +280,7 @@ final class BLEStream: NSObject, ByteStream {
             manager.stopScan()
         }
         guard let peripheral else { throw TransportError.failed("the adapter was not found nearby") }
+        if let name = peripheral.name, let reason = KnownGATT.notAnELM327(name: name) { throw TransportError.failed(reason) }
         peripheral.delegate = self
 
         try await waitFor("Connecting", timeout: 15) { manager.connect(peripheral, options: nil) }
@@ -348,7 +362,15 @@ final class BLEStream: NSObject, ByteStream {
                     waited += 1
                 }
             }
-            peripheral.writeValue(Data(chunk), for: writeChar, type: type)
+            if type == .withResponse {
+                // Each chunk waits for the adapter's acknowledgement, so a failed write is an error here
+                // instead of a reply that never comes, and chunks cannot overtake each other (AUD-32).
+                try await waitFor("Writing to the adapter", timeout: 5) {
+                    peripheral.writeValue(Data(chunk), for: writeChar, type: type)
+                }
+            } else {
+                peripheral.writeValue(Data(chunk), for: writeChar, type: type)
+            }
             i += limit
         }
     }
@@ -358,6 +380,12 @@ final class BLEStream: NSObject, ByteStream {
     }
 
     func buffered() -> [UInt8] { buffer.peek() }
+
+    /// Whether a notification comes from the chosen serial characteristic (same UUID in the same service).
+    static func isSerial(_ uuid: CBUUID, service: CBUUID?, chosen: (uuid: CBUUID, service: CBUUID?)?) -> Bool {
+        guard let chosen else { return false }
+        return uuid == chosen.uuid && service == chosen.service
+    }
 
     func discardBuffered() -> [UInt8] { buffer.drain() }
 }
@@ -452,7 +480,21 @@ extension BLEStream: CBPeripheralDelegate {
     func peripheral(
         _ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?
     ) {
-        guard error == nil, let value = characteristic.value else { return }
+        // Only the serial channel's notifications are the adapter's output; any other characteristic
+        // that notifies (battery, a vendor status) is not part of the reply stream (AUD-32).
+        guard error == nil, let value = characteristic.value,
+              BLEStream.isSerial(characteristic.uuid, service: characteristic.service?.uuid,
+                                 chosen: notifyChar.map { ($0.uuid, $0.service?.uuid) })
+        else { return }
         buffer.append([UInt8](value))
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        if let error {
+            finish("Writing to the adapter", .failure(TransportError.failed(
+                "the adapter did not accept a write: \(error.localizedDescription)")))
+        } else {
+            finish("Writing to the adapter", .success(()))
+        }
     }
 }
