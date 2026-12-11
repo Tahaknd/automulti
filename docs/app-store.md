@@ -42,9 +42,10 @@ AutoMulti times the link, counts what came back, and shows you every byte that w
 Every session becomes a report you can read on the phone or share as Markdown or JSON. Each report states what
 it could not see, because a reader who does not know the limits cannot judge the findings.
 
-What it does not do: it does not reach the ABS, airbag, body or comfort modules, which live at manufacturer-
-specific addresses this app does not guess at. It does not give you a repair diagnosis. It does not clear
-codes or write anything to the car. It reports; it does not conclude.
+What it does not do: it does not promise to find every control module — the module scan reads ABS, airbag,
+body and comfort modules only where they answer at an address it tries. It does not give you a repair
+diagnosis. It does not clear codes or write anything to the car on its own: that exists only in Pro mode, which
+is off by default, and each write is sent only after you confirm it. It reports; it does not conclude.
 
 No account. Everything stays on your phone unless you turn on optional session sharing, which is off until you do.
 
@@ -73,9 +74,10 @@ AutoMulti bağlantıyı süreler, ne döndüğünü sayar ve hat üzerinden geç
 Her oturum bir rapora dönüşür; telefonda okuyabilir, Markdown veya JSON olarak paylaşabilirsin. Her rapor neyi
 göremediğini de yazar, çünkü sınırları bilmeyen biri bulguları değerlendiremez.
 
-Yapmadıkları: ABS, airbag, gövde ve konfor modüllerine ulaşmaz — onlar üreticiye özel adreslerde durur ve bu
-uygulama adres tahmin etmez. Arıza teşhisi koymaz. Kod silmez, araca hiçbir şey yazmaz. Bildirir, karar
-vermez.
+Yapmadıkları: bütün kontrol modüllerini bulduğunu garanti etmez — modül taraması ABS, airbag, gövde ve konfor
+modüllerini yalnızca denediği adreste cevap verdiklerinde okur. Arıza teşhisi koymaz. Kendiliğinden kod silmez,
+araca hiçbir şey yazmaz: bunlar yalnızca varsayılan olarak kapalı olan Pro modda vardır ve her yazma ancak sen
+onayladıktan sonra gönderilir. Bildirir, karar vermez.
 
 Hesap yok. Sen açmadıkça her şey telefonunda kalır; isteğe bağlı oturum paylaşımı varsayılan olarak kapalıdır.
 
@@ -146,7 +148,7 @@ This is the text in App Store Connect, word for word:
 > - Wi-Fi adapter: tapping "Wi-Fi adapter" in the Garage tab opens a host and port field. Any TCP endpoint speaking the ELM327 command set will connect.
 >
 > WHAT IT SENDS TO THE VEHICLE:
-> Read requests only. Standard SAE J1979 / ISO 15031-5 — mode 01, mode 09 and the readiness bytes at 01 01 and 01 41 — and, in the optional manufacturer module scan, the ISO 14229 read services 0x22 and 0x19. The app never writes, never clears fault codes and never actuates. Enforced twice in code: `Elm327Adapter.readOnlyServices` and `VAGScan.allowedServices`. Security access (0x27) is never attempted.
+> By default, read requests only. Standard SAE J1979 / ISO 15031-5 — modes 01, 02, 06 and 09, including the readiness bytes at 01 01 and 01 41 (or their SAE J1979-2 equivalents, UDS 0x22 / 0x19) — and, in the optional manufacturer module scan and brand modules, the read services 0x22, 0x19, 0x21 and 0x1A. With Pro mode switched on in Profile (off by default), the user can clear a module's fault memory (UDS 0x14) and write a module's coding or a data identifier (UDS 0x2E in the extended session 0x10 03); each such request is sent only after an on-screen confirmation and a fresh speed read showing the car standing still, and the previous value is kept so the write can be undone. The app never actuates anything (no 0x2F, no 0x31) and never reprograms. Enforced in code by one policy checked where requests leave the app (`WritePolicy`, `Elm327Adapter.transmitFrames`). Security access (0x27) is sent only as part of such a write, with a login code the user types for that module; the app contains no key algorithm beyond that classic login and never searches for a code.
 >
 > PRIVACY:
 > There is no account. Everything stays on the device unless the user turns on optional session sharing (off by default), which sends sessions to api.automulti.com with no personal identifier, no location and no stored IP. The VIN becomes a server-side keyed hash and is not stored. Sharing can be switched off and everything sent deleted, from Profile.

@@ -77,7 +77,8 @@ next opened or after the next session, for up to seven days.
 - **Bluetooth** — to talk to a Bluetooth LE OBD adapter plugged into your car.
 - **Local network** — to talk to a Wi-Fi OBD adapter on the network it creates.
 
-Both are used only to reach the adapter. AutoMulti only reads from the vehicle; it never writes to it.
+Both are used only to reach the adapter. By default AutoMulti only reads from the vehicle. It writes to it only in Pro mode
+(off unless you switch it on), and each write is sent only after you confirm it on screen.
 
 ## Children
 
