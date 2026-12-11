@@ -8,7 +8,7 @@ import Foundation
 ///
 /// - `01 pp`  → `22 F4 pp`, answer `62 F4 pp <data>`; `<data>` decodes exactly like the classic PID.
 /// - `09 ii`  → `22 F8 ii`, answer `62 F8 ii <data>` (no item-count byte).
-/// - `03`     → `19 42 33 08 1E` (confirmed), `07` → `19 42 33 04 1E` (pending), `0A` → `19 55 33`.
+/// - `03`     → `19 42 33 08 02` (confirmed), `07` → `19 42 33 04 02` (pending), `0A` → `19 55 33`.
 ///
 /// The answers are turned back into the classic shape so every decoder above the adapter stays the one
 /// that is already tested. Not mapped, and answered as "no data": freeze frames (`19 04` needs the DTC and
@@ -22,8 +22,8 @@ enum ObdOnUds {
     static let infoBase: UInt16 = 0xF800
     /// Functional group identifier of the emissions system.
     static let emissionsGroup: UInt8 = 0x33
-    /// Severity mask: every class.
-    static let allSeverities: UInt8 = 0x1E
+    /// Severity mask of `19 42`: class 1 (0x02), as SAE J1979-2 sends it (the package's mapping).
+    static let allSeverities: UInt8 = 0x02
     static let confirmedBit: UInt8 = 0x08
     static let pendingBit: UInt8 = 0x04
 
@@ -75,16 +75,10 @@ enum ObdOnUds {
         }
     }
 
-    /// The records of `59 55 33 <statusAvail> <format> {DTC(3) status}*`. Four-byte records; when the
-    /// length only fits five-byte records (severity first, as one implementation parses them) those.
+    /// The records of `59 55 33 <statusAvail> <format> {DTC(3) status}*`: four-byte records (SAE J1979-2).
     static func permanentDTCs(_ payload: [UInt8]) -> [DTC]? {
         guard payload.count >= 5, payload[0] == 0x59, payload[1] == 0x55 else { return nil }
         let body = Array(payload.dropFirst(5))
-        if body.count % 4 != 0, body.count % 5 == 0 {
-            return stride(from: 0, to: body.count, by: 5).map {
-                DTC(bytes: Array(body[($0 + 1)...($0 + 3)]), status: body[$0 + 4], severity: body[$0])
-            }
-        }
         return stride(from: 0, to: body.count - body.count % 4, by: 4).map {
             DTC(bytes: Array(body[$0...($0 + 2)]), status: body[$0 + 3], severity: nil)
         }

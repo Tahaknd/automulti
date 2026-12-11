@@ -109,14 +109,14 @@ final class DataPackageTests: XCTestCase {
         // The app's copy and the test vectors come from one sync of one package version.
         XCTAssertEqual(pack.version, TestData.manifest(TestData.vectorRoot).version)
         XCTAssertFalse((pack.version ?? "").isEmpty)
-        XCTAssertEqual(pack.pids.count, 174)
+        XCTAssertEqual(pack.pids.count, 220)
         XCTAssertEqual(pack.nrcs.count, 70)
         XCTAssertEqual(pack.dids.count, 58)
-        XCTAssertEqual(pack.dtcRanges.count, 14)
-        XCTAssertEqual(pack.failureTypes.count, 100)
+        XCTAssertEqual(pack.dtcRanges.count, 31)
+        XCTAssertEqual(pack.failureTypes.count, 116)
         XCTAssertEqual(pack.statusBits.count, 8)
-        XCTAssertEqual(pack.mode06Units.count, 100)
-        XCTAssertEqual(pack.infoTypes.count, 20)
+        XCTAssertEqual(pack.mode06Units.count, 109)
+        XCTAssertEqual(pack.infoTypes.count, 139)
         XCTAssertEqual(pack.elmErrors.count, 28)
         XCTAssertEqual(pack.elmProtocols.map(\.id), ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C"])
         XCTAssertEqual(pack.brandIndex.count, TestData.manifestBrandFiles.count)
@@ -239,7 +239,7 @@ final class DataPackageTests: XCTestCase {
 
     func testMode01Vectors() throws {
         let vectors = try TestData.vectors("mode01_pids")
-        XCTAssertEqual(vectors.count, 560)
+        XCTAssertEqual(vectors.count, 718)
         var covered = Set<UInt8>()
         for v in vectors {
             let pidText = try XCTUnwrap(v["pid"] as? String)
@@ -300,8 +300,16 @@ final class DataPackageTests: XCTestCase {
 
     func testDTCVectors() throws {
         let vectors = try TestData.vectors("dtc")
-        XCTAssertEqual(vectors.count, 54)
+        XCTAssertEqual(vectors.count, 108)
         for v in vectors {
+            // Failure-type bytes: name (nil = no entry of its own) and the category the byte falls in.
+            if let ftbText = v["ftb"] as? String {
+                let ftb = try XCTUnwrap(UInt8(ftbText, radix: 16))
+                XCTAssertEqual(pack.failureType(ftb)?.name, v["name"] as? String, "FTB \(ftbText)")
+                XCTAssertEqual(pack.failureCategory(ftb)?.name, v["category"] as? String, "FTB \(ftbText) category")
+                if let name = v["name"] as? String { XCTAssertEqual(FailureType.names[ftb], name, "compiled-in FTB \(ftbText)") }
+                continue
+            }
             let code = try XCTUnwrap(v["code"] as? String)
             if let raw = v["bytes"] as? String {
                 let b = TestData.bytes(raw)
@@ -319,7 +327,7 @@ final class DataPackageTests: XCTestCase {
 
     func testMode06UnitVectors() throws {
         let vectors = try TestData.vectors("mode06_units")
-        XCTAssertEqual(vectors.count, 55)
+        XCTAssertEqual(vectors.count, 101)
         for v in vectors {
             let unitText = try XCTUnwrap(v["unit"] as? String)
             let rawText = try XCTUnwrap(v["raw"] as? String)

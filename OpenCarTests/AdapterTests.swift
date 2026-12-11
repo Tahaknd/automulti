@@ -300,7 +300,7 @@ final class AdapterTests: XCTestCase {
         stream.script["ATDPN"] = ok("0")
         stream.script["22F810"] = ok("7E8 04 62 F8 10 01")
         stream.script["22F40C"] = ok("7E8 05 62 F4 0C 1A F8")
-        stream.script["194233081E"] = ok("7E8 10 10 59 42 33 5C 1E 04 02", "7E8 21 20 3D 00 2F 02 04 20", "7E8 22 00 24 00 00 00 00 00")
+        stream.script["1942330802"] = ok("7E8 10 10 59 42 33 5C 1E 04 02", "7E8 21 20 3D 00 2F 02 04 20", "7E8 22 00 24 00 00 00 00 00")
         stream.script["22F802"] = ok("7E8 10 14 62 F8 02 57 56 57", "7E8 21 5A 5A 5A 31 4B 5A 41", "7E8 22 57 31 32 33 34 35 36")
         let a = adapter(stream)
         try await a.detectVehicle()

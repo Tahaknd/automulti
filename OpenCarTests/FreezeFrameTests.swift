@@ -60,7 +60,11 @@ final class FreezeFrameTests: XCTestCase {
         let fuelLabels = try XCTUnwrap(pack.pid(0x51)?.fields.first?.labels)
         XCTAssertEqual(Set(fuelLabels.keys.compactMap { UInt8($0) }), Set(FuelType.allCases.map(\.rawValue)))
         XCTAssertEqual(VehicleID.fuelType([26]), .naturalGas)
-        XCTAssertEqual(VehicleID.fuelType([29]), nil, "an unlisted value is not guessed at")
+        XCTAssertEqual(VehicleID.fuelType([33]), nil, "an unlisted value is not guessed at")
+        // PID 1C: the compiled-in names are the package's, word for word.
+        let standardLabels = try XCTUnwrap(pack.pid(0x1C)?.fields.first?.labels)
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: standardLabels.compactMap { k, v in UInt8(k).map { ($0, v) } }), VehicleID.standards)
+        XCTAssertEqual(VehicleID.obdStandard([16]), "standard 16 (see SAE J1979-DA)", "reserved: no name")
         XCTAssertThrowsError(try FreezeFrame.decode([0x42, 0x0D, 0x00, 0x20], pid: 0x0C, package: pack))
         XCTAssertEqual(try FreezeFrame.decode([0x42, 0x0C, 0x00], pid: 0x0C, package: pack), [], "no data bytes: nothing reported")
     }

@@ -39,9 +39,8 @@ struct VehicleIdentity: Equatable {
 // MARK: - Fuel type (Mode 01, PID 0x51)
 
 /// SAE J1979 / ISO 15031-5, PID 0x51. One byte, one of a fixed list: the data package's PID 51 enum
-/// (`pids/sae_j1979_mode01.json`), which a test holds this to. 0–14 are agreed by every source; 15–23 come
-/// from Wikipedia / python-OBD and 24–28 from EDIABAS only (the package's notes), so 23 and 25 both mean
-/// bi-fuel running diesel.
+/// (`pids/sae_j1979_mode01.json`, SAE J1979-DA: 0–32), which a test holds this to. 15–23 are deprecated
+/// (23 had two meanings: J1979 bi-fuel diesel and J1939 natural gas; those are now 25 and 26).
 enum FuelType: UInt8, Equatable, CaseIterable {
     case notAvailable = 0
     case gasoline = 1
@@ -68,10 +67,14 @@ enum FuelType: UInt8, Equatable, CaseIterable {
     case hybridRegenerative = 22
     case bifuelDiesel = 23
     case bifuelNaturalGas = 24
-    case bifuelDieselEDIABAS = 25
+    case bifuelDieselCurrent = 25
     case naturalGas = 26
     case dualFuelDieselCNG = 27
-    case dualFuelDieselNaturalGas = 28
+    case dualFuelDieselLNG = 28
+    case fuelCellHydrogen = 29
+    case hydrogenCombustion = 30
+    case kerosene = 31
+    case heavyFuelOil = 32
 
     /// The key is looked up in the strings file; the English text is the key.
     var label: String {
@@ -99,11 +102,16 @@ enum FuelType: UInt8, Equatable, CaseIterable {
         case .hybridElectric: return "hybrid, electric"
         case .hybridElectricAndCombustion: return "hybrid, electric and combustion"
         case .hybridRegenerative: return "hybrid, regenerative"
-        case .bifuelDiesel, .bifuelDieselEDIABAS: return "bi-fuel, running on diesel"
+        case .bifuelDiesel: return "bi-fuel, diesel or natural gas"
+        case .bifuelDieselCurrent: return "bi-fuel, running on diesel"
         case .bifuelNaturalGas: return "bi-fuel, running on natural gas"
         case .naturalGas: return "natural gas"
         case .dualFuelDieselCNG: return "dual fuel, diesel and CNG"
-        case .dualFuelDieselNaturalGas: return "dual fuel, diesel and natural gas"
+        case .dualFuelDieselLNG: return "dual fuel, diesel and LNG"
+        case .fuelCellHydrogen: return "fuel cell, hydrogen"
+        case .hydrogenCombustion: return "hydrogen combustion engine"
+        case .kerosene: return "kerosene"
+        case .heavyFuelOil: return "heavy fuel oil"
         }
     }
 }
@@ -119,18 +127,35 @@ enum VehicleID {
 
     /// SAE J1979 / ISO 15031-5, PID 0x1C. Only the values the standard assigns are named; anything else is
     /// reported by number, because a wrong name here would be worse than no name.
-    private static let standards: [UInt8: String] = [
-        1: "OBD-II (CARB)", 2: "OBD (EPA)", 3: "OBD and OBD-II", 4: "OBD-I",
-        5: "not OBD compliant", 6: "EOBD", 7: "EOBD and OBD-II", 8: "EOBD and OBD",
-        9: "EOBD, OBD and OBD-II", 10: "JOBD", 11: "JOBD and OBD-II", 12: "JOBD and EOBD",
-        13: "JOBD, EOBD and OBD-II", 17: "EMD", 18: "EMD+", 19: "HD OBD-C", 20: "HD OBD",
-        21: "WWH OBD", 23: "HD EOBD-I", 24: "HD EOBD-I N", 25: "HD EOBD-II", 26: "HD EOBD-II N",
-        28: "OBDBr-1", 29: "OBDBr-2", 30: "KOBD", 31: "IOBD I", 32: "IOBD II", 33: "HD EOBD-IV",
+    /// The package's PID 1C enum (SAE J1979-DA: 1–56, 16 and 22 reserved), held to it by a test.
+    static let standards: [UInt8: String] = [
+        1: "OBD II (California ARB)", 2: "OBD (Federal EPA)", 3: "OBD and OBD II", 4: "OBD I",
+        5: "Not OBD compliant", 6: "EOBD", 7: "EOBD and OBD II", 8: "EOBD and OBD", 9: "EOBD, OBD and OBD II",
+        10: "JOBD", 11: "JOBD and OBD II", 12: "JOBD and EOBD", 13: "JOBD, EOBD and OBD II",
+        14: "OBD, EOBD and KOBD", 15: "OBD, OBD II, EOBD and KOBD", 17: "Engine Manufacturer Diagnostics (EMD)",
+        18: "Engine Manufacturer Diagnostics Enhanced (EMD+)", 19: "Heavy duty OBD (child/partial) (HD OBD-C)",
+        20: "Heavy duty OBD (HD OBD)", 21: "World-wide harmonized OBD (WWH OBD)",
+        23: "Heavy duty Euro OBD stage I without NOx control (HD EOBD-I)",
+        24: "Heavy duty Euro OBD stage I with NOx control (HD EOBD-I N)",
+        25: "Heavy duty Euro OBD stage II without NOx control (HD EOBD-II)",
+        26: "Heavy duty Euro OBD stage II with NOx control (HD EOBD-II N)", 27: "Heavy duty ZEV (HD ZEV)",
+        28: "Brazil OBD phase 1 (OBDBr-1)", 29: "Brazil OBD phase 2 and 2+ (OBDBr-2)", 30: "Korean OBD (KOBD)",
+        31: "India OBD I, Bharat stage 4 (IOBD-I-BS4)", 32: "India OBD II, Bharat stage 4 (IOBD-II-BS4)",
+        33: "Heavy duty Euro OBD stage VI (HD EOBD-VI)", 34: "OBD, OBD II and HD OBD",
+        35: "Brazil OBD phase 3 (OBDBr-3)", 36: "Motorcycle Euro OBD-I", 37: "Motorcycle Euro OBD-II",
+        38: "Motorcycle China OBD-I", 39: "Motorcycle Taiwan OBD-I", 40: "Motorcycle Japan OBD-I",
+        41: "China nationwide stage 6 (CN-OBD-6)", 42: "Brazil OBD phase 7 (OBDBr-P7)",
+        43: "China heavy duty VI (CN-HDOBD-VI)", 44: "India OBD I, Bharat stage 6 (IOBD-I-BS6)",
+        45: "India OBD II, Bharat stage 6 (IOBD-II-BS6)", 46: "India heavy duty OBD, Bharat stage VI",
+        47: "Brazil OBD phase 8 (OBDBr-P8)", 48: "Japan heavy duty OBD-II", 49: "Korea heavy duty OBD-II",
+        50: "China off-road stage IV OBD", 51: "Light duty ZEV, CARB ACC II", 52: "Motorcycle Japan OBD-II",
+        53: "Motorcycle California (CARB) OBD", 54: "Motorcycle federal (EPA) OBD",
+        55: "Motorcycle 50-state (CARB and EPA) OBD", 56: "Heavy duty ZEV, CARB ZEP",
     ]
 
     static func obdStandard(_ data: [UInt8]) -> String? {
         guard let b = data.first else { return nil }
-        return standards[b] ?? "standard \(b) (see ISO 15031-5)"
+        return standards[b] ?? "standard \(b) (see SAE J1979-DA)"
     }
 
     // MARK: - Oxygen sensors present (Mode 01, PID 0x13 or 0x1D)

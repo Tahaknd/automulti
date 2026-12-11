@@ -77,6 +77,15 @@ enum Signals {
         }
     }
 
+    /// Like `u16at`, but FFFF means "not available" (SAE J1979-DA): no value, never a number near the top.
+    private static func u16atAvailable(_ i: Int, _ f: @escaping (Double) -> Double) -> ([UInt8]) throws -> Double {
+        { d in
+            guard d.count > i + 1 else { throw ObdError.unexpected("expected \(i + 2) data bytes") }
+            guard d[i] != 0xFF || d[i + 1] != 0xFF else { throw ObdError.unexpected("not available (FFFF)") }
+            return f(Double(Int(d[i]) << 8 | Int(d[i + 1])))
+        }
+    }
+
     /// Two big-endian bytes at a fixed offset, read as signed.
     private static func s16at(_ i: Int, _ f: @escaping (Double) -> Double) -> ([UInt8]) throws -> Double {
         { d in
@@ -227,7 +236,7 @@ enum Signals {
         let pid = UInt8(0x23 + n)
         return [
             pidSignal("o2s\(n)_wr_lambda", "O2 sensor \(n) equivalence ratio (wide-band)", "fuel", pid,
-                      u16at(0) { $0 * 2 / 65536 }, "uint16", "2/65536*(256A+B)", "λ", 0.5, 0, 2),
+                      u16atAvailable(0) { $0 * 2 / 65536 }, "uint16", "2/65536*(256A+B)", "λ", 0.5, 0, 2),
             pidSignal("o2s\(n)_wr_voltage", "O2 sensor \(n) voltage (wide-band)", "fuel", pid,
                       u16at(2) { $0 * 8 / 65536 }, "uint16", "8/65536*(256C+D)", "V", 0.5, 0, 8),
         ]
@@ -238,9 +247,9 @@ enum Signals {
         let pid = UInt8(0x33 + n)
         return [
             pidSignal("o2s\(n)_lambda", "O2 sensor \(n) equivalence ratio (wide-band)", "fuel", pid,
-                      u16at(0) { $0 * 2 / 65536 }, "uint16", "2/65536*(256A+B)", "λ", 0.5, 0, 2),
+                      u16atAvailable(0) { $0 * 2 / 65536 }, "uint16", "2/65536*(256A+B)", "λ", 0.5, 0, 2),
             pidSignal("o2s\(n)_current", "O2 sensor \(n) current (wide-band)", "fuel", pid,
-                      u16at(2) { $0 / 256 - 128 }, "uint16", "(256C+D)/256-128", "mA", 0.5, -128, 128),
+                      u16atAvailable(2) { $0 / 256 - 128 }, "uint16", "(256C+D)/256-128", "mA", 0.5, -128, 128),
         ]
     }
 

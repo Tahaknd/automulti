@@ -259,6 +259,11 @@ final class DataPackage: @unchecked Sendable {
 
     func failureType(_ id: UInt8) -> FailureTypeDef? { failureTypes[id] }
 
+    /// The category a failure-type byte falls in, whether or not the byte has an entry of its own.
+    func failureCategory(_ id: UInt8) -> FailureCategoryDef? {
+        dtcRules?.failureCategories.items.first { $0.first <= id && id <= $0.last }
+    }
+
     /// `generic`, `manufacturer` or `reserved` from the package's ranges; `unknown` for anything that is
     /// not a five-character J2012 code.
     func dtcOwner(_ code: String) -> DataDecode.DTCOwner { DataDecode.dtcOwner(code, ranges: dtcRanges) }
@@ -509,6 +514,11 @@ struct LossyList<Element: Decodable>: Decodable {
     let dropped: Int
 
     private struct Skip: Decodable {}
+
+    init(items: [Element], dropped: Int) {
+        self.items = items
+        self.dropped = dropped
+    }
 
     init(from decoder: Decoder) throws {
         var container = try decoder.unkeyedContainer()
@@ -809,12 +819,29 @@ struct StatusBitDef: Decodable {
     }
 }
 
+/// A failure-type category: the byte range it covers (SAE J2012-DA), e.g. 10–1F Electrical.
+struct FailureCategoryDef: Decodable {
+    let first: UInt8
+    let last: UInt8
+    let name: String
+    let nameTR: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        first = try hexValue(c, "first", as: UInt8.self)
+        last = try hexValue(c, "last", as: UInt8.self)
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+    }
+}
+
 struct DTCRulesFile: Decodable, PackageFile {
     let schema: Int
     let ranges: LossyList<DTCRange>
     let failureTypes: LossyList<FailureTypeDef>
     let statusBits: LossyList<StatusBitDef>
-    var dropped: Int { ranges.dropped + failureTypes.dropped + statusBits.dropped }
+    let failureCategories: LossyList<FailureCategoryDef>
+    var dropped: Int { ranges.dropped + failureTypes.dropped + statusBits.dropped + failureCategories.dropped }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
@@ -822,6 +849,8 @@ struct DTCRulesFile: Decodable, PackageFile {
         ranges = try c.decode(LossyList<DTCRange>.self, forKey: AnyKey("ranges"))
         failureTypes = try c.decode(LossyList<FailureTypeDef>.self, forKey: AnyKey("failure_types"))
         statusBits = try c.decode(LossyList<StatusBitDef>.self, forKey: AnyKey("status_bits"))
+        failureCategories = (try? c.decodeIfPresent(LossyList<FailureCategoryDef>.self, forKey: AnyKey("failure_categories")))
+            ?? LossyList(items: [], dropped: 0)
     }
 }
 
