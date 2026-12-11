@@ -9,52 +9,68 @@
 import sys
 from asc import call, app_id
 
-WHAT_TO_TEST = {
-    "en-US": """Build {build} — the module scan and the offline coding tools.
+WHAT_TO_TEST = """Build {build} — every make, the shared data package, and the first write path.
 
-Everything here reads. The app sends no write, clears no fault code and actuates nothing; two
-separate allowlists refuse a write service before it is put on the wire.
+READ IS STILL THE DEFAULT. Nothing is written to your car unless you turn on Pro mode yourself
+in Profile and then confirm each single action. Leave Pro mode off and this build behaves like
+the last one, only on more cars.
 
 What to try:
-1. Connect the adapter, let the vehicle be recognised, then open Module scan.
-   - On a VW-group car it now asks the gateway which control units the car was built with and
-     scans exactly those, instead of walking the whole catalogue. Faster, and it stops inventing
-     modules the car does not have.
-   - On any other make it reads each standard address with standard UDS. Allow it time: this
-     sweeps the full 0x700-0x7F7 range and can take about two and a half minutes.
-   - On a BMW it needs an adapter that supports ATCEA (Vgate iCar Pro, vLinker, OBDLink). This
-     path has not been tried on a car yet - please say what happens, including a failure.
-2. Open a fault. It should now show what the module stored with it: how often, its priority, the
-   mileage and the date, plus the SAE J2012 failure-type name.
-3. Profile > Coding tools. All four tabs work with no car and no adapter: paste an OBDeleven text
-   backup, check an MK60 ABS coding, work out an SVM key or a dataset checksum, decode a VIN or
-   a PR code.
+1. Module scan, on any make now. VW group as before; BMW over D-CAN needs an adapter that does
+   ATCEA (vLinker, OBDLink, Vgate iCar Pro); anything else is read on the standard or 29-bit
+   addresses. A full sweep can take about two and a half minutes — let it finish.
+2. Open a fault. It should carry its title in your language and what the module stored at the
+   moment it was set.
+3. Tap a module's "Full identification", and try "Read DID" with a DID you know.
+4. Readiness, Mode 06 results with units and limits, and the freeze frame are now read per
+   control unit. A module that said nothing must read "no answer", never "no faults".
+5. Brand modules tab: read-only values for your make. Rows from community data say so on
+   themselves — tell us when one is wrong for your car.
+6. K-line / J1850 cars: these should connect now. Protocol can also be picked by hand.
 
-What we need from you: whether a module the car really has was missed, whether anything shown is
-wrong for your car, and how long the scan took. A wrong reading matters more to us than a crash.""",
-    "tr": """Build {build} — modül taraması ve çevrimdışı kodlama araçları.
+IF YOU TEST PRO MODE (Profile), read this first:
+- Only with the car standing still, and preferably not on a car you depend on tomorrow.
+- It can clear one module's fault memory, and write a coding value or a DID.
+- Every action asks the car for its speed first, shows you the bytes that change, keeps the old
+  value on the phone and reads the value back afterwards. Undo is in the same screen.
+- Security access only ever uses a code you type in yourself. The app has no key solver.
+- This path has had no real-car testing at all. If you are not comfortable, leave it off; the
+  rest of the build does not need it.
 
-Buradaki her şey okuma. Uygulama hiçbir yazma göndermiyor, arıza silmiyor, hiçbir şeyi
-tetiklemiyor; iki ayrı izin listesi yazma servisini tele çıkmadan reddediyor.
+What we need from you: a module the car really has but the scan missed, anything shown that is
+wrong for your car, and how long the scan took. A wrong reading matters more to us than a crash."""
+
+WHAT_TO_TEST_TR = """Build {build} — her marka, ortak veri paketi ve ilk yazma yolu.
+
+VARSAYILAN HÂLÂ OKUMA. Profil'den Pro modu kendin açıp her işlemi tek tek onaylamadıkça aracına
+hiçbir şey yazılmaz. Pro mod kapalıyken bu build bir öncekiyle aynı davranır, sadece daha çok
+araçta.
 
 Denenecekler:
-1. Adaptörü bağla, araç tanınsın, sonra Modül taraması'nı aç.
-   - VW grubu bir araçta artık geçide aracın hangi kontrol üniteleriyle üretildiğini soruyor ve
-     tam o listeyi tarıyor, kataloğun tamamını gezmiyor. Hem hızlı, hem araçta olmayan modülleri
-     uydurmuyor.
-   - Diğer markalarda her standart adresi standart UDS ile okuyor. Süre tanıyın: 0x700–0x7F7
-     aralığının tamamını geziyor, iki buçuk dakika kadar sürebilir.
-   - BMW'de ATCEA destekleyen bir adaptör gerekiyor (Vgate iCar Pro, vLinker, OBDLink). Bu yol
-     henüz araçta denenmedi — ne olduğunu yazın, başarısızlığı da.
-2. Bir arızayı aç. Modülün onunla birlikte sakladıklarını göstermesi lazım: kaç kez, önceliği,
-   kilometre ve tarih, ayrıca SAE J2012 hata tipi adı.
-3. Profil > Kodlama araçları. Dört sekme de araçsız ve adaptörsüz çalışıyor: OBDeleven metin
-   yedeği yapıştır, MK60 ABS kodlamasını kontrol et, SVM anahtarı veya veri seti toplamı hesapla,
-   VIN veya PR kodu çöz.
+1. Modül taraması, artık her markada. VW grubu eskisi gibi; BMW D-CAN için ATCEA destekleyen bir
+   adaptör gerekiyor (vLinker, OBDLink, Vgate iCar Pro); diğerleri standart ya da 29-bit
+   adreslerden okunuyor. Tam tarama iki buçuk dakika kadar sürebilir, bitmesini bekle.
+2. Bir arızayı aç. Kendi dilinde başlığı ve modülün arıza anında sakladığı veriyle gelmeli.
+3. Modülün "Tam kimlik"ine bas; bildiğin bir DID ile "DID oku"yu dene.
+4. Hazırlık testleri, birimi ve limitiyle Mode 06 sonuçları ve donmuş kare artık kontrol ünitesi
+   başına okunuyor. Cevap vermeyen modül "cevap yok" yazmalı, "arıza yok" değil.
+5. Marka modülleri sekmesi: markana ait salt-okunur değerler. Topluluk verisinden gelen satırlar
+   bunu kendi üstünde yazıyor — biri aracında yanlışsa bize söyle.
+6. K-line / J1850 araçlar artık bağlanmalı. Protokolü elle de seçebilirsin.
 
-Bizim ihtiyacımız: araçta gerçekten olan bir modül atlandı mı, gösterilen bir şey sizin aracınız
-için yanlış mı, ve tarama ne kadar sürdü. Yanlış bir okuma bizim için çökmekten daha önemli.""",
-}
+PRO MODU DENEYECEKSEN, önce şunu oku:
+- Yalnızca araç dururken ve tercihen yarın muhtaç olmadığın bir araçta.
+- Bir modülün arıza hafızasını silebilir, kodlama değeri ya da DID yazabilir.
+- Her işlem önce araca hızını sorar, değişecek baytları gösterir, eski değeri telefonda saklar ve
+  yazdıktan sonra geri okur. Geri alma aynı ekranda.
+- Güvenlik erişimi yalnızca senin yazdığın kodu kullanır. Uygulamada anahtar çözücü yok.
+- Bu yol gerçek araçta hiç denenmedi. İçine sinmiyorsa kapalı bırak; build'in geri kalanı buna
+  ihtiyaç duymuyor.
+
+Bizim sana ihtiyacımız: aracında olduğu hâlde taramanın bulamadığı bir modül, aracın için yanlış
+gösterilen bir şey ve taramanın ne kadar sürdüğü. Yanlış bir okuma bizim için çökmekten önemli."""
+
+WHAT_TO_TEST = {"en-US": WHAT_TO_TEST, "tr": WHAT_TO_TEST_TR}
 
 
 def main():
