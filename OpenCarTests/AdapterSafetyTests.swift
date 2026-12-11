@@ -549,4 +549,82 @@ final class AdapterSafetyTests: XCTestCase {
         do { _ = try await a.sweepExtended(txID: "6F1\rATMA", addresses: [0x12], probe: [0x22, 0xF1, 0x90]); XCTFail("sweep") } catch {}
         XCTAssertEqual(stream.sent, [], "nothing at all was written")
     }
+
+    // MARK: - Requests longer than one CAN frame (AUD-11) and the write session (AUD-26)
+
+    /// An adapter that answers `STI` with its STN name, or `?` like an ELM327 clone.
+    @MainActor
+    private func opened(stn: Bool) async throws -> (ScriptedStream, Elm327Adapter) {
+        let stream = ScriptedStream()
+        stream.script["ATZ"] = ok("ELM327 v1.5")
+        stream.script["STI"] = ok(stn ? "STN2120 v5.6.19" : "?")
+        let a = adapter(stream)
+        try await a.openAdapter()
+        return (stream, a)
+    }
+
+    /// On a plain ELM327 a coding write longer than one frame is refused before anything reaches the
+    /// vehicle: no speed check, no session, no backup read, no write.
+    @MainActor
+    func testALongWriteIsRefusedOnAnAdapterThatCannotSegment() async throws {
+        let (stream, a) = try await opened(stn: false)
+        let segments = await a.segmentsLongRequests
+        XCTAssertFalse(segments)
+        writeScript(stream)
+        let value: [UInt8] = [0x01, 0x02, 0x03, 0x04, 0x05]  // 2E 06 00 + 5 = 8 bytes
+        stream.script["220600"] = ok("77D 08 62 06 00 00 00 00 00 00")
+        do {
+            _ = try await a.writeDID(request: "713", reply: "77D", did: 0x0600, value: value, expectOld: nil,
+                                     loginCode: nil, pro: true, confirmed: true, onBackup: { _ in })
+            XCTFail("an 8-byte write went ahead on an ELM327")
+        } catch {
+            guard case TransportError.failed = error else { return XCTFail("\(error)") }
+        }
+        XCTAssertEqual(stream.requests, [], "nothing reached the vehicle")
+        // A read of the same length is refused by the same rule, at the one send path.
+        do {
+            _ = try await a.exchangeTargeted([0x22, 0xF1, 0x90, 0xF1, 0x91, 0xF1, 0x92, 0xF1], to: "713", from: "77D")
+            XCTFail("an 8-byte request left an ELM327")
+        } catch {}
+        XCTAssertEqual(stream.requests, [])
+        // Seven bytes fit one frame, and a short write still goes through as before.
+        let seven = await a.fitsOneRequest(7, extended: false)
+        let sevenExtended = await a.fitsOneRequest(7, extended: true)
+        XCTAssertTrue(seven)
+        XCTAssertFalse(sevenExtended, "extended addressing leaves 6")
+        XCTAssertEqual(Elm327Adapter.singleFrameLimit(extended: false), 7)
+        writeScript(stream)
+        let short = try await write(a)
+        XCTAssertTrue(short.verified)
+        XCTAssertEqual(stream.requests.filter { $0 == "2E0600BB" }.count, 1)
+    }
+
+    /// An STN chip splits a long request itself: the same write goes out whole.
+    @MainActor
+    func testALongWriteLeavesThroughAnSTNChip() async throws {
+        let (stream, a) = try await opened(stn: true)
+        let segments = await a.segmentsLongRequests
+        XCTAssertTrue(segments)
+        stream.script["010D"] = ok("7E8 03 41 0D 00")
+        stream.script["1003"] = ok("77D 02 50 03")
+        stream.script["220600"] = [.text("77D 07 62 06 00 00 00 00 00\r\r>"), .text("77D 07 62 06 00 01 02 03 04 05\r\r>")]
+        stream.script["2E06000102030405"] = ok("77D 03 6E 06 00")
+        stream.script["220600"] = [.text("77D 08 62 06 00 00 00 00 00 00\r\r>"), .text("77D 08 62 06 00 01 02 03 04 05\r\r>")]
+        let result = try await a.writeDID(request: "713", reply: "77D", did: 0x0600, value: [1, 2, 3, 4, 5],
+                                          expectOld: nil, loginCode: nil, pro: true, confirmed: true, onBackup: { _ in })
+        XCTAssertTrue(result.verified)
+        XCTAssertEqual(stream.requests.filter { $0 == "2E06000102030405" }.count, 1)
+    }
+
+    /// The write is made in the extended session, 10 03, and the session request is that constant.
+    @MainActor
+    func testTheWriteSessionIsTheExtendedSession() async throws {
+        XCTAssertEqual(CodingWrite.session, [0x10, 0x03])
+        let stream = ScriptedStream()
+        writeScript(stream)
+        _ = try await write(adapter(stream))
+        let sessions = stream.requests.filter { $0.hasPrefix("10") }
+        XCTAssertEqual(sessions, ["1003", "1001"])
+    }
+
 }

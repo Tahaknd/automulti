@@ -731,3 +731,4 @@
 "MODE06_NOT_RUN" = "henüz çalışmadı";
 "MODE06_UNKNOWN" = "birim bilinmiyor";
 "MODE06_LIMITS" = "sınırlar %@ … %@";
+"ADAPTER_REQUEST_TOO_LONG" = "Bu istek %1$d bayt; bu adaptör tek CAN çerçevesinde en fazla %2$d bayt gönderebilir ve daha uzununu bölemez. Hiçbir şey gönderilmedi. STN çipli bir adaptör (OBDLink ve diğerleri) bunu gönderebilir.";

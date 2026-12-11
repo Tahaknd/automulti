@@ -52,6 +52,18 @@ actor Elm327Adapter {
         case module(tx: String, rx: String, ext: String?)
     }
     private(set) var addressing: Addressing = .unknown
+    /// The adapter sends a request longer than one CAN frame as a multi-frame ISO-TP message itself. Only
+    /// an STN chip (it names itself to `STI`) is known to; an ELM327 or a clone sends one frame and drops
+    /// or garbles the rest, so a longer request is refused before anything goes out (AUD-11).
+    private(set) var segmentsLongRequests = false
+
+    /// The longest request one CAN single frame carries: 7 bytes, 6 with extended addressing (ISO 15765-2).
+    static func singleFrameLimit(extended: Bool) -> Int { extended ? 6 : 7 }
+
+    /// Whether a request of `length` bytes can leave through this adapter on the given addressing.
+    func fitsOneRequest(_ length: Int, extended: Bool) -> Bool {
+        length <= Self.singleFrameLimit(extended: extended) || segmentsLongRequests
+    }
     /// Requests to the vehicle that reached `stream.write`. A caller that must know whether a failed write
     /// was sent at all compares this before and after.
     private var requestsWritten = 0
@@ -241,6 +253,11 @@ actor Elm327Adapter {
         }
         let isRead = WritePolicy.isAllowedWithoutApproval(payload)
         let command = Bytes.hex(payload)
+        let extended: Bool = { if case .module(_, _, let ext) = expected { return ext != nil }; return false }()
+        guard fitsOneRequest(payload.count, extended: extended) else {
+            throw TransportError.failed(String(format: String(localized: "ADAPTER_REQUEST_TOO_LONG"),
+                                               payload.count, Self.singleFrameLimit(extended: extended)))
+        }
         try await quietLine()
         if needsSetup { try await setUpAgain() }
         if !isRead, restartUnreported {
@@ -379,6 +396,7 @@ actor Elm327Adapter {
             }
             let sti = Elm327.cleanLines(try await cmd("STI"))
             if let v = sti.last, v != "?" { identity["stn_version"] = v }
+            segmentsLongRequests = sti.last?.uppercased().hasPrefix("STN") ?? false
             let voltage = Elm327.parseVoltage(try await cmd("ATRV"))
             if let v = voltage { identity["voltage_v"] = String(format: "%.1f", v) }
             voltageAnswers = voltage != nil
@@ -807,6 +825,11 @@ actor Elm327Adapter {
             throw TransportError.failed("module id \(request) does not fit this CAN bus")
         }
         let module = Module(request: request, reply: reply)
+        // Refused before the session, the login and the backup: a write that cannot leave whole is not begun.
+        guard fitsOneRequest(write.count, extended: module.ext != nil) else {
+            throw TransportError.failed(String(format: String(localized: "ADAPTER_REQUEST_TOO_LONG"),
+                                               write.count, Self.singleFrameLimit(extended: module.ext != nil)))
+        }
         let read = UDSIdent.request(did)
         await acquire()
         defer { release() }
@@ -823,7 +846,7 @@ actor Elm327Adapter {
         var outcome: Result<CodingWrite.Result, Error>
         do {
             try await setTarget(module, timeout: 1.5)
-            let session = try await ask([0x10, CodingWrite.securityLevel])
+            let session = try await ask(CodingWrite.session)
             guard session?.first == 0x50 else { throw CodingWrite.Refusal.sessionRefused(CodingWrite.nrc(session)) }
             if let loginCode {
                 let seedAnswer = try await ask([0x27, CodingWrite.securityLevel])

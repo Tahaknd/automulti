@@ -11,6 +11,9 @@ enum CodingWrite {
     static let codingDID: UInt16 = 0x0600
     /// The session and the security-access level of the classic VW login (10 03, 27 03 / 27 04).
     static let securityLevel: UInt8 = 0x03
+    /// The session a DID write is made in: the extended diagnostic session, `10 03`. Its own constant, not
+    /// derived from `securityLevel` (that both are 3 is a coincidence of VW's numbering; AUD-26).
+    static let session: [UInt8] = [0x10, 0x03]
 
     enum Refusal: LocalizedError, Equatable {
         case noBackup(String)
