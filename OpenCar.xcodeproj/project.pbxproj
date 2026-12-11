@@ -104,7 +104,6 @@
 		C095D20E23E21361599C9C13 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E87860687DB1DFA8BBD6EC45 /* RootView.swift */; };
 		C1C5684800906077C368EA9A /* SharePayloadModuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8F40E7DA1D9668035DE3AF /* SharePayloadModuleTests.swift */; };
 		C334BAFE0EF8A3F75734F5A2 /* BrandModules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F86ECFB112AFC97CFCD353C /* BrandModules.swift */; };
-		C39DCA8E8A34A7353BF6C251 /* DataSourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEABD0F43CABC677865CB61 /* DataSourcesView.swift */; };
 		C4BEA8467A5F9DB0AAB77CF2 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A91F1042C59894654056EB4 /* SessionStore.swift */; };
 		C68395428FD2BBD14FA15F62 /* WriteJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EAAB68F2E50FDFC7FAD593F /* WriteJournal.swift */; };
 		C8F61BF38274BE1AA89608CA /* OBD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 836EB9A7C02F2AFFB66F20EB /* OBD.swift */; };
@@ -264,7 +263,6 @@
 		E8C957B235EB85F6F4EBFBBC /* OpenCarTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenCarTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E910C0089F17FB3A2E2DBF56 /* VehicleDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleDetailView.swift; sourceTree = "<group>"; };
 		E9ECDD47C22DFEB350AE2E3B /* VAGModuleCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGModuleCatalog.swift; sourceTree = "<group>"; };
-		EAEABD0F43CABC677865CB61 /* DataSourcesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataSourcesView.swift; sourceTree = "<group>"; };
 		ECED7B19B210D38AB33F93E5 /* VehicleID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleID.swift; sourceTree = "<group>"; };
 		ED6229EB04FFAB2E76273589 /* VAGKnowledgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGKnowledgeTests.swift; sourceTree = "<group>"; };
 		EE44E43ABE552202112A80D6 /* obd-vectors */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "obd-vectors"; path = "OpenCarTests/Fixtures/obd-vectors"; sourceTree = SOURCE_ROOT; };
@@ -469,7 +467,6 @@
 				7D71B0437321861BD99876E9 /* BrandModulesView.swift */,
 				5C45DC9E4AC82CB851745BE4 /* CodingToolsView.swift */,
 				E8463F7FA3EB74256B5428CB /* ConnectView.swift */,
-				EAEABD0F43CABC677865CB61 /* DataSourcesView.swift */,
 				ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */,
 				EFECE69EB381A55A009517AD /* FaultCodeViews.swift */,
 				187EBC7CE46E578ED80C05D2 /* LiveView.swift */,
@@ -669,7 +666,6 @@
 				1B5C3F1B96E8CA173B2B1179 /* DataDecode.swift in Sources */,
 				8D83A7D7DEFE37E0E4D35582 /* DataPackage.swift in Sources */,
 				74352961CD1A474A7CD4BE2C /* DataSharing.swift in Sources */,
-				C39DCA8E8A34A7353BF6C251 /* DataSourcesView.swift in Sources */,
 				5EA75688F15114FDA384F425 /* Database.swift in Sources */,
 				707ACAFB9F900C65947CB185 /* DecodedText.swift in Sources */,
 				54C84D171E749A212A860383 /* Discovery.swift in Sources */,

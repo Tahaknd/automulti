@@ -292,7 +292,6 @@
 "CAP_2" = "Aracı kendi söylediklerinden tanır ve o araca ait oturumları bir arada tutar.";
 "CAP_3" = "Standart OBD adres aralığındaki kontrol ünitelerinin arıza hafızasını okur; her arızanın şu an mı olduğunu yoksa sadece hatırlandığını mı söyler.";
 "CANT_1" = "Bütün kontrol ünitelerini bulduğunu garanti edemez. Modül taraması ABS, airbag, gövde ve konfor modüllerine salt okuma olarak ulaşır, ama yalnızca denediği adres eşleşmesinde cevap verip kendini adlandıranlara. Diğerleri listede hiç görünmez; bu, araçta olmadıklarının kanıtı değildir.";
-"CANT_2" = "Belirli bir arıza kodunu adlandıramaz. Açıklamalar lisanslı üretici verisidir; kodlar bunun yerine alanıyla adlandırılır.";
 "CANT_3" = "Arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz. Kod silme, Pro mod olmadan yaptığı tek yazmadır ve her seferinde önce sorar.";
 "privacy" = "Gizlilik";
 "PRIVACY_BODY" = "Hesap yok. Uygulamanın kaydettiği her şey bu telefondaki kendi alanında kalır ve uygulama silinince yok olur. Kendiliğinden hiçbir yere gitmez: yalnızca yukarıdaki paylaşımı açarsan ya da bir raporu kendin paylaşırsan çıkar.";
@@ -567,7 +566,7 @@
 "VAG_NAMED_BITS" = "isimli ayarlar";
 "VAG_BIT_ON" = "açık";
 "VAG_BIT_OFF" = "kapalı";
-"VAG_PACK_SOURCE" = "Topluluk etiket paketi \"%@\" ile isimlendirildi (vibesODB2, MIT): her ünite için doğrulanmadı — burada salt okunur.";
+"VAG_PACK_SOURCE" = "Topluluk etiket paketi \"%@\" ile isimlendirildi (vibesODB2): her ünite için doğrulanmadı — burada salt okunur.";
 "FAULT_ENVIRONMENT" = "arıza ortamı";
 "TOOLS_VIN_NOTE" = "Çöz, VIN'in kendisinin söylediğini okur — üretici, model, platform (PQ ya da MQB), model yılı — çevrimdışı.";
 "TOOLS_VIN_CRC_BUTTON" = "Renault CRC";
@@ -694,7 +693,7 @@
 "BRAND_SKIP_SPEED_UNKNOWN" = "tanılama oturumu gerektiriyor; araç hızını bildirmediği için oturum açılmadı";
 "BRAND_SKIP_ECU_SILENT" = "kontrol ünitesi sorulan satırların hiçbirine yanıt vermedi; bu bağlantıda yeniden sorulmuyor";
 "BRAND_SKIP_NOT_ON_VEHICLE" = "bu araç bu satırın kendisinde olmadığını zaten bildirdi";
-"BRAND_SOURCE_LICENCE" = "Kaynak ve lisans: %@";
+"BRAND_SOURCE" = "Kaynak: %@";
 "BRAND_ROWS_COUNT" = "%d satır";
 "BRAND_ROWS_SHOWN" = "%2$d satırdan %1$d";
 "BRAND_MODULE_LOADING" = "Modül okunuyor…";
@@ -718,21 +717,6 @@
 "BRAND_REMEMBER_NOTE" = "Yanıt vermeyen kontrol üniteleri ve bu aracın kendisinde olmadığını bildirdiği satırlar, bağlantı sürdükçe yeniden sorulmaz.";
 "BRAND_ASK_AGAIN" = "Yeniden sor";
 "BRAND_NO_ROWS_SHOWN" = "Eşleşen satır yok.";
-"DATA_SOURCES" = "Veri kaynakları ve lisanslar";
-"DATA_SOURCES_OPEN" = "Veri kaynakları ve lisanslar";
-"DATA_SOURCES_OBDB_TITLE" = "OBDb (CC-BY-SA-4.0)";
-"DATA_SOURCES_OBDB" = "obdb_* adlı dosyalardaki üretici parametre verisi OBDb'den (https://github.com/OBDb) uyarlanmıştır; © OBDb katkıcıları; CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/) ile lisanslıdır; yapılan değişiklik: biçim dönüştürme. Bu dosyalar CC-BY-SA-4.0 altında kalır ve uygulamanın diğer verisinden ayrı tutulur. OBDb verisini gönüllüler yazar; hiçbiri AutoMulti tarafından bir araçta doğrulanmamıştır ve garantisizdir.";
-"DATA_SOURCES_FULL_NOTICE" = "Tam bildirim: dosyalar, değişiklikler, OBDb depoları ve sürümleri";
-"DATA_SOURCES_DTC_TITLE" = "Arıza kodları";
-"DATA_SOURCES_DTC" = "Genel arıza kodu başlıkları (İngilizce): OBDex (https://github.com/foerbsnavi/OBDex); veri CC0 1.0 ile kamu malı olarak bırakılmıştır. Türkçe başlıklar AutoMulti'nin kendi çalışmasıdır. Arıza kodu kuralları (bit düzeni, aralıklar, gruplar) SAE J2012 (2002) kaynaklı olgulardır. Arıza türü adları: Bitwerk VAGKit (MIT, © 2026 Bitwerk katkıcıları). Durum biti adları: udsoncan (MIT, © 2017 Pier-Yves Lessard).";
-"DATA_SOURCES_DTC_NOTICE" = "Arıza kodu verisinin tam bildirimi";
-"DATA_SOURCES_RENAULT_TITLE" = "Renault CAN adresleme";
-"DATA_SOURCES_RENAULT" = "Renault / Dacia CAN adresleme tablosu (istek ve yanıt kimlikleri, teşhis adresleri, kontrol ünitesi adları), GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html) lisanslı bir program olan ddt4all'dan (https://github.com/cedricp/ddt4all) alınan olguları içerir. Yalnızca bu olgular alınmıştır: bu uygulamada ddt4all kodu da, onun ECU tanım dosyaları da yoktur.";
-"DATA_SOURCES_OTHER_TITLE" = "Diğer üretici modülleri";
-"DATA_SOURCES_OTHER" = "Diğer üretici modülleri, aşağıda adı geçen açık kaynak projelerden, gösterilen lisanslar altında aktarılmıştır; her dosya kaynaklarını ve sürümlerini belirtir. PID, UDS ve ELM327 tabloları yayımlanmış standartlardan ve AutoMulti'nin kendi çalışmasından gelir.";
-"DATA_SOURCES_VAG_TITLE" = "VAG kodlama ve VIN verisi";
-"DATA_SOURCES_VAG" = "VAG VIN çözümleme verisi (üreticiler, model kodları, model yılı harfleri, fabrikalar) Bitwerk VAGKit'ten (MIT, © 2026 Bitwerk katkıcıları) alınmıştır; kod alınmamıştır. Adlandırılmış uzun kodlama bitleri vibesODB2 topluluk etiket paketinden (MIT), PR donanım kodları obd-tools'tan (MIT) gelir; ikisi de Bitwerk VAGKit'in paketlediği hâliyle.";
-"DATA_SOURCES_APP_NOTICES" = "Paketlenen kaynakların lisans metinleri";
 "FREEZE_FRAME" = "Dondurulmuş veri";
 "FREEZE_FRAME_READ" = "Dondurulmuş veriyi oku";
 "FREEZE_FRAME_NONE" = "Araç yanıt verdi: kayıtlı dondurulmuş veri yok.";

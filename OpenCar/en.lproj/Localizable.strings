@@ -292,7 +292,6 @@
 "CAP_2" = "Recognises a car from what it says about itself and keeps its sessions together.";
 "CAP_3" = "Reads fault memory from the control units in the standard OBD address range, and says whether each fault is failing now or only remembered.";
 "CANT_1" = "Promise it found every control unit. The module scan does reach ABS, airbag, body and comfort modules, read-only, but only the ones that answer on an address pairing it tries and then name themselves. Anything else is simply not listed, which is not evidence the car does not have it.";
-"CANT_2" = "Name a specific fault code. The descriptions are licensed manufacturer data; codes are named by area instead.";
 "CANT_3" = "Tell you what is wrong with the car. It reports; it does not diagnose. Clearing codes is the one write it does without Pro mode, and it always asks first.";
 "privacy" = "Privacy";
 "PRIVACY_BODY" = "There is no account. Everything the app records stays in its own storage on this phone and is gone when the app is deleted. Nothing leaves on its own: only if you turn on sharing above, or share a report yourself.";
@@ -567,7 +566,7 @@
 "VAG_NAMED_BITS" = "named settings";
 "VAG_BIT_ON" = "on";
 "VAG_BIT_OFF" = "off";
-"VAG_PACK_SOURCE" = "Named from the community label pack \"%@\" (vibesODB2, MIT): not verified for every unit — read-only here.";
+"VAG_PACK_SOURCE" = "Named from the community label pack \"%@\" (vibesODB2): not verified for every unit — read-only here.";
 "FAULT_ENVIRONMENT" = "fault environment";
 "TOOLS_VIN_NOTE" = "Decode reads what the VIN itself says — maker, model, platform (PQ or MQB), model year — offline.";
 "TOOLS_VIN_CRC_BUTTON" = "Renault CRC";
@@ -694,7 +693,7 @@
 "BRAND_SKIP_SPEED_UNKNOWN" = "needs a diagnostic session, and the vehicle did not give its speed, so it was not opened";
 "BRAND_SKIP_ECU_SILENT" = "the control unit answered none of the rows it was asked, so it is not asked again on this connection";
 "BRAND_SKIP_NOT_ON_VEHICLE" = "this vehicle already said it does not have this row";
-"BRAND_SOURCE_LICENCE" = "Source and licence: %@";
+"BRAND_SOURCE" = "Source: %@";
 "BRAND_ROWS_COUNT" = "%d row(s)";
 "BRAND_ROWS_SHOWN" = "%1$d of %2$d row(s)";
 "BRAND_MODULE_LOADING" = "Reading the module…";
@@ -718,21 +717,6 @@
 "BRAND_REMEMBER_NOTE" = "Control units that did not answer, and rows this vehicle said it does not have, are not asked again while connected.";
 "BRAND_ASK_AGAIN" = "Ask them again";
 "BRAND_NO_ROWS_SHOWN" = "No row matches.";
-"DATA_SOURCES" = "Data sources & licences";
-"DATA_SOURCES_OPEN" = "Data sources and licences";
-"DATA_SOURCES_OBDB_TITLE" = "OBDb (CC-BY-SA-4.0)";
-"DATA_SOURCES_OBDB" = "Manufacturer parameter data in files named obdb_* is adapted from OBDb (https://github.com/OBDb), © OBDb contributors, licensed CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/); changes: format conversion. These files remain under CC-BY-SA-4.0 and are kept apart from the rest of the app's data. OBDb data is written by volunteers; none of it was verified on a car by AutoMulti, and it comes without warranty.";
-"DATA_SOURCES_FULL_NOTICE" = "Full notice: files, changes, OBDb repositories and commits";
-"DATA_SOURCES_DTC_TITLE" = "Fault codes";
-"DATA_SOURCES_DTC" = "Generic fault-code titles (English): OBDex (https://github.com/foerbsnavi/OBDex), data dedicated to the public domain under CC0 1.0. Turkish titles are AutoMulti's own. Fault-code rules (bit layout, ranges, groups) are facts from SAE J2012 (2002). Failure-type names: Bitwerk VAGKit (MIT, © 2026 Bitwerk contributors). Status-bit identifiers: udsoncan (MIT, © 2017 Pier-Yves Lessard).";
-"DATA_SOURCES_DTC_NOTICE" = "Full notice for the fault-code data";
-"DATA_SOURCES_RENAULT_TITLE" = "Renault CAN addressing";
-"DATA_SOURCES_RENAULT" = "The Renault / Dacia CAN addressing table (request and response ids, diagnostic addresses, control-unit names) holds facts taken from ddt4all (https://github.com/cedricp/ddt4all), a program licensed under GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html). Only these facts were taken: no ddt4all code and none of its ECU definition files are in this app.";
-"DATA_SOURCES_OTHER_TITLE" = "Other manufacturer modules";
-"DATA_SOURCES_OTHER" = "The other manufacturer modules were transcribed from the open-source projects named below, under the licences shown; every file names its sources and their revisions. PIDs, UDS and ELM327 tables are from the published standards and AutoMulti's own work.";
-"DATA_SOURCES_VAG_TITLE" = "VAG coding and VIN data";
-"DATA_SOURCES_VAG" = "VAG VIN decoding (makers, model codes, model-year letters, plants) is data from Bitwerk VAGKit (MIT, © 2026 Bitwerk contributors); no code was taken. Named long-coding bits come from the vibesODB2 community label pack (MIT) and PR equipment codes from obd-tools (MIT), both as packaged by Bitwerk VAGKit.";
-"DATA_SOURCES_APP_NOTICES" = "Licence texts of the bundled sources";
 "FREEZE_FRAME" = "Freeze frame";
 "FREEZE_FRAME_READ" = "Read freeze frame";
 "FREEZE_FRAME_NONE" = "The vehicle answered: no freeze frame is stored.";
