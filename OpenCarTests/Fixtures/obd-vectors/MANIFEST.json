@@ -40,13 +40,17 @@
     "vectors/brands_vag_obdb_vag_engine.json": "4fd5e7698644d376b2c73449cb290a7a2c36b0b6f0d31abab93d601fda0e44b2",
     "vectors/brands_vag_obdb_vag_other.json": "d59fecedce8627fbe271eb6d9b873e71c05921ef20a61020df7fc40fea1e447f",
     "vectors/brands_vag_obdb_vag_transmission.json": "ba6df2ccc4198d626416038c6b249dfc7450be76ee1f4b636030e4c268cd2bbc",
-    "vectors/dtc.json": "4a205586eab14d8b04c879b85f90788671c3372eca268b7057e0487aeb867e57",
+    "vectors/dtc.json": "821b0063e82b411cfebd8eae267b27b06c6c85d90fa3bde67e5a19de5acf6cf0",
     "vectors/elm_responses.json": "670fd39be4d721cd658ca4edd6b4e46578d302392f5da9ac98aadb5c5132e3a5",
     "vectors/formula_conformance.json": "5f6b15512ff67ff01a5f38477f4db6ad6a54628b98f07cc4b4eac03206d72eb7",
-    "vectors/mode01_pids.json": "0a08053ff652016c448876687cfc5dc0045f57681168d3d90455b0a11df6278b",
-    "vectors/mode06_units.json": "8b9379f669d7e37d46b2d48e10e819bc0896c0c5c3685de5425da4c461cb4129",
-    "vectors/uds_nrc.json": "cc909cad0001bf6139f0688c1fe6e29bb15db54e0fb0d901d1bbd3416a67b494"
+    "vectors/j1979_da_tables.json": "42c43d0a36db3a77bb146da13f8c41a350fff44de49f2f6498238a0796e0747b",
+    "vectors/mode01_pids.json": "011a1d29012c4d90875ab97d38348bf7a9cb02e96a00bce6da098c5e89c0628f",
+    "vectors/mode06_units.json": "a5bbeab5f72b9e88d21e8b9677a26faf6deb8bec7a1b52ba189128868116a4ce",
+    "vectors/mode09_infotypes.json": "8ed7668d632de92343cbbb6ffb1e48334e1b66412de4a9d6c3b43e934e1193da",
+    "vectors/obd_on_uds.json": "a5a86fec31ac57ec1d642895718efa7edfb149643988733fe0a1bbca788a6f3c",
+    "vectors/uds_nrc.json": "cc909cad0001bf6139f0688c1fe6e29bb15db54e0fb0d901d1bbd3416a67b494",
+    "vectors/zev_on_uds.json": "2b853c352d30b6f6843dfbdccbc507b89e2c39dfae50e4fd01d69e2bb1ca6ab5"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.2"
+  "version": "2026.12.3"
 }

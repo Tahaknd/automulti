@@ -1,0 +1,423 @@
+{
+  "schema": 1,
+  "kind": "obd_tables",
+  "title": "SAE J1979-DA lookup tables: Service $08 test IDs, DTC extended data records, DTC class/severity bits, NOx binning bins",
+  "notes": "Facts only from the licensed SAE J1979-DA (May 2023) workbook: identifiers, byte layouts, scalings and bit positions; every name and note is written by AutoMulti. Service $08 / RoutineControl IDs start actions on the vehicle and are listed for recognition only (access class actuate, expert mode). Extended data records are read with UDS 19 06 <DTC 3 bytes> <record> on an OBDonUDS (J1979-2) ECU after 19 1A <record> has listed which DTCs support it; byte A is the first byte after the echoed record number. The Readiness Group Identifier table lives with PID 01 / 41 (pids/sae_j1979_mode01.json, tools/obd_decode.py).",
+  "sources": {
+    "j1979da_f": {
+      "name": "SAE J1979-DA (May 2023), Annex F",
+      "url": "https://www.sae.org/standards/content/j1979da_202305/",
+      "license": "proprietary (licensed copy, facts only)",
+      "use": "facts",
+      "retrieved": "2026-12-11"
+    },
+    "j1979da_h": {
+      "name": "SAE J1979-DA (May 2023), Annex H",
+      "url": "https://www.sae.org/standards/content/j1979da_202305/",
+      "license": "proprietary (licensed copy, facts only)",
+      "use": "facts",
+      "retrieved": "2026-12-11"
+    },
+    "j1979da_i": {
+      "name": "SAE J1979-DA (May 2023), Annex I",
+      "url": "https://www.sae.org/standards/content/j1979da_202305/",
+      "license": "proprietary (licensed copy, facts only)",
+      "use": "facts",
+      "retrieved": "2026-12-11"
+    },
+    "j1979da_sev": {
+      "name": "SAE J1979-DA (May 2023), sheet DTC SeverityClass",
+      "url": "https://www.sae.org/standards/content/j1979da_202305/",
+      "license": "proprietary (licensed copy, facts only)",
+      "use": "facts",
+      "retrieved": "2026-12-11"
+    }
+  },
+  "test_routines": [
+    {
+      "id": "01",
+      "rid": "E001",
+      "key": "evap_leak_test_prep",
+      "name": "Prepare the evaporative system for a leak test (seals the system; the test itself is run by the tester)",
+      "name_tr": "EVAP sızdırmazlık testine hazırlık",
+      "access": "actuate",
+      "source": "j1979da_f#$01",
+      "confidence": "standard",
+      "notes": "Request carries no data on CAN (ISO 15765-4); on K-line / J1850 the five data bytes are 00. Conditions not met: NRC 22 on CAN."
+    },
+    {
+      "id": "02",
+      "rid": "E002",
+      "key": "pm_filter_regeneration",
+      "name": "Request a particulate filter regeneration",
+      "name_tr": "Partikül filtresi rejenerasyonu isteği",
+      "access": "actuate",
+      "source": "j1979da_f#$02",
+      "confidence": "standard",
+      "notes": "Same message rules as 01. Conditions not met: NRC 22 on CAN."
+    },
+    {
+      "id": "03",
+      "rid": "E003",
+      "key": "inducement_reinit",
+      "name": "Reset the (SCR / reagent) driver inducement system after a repair",
+      "name_tr": "Sürücü zorlama (inducement) sisteminin onarım sonrası sıfırlanması",
+      "access": "actuate",
+      "source": "j1979da_f#$03",
+      "confidence": "standard",
+      "notes": "Same message rules as 01. The ECU only lifts a full inducement once reagent has been refilled or the dosing fault repaired."
+    }
+  ],
+  "test_routines_notes": "Service $08 IDs 04-FF and RoutineControl IDs E004-E0FF are reserved. On OBDonUDS the legacy ID n becomes routine identifier E000 + n, started with 31 01.",
+  "extended_data_records": [
+    {
+      "id": "90",
+      "key": "failure_b1_counter",
+      "name": "Failure-specific B1 counter (Euro VI heavy duty)",
+      "bytes": 2,
+      "fields": [
+        {
+          "key": "b1_counter_hours",
+          "name": "Hours the B1-class failure has been confirmed and active",
+          "formula": "u16(A,B)/10",
+          "unit": "h",
+          "min": 0,
+          "max": 6553.5
+        }
+      ],
+      "source": "j1979da_i#0x90",
+      "confidence": "standard",
+      "notes": "Not required by CARB 1968.2 / 1971.1."
+    },
+    {
+      "id": "91",
+      "key": "dtc_iumpr",
+      "name": "In-use monitor performance ratio of one DTC",
+      "bytes": 4,
+      "fields": [
+        {
+          "key": "iumpr_numerator",
+          "name": "Monitor completion count (numerator)",
+          "formula": "u16(A,B)",
+          "unit": "counts",
+          "min": 0,
+          "max": 65535
+        },
+        {
+          "key": "iumpr_denominator",
+          "name": "Monitor conditions encountered count (denominator)",
+          "formula": "u16(C,D)",
+          "unit": "counts",
+          "min": 0,
+          "max": 65535
+        }
+      ],
+      "source": "j1979da_i#0x91",
+      "confidence": "standard",
+      "notes": "Ratio = numerator / denominator (no value when the denominator is 0)."
+    },
+    {
+      "id": "92",
+      "key": "dtc_test_results",
+      "name": "Test results of one DTC (OBDonUDS replacement for service $06)",
+      "bytes": 9,
+      "fields": [
+        {
+          "key": "dtr_count",
+          "name": "Number of test results that follow",
+          "formula": "A",
+          "min": 0,
+          "max": 255
+        },
+        {
+          "key": "dtr1_uasid",
+          "name": "Result 1: Unit-and-Scaling ID (pids/mode06.json units)",
+          "formula": "u16(B,C)",
+          "min": 0,
+          "max": 65535
+        },
+        {
+          "key": "dtr1_value_raw",
+          "name": "Result 1: test value, raw",
+          "formula": "u16(D,E)",
+          "min": 0,
+          "max": 65535
+        },
+        {
+          "key": "dtr1_min_raw",
+          "name": "Result 1: minimum limit, raw",
+          "formula": "u16(F,G)",
+          "min": 0,
+          "max": 65535
+        },
+        {
+          "key": "dtr1_max_raw",
+          "name": "Result 1: maximum limit, raw",
+          "formula": "u16(H,I)",
+          "min": 0,
+          "max": 65535
+        }
+      ],
+      "source": "j1979da_i#0x92",
+      "confidence": "standard",
+      "notes": "Byte A = count n, then n groups of 8 bytes: Unit-and-Scaling ID (2 bytes, high byte 00, low byte = the Service $06 ID), value, minimum, maximum (2 bytes each, big-endian). Group k starts at byte 1 + 8*(k-1); the fields above decode the first group. Scale value and limits with the unit entry (tools/obd_decode.mode06_value); pass when min <= value <= max."
+    },
+    {
+      "id": "93",
+      "key": "monitor_activity",
+      "name": "Supplemental monitor activity data of one DTC (alternative to IUMPR)",
+      "bytes": 2,
+      "fields": [
+        {
+          "key": "activity_numerator",
+          "name": "Monitor activity numerator",
+          "formula": "A",
+          "unit": "counts",
+          "min": 0,
+          "max": 255
+        },
+        {
+          "key": "activity_ratio_stored",
+          "name": "Stored monitor activity ratio",
+          "formula": "B/255",
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "source": "j1979da_i#0x93",
+      "confidence": "standard",
+      "notes": "The matching denominator is DID F879 (J1979-2); the ratio is stored when that denominator reaches 255."
+    }
+  ],
+  "extended_data_records_notes": "Record 00 and A0-EF are reserved for ISO/SAE, 94-9F for future regulated OBD use.",
+  "dtc_class_bits": [
+    {
+      "bit": 0,
+      "key": "class_0",
+      "name": "DTC class 0",
+      "meaning": {
+        "r49": "no class",
+        "off_road": "no class"
+      },
+      "source": "j1979da_sev#bit 0",
+      "confidence": "standard"
+    },
+    {
+      "bit": 1,
+      "key": "class_1",
+      "name": "DTC class 1",
+      "meaning": {
+        "r49": "class A",
+        "ccr_1968_2": "emission related",
+        "r83": "emission related",
+        "ccr_1962_5": "ZEV propulsion related"
+      },
+      "source": "j1979da_sev#bit 1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 2,
+      "key": "class_2",
+      "name": "DTC class 2",
+      "meaning": {
+        "r49": "class B1"
+      },
+      "source": "j1979da_sev#bit 2",
+      "confidence": "standard"
+    },
+    {
+      "bit": 3,
+      "key": "class_3",
+      "name": "DTC class 3",
+      "meaning": {
+        "r49": "class B2"
+      },
+      "source": "j1979da_sev#bit 3",
+      "confidence": "standard"
+    },
+    {
+      "bit": 4,
+      "key": "class_4",
+      "name": "DTC class 4",
+      "meaning": {
+        "r49": "class C"
+      },
+      "source": "j1979da_sev#bit 4",
+      "confidence": "standard"
+    },
+    {
+      "bit": 5,
+      "key": "maintenance_only",
+      "name": "Severity: maintenance only (ISO 11992-4)",
+      "source": "j1979da_sev#bit 5",
+      "confidence": "standard"
+    },
+    {
+      "bit": 6,
+      "key": "check_at_next_halt",
+      "name": "Severity: check at next halt (ISO 11992-4)",
+      "source": "j1979da_sev#bit 6",
+      "confidence": "standard"
+    },
+    {
+      "bit": 7,
+      "key": "check_immediately",
+      "name": "Severity: check immediately (ISO 11992-4)",
+      "source": "j1979da_sev#bit 7",
+      "confidence": "standard"
+    }
+  ],
+  "dtc_class_bits_notes": "Bits of the DTC severity byte reported by UDS 19 04 / 19 08 / 19 09 / 19 42. Regulation keys: r49 = UN R49 heavy-duty WWH-OBD (also China, Korea, Japan, Brazil, India), off_road = China VI / EU Stage IV-V non-road, ccr_1968_2 = CARB 1968.2 and 1971.1, r83 = UN R83 light duty, ccr_1962_5 = CARB ACC II ZEV. A regulation missing from `meaning` does not use the bit.",
+  "nox_bins": [
+    {
+      "bin": 1,
+      "parameter": "A",
+      "condition": "total",
+      "notes": "Sum of bins 2-14.",
+      "source": "j1979da_h#bin 1",
+      "confidence": "standard"
+    },
+    {
+      "bin": 2,
+      "parameter": "B",
+      "speed_max_kmh": 0,
+      "notes": "Vehicle stationary, any power.",
+      "source": "j1979da_h#bin 2",
+      "confidence": "standard"
+    },
+    {
+      "bin": 3,
+      "parameter": "C",
+      "power_max_pct": 25,
+      "speed_above_kmh": 0,
+      "speed_max_kmh": 16,
+      "source": "j1979da_h#bin 3",
+      "confidence": "standard"
+    },
+    {
+      "bin": 4,
+      "parameter": "D",
+      "power_max_pct": 25,
+      "speed_above_kmh": 16,
+      "speed_max_kmh": 40,
+      "source": "j1979da_h#bin 4",
+      "confidence": "standard"
+    },
+    {
+      "bin": 5,
+      "parameter": "E",
+      "power_max_pct": 25,
+      "speed_above_kmh": 40,
+      "speed_max_kmh": 64,
+      "source": "j1979da_h#bin 5",
+      "confidence": "standard"
+    },
+    {
+      "bin": 6,
+      "parameter": "F",
+      "power_max_pct": 25,
+      "speed_above_kmh": 64,
+      "source": "j1979da_h#bin 6",
+      "confidence": "standard"
+    },
+    {
+      "bin": 7,
+      "parameter": "G",
+      "power_above_pct": 25,
+      "power_max_pct": 50,
+      "speed_above_kmh": 0,
+      "speed_max_kmh": 16,
+      "source": "j1979da_h#bin 7",
+      "confidence": "standard"
+    },
+    {
+      "bin": 8,
+      "parameter": "H",
+      "power_above_pct": 25,
+      "power_max_pct": 50,
+      "speed_above_kmh": 16,
+      "speed_max_kmh": 40,
+      "source": "j1979da_h#bin 8",
+      "confidence": "standard"
+    },
+    {
+      "bin": 9,
+      "parameter": "I",
+      "power_above_pct": 25,
+      "power_max_pct": 50,
+      "speed_above_kmh": 40,
+      "speed_max_kmh": 64,
+      "source": "j1979da_h#bin 9",
+      "confidence": "standard"
+    },
+    {
+      "bin": 10,
+      "parameter": "J",
+      "power_above_pct": 25,
+      "power_max_pct": 50,
+      "speed_above_kmh": 64,
+      "source": "j1979da_h#bin 10",
+      "confidence": "standard"
+    },
+    {
+      "bin": 11,
+      "parameter": "K",
+      "power_above_pct": 50,
+      "speed_above_kmh": 0,
+      "speed_max_kmh": 16,
+      "source": "j1979da_h#bin 11",
+      "confidence": "standard"
+    },
+    {
+      "bin": 12,
+      "parameter": "L",
+      "power_above_pct": 50,
+      "speed_above_kmh": 16,
+      "speed_max_kmh": 40,
+      "source": "j1979da_h#bin 12",
+      "confidence": "standard"
+    },
+    {
+      "bin": 13,
+      "parameter": "M",
+      "power_above_pct": 50,
+      "speed_above_kmh": 40,
+      "speed_max_kmh": 64,
+      "source": "j1979da_h#bin 13",
+      "confidence": "standard"
+    },
+    {
+      "bin": 14,
+      "parameter": "N",
+      "power_above_pct": 50,
+      "speed_above_kmh": 64,
+      "source": "j1979da_h#bin 14",
+      "confidence": "standard"
+    },
+    {
+      "bin": 15,
+      "parameter": "O",
+      "condition": "nte",
+      "notes": "Only while inside the NOx not-to-exceed control area with no exclusion active; also counted in bins 1-14.",
+      "source": "j1979da_h#bin 15",
+      "confidence": "standard"
+    },
+    {
+      "bin": 16,
+      "parameter": "P",
+      "condition": "regen",
+      "notes": "Only while an active PM filter regeneration is commanded; also counted in bins 1-14.",
+      "source": "j1979da_h#bin 16",
+      "confidence": "standard"
+    },
+    {
+      "bin": 17,
+      "parameter": "Q",
+      "condition": "mil_on",
+      "notes": "Only while the MIL is on; bins 1-16 stop accumulating then.",
+      "source": "j1979da_h#bin 17",
+      "confidence": "standard"
+    }
+  ],
+  "nox_bins_notes": "Bin layout of the heavy-duty NOx / GHG binning InfoTypes 61-72 (DIDs F861-F872): power is percent of rated engine power, a bound named *_above_* is exclusive and *_max_* inclusive; a missing bound means unbounded. Bins 1-14 are filled outside MIL-on time only. `parameter` is the letter the annex gives each bin (A = bin 1 ... Q = bin 17)."
+}

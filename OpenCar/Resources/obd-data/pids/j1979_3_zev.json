@@ -1,0 +1,3262 @@
+{
+  "schema": 1,
+  "kind": "zev_on_uds",
+  "title": "ZEVonUDS (SAE J1979-3): battery-electric and fuel-cell propulsion diagnostics over UDS",
+  "notes": "Facts from the licensed SAE J1979-3 (Dec 2022) and the J1979-DA (May 2023) rows marked for ZEV; names and notes in our own words, section numbers in `source`. ZEVonUDS is a subset of OBDonUDS (pids/j1979_2_dids.json) for vehicles without a combustion engine: services 22, 19 42, 14 and 31 only, over CAN (ISO 15765-4) or Ethernet (DoIP, ISO 13400-2). Everything here is read-only except 14 (clear) and 31 (routines), which are expert-mode only. `dids` lists every DID the DA marks for ZEV plus the battery / motor DIDs a ZEV reports in practice: full layouts for the new F4xx DIDs, a pointer for classic PIDs (decode with pids/sae_j1979_mode01.json) and for InfoTypes (pids/mode09.json). The DoIP transport itself (discovery, TCP framing) is outside this file.",
+  "sources": {
+    "sae_j1979_3": {
+      "name": "SAE J1979-3 (Dec 2022): ZEV propulsion system diagnostics on UDS (ZEVonUDS)",
+      "url": "https://www.sae.org/standards/content/j1979-3_202212/",
+      "license": "proprietary (licensed copy, facts only)",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Service subset, detection over DoCAN and DoIP, timing, NRC rules, addressing; section numbers in `source`. Own wording, no text or tables copied."
+    },
+    "sae_j1979_da": {
+      "name": "SAE J1979-DA (May 2023): digital annex, Annex B (DIDs) and Annex G (InfoTypes) rows marked for ZEV",
+      "url": "https://www.sae.org/standards/content/j1979da_202305/",
+      "license": "proprietary (licensed copy, facts only)",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Byte positions, scaling, ranges and support bits. Regulation columns: CARB ACC II 1962.5 (LD ZEV), Euro ZEV, and the industry-recommended ZEV column."
+    }
+  },
+  "detection": [
+    {
+      "step": 1,
+      "request": "01 00",
+      "addressing": "functional",
+      "transport": "docan",
+      "meaning": "Positive answer: classic J1979 vehicle, not ZEVonUDS. Runs together with the J1979 / J1979-2 checks.",
+      "source": "sae_j1979_3#6.6.1 Figure 4",
+      "confidence": "standard"
+    },
+    {
+      "step": 2,
+      "request": "22 F8 10",
+      "addressing": "functional",
+      "transport": "docan",
+      "meaning": "One or more 62 F8 10 01: UDS-regulated vehicle on CAN (J1979-2 or J1979-3). Up to 5 busy answers (7F 22 21) are allowed while ECUs start.",
+      "source": "sae_j1979_3#6.6.1",
+      "confidence": "standard"
+    },
+    {
+      "step": 3,
+      "request": "22 F4 1C",
+      "addressing": "physical",
+      "transport": "any",
+      "meaning": "To each responder: the OBD requirement it is certified to (PID 1C value). A ZEV value marks a ZEVonUDS ECU (the standard's example: 1B = heavy-duty ZEV); other values are a combustion OBDonUDS ECU (pids/j1979_2_dids.json).",
+      "source": "sae_j1979_3#6.6.1 step 1a",
+      "confidence": "standard"
+    },
+    {
+      "step": 4,
+      "request": "DoIP routing activation, type 01, tester address 0E00",
+      "addressing": "physical",
+      "transport": "doip",
+      "meaning": "No answer on CAN: try Ethernet. Discover the DoIP servers (ISO 13400-2), then request routing activation with activation type 01 (regulated ZEV diagnostics) from source address 0E00; no OEM-specific payload.",
+      "source": "sae_j1979_3#6.6.1 step 2a; B.3",
+      "confidence": "standard"
+    },
+    {
+      "step": 5,
+      "request": "22 F8 10 (SA 0E00, TA E000)",
+      "addressing": "functional",
+      "transport": "doip",
+      "meaning": "Functional F810 to the ZEV functional group address E000. Positive answers = ZEVonUDS over DoIP; then 22 F4 1C physically as in step 3. No answer on either link: no regulated UDS diagnostics.",
+      "source": "sae_j1979_3#6.6.1 step 2b-2c; 8.2.1",
+      "confidence": "standard"
+    },
+    {
+      "step": 6,
+      "request": "stop",
+      "addressing": "physical",
+      "transport": "any",
+      "meaning": "A vehicle answers F810 on one link only (all ZEV ECUs share it): stop probing at the first positive answer and stay on that link.",
+      "source": "sae_j1979_3#6.6.1 notes 1-3",
+      "confidence": "standard"
+    }
+  ],
+  "services": [
+    {
+      "sid": "22",
+      "key": "read_current_data",
+      "name": "Current ZEV data by DID",
+      "request": "22 <DID F4xx/F5xx/F7xx>{1-6}",
+      "response": "62 {<DID> <data>}*",
+      "layout": "read_dids",
+      "access": "read",
+      "addressing": "both",
+      "max_ids": 6,
+      "nrcs": [
+        "13",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_3#7.1; 8.3.2.1",
+      "confidence": "standard",
+      "notes": "Physical requests carry up to 6 DIDs; on DoIP the only functional request is 22 F810."
+    },
+    {
+      "sid": "22",
+      "key": "read_vehicle_info",
+      "name": "Vehicle information (InfoType DIDs)",
+      "request": "22 F8 <ITID>",
+      "response": "62 F8 <ITID> <data>",
+      "layout": "read_dids",
+      "access": "read",
+      "addressing": "both",
+      "max_ids": 1,
+      "nrcs": [
+        "13",
+        "21",
+        "31",
+        "78"
+      ],
+      "pending_allowed": true,
+      "source": "sae_j1979_3#7.1.3; 8.3.2.2",
+      "confidence": "standard",
+      "notes": "One InfoType per request (there is no number-of-items byte). 78 allowed for CVN."
+    },
+    {
+      "sid": "19",
+      "sub": "42",
+      "key": "read_zev_dtcs",
+      "name": "Regulated ZEV propulsion DTCs",
+      "request": "19 42 33 <08|04> 02",
+      "response": "59 42 33 <status avail> <severity avail> <format> {<severity> <DTC> <status>}*",
+      "layout": "dtc_by_severity",
+      "access": "read",
+      "addressing": "both",
+      "nrcs": [
+        "12",
+        "13",
+        "31"
+      ],
+      "pending_allowed": true,
+      "source": "sae_j1979_3#7.2",
+      "confidence": "standard",
+      "notes": "Group 33 is the ZEV propulsion group here; 08 = confirmed, 04 = pending; severity 02 = class 1 (ZEV propulsion). Unsupported masks: positive answer with no DTCs."
+    },
+    {
+      "sid": "14",
+      "key": "clear_zev_dtcs",
+      "name": "Clear regulated diagnostic information",
+      "request": "14 FF FF 33",
+      "response": "54",
+      "layout": "clear",
+      "access": "clear",
+      "addressing": "both",
+      "nrcs": [
+        "13",
+        "22",
+        "31",
+        "72",
+        "78"
+      ],
+      "pending_allowed": true,
+      "source": "sae_j1979_3#7.3; 8.1.3",
+      "confidence": "standard",
+      "notes": "FFFFFF (all groups) is also accepted. 22 when the propulsion system is active. Final answer within 5 s (DoCAN) after 7F 14 78."
+    },
+    {
+      "sid": "31",
+      "sub": "01",
+      "key": "start_routine",
+      "name": "Regulation-required routines",
+      "request": "31 01 <RID> [<options>]",
+      "response": "71 01 <RID> <info> [<status>]",
+      "layout": "routine_start",
+      "access": "actuate",
+      "addressing": "physical",
+      "max_ids": 1,
+      "nrcs": [
+        "12",
+        "13",
+        "22",
+        "24",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_3#7.4; 6.6.4.2 Table 6",
+      "confidence": "standard",
+      "notes": "J1979-3 defines no standard routine; only regulation-required ones, run under vehicle-specific conditions. Expert mode only."
+    }
+  ],
+  "layouts": [
+    {
+      "key": "read_dids",
+      "name": "ReadDataByIdentifier answer (same as J1979-2)",
+      "response": "62 {DID_hi DID_lo data...}*",
+      "decoder": "uds_read_dids",
+      "parts": [
+        {
+          "at": "1-2",
+          "name": "DID"
+        },
+        {
+          "at": "3..",
+          "name": "data, length from the DID definition"
+        }
+      ],
+      "source": "sae_j1979_3#7.1.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "dtc_by_severity",
+      "name": "ZEV DTC list (19 42)",
+      "response": "59 42 33 statusAvail severityAvail format {severity DTC(3) status}*",
+      "record_bytes": 5,
+      "decoder": "uds_dtc_list",
+      "parts": [
+        {
+          "at": "2",
+          "name": "functional group",
+          "values": "33 = ZEV propulsion"
+        },
+        {
+          "at": "3",
+          "name": "status availability mask"
+        },
+        {
+          "at": "4",
+          "name": "severity availability mask"
+        },
+        {
+          "at": "5",
+          "name": "DTC format",
+          "values": "04 = J2012, 02 = J1939"
+        },
+        {
+          "at": "r+0",
+          "name": "severity"
+        },
+        {
+          "at": "r+1..r+3",
+          "name": "DTC"
+        },
+        {
+          "at": "r+4",
+          "name": "status"
+        }
+      ],
+      "source": "sae_j1979_3#7.2.2.2",
+      "confidence": "standard",
+      "notes": "Can exceed 4 KB on DoCAN (first-frame escape sequence)."
+    },
+    {
+      "key": "clear",
+      "name": "Clear answer (14)",
+      "response": "54",
+      "parts": [
+        {
+          "at": "0",
+          "name": "54 = done"
+        }
+      ],
+      "source": "sae_j1979_3#7.3.2.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "routine_start",
+      "name": "Routine answer (31 01)",
+      "response": "71 01 RID(2) info [status]",
+      "parts": [
+        {
+          "at": "2-3",
+          "name": "RID"
+        },
+        {
+          "at": "4..",
+          "name": "routine info and status"
+        }
+      ],
+      "source": "sae_j1979_3#7.4",
+      "confidence": "standard"
+    },
+    {
+      "key": "doip_diagnostic_message",
+      "name": "DoIP diagnostic message carrying a UDS request or answer",
+      "response": "02 FD 80 01 <length 4> <SA 2> <TA 2> <UDS bytes>",
+      "parts": [
+        {
+          "at": "0-1",
+          "name": "protocol version and its inverse"
+        },
+        {
+          "at": "2-3",
+          "name": "payload type",
+          "values": "8001 = diagnostic message"
+        },
+        {
+          "at": "4-7",
+          "name": "payload length"
+        },
+        {
+          "at": "8-9",
+          "name": "source address",
+          "values": "0E00 = ZEV test equipment"
+        },
+        {
+          "at": "10-11",
+          "name": "target address",
+          "values": "E000 functional; E001-E3FF one ZEV ECU"
+        },
+        {
+          "at": "12..",
+          "name": "UDS request or response"
+        }
+      ],
+      "source": "sae_j1979_3#6.7.6; 6.7.7; B.2",
+      "confidence": "standard",
+      "notes": "Protocol version byte depends on the ISO 13400-2 edition the vehicle uses (02 shown)."
+    }
+  ],
+  "rules": [
+    {
+      "key": "services_subset",
+      "topic": "dtc",
+      "rule": "ZEVonUDS uses only 22, 19 42, 14 and 31 01. No freeze frames (19 04), permanent DTCs (19 55), readiness groups (19 56) or extended data (19 06 / 19 1A); no sessions (10), resets (11), periodic data (2A) or 86.",
+      "source": "sae_j1979_3#6.6.3.3; 7",
+      "confidence": "standard"
+    },
+    {
+      "key": "one_link",
+      "topic": "transport",
+      "rule": "All ZEV ECUs of a vehicle sit on the same link: DoCAN or DoIP, never both.",
+      "source": "sae_j1979_3#6.6.1 notes 2-3",
+      "confidence": "standard"
+    },
+    {
+      "key": "doip_tester_address",
+      "topic": "addressing",
+      "rule": "DoIP: tester source address 0E00; functional target E000; physical targets E001-E3FF, each ECU answering from the address it was asked on.",
+      "source": "sae_j1979_3#B.2 Table B2",
+      "confidence": "standard"
+    },
+    {
+      "key": "doip_routing_activation",
+      "topic": "transport",
+      "rule": "Routing activation type 01 (regulated ZEV diagnostics) is mandatory and the only one in scope; 00 default; E0 central security and E1-FF are OEM-specific. No OEM payload in the activation request.",
+      "value": 1,
+      "source": "sae_j1979_3#B.3 Table B3",
+      "confidence": "standard"
+    },
+    {
+      "key": "doip_functional_only_f810",
+      "topic": "addressing",
+      "rule": "On DoIP the only functional request is 22 F810; everything else is physical (TCP).",
+      "source": "sae_j1979_3#6.7.5; 8.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "docan_functional",
+      "topic": "addressing",
+      "rule": "On CAN functional requests are used for F810, VIN (22 F802) and clear (14 FFFF33); the rest is physical, in parallel if wanted. A functional request holds at most 7 data bytes.",
+      "source": "sae_j1979_3#8.1; 6.7.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "p2_docan",
+      "topic": "timing",
+      "rule": "DoCAN timing as J1979-2: answer within P2 50 ms, P2 reload per single/first frame, 5000 ms after 7F xx 78.",
+      "value": 50,
+      "unit": "ms",
+      "source": "sae_j1979_3#6.6.3.2; Appendix A",
+      "confidence": "standard"
+    },
+    {
+      "key": "p6_client",
+      "topic": "timing",
+      "rule": "DoIP: the complete answer arrives within P6Client after the request was sent; the tester may wait longer.",
+      "value": 5000,
+      "unit": "ms",
+      "source": "sae_j1979_3#B.1 Table B1",
+      "confidence": "standard"
+    },
+    {
+      "key": "p6_star_client",
+      "topic": "timing",
+      "rule": "DoIP: after 7F xx 78 the complete answer arrives within P6*Client.",
+      "value": 10000,
+      "unit": "ms",
+      "source": "sae_j1979_3#B.1 Table B1",
+      "confidence": "standard"
+    },
+    {
+      "key": "cvn_time",
+      "topic": "timing",
+      "rule": "CVN (22 F806) may take up to 10 minutes on DoIP.",
+      "value": 600000,
+      "unit": "ms",
+      "source": "sae_j1979_3#6.6.4.3 item 3",
+      "confidence": "standard"
+    },
+    {
+      "key": "nrc_allowed",
+      "topic": "nrc",
+      "rule": "Allowed negative responses: 11, 12, 13, 21, 22, 24, 31, 72, 78. Unsupported service / sub-function / DID: silence on a functional request, 11 / 12 / 31 on a physical one; 13 on both.",
+      "source": "sae_j1979_3#6.6.4.3 Table 8; 6.6.4.2 Table 6",
+      "confidence": "standard"
+    },
+    {
+      "key": "nrc_21_f810",
+      "topic": "nrc",
+      "rule": "22 F810 may be answered busy (21) up to 5 times during start-up.",
+      "value": 5,
+      "source": "sae_j1979_3#6.6.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "max_dids",
+      "topic": "size",
+      "rule": "Physical 22: up to 6 DIDs of F4xx / F5xx / F7xx; F8xx: one per request.",
+      "value": 6,
+      "source": "sae_j1979_3#8.3.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "max_value",
+      "topic": "data",
+      "rule": "A value beyond the largest sendable is sent as FF / FFFF: show it as 'at or above maximum'. Invalid signals follow J1979-2 (minimum or maximum code).",
+      "source": "sae_j1979_3#6.6.5; 6.6.6",
+      "confidence": "standard"
+    },
+    {
+      "key": "clear_effects",
+      "topic": "clear",
+      "rule": "Clear resets F421, F430, F431, F44D, F44E (and F4D6, which counts trips since the last clear per J1979-DA). Not while the propulsion system is active (22).",
+      "source": "sae_j1979_3#7.3.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "status_severity",
+      "topic": "dtc",
+      "rule": "Status byte as J1979-2 (bits 0-4 and 6 used). Severity class 1 must be reported; it means ZEV propulsion related.",
+      "source": "sae_j1979_3#6.1; 6.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "energy_per_second",
+      "topic": "data",
+      "rule": "F4D4, F4DA and the fuel-cell per-second values are sums over the last second; poll them once per second and add up to get energy or charge over a drive.",
+      "source": "sae_j1979_da#Annex B F4D4",
+      "confidence": "standard"
+    },
+    {
+      "key": "soh_ready",
+      "topic": "data",
+      "rule": "Show battery capacity / health values (F4B2, F4D0) only when F4D8 reports the calculation ready.",
+      "source": "sae_j1979_da#Annex B F4B2; F4D8",
+      "confidence": "standard"
+    },
+    {
+      "key": "tracking_axes",
+      "topic": "data",
+      "rule": "The bins of the time-at-temperature (F891-F893), time-at-SOC (F8A9-F8AE) and depth-of-discharge (F898-F899) tables are defined by F89A: axis value 1 = temperature bounds 20/30/40/50/60 C, SOC and DOD bounds 25/50/60/70/80/90/95 %; 0 = table not supported.",
+      "source": "sae_j1979_da#Annex G F89A",
+      "confidence": "standard"
+    }
+  ],
+  "status_bits": [
+    {
+      "bit": 0,
+      "key": "test_failed",
+      "name": "Test failed now",
+      "use": "mandatory",
+      "source": "sae_j1979_3#6.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 1,
+      "key": "failed_this_cycle",
+      "name": "Failed this operation cycle",
+      "use": "mandatory",
+      "source": "sae_j1979_3#6.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 2,
+      "key": "pending",
+      "name": "Pending",
+      "use": "mandatory",
+      "source": "sae_j1979_3#6.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 3,
+      "key": "confirmed",
+      "name": "Confirmed",
+      "use": "mandatory",
+      "source": "sae_j1979_3#6.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 4,
+      "key": "not_completed_since_clear",
+      "name": "Not completed since clear",
+      "use": "mandatory",
+      "source": "sae_j1979_3#6.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 5,
+      "key": "failed_since_clear",
+      "name": "Failed since clear",
+      "use": "optional",
+      "source": "sae_j1979_3#6.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 6,
+      "key": "not_completed_this_cycle",
+      "name": "Not completed this cycle",
+      "use": "mandatory",
+      "source": "sae_j1979_3#6.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 7,
+      "key": "warning_indicator",
+      "name": "Warning indicator requested",
+      "use": "optional",
+      "source": "sae_j1979_3#6.1",
+      "confidence": "standard"
+    }
+  ],
+  "dids": [
+    {
+      "id": "F400",
+      "key": "supported_f400",
+      "name": "Supported DIDs F401-F420",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F420",
+      "key": "supported_f420",
+      "name": "Supported DIDs F421-F440",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F440",
+      "key": "supported_f440",
+      "name": "Supported DIDs F441-F460",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F460",
+      "key": "supported_f460",
+      "name": "Supported DIDs F461-F480",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F480",
+      "key": "supported_f480",
+      "name": "Supported DIDs F481-F4A0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4A0",
+      "key": "supported_f4a0",
+      "name": "Supported DIDs F4A1-F4C0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4C0",
+      "key": "supported_f4c0",
+      "name": "Supported DIDs F4C1-F4E0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4E0",
+      "key": "supported_f4e0",
+      "name": "Supported DIDs F4E1-F500",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F800",
+      "key": "supported_f800",
+      "name": "Supported DIDs F801-F820",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F880",
+      "key": "supported_f880",
+      "name": "Supported DIDs F881-F8A0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F8A0",
+      "key": "supported_f8a0",
+      "name": "Supported DIDs F8A1-F8C0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_3#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F40D",
+      "key": "vehicle_speed",
+      "name": "Vehicle speed",
+      "pid": "0D",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F40D",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 0D: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F41C",
+      "key": "obd_requirement",
+      "name": "OBD requirement the vehicle is certified to",
+      "pid": "1C",
+      "regulation": "all OBDonUDS / ZEVonUDS ECUs",
+      "source": "sae_j1979_da#Annex B F41C",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 1C: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F41F",
+      "key": "run_time",
+      "name": "Time since start (propulsion system active)",
+      "pid": "1F",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F41F",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 1F: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F421",
+      "key": "distance_mil_on",
+      "name": "Distance with MIL on",
+      "pid": "21",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F421",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 21: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F430",
+      "key": "warmups_since_clear",
+      "name": "Warm-ups / cycles since clear",
+      "pid": "30",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F430",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 30: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F431",
+      "key": "distance_since_clear",
+      "name": "Distance since clear",
+      "pid": "31",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F431",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 31: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F449",
+      "key": "accelerator_d",
+      "name": "Accelerator pedal position D",
+      "pid": "49",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F449",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 49: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F44A",
+      "key": "accelerator_e",
+      "name": "Accelerator pedal position E",
+      "pid": "4A",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F44A",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 4A: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F44B",
+      "key": "accelerator_f",
+      "name": "Accelerator pedal position F",
+      "pid": "4B",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F44B",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 4B: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F44D",
+      "key": "time_mil_on",
+      "name": "Time with MIL on",
+      "pid": "4D",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F44D",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 4D: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F44E",
+      "key": "time_since_clear",
+      "name": "Time since clear",
+      "pid": "4E",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F44E",
+      "confidence": "standard",
+      "notes": "Same data bytes as classic PID 4E: decode with pids/sae_j1979_mode01.json."
+    },
+    {
+      "id": "F45B",
+      "key": "hv_soc",
+      "name": "Traction battery state of charge (usable energy left)",
+      "bytes": 1,
+      "fields": [
+        {
+          "key": "hv_soc",
+          "name": "State of charge",
+          "formula": "A*100/255",
+          "unit": "%",
+          "min": 0,
+          "max": 100
+        }
+      ],
+      "category": "battery",
+      "tier": "fast",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F45B",
+      "confidence": "standard",
+      "notes": "Percent of total usable energy. Index for the SOC-based tracking tables."
+    },
+    {
+      "id": "F49A",
+      "key": "hybrid_ev_system",
+      "name": "Hybrid / EV system: charging mode, battery voltage and current",
+      "bytes": 6,
+      "fields": [
+        {
+          "key": "hev_data_supported",
+          "name": "Values reported",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "charging_state",
+              "name": "Charging state"
+            },
+            {
+              "bit": 1,
+              "key": "battery_voltage",
+              "name": "Battery voltage"
+            },
+            {
+              "bit": 2,
+              "key": "battery_current",
+              "name": "Battery current"
+            },
+            {
+              "bit": 3,
+              "key": "enhanced_charging_state",
+              "name": "Enhanced charging state"
+            }
+          ]
+        },
+        {
+          "key": "hev_charge_mode",
+          "name": "Charge mode",
+          "formula": "bit(B,0)",
+          "enum": {
+            "0": "charge sustaining / not a PHEV",
+            "1": "charge depleting"
+          },
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "hev_charge_mode_enhanced",
+          "name": "Charge mode (enhanced)",
+          "formula": "bits(B,1,2)",
+          "enum": {
+            "0": "charge sustaining (propulsion active) / not a PHEV",
+            "1": "charge depleting (propulsion active)",
+            "2": "charge increasing (propulsion active)",
+            "3": "propulsion not active"
+          },
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "hev_battery_voltage",
+          "name": "Battery system voltage",
+          "formula": "u16(C,D)*0.015625",
+          "unit": "V",
+          "min": 0,
+          "max": 1023.984375,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "hev_battery_current",
+          "name": "Battery system current (negative = charging)",
+          "formula": "s16(E,F)/10",
+          "unit": "A",
+          "min": -3276.8,
+          "max": 3276.7,
+          "valid_if": "bit(A,2)"
+        }
+      ],
+      "category": "battery",
+      "tier": "fast",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F49A",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4A6",
+      "key": "odometer",
+      "name": "Odometer",
+      "bytes": 4,
+      "fields": [
+        {
+          "key": "odometer",
+          "name": "Odometer",
+          "formula": "u32(A,B,C,D)/10",
+          "unit": "km",
+          "min": 0,
+          "max": 429496729.5
+        }
+      ],
+      "category": "counters",
+      "tier": "slow",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4A6",
+      "confidence": "standard",
+      "notes": "The reading the driver sees; reported by one ECU only."
+    },
+    {
+      "id": "F4B2",
+      "key": "hv_soh",
+      "name": "Traction battery state of health",
+      "bytes": 1,
+      "fields": [
+        {
+          "key": "hv_soh",
+          "name": "State of health (usable energy vs. new)",
+          "formula": "A*100/255",
+          "unit": "%",
+          "min": 0,
+          "max": 100
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4B2",
+      "confidence": "standard",
+      "notes": "Valid only when F4D8 says the capacity calculation is ready."
+    },
+    {
+      "id": "F4B3",
+      "key": "hvesp_charge_rate",
+      "name": "Charge rate per battery pack",
+      "bytes": 19,
+      "fields": [
+        {
+          "key": "charge_rate_supported",
+          "name": "charge rate reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "pack_a",
+              "name": "Pack A"
+            },
+            {
+              "bit": 1,
+              "key": "pack_b",
+              "name": "Pack B"
+            },
+            {
+              "bit": 2,
+              "key": "pack_c",
+              "name": "Pack C"
+            },
+            {
+              "bit": 3,
+              "key": "pack_d",
+              "name": "Pack D"
+            },
+            {
+              "bit": 4,
+              "key": "pack_e",
+              "name": "Pack E"
+            },
+            {
+              "bit": 5,
+              "key": "pack_f",
+              "name": "Pack F"
+            },
+            {
+              "bit": 6,
+              "key": "pack_g",
+              "name": "Pack G"
+            },
+            {
+              "bit": 7,
+              "key": "pack_h",
+              "name": "Pack H"
+            }
+          ]
+        },
+        {
+          "key": "charge_rate_system",
+          "name": "Actual charge rate, whole storage system",
+          "formula": "u16(B,C)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75
+        },
+        {
+          "key": "charge_rate_a",
+          "name": "Actual charge rate, pack A",
+          "formula": "u16(D,E)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "charge_rate_b",
+          "name": "Actual charge rate, pack B",
+          "formula": "u16(F,G)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "charge_rate_c",
+          "name": "Actual charge rate, pack C",
+          "formula": "u16(H,I)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "charge_rate_d",
+          "name": "Actual charge rate, pack D",
+          "formula": "u16(J,K)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "charge_rate_e",
+          "name": "Actual charge rate, pack E",
+          "formula": "u16(L,M)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "charge_rate_f",
+          "name": "Actual charge rate, pack F",
+          "formula": "u16(N,O)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "charge_rate_g",
+          "name": "Actual charge rate, pack G",
+          "formula": "u16(P,Q)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "charge_rate_h",
+          "name": "Actual charge rate, pack H",
+          "formula": "u16(R,S)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "charging",
+      "tier": "fast",
+      "source": "sae_j1979_da#Annex B F4B3",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4B5",
+      "key": "hvesp_current",
+      "name": "Current per battery pack",
+      "bytes": 19,
+      "fields": [
+        {
+          "key": "hv_current_supported",
+          "name": "hv current reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "pack_a",
+              "name": "Pack A"
+            },
+            {
+              "bit": 1,
+              "key": "pack_b",
+              "name": "Pack B"
+            },
+            {
+              "bit": 2,
+              "key": "pack_c",
+              "name": "Pack C"
+            },
+            {
+              "bit": 3,
+              "key": "pack_d",
+              "name": "Pack D"
+            },
+            {
+              "bit": 4,
+              "key": "pack_e",
+              "name": "Pack E"
+            },
+            {
+              "bit": 5,
+              "key": "pack_f",
+              "name": "Pack F"
+            },
+            {
+              "bit": 6,
+              "key": "pack_g",
+              "name": "Pack G"
+            },
+            {
+              "bit": 7,
+              "key": "pack_h",
+              "name": "Pack H"
+            }
+          ]
+        },
+        {
+          "key": "hv_current_system",
+          "name": "Current, whole storage system",
+          "formula": "u16(B,C)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75
+        },
+        {
+          "key": "hv_current_a",
+          "name": "Current, pack A",
+          "formula": "u16(D,E)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "hv_current_b",
+          "name": "Current, pack B",
+          "formula": "u16(F,G)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "hv_current_c",
+          "name": "Current, pack C",
+          "formula": "u16(H,I)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "hv_current_d",
+          "name": "Current, pack D",
+          "formula": "u16(J,K)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "hv_current_e",
+          "name": "Current, pack E",
+          "formula": "u16(L,M)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "hv_current_f",
+          "name": "Current, pack F",
+          "formula": "u16(N,O)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "hv_current_g",
+          "name": "Current, pack G",
+          "formula": "u16(P,Q)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "hv_current_h",
+          "name": "Current, pack H",
+          "formula": "u16(R,S)*0.05-1600",
+          "unit": "A",
+          "min": -1600,
+          "max": 1676.75,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "battery",
+      "tier": "fast",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex B F4B5",
+      "confidence": "standard",
+      "notes": "Unsigned 16-bit with -1600 A offset, 0.05 A per bit."
+    },
+    {
+      "id": "F4B6",
+      "key": "hvesp_voltage",
+      "name": "Voltage per battery pack",
+      "bytes": 19,
+      "fields": [
+        {
+          "key": "hv_voltage_supported",
+          "name": "hv voltage reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "pack_a",
+              "name": "Pack A"
+            },
+            {
+              "bit": 1,
+              "key": "pack_b",
+              "name": "Pack B"
+            },
+            {
+              "bit": 2,
+              "key": "pack_c",
+              "name": "Pack C"
+            },
+            {
+              "bit": 3,
+              "key": "pack_d",
+              "name": "Pack D"
+            },
+            {
+              "bit": 4,
+              "key": "pack_e",
+              "name": "Pack E"
+            },
+            {
+              "bit": 5,
+              "key": "pack_f",
+              "name": "Pack F"
+            },
+            {
+              "bit": 6,
+              "key": "pack_g",
+              "name": "Pack G"
+            },
+            {
+              "bit": 7,
+              "key": "pack_h",
+              "name": "Pack H"
+            }
+          ]
+        },
+        {
+          "key": "hv_voltage_system",
+          "name": "Voltage, whole storage system",
+          "formula": "u16(B,C)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75
+        },
+        {
+          "key": "hv_voltage_a",
+          "name": "Voltage, pack A",
+          "formula": "u16(D,E)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "hv_voltage_b",
+          "name": "Voltage, pack B",
+          "formula": "u16(F,G)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "hv_voltage_c",
+          "name": "Voltage, pack C",
+          "formula": "u16(H,I)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "hv_voltage_d",
+          "name": "Voltage, pack D",
+          "formula": "u16(J,K)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "hv_voltage_e",
+          "name": "Voltage, pack E",
+          "formula": "u16(L,M)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "hv_voltage_f",
+          "name": "Voltage, pack F",
+          "formula": "u16(N,O)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "hv_voltage_g",
+          "name": "Voltage, pack G",
+          "formula": "u16(P,Q)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "hv_voltage_h",
+          "name": "Voltage, pack H",
+          "formula": "u16(R,S)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "battery",
+      "tier": "fast",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex B F4B6",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4B7",
+      "key": "hv_battery_temps",
+      "name": "Battery temperatures and thermal state",
+      "bytes": 7,
+      "fields": [
+        {
+          "key": "hv_temps_supported",
+          "name": "Values reported",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "min_cell",
+              "name": "Min cell temperature"
+            },
+            {
+              "bit": 1,
+              "key": "max_cell",
+              "name": "Max cell temperature"
+            },
+            {
+              "bit": 2,
+              "key": "avg_cell",
+              "name": "Average cell temperature"
+            },
+            {
+              "bit": 3,
+              "key": "bus_bar",
+              "name": "Bus bar temperature"
+            },
+            {
+              "bit": 4,
+              "key": "coolant",
+              "name": "Coolant temperature"
+            },
+            {
+              "bit": 5,
+              "key": "thermal_state",
+              "name": "Thermal state"
+            }
+          ]
+        },
+        {
+          "key": "hv_cell_temp_min",
+          "name": "Minimum cell temperature",
+          "formula": "B-40",
+          "unit": "°C",
+          "min": -40,
+          "max": 215,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "hv_cell_temp_max",
+          "name": "Maximum cell temperature",
+          "formula": "C-40",
+          "unit": "°C",
+          "min": -40,
+          "max": 215,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "hv_cell_temp_avg",
+          "name": "Average cell temperature",
+          "formula": "D-40",
+          "unit": "°C",
+          "min": -40,
+          "max": 215,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "hv_busbar_temp",
+          "name": "Bus bar temperature",
+          "formula": "E-40",
+          "unit": "°C",
+          "min": -40,
+          "max": 215,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "hv_coolant_temp",
+          "name": "Battery coolant temperature",
+          "formula": "F-40",
+          "unit": "°C",
+          "min": -40,
+          "max": 215,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "hv_thermal_state",
+          "name": "Thermal management state",
+          "formula": "G",
+          "enum": {
+            "0": "off",
+            "1": "active cooling",
+            "2": "passive cooling",
+            "3": "active heating",
+            "4": "passive heating"
+          },
+          "valid_if": "bit(A,5)"
+        }
+      ],
+      "category": "battery",
+      "tier": "medium",
+      "source": "sae_j1979_da#Annex B F4B7",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4B8",
+      "key": "hv_time_since_balance",
+      "name": "High-voltage active time since the last completed cell balancing",
+      "bytes": 2,
+      "fields": [
+        {
+          "key": "hv_time_since_balance",
+          "name": "Time since cell balancing completed",
+          "formula": "u16(A,B)",
+          "unit": "min",
+          "min": 0,
+          "max": 65535
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex B F4B8",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4B9",
+      "key": "hv_cell_voltage_min_max",
+      "name": "Minimum and maximum cell voltage",
+      "bytes": 4,
+      "fields": [
+        {
+          "key": "hv_cell_voltage_min",
+          "name": "Lowest cell voltage",
+          "formula": "u16(A,B)/1000",
+          "unit": "V",
+          "min": 0,
+          "max": 65.535
+        },
+        {
+          "key": "hv_cell_voltage_max",
+          "name": "Highest cell voltage",
+          "formula": "u16(C,D)/1000",
+          "unit": "V",
+          "min": 0,
+          "max": 65.535
+        }
+      ],
+      "category": "battery",
+      "tier": "fast",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4B9",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4BA",
+      "key": "hv_continuous_power",
+      "name": "Battery continuous power and current limits",
+      "bytes": 5,
+      "fields": [
+        {
+          "key": "hv_power_available",
+          "name": "Continuous rated power available",
+          "formula": "A*100/255",
+          "unit": "%",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "key": "hv_charge_current_limit",
+          "name": "Continuous charge current limit",
+          "formula": "s16(B,C)/10",
+          "unit": "A",
+          "min": -3276.8,
+          "max": 3276.7
+        },
+        {
+          "key": "hv_discharge_current_limit",
+          "name": "Continuous discharge current limit",
+          "formula": "s16(D,E)/10",
+          "unit": "A",
+          "min": -3276.8,
+          "max": 3276.7
+        }
+      ],
+      "category": "battery",
+      "tier": "medium",
+      "source": "sae_j1979_da#Annex B F4BA",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4BD",
+      "key": "hvess_energy_throughput",
+      "name": "Battery total energy throughput",
+      "bytes": 37,
+      "fields": [
+        {
+          "key": "energy_throughput_supported",
+          "name": "energy throughput reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "pack_a",
+              "name": "Pack A"
+            },
+            {
+              "bit": 1,
+              "key": "pack_b",
+              "name": "Pack B"
+            },
+            {
+              "bit": 2,
+              "key": "pack_c",
+              "name": "Pack C"
+            },
+            {
+              "bit": 3,
+              "key": "pack_d",
+              "name": "Pack D"
+            },
+            {
+              "bit": 4,
+              "key": "pack_e",
+              "name": "Pack E"
+            },
+            {
+              "bit": 5,
+              "key": "pack_f",
+              "name": "Pack F"
+            },
+            {
+              "bit": 6,
+              "key": "pack_g",
+              "name": "Pack G"
+            },
+            {
+              "bit": 7,
+              "key": "pack_h",
+              "name": "Pack H"
+            }
+          ]
+        },
+        {
+          "key": "energy_throughput_system",
+          "name": "Total energy throughput, whole storage system",
+          "formula": "u32(B,C,D,E)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5
+        },
+        {
+          "key": "energy_throughput_a",
+          "name": "Total energy throughput, pack A",
+          "formula": "u32(F,G,H,I)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "energy_throughput_b",
+          "name": "Total energy throughput, pack B",
+          "formula": "u32(J,K,L,M)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "energy_throughput_c",
+          "name": "Total energy throughput, pack C",
+          "formula": "u32(N,O,P,Q)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "energy_throughput_d",
+          "name": "Total energy throughput, pack D",
+          "formula": "u32(R,S,T,U)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "energy_throughput_e",
+          "name": "Total energy throughput, pack E",
+          "formula": "u32(V,W,X,Y)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "energy_throughput_f",
+          "name": "Total energy throughput, pack F",
+          "formula": "u32(Z,AA,AB,AC)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "energy_throughput_g",
+          "name": "Total energy throughput, pack G",
+          "formula": "u32(AD,AE,AF,AG)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "energy_throughput_h",
+          "name": "Total energy throughput, pack H",
+          "formula": "u32(AH,AI,AJ,AK)*0.1",
+          "unit": "kWh",
+          "min": 0,
+          "max": 429496729.5,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "counters",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex B F4BD",
+      "confidence": "standard",
+      "notes": "100 Wh per bit, shown here in kWh."
+    },
+    {
+      "id": "F4BE",
+      "key": "hvess_soh",
+      "name": "Battery state of health per pack",
+      "bytes": 10,
+      "fields": [
+        {
+          "key": "pack_soh_supported",
+          "name": "pack soh reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "pack_a",
+              "name": "Pack A"
+            },
+            {
+              "bit": 1,
+              "key": "pack_b",
+              "name": "Pack B"
+            },
+            {
+              "bit": 2,
+              "key": "pack_c",
+              "name": "Pack C"
+            },
+            {
+              "bit": 3,
+              "key": "pack_d",
+              "name": "Pack D"
+            },
+            {
+              "bit": 4,
+              "key": "pack_e",
+              "name": "Pack E"
+            },
+            {
+              "bit": 5,
+              "key": "pack_f",
+              "name": "Pack F"
+            },
+            {
+              "bit": 6,
+              "key": "pack_g",
+              "name": "Pack G"
+            },
+            {
+              "bit": 7,
+              "key": "pack_h",
+              "name": "Pack H"
+            }
+          ]
+        },
+        {
+          "key": "pack_soh_system",
+          "name": "State of health, whole storage system",
+          "formula": "B*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102
+        },
+        {
+          "key": "pack_soh_a",
+          "name": "State of health, pack A",
+          "formula": "C*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "pack_soh_b",
+          "name": "State of health, pack B",
+          "formula": "D*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "pack_soh_c",
+          "name": "State of health, pack C",
+          "formula": "E*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "pack_soh_d",
+          "name": "State of health, pack D",
+          "formula": "F*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "pack_soh_e",
+          "name": "State of health, pack E",
+          "formula": "G*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "pack_soh_f",
+          "name": "State of health, pack F",
+          "formula": "H*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "pack_soh_g",
+          "name": "State of health, pack G",
+          "formula": "I*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "pack_soh_h",
+          "name": "State of health, pack H",
+          "formula": "J*0.4",
+          "unit": "%",
+          "min": 0,
+          "max": 102,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex B F4BE",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4BF",
+      "key": "hvess_soc_min",
+      "name": "Recommended minimum state of charge",
+      "bytes": 19,
+      "fields": [
+        {
+          "key": "soc_min_recommended_supported",
+          "name": "soc min recommended reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "pack_a",
+              "name": "Pack A"
+            },
+            {
+              "bit": 1,
+              "key": "pack_b",
+              "name": "Pack B"
+            },
+            {
+              "bit": 2,
+              "key": "pack_c",
+              "name": "Pack C"
+            },
+            {
+              "bit": 3,
+              "key": "pack_d",
+              "name": "Pack D"
+            },
+            {
+              "bit": 4,
+              "key": "pack_e",
+              "name": "Pack E"
+            },
+            {
+              "bit": 5,
+              "key": "pack_f",
+              "name": "Pack F"
+            },
+            {
+              "bit": 6,
+              "key": "pack_g",
+              "name": "Pack G"
+            },
+            {
+              "bit": 7,
+              "key": "pack_h",
+              "name": "Pack H"
+            }
+          ]
+        },
+        {
+          "key": "soc_min_recommended_system",
+          "name": "Recommended minimum state of charge, whole storage system",
+          "formula": "u16(B,C)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375
+        },
+        {
+          "key": "soc_min_recommended_a",
+          "name": "Recommended minimum state of charge, pack A",
+          "formula": "u16(D,E)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "soc_min_recommended_b",
+          "name": "Recommended minimum state of charge, pack B",
+          "formula": "u16(F,G)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "soc_min_recommended_c",
+          "name": "Recommended minimum state of charge, pack C",
+          "formula": "u16(H,I)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "soc_min_recommended_d",
+          "name": "Recommended minimum state of charge, pack D",
+          "formula": "u16(J,K)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "soc_min_recommended_e",
+          "name": "Recommended minimum state of charge, pack E",
+          "formula": "u16(L,M)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "soc_min_recommended_f",
+          "name": "Recommended minimum state of charge, pack F",
+          "formula": "u16(N,O)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "soc_min_recommended_g",
+          "name": "Recommended minimum state of charge, pack G",
+          "formula": "u16(P,Q)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "soc_min_recommended_h",
+          "name": "Recommended minimum state of charge, pack H",
+          "formula": "u16(R,S)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex B F4BF",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4C1",
+      "key": "hvess_soc_max",
+      "name": "Recommended maximum state of charge",
+      "bytes": 19,
+      "fields": [
+        {
+          "key": "soc_max_recommended_supported",
+          "name": "soc max recommended reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "pack_a",
+              "name": "Pack A"
+            },
+            {
+              "bit": 1,
+              "key": "pack_b",
+              "name": "Pack B"
+            },
+            {
+              "bit": 2,
+              "key": "pack_c",
+              "name": "Pack C"
+            },
+            {
+              "bit": 3,
+              "key": "pack_d",
+              "name": "Pack D"
+            },
+            {
+              "bit": 4,
+              "key": "pack_e",
+              "name": "Pack E"
+            },
+            {
+              "bit": 5,
+              "key": "pack_f",
+              "name": "Pack F"
+            },
+            {
+              "bit": 6,
+              "key": "pack_g",
+              "name": "Pack G"
+            },
+            {
+              "bit": 7,
+              "key": "pack_h",
+              "name": "Pack H"
+            }
+          ]
+        },
+        {
+          "key": "soc_max_recommended_system",
+          "name": "Recommended maximum state of charge, whole storage system",
+          "formula": "u16(B,C)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375
+        },
+        {
+          "key": "soc_max_recommended_a",
+          "name": "Recommended maximum state of charge, pack A",
+          "formula": "u16(D,E)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "soc_max_recommended_b",
+          "name": "Recommended maximum state of charge, pack B",
+          "formula": "u16(F,G)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "soc_max_recommended_c",
+          "name": "Recommended maximum state of charge, pack C",
+          "formula": "u16(H,I)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "soc_max_recommended_d",
+          "name": "Recommended maximum state of charge, pack D",
+          "formula": "u16(J,K)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "soc_max_recommended_e",
+          "name": "Recommended maximum state of charge, pack E",
+          "formula": "u16(L,M)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "soc_max_recommended_f",
+          "name": "Recommended maximum state of charge, pack F",
+          "formula": "u16(N,O)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "soc_max_recommended_g",
+          "name": "Recommended maximum state of charge, pack G",
+          "formula": "u16(P,Q)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "soc_max_recommended_h",
+          "name": "Recommended maximum state of charge, pack H",
+          "formula": "u16(R,S)*0.0015625",
+          "unit": "%",
+          "min": 0,
+          "max": 102.3984375,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex B F4C1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4C2",
+      "key": "hvess_discharge_capacity",
+      "name": "Battery discharge energy capacity",
+      "bytes": 28,
+      "fields": [
+        {
+          "key": "discharge_capacity_supported",
+          "name": "discharge capacity reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "pack_a",
+              "name": "Pack A"
+            },
+            {
+              "bit": 1,
+              "key": "pack_b",
+              "name": "Pack B"
+            },
+            {
+              "bit": 2,
+              "key": "pack_c",
+              "name": "Pack C"
+            },
+            {
+              "bit": 3,
+              "key": "pack_d",
+              "name": "Pack D"
+            },
+            {
+              "bit": 4,
+              "key": "pack_e",
+              "name": "Pack E"
+            },
+            {
+              "bit": 5,
+              "key": "pack_f",
+              "name": "Pack F"
+            },
+            {
+              "bit": 6,
+              "key": "pack_g",
+              "name": "Pack G"
+            },
+            {
+              "bit": 7,
+              "key": "pack_h",
+              "name": "Pack H"
+            }
+          ]
+        },
+        {
+          "key": "discharge_capacity_system",
+          "name": "Discharge energy capacity, whole storage system",
+          "formula": "u24(B,C,D)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215
+        },
+        {
+          "key": "discharge_capacity_a",
+          "name": "Discharge energy capacity, pack A",
+          "formula": "u24(E,F,G)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "discharge_capacity_b",
+          "name": "Discharge energy capacity, pack B",
+          "formula": "u24(H,I,J)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "discharge_capacity_c",
+          "name": "Discharge energy capacity, pack C",
+          "formula": "u24(K,L,M)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "discharge_capacity_d",
+          "name": "Discharge energy capacity, pack D",
+          "formula": "u24(N,O,P)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "discharge_capacity_e",
+          "name": "Discharge energy capacity, pack E",
+          "formula": "u24(Q,R,S)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "discharge_capacity_f",
+          "name": "Discharge energy capacity, pack F",
+          "formula": "u24(T,U,V)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "discharge_capacity_g",
+          "name": "Discharge energy capacity, pack G",
+          "formula": "u24(W,X,Y)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "discharge_capacity_h",
+          "name": "Discharge energy capacity, pack H",
+          "formula": "u24(Z,AA,AB)*0.001",
+          "unit": "kWh",
+          "min": 0,
+          "max": 16777.215,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex B F4C2",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4CC",
+      "key": "motor_rpm",
+      "name": "Electric motor speed, motors A-H",
+      "bytes": 17,
+      "fields": [
+        {
+          "key": "motor_supported",
+          "name": "motor reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "motor_a",
+              "name": "Motor A"
+            },
+            {
+              "bit": 1,
+              "key": "motor_b",
+              "name": "Motor B"
+            },
+            {
+              "bit": 2,
+              "key": "motor_c",
+              "name": "Motor C"
+            },
+            {
+              "bit": 3,
+              "key": "motor_d",
+              "name": "Motor D"
+            },
+            {
+              "bit": 4,
+              "key": "motor_e",
+              "name": "Motor E"
+            },
+            {
+              "bit": 5,
+              "key": "motor_f",
+              "name": "Motor F"
+            },
+            {
+              "bit": 6,
+              "key": "motor_g",
+              "name": "Motor G"
+            },
+            {
+              "bit": 7,
+              "key": "motor_h",
+              "name": "Motor H"
+            }
+          ]
+        },
+        {
+          "key": "motor_rpm_a",
+          "name": "Speed, motor A",
+          "formula": "s16(B,C)",
+          "unit": "rpm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "motor_rpm_b",
+          "name": "Speed, motor B",
+          "formula": "s16(D,E)",
+          "unit": "rpm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "motor_rpm_c",
+          "name": "Speed, motor C",
+          "formula": "s16(F,G)",
+          "unit": "rpm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "motor_rpm_d",
+          "name": "Speed, motor D",
+          "formula": "s16(H,I)",
+          "unit": "rpm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "motor_rpm_e",
+          "name": "Speed, motor E",
+          "formula": "s16(J,K)",
+          "unit": "rpm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "motor_rpm_f",
+          "name": "Speed, motor F",
+          "formula": "s16(L,M)",
+          "unit": "rpm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "motor_rpm_g",
+          "name": "Speed, motor G",
+          "formula": "s16(N,O)",
+          "unit": "rpm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "motor_rpm_h",
+          "name": "Speed, motor H",
+          "formula": "s16(P,Q)",
+          "unit": "rpm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "motor",
+      "tier": "fast",
+      "source": "sae_j1979_da#Annex B F4CC",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4CD",
+      "key": "motor_torque",
+      "name": "Electric motor torque, motors A-H",
+      "bytes": 17,
+      "fields": [
+        {
+          "key": "motor_supported",
+          "name": "motor reported for pack / unit A-H",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "motor_a",
+              "name": "Motor A"
+            },
+            {
+              "bit": 1,
+              "key": "motor_b",
+              "name": "Motor B"
+            },
+            {
+              "bit": 2,
+              "key": "motor_c",
+              "name": "Motor C"
+            },
+            {
+              "bit": 3,
+              "key": "motor_d",
+              "name": "Motor D"
+            },
+            {
+              "bit": 4,
+              "key": "motor_e",
+              "name": "Motor E"
+            },
+            {
+              "bit": 5,
+              "key": "motor_f",
+              "name": "Motor F"
+            },
+            {
+              "bit": 6,
+              "key": "motor_g",
+              "name": "Motor G"
+            },
+            {
+              "bit": 7,
+              "key": "motor_h",
+              "name": "Motor H"
+            }
+          ]
+        },
+        {
+          "key": "motor_torque_a",
+          "name": "Torque, motor A",
+          "formula": "s16(B,C)",
+          "unit": "Nm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "motor_torque_b",
+          "name": "Torque, motor B",
+          "formula": "s16(D,E)",
+          "unit": "Nm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "motor_torque_c",
+          "name": "Torque, motor C",
+          "formula": "s16(F,G)",
+          "unit": "Nm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "motor_torque_d",
+          "name": "Torque, motor D",
+          "formula": "s16(H,I)",
+          "unit": "Nm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "motor_torque_e",
+          "name": "Torque, motor E",
+          "formula": "s16(J,K)",
+          "unit": "Nm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "motor_torque_f",
+          "name": "Torque, motor F",
+          "formula": "s16(L,M)",
+          "unit": "Nm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "motor_torque_g",
+          "name": "Torque, motor G",
+          "formula": "s16(N,O)",
+          "unit": "Nm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "motor_torque_h",
+          "name": "Torque, motor H",
+          "formula": "s16(P,Q)",
+          "unit": "Nm",
+          "min": -32768,
+          "max": 32767,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "motor",
+      "tier": "fast",
+      "source": "sae_j1979_da#Annex B F4CD",
+      "confidence": "standard",
+      "notes": "Includes motors that drive a PTO; friction included."
+    },
+    {
+      "id": "F4D0",
+      "key": "hv_capacity_health",
+      "name": "Battery capacity and health metrics",
+      "bytes": 7,
+      "fields": [
+        {
+          "key": "capacity_metrics_supported",
+          "name": "Values reported",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "distance_since_soh",
+              "name": "Distance since last SOH update"
+            },
+            {
+              "bit": 1,
+              "key": "reserve_remaining",
+              "name": "Remaining reserve energy"
+            },
+            {
+              "bit": 2,
+              "key": "reserve_initial",
+              "name": "Initial reserve energy"
+            }
+          ]
+        },
+        {
+          "key": "distance_since_soh_update",
+          "name": "Distance since the last SOH calculation",
+          "formula": "u16(B,C)",
+          "unit": "km",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "reserve_energy_remaining",
+          "name": "Reserve energy not yet released",
+          "formula": "u16(D,E)/10",
+          "unit": "kWh",
+          "min": 0,
+          "max": 6553.5,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "reserve_energy_initial",
+          "name": "Reserve energy at the start of life",
+          "formula": "u16(F,G)/10",
+          "unit": "kWh",
+          "min": 0,
+          "max": 6553.5,
+          "valid_if": "bit(A,2)"
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4D0",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4D1",
+      "key": "hv_charging_rate",
+      "name": "Battery charging limit and actual charging power",
+      "bytes": 4,
+      "fields": [
+        {
+          "key": "charge_power_limit",
+          "name": "Charging power the battery accepts now",
+          "formula": "u16(A,B)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75
+        },
+        {
+          "key": "charge_power_actual",
+          "name": "Charging power entering the battery",
+          "formula": "u16(C,D)*0.05",
+          "unit": "kW",
+          "min": 0,
+          "max": 3276.75
+        }
+      ],
+      "category": "charging",
+      "tier": "fast",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4D1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4D2",
+      "key": "certified_energy_range",
+      "name": "State of certified energy and range",
+      "bytes": 3,
+      "fields": [
+        {
+          "key": "certified_supported",
+          "name": "Values reported",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "soce",
+              "name": "State of certified energy"
+            },
+            {
+              "bit": 1,
+              "key": "socr",
+              "name": "State of certified range"
+            }
+          ]
+        },
+        {
+          "key": "soce",
+          "name": "Usable energy vs. certified usable energy",
+          "formula": "B*100/255",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "socr",
+          "name": "Electric range vs. certified range",
+          "formula": "C*100/255",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "valid_if": "bit(A,1)"
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "regulation": "Euro ZEV (battery durability)",
+      "source": "sae_j1979_da#Annex B F4D2",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4D4",
+      "key": "hv_energy_per_second",
+      "name": "Battery energy over the last second",
+      "bytes": 4,
+      "fields": [
+        {
+          "key": "hv_energy_1s",
+          "name": "Energy through the battery in the last second (signed)",
+          "formula": "s32(A,B,C,D)/1000000",
+          "unit": "Wh",
+          "min": -2147.483648,
+          "max": 2147.483647
+        }
+      ],
+      "category": "battery",
+      "tier": "fast",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4D4",
+      "confidence": "standard",
+      "notes": "Poll at 1 Hz and add up."
+    },
+    {
+      "id": "F4D5",
+      "key": "fuel_cell",
+      "name": "Fuel cell system",
+      "bytes": 11,
+      "fields": [
+        {
+          "key": "fuel_cell_supported",
+          "name": "Values reported",
+          "formula": "A",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "voltage",
+              "name": "System voltage"
+            },
+            {
+              "bit": 1,
+              "key": "fuel_rate",
+              "name": "Fuel used per second"
+            },
+            {
+              "bit": 2,
+              "key": "current",
+              "name": "Charge produced per second"
+            },
+            {
+              "bit": 3,
+              "key": "energy",
+              "name": "Energy produced per second"
+            }
+          ]
+        },
+        {
+          "key": "fc_voltage",
+          "name": "Fuel cell system output voltage",
+          "formula": "u16(B,C)*0.05",
+          "unit": "V",
+          "min": 0,
+          "max": 3276.75,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "fc_fuel_1s",
+          "name": "Fuel used in the last second",
+          "formula": "u16(D,E)*0.0005",
+          "unit": "g",
+          "min": 0,
+          "max": 32.7675,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "fc_charge_1s",
+          "name": "Charge produced in the last second",
+          "formula": "u16(F,G)*0.02",
+          "unit": "mAh",
+          "min": 0,
+          "max": 1310.7,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "fc_energy_1s",
+          "name": "Energy produced in the last second",
+          "formula": "u32(H,I,J,K)/10000",
+          "unit": "Wh",
+          "min": 0,
+          "max": 429496.7295,
+          "valid_if": "bit(A,3)"
+        }
+      ],
+      "category": "fuel_cell",
+      "tier": "fast",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4D5",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4D6",
+      "key": "psa_trips_since_clear",
+      "name": "Propulsion-active trips since fault memory was cleared",
+      "bytes": 2,
+      "fields": [
+        {
+          "key": "psa_trips_since_clear",
+          "name": "Trips since clear",
+          "formula": "u16(A,B)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535
+        }
+      ],
+      "category": "counters",
+      "tier": "slow",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4D6",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4D8",
+      "key": "capacity_calc_ready",
+      "name": "Battery capacity calculation ready",
+      "bytes": 1,
+      "fields": [
+        {
+          "key": "capacity_calc_ready",
+          "name": "Capacity / SOH values valid",
+          "formula": "bit(A,0)",
+          "enum": {
+            "0": "not ready",
+            "1": "ready"
+          }
+        }
+      ],
+      "category": "battery",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex B F4D8",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4DA",
+      "key": "hv_charge_per_second",
+      "name": "Battery charge over the last second",
+      "bytes": 4,
+      "fields": [
+        {
+          "key": "hv_charge_1s",
+          "name": "Charge through the battery in the last second (signed)",
+          "formula": "s32(A,B,C,D)/1000000",
+          "unit": "Ah",
+          "min": -2147.483648,
+          "max": 2147.483647
+        }
+      ],
+      "category": "battery",
+      "tier": "fast",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex B F4DA",
+      "confidence": "standard",
+      "notes": "Poll at 1 Hz and add up."
+    },
+    {
+      "id": "F802",
+      "key": "it_vin",
+      "name": "Vehicle identification number",
+      "infotype": "02",
+      "category": "identification",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F802",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 02 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F804",
+      "key": "it_calibration_ids",
+      "name": "Calibration IDs",
+      "infotype": "04",
+      "category": "identification",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F804",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 04 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F80A",
+      "key": "it_ecu_name",
+      "name": "ECU name",
+      "infotype": "0A",
+      "category": "identification",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F80A",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 0A of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F810",
+      "key": "it_protocol_id",
+      "name": "Protocol identification (01 = OBDonUDS / ZEVonUDS)",
+      "infotype": "10",
+      "category": "identification",
+      "regulation": "every ZEVonUDS ECU",
+      "source": "sae_j1979_da#Annex G F810",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 10 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F813",
+      "key": "it_test_group",
+      "name": "Certification test group",
+      "infotype": "13",
+      "category": "identification",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F813",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 13 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F817",
+      "key": "it_operation_distance_energy",
+      "name": "Vehicle operation data: distance and energy",
+      "infotype": "17",
+      "category": "counters",
+      "regulation": "zero-emission powertrain",
+      "source": "sae_j1979_da#Annex G F817",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 17 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F818",
+      "key": "it_operation_pke",
+      "name": "Vehicle operation data: positive kinetic energy",
+      "infotype": "18",
+      "category": "counters",
+      "regulation": "zero-emission powertrain",
+      "source": "sae_j1979_da#Annex G F818",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 18 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F819",
+      "key": "it_operation_psa",
+      "name": "Vehicle operation data: propulsion-active time",
+      "infotype": "19",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F819",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 19 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F881",
+      "key": "it_hv_battery_accumulation",
+      "name": "Battery net Ah and net energy",
+      "infotype": "81",
+      "category": "counters",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex G F881",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 81 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F882",
+      "key": "it_iumpr_general",
+      "name": "General denominator and ignition counter",
+      "infotype": "82",
+      "category": "counters",
+      "regulation": "zero-emission powertrain",
+      "source": "sae_j1979_da#Annex G F882",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 82 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F885",
+      "key": "it_net_current_psa",
+      "name": "Net battery Ah during propulsion (recent / lifetime)",
+      "infotype": "85",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F885",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 85 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F886",
+      "key": "it_net_energy_psa",
+      "name": "Net battery energy during propulsion",
+      "infotype": "86",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F886",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 86 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F887",
+      "key": "it_energy_in_psa",
+      "name": "Energy into the battery during propulsion (regeneration)",
+      "infotype": "87",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F887",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 87 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F888",
+      "key": "it_grid_energy",
+      "name": "Grid energy into the battery",
+      "infotype": "88",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F888",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 88 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F889",
+      "key": "it_grid_energy_dc",
+      "name": "Grid energy from DC charging",
+      "infotype": "89",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F889",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 89 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F88A",
+      "key": "it_grid_energy_ac",
+      "name": "Grid energy from AC charging",
+      "infotype": "8A",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F88A",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 8A of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F88B",
+      "key": "it_v2x_energy",
+      "name": "Battery energy supplied off-board while parked",
+      "infotype": "8B",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F88B",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 8B of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F88C",
+      "key": "it_positive_kinetic_energy",
+      "name": "Positive kinetic energy",
+      "infotype": "8C",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F88C",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 8C of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F88D",
+      "key": "it_total_distance",
+      "name": "Total distance",
+      "infotype": "8D",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F88D",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 8D of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F88E",
+      "key": "it_avg_temp_psa",
+      "name": "Average battery temperature while driving",
+      "infotype": "8E",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F88E",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 8E of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F88F",
+      "key": "it_avg_temp_charging",
+      "name": "Average battery temperature while charging",
+      "infotype": "8F",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F88F",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 8F of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F890",
+      "key": "it_avg_temp_off",
+      "name": "Average battery temperature while off",
+      "infotype": "90",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F890",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 90 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F891",
+      "key": "it_time_at_temp_psa",
+      "name": "Battery time at temperature while driving",
+      "infotype": "91",
+      "category": "counters",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex G F891",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 91 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F892",
+      "key": "it_time_at_temp_charging",
+      "name": "Battery time at temperature while charging",
+      "infotype": "92",
+      "category": "counters",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex G F892",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 92 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F893",
+      "key": "it_time_at_temp_off",
+      "name": "Battery time at temperature while off",
+      "infotype": "93",
+      "category": "counters",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex G F893",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 93 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F894",
+      "key": "it_pack_temp_min_max",
+      "name": "Lifetime min / max pack temperature",
+      "infotype": "94",
+      "category": "counters",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex G F894",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 94 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F895",
+      "key": "it_pack_temp_avg",
+      "name": "Lifetime average pack temperature",
+      "infotype": "95",
+      "category": "counters",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex G F895",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 95 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F896",
+      "key": "it_psa_events",
+      "name": "Propulsion-active events",
+      "infotype": "96",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F896",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 96 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F898",
+      "key": "it_dod_recent",
+      "name": "Depth-of-discharge counters (recent)",
+      "infotype": "98",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F898",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 98 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F899",
+      "key": "it_dod_lifetime",
+      "name": "Depth-of-discharge counters (lifetime)",
+      "infotype": "99",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F899",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 99 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F89A",
+      "key": "it_tracking_axes",
+      "name": "Bin bounds of the tracking tables",
+      "infotype": "9A",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F89A",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 9A of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F89B",
+      "key": "it_fuel_cell_totals",
+      "name": "Fuel cell totals",
+      "infotype": "9B",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F89B",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 9B of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F89C",
+      "key": "it_motor_a_energy",
+      "name": "Traction motor A output energy",
+      "infotype": "9C",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F89C",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 9C of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F89D",
+      "key": "it_motor_b_energy",
+      "name": "Traction motor B output energy",
+      "infotype": "9D",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F89D",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 9D of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F89E",
+      "key": "it_motor_c_energy",
+      "name": "Traction motor C output energy",
+      "infotype": "9E",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F89E",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 9E of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F89F",
+      "key": "it_motor_d_energy",
+      "name": "Traction motor D output energy",
+      "infotype": "9F",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F89F",
+      "confidence": "standard",
+      "notes": "Decode with InfoType 9F of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F8A1",
+      "key": "it_motor_e_energy",
+      "name": "Traction motor E output energy",
+      "infotype": "A1",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F8A1",
+      "confidence": "standard",
+      "notes": "Decode with InfoType A1 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F8A8",
+      "key": "it_certified_ube",
+      "name": "Certified usable battery energy",
+      "infotype": "A8",
+      "category": "counters",
+      "regulation": "industry-recommended for ZEV",
+      "source": "sae_j1979_da#Annex G F8A8",
+      "confidence": "standard",
+      "notes": "Decode with InfoType A8 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F8A9",
+      "key": "it_time_at_soc_psa_recent",
+      "name": "Time at SOC while driving (recent)",
+      "infotype": "A9",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F8A9",
+      "confidence": "standard",
+      "notes": "Decode with InfoType A9 of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F8AA",
+      "key": "it_time_at_soc_psa_lifetime",
+      "name": "Time at SOC while driving (lifetime)",
+      "infotype": "AA",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F8AA",
+      "confidence": "standard",
+      "notes": "Decode with InfoType AA of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F8AB",
+      "key": "it_time_at_soc_charging_recent",
+      "name": "Time at SOC while charging (recent)",
+      "infotype": "AB",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F8AB",
+      "confidence": "standard",
+      "notes": "Decode with InfoType AB of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F8AC",
+      "key": "it_time_at_soc_charging_lifetime",
+      "name": "Time at SOC while charging (lifetime)",
+      "infotype": "AC",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F8AC",
+      "confidence": "standard",
+      "notes": "Decode with InfoType AC of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F8AD",
+      "key": "it_time_at_soc_off_recent",
+      "name": "Time at SOC while off (recent)",
+      "infotype": "AD",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F8AD",
+      "confidence": "standard",
+      "notes": "Decode with InfoType AD of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    },
+    {
+      "id": "F8AE",
+      "key": "it_time_at_soc_off_lifetime",
+      "name": "Time at SOC while off (lifetime)",
+      "infotype": "AE",
+      "category": "counters",
+      "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
+      "source": "sae_j1979_da#Annex G F8AE",
+      "confidence": "standard",
+      "notes": "Decode with InfoType AE of pids/mode09.json (record layout from J1979-DA Annex G). One per request."
+    }
+  ]
+}

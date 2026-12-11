@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "dtc_rules",
   "title": "DTC decoding rules: letters, controlling-body ranges, subsystem groups, failure type bytes, status bits",
-  "notes": "Two-byte DTC (SAE J2012 / ISO 15031-6): letter = 'PCBU'[byte1 >> 6], second character = (byte1 >> 4) & 3, then the three hexadecimal digits byte1 & 0x0F, byte2 >> 4, byte2 & 0x0F; '00 00' is padding, not a code. Characters 3-5 are hexadecimal (P0A0F is valid). `ranges`: generic = ISO/SAE controlled (titles in dtc/generic_dtc.json); manufacturer = meaning depends on the make, never apply a generic list; reserved = reserved for ISO/SAE. `subsystems` is keyed by letter + third character only, which the schema cannot make depend on the second character: the P entries describe P0xxx (P1xxx mirrors them) and the U entries describe U0xxx. Deviations (SAE J2012 2002 section 5): P20xx-P22xx and P2Axx = fuel and air metering and auxiliary emission controls; P23xx ignition system or misfire; P24xx auxiliary emission controls; P25xx auxiliary inputs; P26xx computer and auxiliary outputs; P27xx transmission; P28xx reserved in 2002; P30xx-P33xx manufacturer controlled; P34xx cylinder deactivation; P35xx-P39xx reserved in 2002. P0Bxx-P0Fxx are reserved in the 2002 text and used for hybrid propulsion by later revisions (confidence: medium). B and C codes have no standardised sub-grouping in the 2002 text. `failure_types` (third DTC byte of UDS / SAE J2012-DA codes, shown as P0A1B-13; high nibble = category): wording is kept identical to the desktop table (MIT origin) for every ID it has; the IDs agree with the MIT canair table (philipkocanda/canair) except 2A, 56, 57, which only the Bitwerk table carries among permissively licensed sources (confidence low). 0x2B and 0x9A are known only from a GPL-2.0 list and are deliberately absent. 0xF0-0xFF are manufacturer-specific; every other value is reserved: show 'reserved (0xNN)'. The 3-byte rendering is valid only when the ECU reports DTC format 0x00 or 0x04 in service 0x19. `status_bits`: names and masks from udsoncan; AND the status byte with the ECU's DTCStatusAvailabilityMask first.",
+  "notes": "Two-byte DTC (SAE J2012 / ISO 15031-6): letter = 'PCBU'[byte1 >> 6], second character = (byte1 >> 4) & 3, then the three hexadecimal digits byte1 & 0x0F, byte2 >> 4, byte2 & 0x0F; '00 00' is padding, not a code. Characters 3-5 are hexadecimal (P0A0F is valid). `ranges` (checked against SAE J2012-DA, Dec 2018, in blocks of 256 codes; first match wins, none overlap): generic = ISO/SAE controlled and at least one code of the block assigned (titles in dtc/generic_dtc.json; an unassigned code inside a generic block is ISO/SAE reserved too); manufacturer = meaning depends on the make, never apply a generic list; reserved = ISO/SAE controlled with no code assigned as of Dec 2018 (later revisions may assign some). `subsystems` is keyed by letter + third character only, which the schema cannot make depend on the second character: the P entries describe P0xxx (P1xxx mirrors them) and the U entries describe U0xxx. Deviations (SAE J2012 2002 section 5): P20xx-P22xx and P2Axx = fuel and air metering and auxiliary emission controls; P23xx ignition system or misfire; P24xx auxiliary emission controls; P25xx auxiliary inputs; P26xx computer and auxiliary outputs; P27xx transmission; P28xx reserved in 2002; P30xx-P33xx manufacturer controlled; P34xx cylinder deactivation; P35xx-P39xx reserved in 2002. P0Bxx-P0Fxx are reserved in the 2002 text; the Dec 2018 annex assigns P0Bxx-P0Exx (hybrid/EV propulsion and related) and still has no P0Fxx code. B and C codes have no standardised sub-grouping in the 2002 text. `failure_types` (third DTC byte of UDS / SAE J2012-DA codes, shown as P0A1B-13): every byte value and category was checked against SAE J2012-DA FTB.Categories / FTB.Sub.Types (Dec 2018). `failure_categories` gives the meaning of each high-nibble range: 0xB0-0xEF are ISO/SAE reserved, 0xF0-0xFF manufacturer / supplier specific; a byte without its own entry shows its category plus 'reserved (0xNN)' or 'manufacturer specific (0xNN)'. Names already shipped by the desktop app (Bitwerk, MIT) are kept unchanged; 28 and 82 were widened to the annex's meaning and 16 values the annex defines (0A, 2B, 7C, 7E, 7F, 89, 99-9F, A1-A3) were added, all in AutoMulti's wording. The 3-byte rendering is valid only when the ECU reports DTC format 0x00 or 0x04 in service 0x19. `status_bits`: names and masks from udsoncan; AND the status byte with the ECU's DTCStatusAvailabilityMask first.",
   "sources": {
     "sae_j2012": {
       "name": "SAE J2012 APR2002, Diagnostic Trouble Code Definitions (official text, OCR transcript)",
@@ -34,6 +34,14 @@
       "use": "data",
       "retrieved": "2026-12-11",
       "notes": "Bit names are the ISO 14229-1 identifiers; the English and Turkish display names are ours."
+    },
+    "sae_j2012da": {
+      "name": "SAE J2012-DA (Dec 2018)",
+      "url": "https://www.sae.org/standards/content/j2012da_201812/",
+      "license": "proprietary (licensed copy, facts only)",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Digital Annex, sheets P/B/C/U (which codes are assigned, reserved or manufacturer controlled), FTB.Categories and FTB.Sub.Types (byte values and categories). © 2018 SAE International. The annex is not included and no annex text is reproduced; names are AutoMulti's wording."
     }
   },
   "letters": [
@@ -69,104 +77,239 @@
   "ranges": [
     {
       "first": "P0000",
-      "last": "P0FFF",
+      "last": "P0EFF",
       "owner": "generic",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#P0000-P3FFF",
       "confidence": "standard"
+    },
+    {
+      "first": "P0F00",
+      "last": "P0FFF",
+      "owner": "reserved",
+      "source": "sae_j2012da#P0000-P3FFF",
+      "confidence": "standard",
+      "notes": "No code assigned in the Dec 2018 annex (table P0F is all 'ISO/SAE Reserved'); P0Bxx-P0Exx carry hybrid/EV codes."
     },
     {
       "first": "P1000",
       "last": "P1FFF",
       "owner": "manufacturer",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#P0000-P3FFF",
       "confidence": "standard"
     },
     {
       "first": "P2000",
-      "last": "P2FFF",
+      "last": "P28FF",
       "owner": "generic",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#P0000-P3FFF",
       "confidence": "standard"
+    },
+    {
+      "first": "P2900",
+      "last": "P29FF",
+      "owner": "reserved",
+      "source": "sae_j2012da#P0000-P3FFF",
+      "confidence": "standard",
+      "notes": "No code assigned in the Dec 2018 annex."
+    },
+    {
+      "first": "P2A00",
+      "last": "P2EFF",
+      "owner": "generic",
+      "source": "sae_j2012da#P0000-P3FFF",
+      "confidence": "standard"
+    },
+    {
+      "first": "P2F00",
+      "last": "P2FFF",
+      "owner": "reserved",
+      "source": "sae_j2012da#P0000-P3FFF",
+      "confidence": "standard",
+      "notes": "No code assigned in the Dec 2018 annex."
     },
     {
       "first": "P3000",
       "last": "P33FF",
       "owner": "manufacturer",
-      "source": "sae_j2012#table1",
-      "notes": "The 2002 text prints the bounds as 'P3000 to P3399' (decimal-looking), although characters 3-5 are hexadecimal. The hexadecimal bound P33FF is adopted: it agrees with the standard's own P30-P33 / P34-P39 group table and with common usage. Confidence: medium (note 12_dtc.md, X1)."
+      "source": "sae_j2012da#P0000-P3FFF",
+      "confidence": "standard",
+      "notes": "The annex lists P30xx, P31xx, P32xx and P33xx as manufacturer controlled, which confirms the hexadecimal bound P33FF (the 2002 text printed 'P3000 to P3399')."
     },
     {
       "first": "P3400",
-      "last": "P3FFF",
+      "last": "P34FF",
       "owner": "generic",
-      "source": "sae_j2012#table1",
-      "notes": "The 2002 text prints 'P3400 to P3999'; hexadecimal bound P3FFF adopted (see P3000-P33FF). Only P34xx (cylinder deactivation) is assigned in the 2002 text; the rest is reserved for ISO/SAE. Confidence: medium."
+      "source": "sae_j2012da#P0000-P3FFF",
+      "confidence": "standard",
+      "notes": "Cylinder deactivation; the only assigned P3 block."
+    },
+    {
+      "first": "P3500",
+      "last": "P3FFF",
+      "owner": "reserved",
+      "source": "sae_j2012da#P0000-P3FFF",
+      "confidence": "standard",
+      "notes": "The annex marks P35xx-P3Fxx 'ISO/SAE Reserved'."
     },
     {
       "first": "C0000",
-      "last": "C0FFF",
+      "last": "C00FF",
       "owner": "generic",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#C0000-C3FFF",
       "confidence": "standard"
+    },
+    {
+      "first": "C0100",
+      "last": "C04FF",
+      "owner": "reserved",
+      "source": "sae_j2012da#C0000-C3FFF",
+      "confidence": "standard",
+      "notes": "ISO/SAE-controlled but no code assigned in the Dec 2018 annex. Some public lists (and OBDex) carry titles here that are one maker's use of the number; they are not generic."
+    },
+    {
+      "first": "C0500",
+      "last": "C06FF",
+      "owner": "generic",
+      "source": "sae_j2012da#C0000-C3FFF",
+      "confidence": "standard"
+    },
+    {
+      "first": "C0700",
+      "last": "C0FFF",
+      "owner": "reserved",
+      "source": "sae_j2012da#C0000-C3FFF",
+      "confidence": "standard",
+      "notes": "ISO/SAE-controlled but no code assigned in the Dec 2018 annex (see C0100-C04FF)."
     },
     {
       "first": "C1000",
       "last": "C2FFF",
       "owner": "manufacturer",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#C0000-C3FFF",
       "confidence": "standard"
     },
     {
       "first": "C3000",
       "last": "C3FFF",
       "owner": "reserved",
-      "source": "sae_j2012#table1",
-      "confidence": "standard",
-      "notes": "Reserved for ISO/SAE."
+      "source": "sae_j2012da#C0000-C3FFF",
+      "confidence": "standard"
     },
     {
       "first": "B0000",
-      "last": "B0FFF",
+      "last": "B01FF",
       "owner": "generic",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#B0000-B3FFF",
       "confidence": "standard"
+    },
+    {
+      "first": "B0200",
+      "last": "B0FFF",
+      "owner": "reserved",
+      "source": "sae_j2012da#B0000-B3FFF",
+      "confidence": "standard",
+      "notes": "ISO/SAE-controlled but no code assigned in the Dec 2018 annex (see C0100-C04FF)."
     },
     {
       "first": "B1000",
       "last": "B2FFF",
       "owner": "manufacturer",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#B0000-B3FFF",
       "confidence": "standard"
     },
     {
       "first": "B3000",
+      "last": "B39FF",
+      "owner": "reserved",
+      "source": "sae_j2012da#B0000-B3FFF",
+      "confidence": "standard",
+      "notes": "The annex marks B3000-B39FF 'ISO/SAE Reserved'."
+    },
+    {
+      "first": "B3A00",
+      "last": "B3AFF",
+      "owner": "generic",
+      "source": "sae_j2012da#B0000-B3FFF",
+      "confidence": "standard",
+      "notes": "ISO/SAE industry-standard body codes (A/C refrigerant valves, battery charger, active aerodynamics); the 2002 text had all of B3 reserved."
+    },
+    {
+      "first": "B3B00",
       "last": "B3FFF",
       "owner": "reserved",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#B0000-B3FFF",
       "confidence": "standard",
-      "notes": "Reserved for ISO/SAE."
+      "notes": "The annex marks B3B00-B3FFF 'ISO/SAE Reserved'."
     },
     {
       "first": "U0000",
-      "last": "U0FFF",
+      "last": "U06FF",
       "owner": "generic",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#U0000-U3FFF",
       "confidence": "standard"
+    },
+    {
+      "first": "U0700",
+      "last": "U08FF",
+      "owner": "reserved",
+      "source": "sae_j2012da#U0000-U3FFF",
+      "confidence": "standard",
+      "notes": "The annex marks U0700-U08FF 'ISO/SAE Reserved'."
+    },
+    {
+      "first": "U0900",
+      "last": "U09FF",
+      "owner": "generic",
+      "source": "sae_j2012da#U0000-U3FFF",
+      "confidence": "standard",
+      "notes": "The annex heads this table 'U0900-U0FFF ISO/SAE Reserved' but assigns U0901; the 256-code block holding it is classed generic."
+    },
+    {
+      "first": "U0A00",
+      "last": "U0FFF",
+      "owner": "reserved",
+      "source": "sae_j2012da#U0000-U3FFF",
+      "confidence": "standard",
+      "notes": "No code assigned in the Dec 2018 annex."
     },
     {
       "first": "U1000",
       "last": "U2FFF",
       "owner": "manufacturer",
-      "source": "sae_j2012#table1",
+      "source": "sae_j2012da#U0000-U3FFF",
       "confidence": "standard"
     },
     {
       "first": "U3000",
-      "last": "U3FFF",
+      "last": "U30FF",
       "owner": "generic",
-      "source": "sae_j2012#table1",
-      "confidence": "low",
-      "notes": "SAE J2012 2002: reserved for ISO/SAE. Later revisions assign generic codes here (the OBDex dataset carries 174 U3xxx titles, e.g. U3000 'Control Module'). Never manufacturer-defined: show the generic title when dtc/generic_dtc.json has one, otherwise 'reserved' (note 12_dtc.md, X2)."
+      "source": "sae_j2012da#U0000-U3FFF",
+      "confidence": "standard",
+      "notes": "Assigned by the annex (the 2002 text had all of U3 reserved)."
+    },
+    {
+      "first": "U3100",
+      "last": "U34FF",
+      "owner": "reserved",
+      "source": "sae_j2012da#U0000-U3FFF",
+      "confidence": "standard",
+      "notes": "The annex marks U3100-U34FF 'ISO/SAE Reserved'."
+    },
+    {
+      "first": "U3500",
+      "last": "U35FF",
+      "owner": "generic",
+      "source": "sae_j2012da#U0000-U3FFF",
+      "confidence": "standard",
+      "notes": "Assigned by the annex."
+    },
+    {
+      "first": "U3600",
+      "last": "U3FFF",
+      "owner": "reserved",
+      "source": "sae_j2012da#U0000-U3FFF",
+      "confidence": "standard",
+      "notes": "The annex marks U3600-U3FFF 'ISO/SAE Reserved'."
     }
   ],
   "subsystems": [
@@ -345,800 +488,928 @@
       "name": "No sub type information",
       "name_tr": "Alt tip bilgisi yok",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "01",
       "name": "General electrical failure",
       "name_tr": "Genel elektrik arızası",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "02",
       "name": "General signal failure",
       "name_tr": "Genel sinyal arızası",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "03",
       "name": "FM/PWM failure",
       "name_tr": "FM/PWM arızası",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "04",
       "name": "System internal failure",
       "name_tr": "Sistem iç arızası",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "05",
       "name": "System programming failure",
       "name_tr": "Sistem programlama arızası",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "06",
       "name": "Algorithm based failure",
       "name_tr": "Algoritma tabanlı arıza",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "07",
       "name": "Mechanical failure",
       "name_tr": "Mekanik arıza",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "08",
       "name": "Bus signal / message failure",
       "name_tr": "Veri yolu sinyal / mesaj arızası",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "09",
       "name": "Component failure",
       "name_tr": "Parça arızası",
       "category": "General",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
+    },
+    {
+      "id": "0A",
+      "name": "Electrical failure, second electrical group (not further specified)",
+      "name_tr": "Elektrik arızası, ikinci elektrik grubu (ayrıntısız)",
+      "category": "General",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
     },
     {
       "id": "11",
       "name": "Circuit short to ground",
       "name_tr": "Devre şaseye kısa devre",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "12",
       "name": "Circuit short to battery",
       "name_tr": "Devre artıya (aküye) kısa devre",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "13",
       "name": "Circuit open",
       "name_tr": "Açık devre",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "14",
       "name": "Circuit short to ground or open",
       "name_tr": "Devre şaseye kısa devre veya açık devre",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "15",
       "name": "Circuit short to battery or open",
       "name_tr": "Devre artıya (aküye) kısa devre veya açık devre",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "16",
       "name": "Circuit voltage below threshold",
       "name_tr": "Devre voltajı eşiğin altında",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "17",
       "name": "Circuit voltage above threshold",
       "name_tr": "Devre voltajı eşiğin üstünde",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "18",
       "name": "Circuit current below threshold",
       "name_tr": "Devre akımı eşiğin altında",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "19",
       "name": "Circuit current above threshold",
       "name_tr": "Devre akımı eşiğin üstünde",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "1A",
       "name": "Circuit resistance below threshold",
       "name_tr": "Devre direnci eşiğin altında",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "1B",
       "name": "Circuit resistance above threshold",
       "name_tr": "Devre direnci eşiğin üstünde",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "1C",
       "name": "Circuit voltage out of range",
       "name_tr": "Devre voltajı aralık dışında",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "1D",
       "name": "Circuit current out of range",
       "name_tr": "Devre akımı aralık dışında",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "1E",
       "name": "Circuit resistance out of range",
       "name_tr": "Devre direnci aralık dışında",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "1F",
       "name": "Circuit intermittent",
       "name_tr": "Devrede kesikli (ara sıra oluşan) arıza",
       "category": "Electrical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "21",
       "name": "Signal amplitude below minimum",
       "name_tr": "Sinyal genliği minimumun altında",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "22",
       "name": "Signal amplitude above maximum",
       "name_tr": "Sinyal genliği maksimumun üstünde",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "23",
       "name": "Signal stuck low",
       "name_tr": "Sinyal düşük seviyede takılı",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "24",
       "name": "Signal stuck high",
       "name_tr": "Sinyal yüksek seviyede takılı",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "25",
       "name": "Signal shape / waveform failure",
       "name_tr": "Sinyal biçimi / dalga şekli arızası",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "26",
       "name": "Signal rate of change below threshold",
       "name_tr": "Sinyal değişim hızı eşiğin altında",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "27",
       "name": "Signal rate of change above threshold",
       "name_tr": "Sinyal değişim hızı eşiğin üstünde",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "28",
-      "name": "Signal bias level out of range",
-      "name_tr": "Sinyal sapma (ofset) seviyesi aralık dışında",
+      "name": "Signal bias level out of range / zero adjustment failure",
+      "name_tr": "Sinyal sapma (ofset) seviyesi aralık dışında / sıfır ayarı hatası",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
     },
     {
       "id": "29",
       "name": "Signal invalid",
       "name_tr": "Sinyal geçersiz",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "2A",
       "name": "Signal stuck in range",
       "name_tr": "Sinyal aralık içinde takılı",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "low"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
+    },
+    {
+      "id": "2B",
+      "name": "Signal cross-coupled with another signal",
+      "name_tr": "Sinyal başka bir sinyalle çapraz bağlı",
+      "category": "Signal",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
     },
     {
       "id": "2F",
       "name": "Signal erratic",
       "name_tr": "Sinyal düzensiz",
       "category": "Signal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "31",
       "name": "No signal",
       "name_tr": "Sinyal yok",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "32",
       "name": "Signal low time below minimum",
       "name_tr": "Sinyalin düşük kalma süresi minimumun altında",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "33",
       "name": "Signal low time above maximum",
       "name_tr": "Sinyalin düşük kalma süresi maksimumun üstünde",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "34",
       "name": "Signal high time below minimum",
       "name_tr": "Sinyalin yüksek kalma süresi minimumun altında",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "35",
       "name": "Signal high time above maximum",
       "name_tr": "Sinyalin yüksek kalma süresi maksimumun üstünde",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "36",
       "name": "Signal frequency too low",
       "name_tr": "Sinyal frekansı çok düşük",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "37",
       "name": "Signal frequency too high",
       "name_tr": "Sinyal frekansı çok yüksek",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "38",
       "name": "Signal frequency incorrect",
       "name_tr": "Sinyal frekansı hatalı",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "39",
       "name": "Too few pulses",
       "name_tr": "Darbe sayısı çok az",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "3A",
       "name": "Too many pulses",
       "name_tr": "Darbe sayısı çok fazla",
       "category": "FM/PWM",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "41",
       "name": "General checksum failure",
       "name_tr": "Genel sağlama toplamı (checksum) hatası",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "42",
       "name": "General memory failure",
       "name_tr": "Genel bellek arızası",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "43",
       "name": "Special memory failure",
       "name_tr": "Özel bellek arızası",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "44",
       "name": "Data memory failure",
       "name_tr": "Veri belleği arızası",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "45",
       "name": "Program memory failure",
       "name_tr": "Program belleği arızası",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "46",
       "name": "Calibration / parameter memory failure",
       "name_tr": "Kalibrasyon / parametre belleği arızası",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "47",
       "name": "Watchdog / safety controller failure",
       "name_tr": "Watchdog / güvenlik denetleyicisi arızası",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "48",
       "name": "Supervision software failure",
       "name_tr": "Denetim yazılımı arızası",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "49",
       "name": "Internal electronic failure",
       "name_tr": "Dahili elektronik arıza",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "4A",
       "name": "Incorrect component installed",
       "name_tr": "Yanlış parça takılmış",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "4B",
       "name": "Over temperature",
       "name_tr": "Aşırı sıcaklık",
       "category": "System internal",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "51",
       "name": "Not programmed",
       "name_tr": "Programlanmamış",
       "category": "System programming",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "52",
       "name": "Not activated",
       "name_tr": "Etkinleştirilmemiş",
       "category": "System programming",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "53",
       "name": "Deactivated",
       "name_tr": "Devre dışı bırakılmış",
       "category": "System programming",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "54",
       "name": "Missing calibration",
       "name_tr": "Kalibrasyon eksik",
       "category": "System programming",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "55",
       "name": "Not configured",
       "name_tr": "Yapılandırılmamış",
       "category": "System programming",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "56",
       "name": "Invalid / incompatible configuration",
       "name_tr": "Geçersiz / uyumsuz yapılandırma",
       "category": "System programming",
-      "source": "bitwerk_vagkit",
-      "confidence": "low"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "57",
       "name": "Invalid / incompatible software component",
       "name_tr": "Geçersiz / uyumsuz yazılım bileşeni",
       "category": "System programming",
-      "source": "bitwerk_vagkit",
-      "confidence": "low"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "61",
       "name": "Signal calculation failure",
       "name_tr": "Sinyal hesaplama hatası",
       "category": "Algorithm-based",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "62",
       "name": "Signal compare failure",
       "name_tr": "Sinyal karşılaştırma hatası",
       "category": "Algorithm-based",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "63",
       "name": "Circuit / component protection time-out",
       "name_tr": "Devre / parça koruması zaman aşımı",
       "category": "Algorithm-based",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "64",
       "name": "Signal plausibility failure",
       "name_tr": "Sinyal tutarlılık (plausibilite) hatası",
       "category": "Algorithm-based",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "65",
       "name": "Too few transitions / events",
       "name_tr": "Geçiş / olay sayısı çok az",
       "category": "Algorithm-based",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "66",
       "name": "Too many transitions / events",
       "name_tr": "Geçiş / olay sayısı çok fazla",
       "category": "Algorithm-based",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "67",
       "name": "Signal incorrect after event",
       "name_tr": "Olay sonrası sinyal hatalı",
       "category": "Algorithm-based",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "68",
       "name": "Event information",
       "name_tr": "Olay bilgisi",
       "category": "Algorithm-based",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "71",
       "name": "Actuator stuck",
       "name_tr": "Aktüatör sıkışmış",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "72",
       "name": "Actuator stuck open",
       "name_tr": "Aktüatör açık konumda sıkışmış",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "73",
       "name": "Actuator stuck closed",
       "name_tr": "Aktüatör kapalı konumda sıkışmış",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "74",
       "name": "Actuator slipping",
       "name_tr": "Aktüatör kaçırıyor (kayma)",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "75",
       "name": "Emergency position not reachable",
       "name_tr": "Acil durum konumuna ulaşılamıyor",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "76",
       "name": "Wrong mounting position",
       "name_tr": "Yanlış montaj konumu",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "77",
       "name": "Commanded position not reachable",
       "name_tr": "Komut verilen konuma ulaşılamıyor",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "78",
       "name": "Alignment or adjustment incorrect",
       "name_tr": "Hizalama veya ayar hatalı",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "79",
       "name": "Mechanical linkage failure",
       "name_tr": "Mekanik bağlantı arızası",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "7A",
       "name": "Fluid leak or seal failure",
       "name_tr": "Sıvı kaçağı veya sızdırmazlık arızası",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "7B",
       "name": "Low fluid level",
       "name_tr": "Sıvı seviyesi düşük",
       "category": "Mechanical",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
+    },
+    {
+      "id": "7C",
+      "name": "Response too slow",
+      "name_tr": "Tepki çok yavaş",
+      "category": "Mechanical",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "7E",
+      "name": "Actuator stuck on (applied)",
+      "name_tr": "Aktüatör devrede (ON) konumda takılı",
+      "category": "Mechanical",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "7F",
+      "name": "Actuator stuck off (released)",
+      "name_tr": "Aktüatör devre dışı (OFF) konumda takılı",
+      "category": "Mechanical",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
     },
     {
       "id": "81",
       "name": "Invalid serial data received",
       "name_tr": "Geçersiz seri veri alındı",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "82",
-      "name": "Alive / sequence counter incorrect",
-      "name_tr": "Canlılık / sıra sayacı hatalı",
+      "name": "Alive / sequence counter incorrect or not updated",
+      "name_tr": "Canlılık / sıra sayacı hatalı veya güncellenmiyor",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
     },
     {
       "id": "83",
       "name": "Signal protection calculation incorrect",
       "name_tr": "Sinyal koruma hesabı (checksum) hatalı",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "84",
       "name": "Signal below allowable range",
       "name_tr": "Sinyal izin verilen aralığın altında",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "85",
       "name": "Signal above allowable range",
       "name_tr": "Sinyal izin verilen aralığın üstünde",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "86",
       "name": "Signal invalid",
       "name_tr": "Sinyal geçersiz",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "87",
       "name": "Missing message",
       "name_tr": "Mesaj eksik",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "88",
       "name": "Bus off",
       "name_tr": "Veri yolu kapalı (bus off)",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
+    },
+    {
+      "id": "89",
+      "name": "Data transfer started but did not complete",
+      "name_tr": "Veri aktarımı başladı ama tamamlanmadı",
+      "category": "Bus signal/message",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
     },
     {
       "id": "8F",
       "name": "Erratic",
       "name_tr": "Düzensiz",
       "category": "Bus signal/message",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "91",
       "name": "Parametric",
       "name_tr": "Parametrik",
       "category": "Component",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "92",
       "name": "Performance or incorrect operation",
       "name_tr": "Performans veya hatalı çalışma",
       "category": "Component",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "93",
       "name": "No operation",
       "name_tr": "Çalışmıyor",
       "category": "Component",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "94",
       "name": "Unexpected operation",
       "name_tr": "Beklenmeyen çalışma",
       "category": "Component",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "95",
       "name": "Incorrect assembly",
       "name_tr": "Hatalı montaj",
       "category": "Component",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "96",
       "name": "Component internal failure",
       "name_tr": "Parça iç arızası",
       "category": "Component",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "97",
       "name": "Component or system operation obstructed or blocked",
       "name_tr": "Parça veya sistemin çalışması engellenmiş ya da tıkalı",
       "category": "Component",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
     },
     {
       "id": "98",
       "name": "Component or system over temperature",
       "name_tr": "Parça veya sistemde aşırı sıcaklık",
       "category": "Component",
-      "source": "bitwerk_vagkit",
-      "confidence": "from_repo"
+      "source": "bitwerk_vagkit#name; ID and category checked against sae_j2012da",
+      "confidence": "standard"
+    },
+    {
+      "id": "99",
+      "name": "Learning limit exceeded",
+      "name_tr": "Öğrenme sınırı aşıldı",
+      "category": "Component",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "9A",
+      "name": "Operating conditions outside design limits",
+      "name_tr": "Çalışma koşulları tasarım sınırları dışında",
+      "category": "Component",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "9B",
+      "name": "Flow too high",
+      "name_tr": "Akış çok yüksek",
+      "category": "Component",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "9C",
+      "name": "Flow too low",
+      "name_tr": "Akış çok düşük",
+      "category": "Component",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "9D",
+      "name": "Component or system too cold",
+      "name_tr": "Parça veya sistem çok soğuk",
+      "category": "Component",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "9E",
+      "name": "Circuit or switch stuck on",
+      "name_tr": "Devre veya şalter ON konumunda takılı",
+      "category": "Component",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "9F",
+      "name": "Circuit or switch stuck off",
+      "name_tr": "Devre veya şalter OFF konumunda takılı",
+      "category": "Component",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "A1",
+      "name": "System voltage out of range",
+      "name_tr": "Sistem gerilimi aralık dışında",
+      "category": "Electrical (2)",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "A2",
+      "name": "System voltage too low",
+      "name_tr": "Sistem gerilimi çok düşük",
+      "category": "Electrical (2)",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
+    },
+    {
+      "id": "A3",
+      "name": "System voltage too high",
+      "name_tr": "Sistem gerilimi çok yüksek",
+      "category": "Electrical (2)",
+      "source": "sae_j2012da#FTB.Sub.Types (own wording)",
+      "confidence": "standard"
     }
   ],
   "status_bits": [
@@ -1197,6 +1468,99 @@
       "name": "Warning indicator requested",
       "name_tr": "Uyarı lambası isteniyor",
       "source": "udsoncan#Dtc.Status"
+    }
+  ],
+  "failure_categories": [
+    {
+      "first": "00",
+      "last": "0F",
+      "name": "General",
+      "name_tr": "Genel",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "10",
+      "last": "1F",
+      "name": "Electrical",
+      "name_tr": "Elektriksel",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "20",
+      "last": "2F",
+      "name": "Signal",
+      "name_tr": "Sinyal",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "30",
+      "last": "3F",
+      "name": "FM/PWM",
+      "name_tr": "FM/PWM",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "40",
+      "last": "4F",
+      "name": "System internal",
+      "name_tr": "Sistem içi",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "50",
+      "last": "5F",
+      "name": "System programming",
+      "name_tr": "Sistem programlama",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "60",
+      "last": "6F",
+      "name": "Algorithm-based",
+      "name_tr": "Algoritma tabanlı",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "70",
+      "last": "7F",
+      "name": "Mechanical",
+      "name_tr": "Mekanik",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "80",
+      "last": "8F",
+      "name": "Bus signal/message",
+      "name_tr": "Veri yolu sinyali/mesajı",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "90",
+      "last": "9F",
+      "name": "Component",
+      "name_tr": "Parça",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "A0",
+      "last": "AF",
+      "name": "Electrical (2)",
+      "name_tr": "Elektriksel (2)",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "B0",
+      "last": "EF",
+      "name": "Reserved",
+      "name_tr": "Rezerve",
+      "source": "sae_j2012da#FTB.Categories"
+    },
+    {
+      "first": "F0",
+      "last": "FF",
+      "name": "Manufacturer / supplier specific",
+      "name_tr": "Üreticiye / tedarikçiye özel",
+      "source": "sae_j2012da#FTB.Categories"
     }
   ]
 }

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: J1979-DA DTC extended data records (UDS 19 06)",
+  "target": "pids/j1979_da_tables.json",
+  "notes": "`data` is what follows the echoed record number in a 59 06 <DTC> <status> <record> response. `expect` lists exactly the fields that must come out. Values were worked by hand from the record layouts (`why` shows the arithmetic); the record 92 example uses the byte sequence of the SAE J1979-2 worked example for DTC P013001.",
+  "sources": {
+    "hand_worked": {"name": "Worked by hand from SAE J1979-DA (May 2023) Annex I record layouts", "url": "https://www.sae.org/standards/content/j1979da_202305/", "license": "own work (facts from the standard)", "use": "own", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"record": "90", "data": "0FA0", "expect": {"b1_counter_hours": 400}, "why": "0x0FA0 = 4000 x 0.1 h"},
+    {"record": "90", "data": "FFFF", "expect": {"b1_counter_hours": 6553.5}, "why": "65535 x 0.1 h, top of range"},
+    {"record": "90", "data": "0F", "expect": {}, "why": "truncated: 2 bytes needed"},
+    {"record": "91", "data": "00120034", "expect": {"iumpr_numerator": 18, "iumpr_denominator": 52}, "why": "0x0012 = 18 completions, 0x0034 = 52 conditions encountered"},
+    {"record": "92", "data": "02000A0BB00BB00BB00010004800000064", "expect": {"dtr_count": 2, "dtr1_uasid": 10, "dtr1_value_raw": 2992, "dtr1_min_raw": 2992, "dtr1_max_raw": 2992}, "why": "2 results; first: UaSID 000A (0.000122 V/bit), 0x0BB0 = 2992 -> 0.365024 V for value, min and max; second group (UaSID 0010, 0x48 = 72 ms, limits 0..100 ms) is not decoded by the fields"},
+    {"record": "92", "data": "00", "expect": {"dtr_count": 0}, "why": "no results: only the count byte"},
+    {"record": "93", "data": "A0D0", "expect": {"activity_numerator": 160, "activity_ratio_stored": 0.8156862745098039}, "why": "A = 0xA0 = 160 counts; B = 0xD0 = 208 / 255"},
+    {"record": "93", "data": "00FF", "expect": {"activity_numerator": 0, "activity_ratio_stored": 1}, "why": "255 / 255 = 1"}
+  ]
+}

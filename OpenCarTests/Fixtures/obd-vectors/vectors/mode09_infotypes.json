@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "kind": "vectors",
+  "title": "Golden vectors: Service $09 record InfoTypes",
+  "target": "pids/mode09.json",
+  "notes": "`data` is what follows `49 <InfoType> <number of data items>` (CAN) or `62 F8 <InfoType>` (OBDonUDS). `expect` lists exactly the fields that must come out (an enum field by its label, a text field by its string); `expect_items` gives one such object per item for InfoTypes with `item_bytes`. Expected values were worked by hand from the SAE J1979-DA (May 2023) Annex G scalings (`working` shows the arithmetic).",
+  "sources": {
+    "hand_worked": {"name": "Worked by hand from SAE J1979-DA (May 2023) Annex G as recorded in pids/mode09.json", "url": "https://www.sae.org/standards/content/j1979da_202305/", "license": "own work (facts from the licensed annex)", "use": "own", "retrieved": "2026-12-11"}
+  },
+  "vectors": [
+    {"infotype": "10", "data": "01", "expect": {"protocol_id": "OBDonUDS or ZEVonUDS"}, "working": "01 = OBDonUDS / ZEVonUDS"},
+    {"infotype": "15", "data": "02", "expect": {"motorcycle_category": "L3e-A3 (high performance)"}, "working": "02 = L3e-A3"},
+    {"infotype": "16", "data": "00000064000013880000005A0000119400000E10000F42400000012CFFFFFFFF", "expect": {"igncntr_r": 100, "igncntr_l": 5000, "feocntr_r": 90, "feocntr_l": 4500, "ert_r": 3600, "ert_l": 1000000, "iert_r": 300, "iert_l": 4294967295}, "working": "eight u32 big-endian, 1 per bit: 64=100, 1388=5000, 5A=90, 1194=4500, E10=3600 s, F4240=1000000 s, 12C=300 s, FFFFFFFF"},
+    {"infotype": "17", "data": "000003E80098968000000064FFFFFFFF", "expect": {"dt_r": 100, "dt_l": 1000000, "fc_r": 1, "fc_l": 42949672.95}, "working": "1000 x 0.1 km; 10000000 x 0.1 km; 100 x 0.01 L; 4294967295 x 0.01 L"},
+    {"infotype": "18", "data": "00000001000000000000000A00000005", "expect": {"pke_r": 1, "pke_l": 0, "eoe_r": 1, "eoe_l": 0.5}, "working": "PKE 1 per bit; EOE 10 x 0.1 kWh, 5 x 0.1 kWh"},
+    {"infotype": "41", "data": "0168019000FA0064", "expect": {"ert_a": 3600, "dt_a": 100, "eoe_a": 250, "vfc_a": 50}, "working": "360 x 10 s; 400 x 0.25 km; 250 x 1 kWh; 100 x 0.5 L"},
+    {"infotype": "45", "data": "00000E10000000C80000000100000003", "expect": {"ert_l": 3600, "dt_l": 1, "eoe_l": 1, "vfc_l": 1.5}, "working": "3600 x 1 s; 200 x 5 m = 1 km; 1 x 1 kWh; 3 x 0.5 L"},
+    {"infotype": "46", "data": "00000002000000000000000000000000000000020000000000000001", "expect": {"efc_l": 1, "iert_l": 0, "iefc_l": 0, "uert_l": 0, "pke_l": 10, "ptoert_l": 0, "ptofc_l": 0.5}, "working": "2 x 0.5 L; PKE numerator 2 x 5 km²/h²; 1 x 0.5 L"},
+    {"infotype": "78", "data": "03201F40", "expect": {"pwr_rating": 400, "rpm_rating": 2000}, "working": "800 x 0.5 kW; 8000 x 0.25 rpm"},
+    {"infotype": "79", "data": "0A", "expect": {"mad": 10}, "working": "1 count per bit"},
+    {"infotype": "7A", "data": "000101010200", "expect_items": [{"aes_id": 1, "aes_active": "Active"}, {"aes_id": 258, "aes_active": "Not active"}], "working": "two 3-byte items: id 0001, state bit 0 = 1; id 0102 = 258, state 0"},
+    {"infotype": "81", "data": "FFFFFC18000003E8", "expect": {"hvb_nah": -1, "hvb_ne": 1}, "working": "signed: FFFFFC18 = -1000 x 0.001 Ah; 1000 x 0.001 kWh"},
+    {"infotype": "82", "data": "00100020", "expect": {"obdcond": 16, "igncntr": 32}, "working": "two u16 counters"},
+    {"infotype": "8E", "data": "3C28", "expect": {"avg_battemp_psa_r": 20, "avg_battemp_psa_l": 0}, "working": "60 - 40; 40 - 40"},
+    {"infotype": "8E", "data": "00FF", "expect": {"avg_battemp_psa_r": -40, "avg_battemp_psa_l": 215}, "working": "0 - 40; 255 - 40"},
+    {"infotype": "94", "data": "AA14", "expect": {"max_battemp_l": 130, "min_battemp_l": -20}, "working": "170 - 40; 20 - 40"},
+    {"infotype": "9A", "data": "010100", "expect": {"ress_t_temp_rngaxis": "Boundaries 20, 30, 40, 50, 60 °C", "ress_time_soc_rngaxis": "Boundaries 25, 50, 60, 70, 80, 90, 95 % SOC", "ress_cnts_dod_rngaxis": "Table not supported"}, "working": "1, 1, 0"},
+    {"infotype": "9A", "data": "01", "expect": {"ress_t_temp_rngaxis": "Boundaries 20, 30, 40, 50, 60 °C"}, "working": "truncated: bytes B and C missing, their fields are absent"},
+    {"infotype": "A2", "data": "3230323330353135", "expect": {"manf_date": "20230515"}, "working": "ASCII digits"},
+    {"infotype": "A5", "data": "FF", "expect": {"v2x_rat": 100}, "working": "255 x 100/255"},
+    {"infotype": "A5", "data": "80", "expect": {"v2x_rat": 50.19607843137255}, "working": "128 x 100/255"},
+    {"infotype": "A6", "data": "00C8", "expect": {"cec_wc": 20}, "working": "200 x 0.1 Wh/km"},
+    {"infotype": "61", "data": "0000000200002710", "expect_items": [{"bin_value": 0.001}, {"bin_value": 5}], "working": "4-byte bins: 2 x 0.0005 g; 10000 x 0.0005 g"},
+    {"infotype": "64", "data": "0004FFFF", "expect_items": [{"bin_value": 1}, {"bin_value": 16383.75}], "working": "2-byte bins: 4 x 0.25 km; 65535 x 0.25 km"},
+    {"infotype": "70", "data": "000000C8", "expect_items": [{"bin_value": 1}], "working": "200 x 5 m = 1 km"}
+  ]
+}

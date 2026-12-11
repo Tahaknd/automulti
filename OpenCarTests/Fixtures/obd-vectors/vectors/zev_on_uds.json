@@ -1,0 +1,647 @@
+{
+ "schema": 1,
+ "kind": "vectors",
+ "title": "Golden vectors: ZEVonUDS (SAE J1979-3) DIDs and response layouts",
+ "target": "pids/j1979_3_zev.json",
+ "require_full_coverage": true,
+ "notes": "Same two kinds as vectors/obd_on_uds.json: `did` vectors decode the data after the echoed DID with that DID's fields (`expect` lists exactly the fields that come out; bitmap DIDs use `expect_supported`); `decoder` vectors run a uds_* function of tools/obd_decode.py on a whole response. Values worked by hand from the J1979-DA layouts (`why` shows the arithmetic); the F45B and 19 42 vectors use the bytes of the SAE J1979-3 worked examples.",
+ "sources": {
+  "hand_worked": {
+   "name": "Worked by hand from SAE J1979-3 (Dec 2022) and J1979-DA (May 2023) layouts",
+   "url": "https://www.sae.org/standards/content/j1979-3_202212/",
+   "license": "own work (facts from the standard)",
+   "use": "own",
+   "retrieved": "2026-12-11"
+  }
+ },
+ "vectors": [
+  {
+   "did": "F400",
+   "data": "BFBFA891",
+   "expect_supported": [
+    "F401",
+    "F403",
+    "F404",
+    "F405",
+    "F406",
+    "F407",
+    "F408",
+    "F409",
+    "F40B",
+    "F40C",
+    "F40D",
+    "F40E",
+    "F40F",
+    "F410",
+    "F411",
+    "F413",
+    "F415",
+    "F419",
+    "F41C",
+    "F420"
+   ],
+   "why": "J1979-3 7.1.2.1 example ECU 1 (same bitmap convention as J1979-2)"
+  },
+  {
+   "did": "F420",
+   "data": "80000000",
+   "expect_supported": [
+    "F421"
+   ],
+   "why": "top bit = F421"
+  },
+  {
+   "did": "F440",
+   "data": "00000020",
+   "expect_supported": [
+    "F45B"
+   ],
+   "why": "F45B is position 0x1B = 27: byte D, third bit (0x20)"
+  },
+  {
+   "did": "F460",
+   "data": "00000000",
+   "expect_supported": [],
+   "why": "empty range"
+  },
+  {
+   "did": "F480",
+   "data": "00000040",
+   "expect_supported": [
+    "F49A"
+   ],
+   "why": "F49A is position 26: byte D, second bit (0x40)"
+  },
+  {
+   "did": "F4A0",
+   "data": "04004CCF",
+   "expect_supported": [
+    "F4A6",
+    "F4B2",
+    "F4B5",
+    "F4B6",
+    "F4B9",
+    "F4BA",
+    "F4BD",
+    "F4BE",
+    "F4BF",
+    "F4C0"
+   ],
+   "why": "A 04 = position 6; C 4C = 18, 21, 22; D CF = 25, 26, 29, 30, 31, 32 (chain to F4C0)"
+  },
+  {
+   "did": "F4C0",
+   "data": "C019DD40",
+   "expect_supported": [
+    "F4C1",
+    "F4C2",
+    "F4CC",
+    "F4CD",
+    "F4D0",
+    "F4D1",
+    "F4D2",
+    "F4D4",
+    "F4D5",
+    "F4D6",
+    "F4D8",
+    "F4DA"
+   ],
+   "why": "A C0 = 1, 2; B 19 = 12, 13, 16; C DD = 17, 18, 20, 21, 22, 24; D 40 = 26"
+  },
+  {
+   "did": "F4E0",
+   "data": "00000000",
+   "expect_supported": [],
+   "why": "empty range"
+  },
+  {
+   "did": "F800",
+   "data": "40412001",
+   "expect_supported": [
+    "F802",
+    "F80A",
+    "F810",
+    "F813",
+    "F820"
+   ],
+   "why": "A 40 = VIN; B 41 = 10 (ECU name), 16 (protocol id); C 20 = 19 (test group); D 01 = next bitmap"
+  },
+  {
+   "did": "F880",
+   "data": "C8080001",
+   "expect_supported": [
+    "F881",
+    "F882",
+    "F885",
+    "F88D",
+    "F8A0"
+   ],
+   "why": "A C8 = 1, 2, 5; B 08 = 13; D 01 = next bitmap"
+  },
+  {
+   "did": "F8A0",
+   "data": "81000000",
+   "expect_supported": [
+    "F8A1",
+    "F8A8"
+   ],
+   "why": "A 81 = positions 1 and 8"
+  },
+  {
+   "did": "F45B",
+   "data": "40",
+   "expect": {
+    "hv_soc": 25.098039215686274
+   },
+   "why": "J1979-3 7.1.2.2 example: 0x40 = 64 x 100 / 255 = 25.1 %"
+  },
+  {
+   "did": "F49A",
+   "data": "0F035DC0FF38",
+   "expect": {
+    "hev_data_supported": {
+     "value": 15,
+     "flags": [
+      "charging_state",
+      "battery_voltage",
+      "battery_current",
+      "enhanced_charging_state"
+     ]
+    },
+    "hev_charge_mode": {
+     "value": 1,
+     "label": "charge depleting"
+    },
+    "hev_charge_mode_enhanced": {
+     "value": 1,
+     "label": "charge depleting (propulsion active)"
+    },
+    "hev_battery_voltage": 375,
+    "hev_battery_current": -20
+   },
+   "why": "B 03: bit 0 = 1 (depleting), bits 1-2 = 01; 0x5DC0 = 24000 x 1/64 V = 375 V; 0xFF38 = -200 x 0.1 A = -20 A (charging)"
+  },
+  {
+   "did": "F49A",
+   "data": "020064000000",
+   "expect": {
+    "hev_data_supported": {
+     "value": 2,
+     "flags": [
+      "battery_voltage"
+     ]
+    },
+    "hev_battery_voltage": 400
+   },
+   "why": "only voltage reported: 0x6400 = 25600 / 64 = 400 V"
+  },
+  {
+   "did": "F49A",
+   "data": "080600000000",
+   "expect": {
+    "hev_data_supported": {
+     "value": 8,
+     "flags": [
+      "enhanced_charging_state"
+     ]
+    },
+    "hev_charge_mode_enhanced": {
+     "value": 3,
+     "label": "propulsion not active"
+    }
+   },
+   "why": "A 08: only the enhanced state; B 06: bits 1-2 = 11 = propulsion system not active (J1979-DA PID 9A)"
+  },
+  {
+   "did": "F4A6",
+   "data": "0001E240",
+   "expect": {
+    "odometer": 12345.6
+   },
+   "why": "0x0001E240 = 123456 x 0.1 km"
+  },
+  {
+   "did": "F4B2",
+   "data": "E6",
+   "expect": {
+    "hv_soh": 90.19607843137256
+   },
+   "why": "230 x 100 / 255"
+  },
+  {
+   "did": "F4B3",
+   "data": "010FA007D00000000000000000000000000000",
+   "expect": {
+    "charge_rate_supported": {
+     "value": 1,
+     "flags": [
+      "pack_a"
+     ]
+    },
+    "charge_rate_system": 200,
+    "charge_rate_a": 100
+   },
+   "why": "0x0FA0 = 4000 x 0.05 kW = 200 kW; pack A 0x07D0 = 2000 x 0.05 = 100 kW"
+  },
+  {
+   "did": "F4B5",
+   "data": "03791884D07D00000000000000000000000000",
+   "expect": {
+    "hv_current_supported": {
+     "value": 3,
+     "flags": [
+      "pack_a",
+      "pack_b"
+     ]
+    },
+    "hv_current_system": -50,
+    "hv_current_a": 100,
+    "hv_current_b": 0
+   },
+   "why": "0x7918 = 31000 x 0.05 - 1600 = -50 A; 0x84D0 = 34000 -> 100 A; 0x7D00 = 32000 -> 0 A"
+  },
+  {
+   "did": "F4B6",
+   "data": "001F4000000000000000000000000000000000",
+   "expect": {
+    "hv_voltage_supported": {
+     "value": 0,
+     "flags": []
+    },
+    "hv_voltage_system": 400
+   },
+   "why": "no pack bits; whole system 0x1F40 = 8000 x 0.05 V = 400 V"
+  },
+  {
+   "did": "F4B7",
+   "data": "3F37413C463201",
+   "expect": {
+    "hv_temps_supported": {
+     "value": 63,
+     "flags": [
+      "min_cell",
+      "max_cell",
+      "avg_cell",
+      "bus_bar",
+      "coolant",
+      "thermal_state"
+     ]
+    },
+    "hv_cell_temp_min": 15,
+    "hv_cell_temp_max": 25,
+    "hv_cell_temp_avg": 20,
+    "hv_busbar_temp": 30,
+    "hv_coolant_temp": 10,
+    "hv_thermal_state": {
+     "value": 1,
+     "label": "active cooling"
+    }
+   },
+   "why": "each byte minus 40: 55, 65, 60, 70, 50 -> 15, 25, 20, 30, 10 C; G 01 = active cooling"
+  },
+  {
+   "did": "F4B7",
+   "data": "01280000000000",
+   "expect": {
+    "hv_temps_supported": {
+     "value": 1,
+     "flags": [
+      "min_cell"
+     ]
+    },
+    "hv_cell_temp_min": 0
+   },
+   "why": "only the min cell temperature: 0x28 = 40 - 40 = 0 C"
+  },
+  {
+   "did": "F4B8",
+   "data": "05A0",
+   "expect": {
+    "hv_time_since_balance": 1440
+   },
+   "why": "0x05A0 = 1440 min = 24 h"
+  },
+  {
+   "did": "F4B9",
+   "data": "0E740F3C",
+   "expect": {
+    "hv_cell_voltage_min": 3.7,
+    "hv_cell_voltage_max": 3.9
+   },
+   "why": "0x0E74 = 3700 mV, 0x0F3C = 3900 mV"
+  },
+  {
+   "did": "F4BA",
+   "data": "FF0BB80FA0",
+   "expect": {
+    "hv_power_available": 100,
+    "hv_charge_current_limit": 300,
+    "hv_discharge_current_limit": 400
+   },
+   "why": "FF = 100 %; 0x0BB8 = 3000 x 0.1 A; 0x0FA0 = 4000 x 0.1 A"
+  },
+  {
+   "did": "F4BD",
+   "data": "80000027100000000000000000000000000000000000000000000000000000000000000064",
+   "expect": {
+    "energy_throughput_supported": {
+     "value": 128,
+     "flags": [
+      "pack_h"
+     ]
+    },
+    "energy_throughput_system": 1000,
+    "energy_throughput_h": 10
+   },
+   "why": "10000 x 100 Wh = 1000 kWh; pack H (last 4 bytes, AH-AK) 100 x 100 Wh = 10 kWh"
+  },
+  {
+   "did": "F4BE",
+   "data": "01F5FA00000000000000",
+   "expect": {
+    "pack_soh_supported": {
+     "value": 1,
+     "flags": [
+      "pack_a"
+     ]
+    },
+    "pack_soh_system": 98,
+    "pack_soh_a": 100
+   },
+   "why": "245 x 0.4 = 98 %; 250 x 0.4 = 100 %"
+  },
+  {
+   "did": "F4BF",
+   "data": "00200000000000000000000000000000000000",
+   "expect": {
+    "soc_min_recommended_supported": {
+     "value": 0,
+     "flags": []
+    },
+    "soc_min_recommended_system": 12.8
+   },
+   "why": "0x2000 = 8192 x 0.0015625 % = 12.8 %"
+  },
+  {
+   "did": "F4C1",
+   "data": "00F00000000000000000000000000000000000",
+   "expect": {
+    "soc_max_recommended_supported": {
+     "value": 0,
+     "flags": []
+    },
+    "soc_max_recommended_system": 96
+   },
+   "why": "0xF000 = 61440 x 0.0015625 % = 96 %"
+  },
+  {
+   "did": "F4C2",
+   "data": "02011170000000008CA0000000000000000000000000000000000000",
+   "expect": {
+    "discharge_capacity_supported": {
+     "value": 2,
+     "flags": [
+      "pack_b"
+     ]
+    },
+    "discharge_capacity_system": 70,
+    "discharge_capacity_b": 36
+   },
+   "why": "0x011170 = 70000 Wh = 70 kWh; pack B (H,I,J) 0x008CA0 = 36000 Wh"
+  },
+  {
+   "did": "F4CC",
+   "data": "031F40FC18000000000000000000000000",
+   "expect": {
+    "motor_supported": {
+     "value": 3,
+     "flags": [
+      "motor_a",
+      "motor_b"
+     ]
+    },
+    "motor_rpm_a": 8000,
+    "motor_rpm_b": -1000
+   },
+   "why": "0x1F40 = 8000 rpm; 0xFC18 = -1000 rpm (signed)"
+  },
+  {
+   "did": "F4CD",
+   "data": "01FF9C0000000000000000000000000000",
+   "expect": {
+    "motor_supported": {
+     "value": 1,
+     "flags": [
+      "motor_a"
+     ]
+    },
+    "motor_torque_a": -100
+   },
+   "why": "0xFF9C = -100 Nm (regenerating)"
+  },
+  {
+   "did": "F4D0",
+   "data": "0701F4006400C8",
+   "expect": {
+    "capacity_metrics_supported": {
+     "value": 7,
+     "flags": [
+      "distance_since_soh",
+      "reserve_remaining",
+      "reserve_initial"
+     ]
+    },
+    "distance_since_soh_update": 500,
+    "reserve_energy_remaining": 10,
+    "reserve_energy_initial": 20
+   },
+   "why": "500 km; 100 x 0.1 kWh; 200 x 0.1 kWh"
+  },
+  {
+   "did": "F4D1",
+   "data": "0FA00B54",
+   "expect": {
+    "charge_power_limit": 200,
+    "charge_power_actual": 145
+   },
+   "why": "4000 x 0.05 kW; 2900 x 0.05 kW"
+  },
+  {
+   "did": "F4D2",
+   "data": "03F2E6",
+   "expect": {
+    "certified_supported": {
+     "value": 3,
+     "flags": [
+      "soce",
+      "socr"
+     ]
+    },
+    "soce": 94.90196078431373,
+    "socr": 90.19607843137256
+   },
+   "why": "242 x 100 / 255; 230 x 100 / 255"
+  },
+  {
+   "did": "F4D2",
+   "data": "01FF00",
+   "expect": {
+    "certified_supported": {
+     "value": 1,
+     "flags": [
+      "soce"
+     ]
+    },
+    "soce": 100
+   },
+   "why": "only SOCE reported: FF = 100 %"
+  },
+  {
+   "did": "F4D4",
+   "data": "000F4240",
+   "expect": {
+    "hv_energy_1s": 1
+   },
+   "why": "1 000 000 x 1e-6 Wh = 1 Wh in the last second"
+  },
+  {
+   "did": "F4D4",
+   "data": "FFF0BDC0",
+   "expect": {
+    "hv_energy_1s": -1
+   },
+   "why": "two's complement of 1 000 000: -1 Wh (energy into the battery)"
+  },
+  {
+   "did": "F4D5",
+   "data": "0F2328006401F4000186A0",
+   "expect": {
+    "fuel_cell_supported": {
+     "value": 15,
+     "flags": [
+      "voltage",
+      "fuel_rate",
+      "current",
+      "energy"
+     ]
+    },
+    "fc_voltage": 450,
+    "fc_fuel_1s": 0.05,
+    "fc_charge_1s": 10,
+    "fc_energy_1s": 10
+   },
+   "why": "9000 x 0.05 V; 100 x 0.0005 g; 500 x 0.02 mAh; 100000 x 0.0001 Wh"
+  },
+  {
+   "did": "F4D6",
+   "data": "0019",
+   "expect": {
+    "psa_trips_since_clear": 25
+   },
+   "why": "0x19 = 25 trips"
+  },
+  {
+   "did": "F4D8",
+   "data": "01",
+   "expect": {
+    "capacity_calc_ready": {
+     "value": 1,
+     "label": "ready"
+    }
+   },
+   "why": "bit 0 set"
+  },
+  {
+   "did": "F4DA",
+   "data": "FFFE7960",
+   "expect": {
+    "hv_charge_1s": -0.1
+   },
+   "why": "0xFFFE7960 = -100 000 x 1e-6 Ah"
+  },
+  {
+   "decoder": "uds_read_dids",
+   "response": "62F45B40F4B90E740F3C",
+   "args": {
+    "did_lengths": {
+     "F45B": 1,
+     "F4B9": 4
+    }
+   },
+   "expect": [
+    {
+     "did": "F45B",
+     "data": "40"
+    },
+    {
+     "did": "F4B9",
+     "data": "0E740F3C"
+    }
+   ],
+   "why": "two ZEV DIDs in one physical answer"
+  },
+  {
+   "decoder": "uds_dtc_list",
+   "response": "594233FF0204 02014211AF 0201951CAF 02023400AF 0202CD00AF 02035713AF 020A2211AF",
+   "expect": {
+    "subfunction": 66,
+    "functional_group": 51,
+    "status_availability": 255,
+    "severity_availability": 2,
+    "format": 4,
+    "dtcs": [
+     {
+      "code": "P014211",
+      "raw": "014211",
+      "status": 175,
+      "severity": 2
+     },
+     {
+      "code": "P01951C",
+      "raw": "01951C",
+      "status": 175,
+      "severity": 2
+     },
+     {
+      "code": "P023400",
+      "raw": "023400",
+      "status": 175,
+      "severity": 2
+     },
+     {
+      "code": "P02CD00",
+      "raw": "02CD00",
+      "status": 175,
+      "severity": 2
+     },
+     {
+      "code": "P035713",
+      "raw": "035713",
+      "status": 175,
+      "severity": 2
+     },
+     {
+      "code": "P0A2211",
+      "raw": "0A2211",
+      "status": 175,
+      "severity": 2
+     }
+    ]
+   },
+   "why": "J1979-3 7.2.4 example ECU 1 (BECM): six confirmed ZEV propulsion DTCs, group 33, class 1"
+  },
+  {
+   "decoder": "uds_dtc_list",
+   "response": "594233FF0204",
+   "expect": {
+    "subfunction": 66,
+    "functional_group": 51,
+    "status_availability": 255,
+    "severity_availability": 2,
+    "format": 4,
+    "dtcs": []
+   },
+   "why": "J1979-3 7.2.4 example ECU 2 (EBCM): no DTCs, header only"
+  }
+ ]
+}

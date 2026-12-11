@@ -1,334 +1,2071 @@
 {
   "schema": 1,
   "kind": "obd_on_uds",
-  "title": "OBDonUDS (SAE J1979-2) / WWH-OBD: mapping from classic J1979 services to UDS",
-  "notes": "OBDonUDS replaces the J1979 services 01-0A with four UDS services (22, 19, 14, 31); PIDs, MIDs and InfoTypes move into 2-byte DIDs and DTCs become 3 bytes (2-byte J2012 code + failure type byte) with a UDS status byte. SAE J1979-2, J1979-DA and ISO 27145 are paywalled and were not read: every row names the free source it rests on. Confidence: standard = the knowledge note's 'high', from_repo = 'medium', low = 'low'; where the note grades two aspects of one row differently, the row carries the grade of the mapping itself and `notes` names the weaker aspect. `request` is an example or template of the request bytes (<...> = variable part). Open questions kept in `notes`: 19 42 mask order, 19 55 record size, F501 layout, extended-data record numbers, readiness group identifiers, groupOfDTC for clear. The detection procedure is AutoMulti's design resting on the cited facts; the interpretation of F810/F41C values is unverified. ZEVonUDS (J1979-3) uses the same services and DID scheme: treat as the same dialect with a capability mask (no freeze frames, no permanent DTCs).",
+  "title": "OBDonUDS (SAE J1979-2): services, record layouts, timing, NRC rules and J1979-2-only DIDs",
+  "notes": "Rebuilt from the licensed SAE J1979-2 (Apr 2021) and J1979-DA (May 2023): facts only, every name and note in our own words; section numbers in `source`. Read services are 22 and 19; 14 (clear) and 31 (routines) change the vehicle and are expert-mode only. Classic PIDs keep their data bytes under DID F400 + PID, so pids/sae_j1979_mode01.json decodes F4xx; this file adds what is new in J1979-2 (F501-F505, F810, F879, F882), the response layouts with their reference decoders (tools/obd_decode.py uds_*) and the rules a client needs. ZEVonUDS (J1979-3) is the subset in pids/j1979_3_zev.json. Extended data record layouts and DTC class bits: pids/j1979_da_tables.json.",
   "sources": {
-    "eti_slides": {
-      "name": "ETI-hosted SAE slide deck: On-Board-Diagnostics Communication, the proposal for using UDS services for OBD",
-      "url": "https://etools.org/wp-content/uploads/2024/09/OBDonUDS.pdf",
-      "license": "Copyrighted presentation; facts only",
+    "sae_j1979_2": {
+      "name": "SAE J1979-2 (Apr 2021): E/E diagnostic test modes, OBDonUDS",
+      "url": "https://www.sae.org/standards/content/j1979-2_202104/",
+      "license": "proprietary (licensed copy, facts only)",
       "use": "facts",
       "retrieved": "2026-12-11",
-      "notes": "Proposal-phase document; service IDs match later sources, details may have shifted in the released SAE J1979-2."
+      "notes": "Service identifiers, record layouts, byte positions, timing values and NRC rules re-expressed in our own words; section numbers in `source` details. No text or tables copied."
     },
-    "autosar_dcm": {
-      "name": "AUTOSAR CP SWS Diagnostic Communication Manager R23-11",
-      "url": "https://www.autosar.org/fileadmin/standards/R23-11/CP/AUTOSAR_CP_SWS_DiagnosticCommunicationManager.pdf",
-      "license": "AUTOSAR proprietary, free to read; facts only",
-      "use": "facts",
-      "retrieved": "2026-12-11"
-    },
-    "autosar_dem": {
-      "name": "AUTOSAR CP SWS Diagnostic Event Manager R23-11",
-      "url": "https://www.autosar.org/fileadmin/standards/R23-11/CP/AUTOSAR_CP_SWS_DiagnosticEventManager.pdf",
-      "license": "AUTOSAR proprietary, free to read; facts only",
-      "use": "facts",
-      "retrieved": "2026-12-11"
-    },
-    "udsoncan": {
-      "name": "udsoncan (python-udsoncan) source at commit 07d7be1 and docs",
-      "url": "https://github.com/pylessard/python-udsoncan",
-      "license": "MIT",
+    "sae_j1979_da": {
+      "name": "SAE J1979-DA (May 2023): digital annex of E/E diagnostic test modes",
+      "url": "https://www.sae.org/standards/content/j1979da_202305/",
+      "license": "proprietary (licensed copy, facts only)",
       "use": "facts",
       "retrieved": "2026-12-11",
-      "notes": "Free reference used for ISO 14229-1 facts; the paywalled standard itself was not read. NRC names/values cross-checked with Wikipedia 'Unified Diagnostic Services'."
-    },
-    "wiki_pids": {
-      "name": "Wikipedia: OBD-II PIDs",
-      "url": "https://en.wikipedia.org/wiki/OBD-II_PIDs",
-      "license": "CC BY-SA 4.0",
-      "use": "facts",
-      "retrieved": "2026-12-11"
-    },
-    "css_obd2": {
-      "name": "CSS Electronics: OBD2 Explained",
-      "url": "https://www.csselectronics.com/pages/obd2-explained-simple-intro",
-      "license": "Copyrighted web tutorial; facts only",
-      "use": "facts",
-      "retrieved": "2026-12-11"
-    },
-    "softing_2023": {
-      "name": "P. Subke (Softing): OBD evolves for ICE and zero-emission propulsion systems, SAE Truck & Off-Highway Engineering, Aug 2023",
-      "url": "https://automotive.softing.com/fileadmin/sof-files/pdf/ae/articles/2023/SAE_International_Softing_Automotive_OBD_evolves_for_ICE_and_zero-emission_propulsion_Systems_23TOHE08.pdf",
-      "license": "Copyrighted article; facts only",
-      "use": "facts",
-      "retrieved": "2026-12-11"
+      "notes": "Normative values (DID layouts, ITID values, readiness group IDs). Where J1979-2 and the annex disagree, the annex wins and the row says so."
     },
     "automulti_notes": {
-      "name": "AutoMulti protocol knowledge notes (docs/knowledge/30_uds.md, 31_obd_on_uds.md): author's design and background knowledge",
+      "name": "AutoMulti protocol knowledge notes (docs/knowledge/31_obd_on_uds.md): author's design",
       "url": "https://automulti.com/obd-data/",
       "license": "own work",
       "use": "own",
       "retrieved": "2026-12-11",
-      "notes": "Used only where the notes mark an item as the author's design or as unverified background knowledge; such entries are confidence low."
+      "notes": "Only for client behaviour that the standard leaves to the tester (fallback order, caching)."
     }
   },
   "service_map": [
     {
       "classic": "01",
-      "uds": "22 ReadDataByIdentifier, DID F400 + PID",
+      "uds": "22 ReadDataByIdentifier, DID F400-F5FF, F700-F7FF",
       "request": "22 F4 0D",
-      "description": "Current data (PID): DID = 0xF400 + PID; PIDs >= 0x100 continue in F500-F5FF.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Example 22 F4 0D -> 62 F4 0D 32 (CSS Electronics trace); rule also in AUTOSAR Dcm ('adding 0xF400 to the Pid'). A functional request is answered by every OBD ECU that supports the DID. One DID per request is the safe default; multi-DID requests are unverified."
+      "description": "Current data: DID = F400 + PID; extended PIDs continue in F5xx and F7xx.",
+      "source": "sae_j1979_2#6.1 Table 3",
+      "confidence": "standard"
     },
     {
       "classic": "01 00/20/.../E0",
-      "uds": "22 ReadDataByIdentifier, DID F400/F420/.../F4E0",
+      "uds": "22 ReadDataByIdentifier, supported-DID bitmaps F400/F420/.../F4E0",
       "request": "22 F4 00",
-      "description": "Supported-PID bitmaps: same 4-byte bitmap convention as classic (MSB of byte A = ID+1, LSB of byte D = next bitmap exists).",
-      "source": "autosar_dcm#OBD PID range (F400-F4FF) availability DIDs",
-      "confidence": "from_repo",
-      "notes": "Bitmap DIDs F400, F420, F440, F460, F480, F4A0, F4C0, F4E0. Continuation into F5xx bitmaps is unverified background knowledge."
-    },
-    {
-      "classic": "01 01",
-      "uds": "22 ReadDataByIdentifier, DID F501; plus 19 56 and DTC status bits 4 and 6",
-      "request": "22 F5 01",
-      "description": "Readiness / MIL / DTC count: I/M readiness data DID F501, plus DTC-based readiness.",
-      "source": "autosar_dem#SWS_Dem_01368",
-      "confidence": "from_repo",
-      "notes": "Existence of F501 is sourced (medium); its byte layout was not found in any free source (low): show raw hex until captured. Whether F401/F441 still exist in J1979-2 is not known."
+      "description": "Supported PIDs: same 4-byte bitmap per 32 DIDs; the last bit of F4E0 chains to F500, of F5E0 to F700.",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
     },
     {
       "classic": "02",
-      "uds": "19 04 ReadDTCInformation reportDTCSnapshotRecordByDTCNumber",
-      "request": "19 04 <DTC(3)> <recNo>",
-      "description": "Freeze frame: snapshot records per DTC; record 00 = first occurrence, F0 = most recent, FF = all.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Service mapping is high confidence; the legislated record numbers 00 and F0 come from AUTOSAR Dem SWS_Dem_01371 (medium). Response 59 04 <DTC(3)> <status> {recNo didCount {DID(2) data}*}*; the DIDs inside are F4xx PID DIDs and the record is not self-describing, so the parser needs the PID length table."
-    },
-    {
-      "classic": "02 (list)",
-      "uds": "19 03 ReadDTCInformation reportDTCSnapshotIdentification",
-      "request": "19 03",
-      "description": "Which DTCs have a freeze frame.",
-      "source": "udsoncan#udsoncan/services/ReadDTCInformation.py:296-299",
-      "confidence": "low",
-      "notes": "Generic UDS; its use in J1979-2 is not confirmed."
+      "uds": "19 04 reportDTCSnapshotRecordByDTCNumber",
+      "request": "19 04 <DTC 3 bytes> 00",
+      "description": "Freeze frame of one DTC: record 00 = first stored, F0 = most recent.",
+      "source": "sae_j1979_2#6.1 Table 3; 7.2",
+      "confidence": "standard"
     },
     {
       "classic": "03",
-      "uds": "19 42 ReadDTCInformation reportWWHOBDDTCByMaskRecord, FGID 33, status mask 08",
-      "request": "19 42 33 08 1E",
-      "description": "Confirmed emission DTCs.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Open question, mask order: send 19 42 <FGID> <statusMask> <severityMask> (udsoncan, Wireshark and a CSS Electronics trace agree); py-uds docs and the AUTOSAR Dcm bullet list give severity before status. A swapped reading of 33 08 1E still matches most stored DTCs (over-reports rather than fails): always post-filter records by the status byte in the response. Severity mask 1E = all GTR classes (FF and 1F also seen). Response 59 42 33 <statusAvail> <sevAvail> <format> {severity(1) DTC(3) status(1)}*, 5 bytes per record; DTCFormatIdentifier 04 (J2012-DA) or 02 (J1939-73). AUTOSAR Dcm SWS_Dcm_01343: only FGID 33."
-    },
-    {
-      "classic": "07",
-      "uds": "19 42 ReadDTCInformation reportWWHOBDDTCByMaskRecord, FGID 33, status mask 04",
-      "request": "19 42 33 04 1E",
-      "description": "Pending emission DTCs.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Same layout and mask-order question as the confirmed-DTC row. Real trace (CSS Electronics, heavy-duty WWH-OBD): 19 42 33 04 1F -> 59 42 33 5C 1E 04 | 02 20 3D 00 2F | ... (P203D-00)."
-    },
-    {
-      "classic": "0A",
-      "uds": "19 55 ReadDTCInformation reportWWHOBDDTCWithPermanentStatus, FGID 33",
-      "request": "19 55 33",
-      "description": "Permanent DTCs.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Open question, record size: response 59 55 33 <statusAvail> <format> {DTC(3) status(1)}* with 4-byte records per py-uds, Wireshark and AUTOSAR Dcm SWS_Dcm_01659; udsoncan parses 5-byte records (with severity). Implement 4-byte records; if (len - 5) % 4 != 0 and (len - 5) % 5 == 0 fall back to 5-byte parsing and log."
+      "uds": "19 42 reportWWHOBDDTCByMaskRecord, status mask 08",
+      "request": "19 42 33 08 02",
+      "description": "Confirmed emission DTCs (functional group 33, status confirmed, severity class 1).",
+      "source": "sae_j1979_2#6.1 Table 3; 7.3",
+      "confidence": "standard"
     },
     {
       "classic": "04",
-      "uds": "14 ClearDiagnosticInformation, groupOfDTC FFFF33",
+      "uds": "14 ClearDiagnosticInformation, group FFFF33",
       "request": "14 FF FF 33",
-      "description": "Clear emission DTCs and reset monitors.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Service is high confidence; that J1979-2 requires group FFFF33 (emissions group, AUTOSAR Dem SWS_Dem_01338) rather than FFFFFF is medium. Response 54. Sending it functionally like classic service 04 is background knowledge. Gate: same confirmation as classic 04."
+      "description": "Clear emission-related fault memory. Changes the vehicle: expert mode only.",
+      "source": "sae_j1979_2#6.1 Table 3; 7.4",
+      "confidence": "standard"
     },
     {
       "classic": "05",
       "uds": "none",
-      "description": "Oxygen sensor tests: never existed on CAN; covered by on-board monitor data.",
-      "source": "wiki_pids#Services / Modes",
+      "description": "Oxygen sensor test results are not carried over; they live in F6xx test results.",
+      "source": "sae_j1979_2#7.5",
       "confidence": "standard"
     },
     {
       "classic": "06",
-      "uds": "22 ReadDataByIdentifier, DID F600 + MID",
-      "request": "22 F6 mm",
-      "description": "On-board monitor test results: DID = 0xF600 + MID; supported-MID bitmaps F600, F620, ... F6E0.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Range is high confidence, bitmap DIDs medium (by composition). The ETI deck maps MIDs to F600-F7FF; the meaning of F700-F7FF is disputed (see did_ranges). Whether the payload after the DID matches the classic layout must be verified per item (low)."
+      "uds": "22 ReadDataByIdentifier, DID F600-F6FF",
+      "request": "22 F6 01",
+      "description": "Monitor test results: DID = F600 + MID, one MID per request.",
+      "source": "sae_j1979_2#6.1 Table 3; 7.6",
+      "confidence": "standard"
     },
     {
-      "classic": "06 (per DTC)",
-      "uds": "19 06 ReadDTCInformation reportDTCExtDataRecordByDTCNumber, DTR extended-data record",
-      "request": "19 06 <DTC(3)> <recNo>",
-      "description": "Test results per DTC (new in OBDonUDS).",
-      "source": "eti_slides#Test Results",
-      "confidence": "low",
-      "notes": "Record number unknown (defined in J1979-2/J1979-DA, not in any free source); 0x92 is an unverified guess: do not hard-code without a capture. AUTOSAR Dem SWS_Dem_01366: DTR value in J1979-2 format as extended data element."
+      "classic": "07",
+      "uds": "19 42 reportWWHOBDDTCByMaskRecord, status mask 04",
+      "request": "19 42 33 04 02",
+      "description": "Pending emission DTCs.",
+      "source": "sae_j1979_2#6.1 Table 3; 7.7",
+      "confidence": "standard"
     },
     {
       "classic": "08",
-      "uds": "31 01 RoutineControl startRoutine, RID E000 + TID",
-      "request": "31 01 E0 xx",
-      "description": "Control of on-board system/test: RID = 0xE000 + TID (E000-E1FF).",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "from_repo",
-      "notes": "RID range E000-E1FF = OBD test IDs in udsoncan common/Routine.py:28-29."
+      "uds": "31 RoutineControl startRoutine, RID E000-E1FF",
+      "request": "31 01 E0 01",
+      "description": "On-board tests (e.g. evap leak test): RID = E000 + TID. Starts an action: expert mode only.",
+      "source": "sae_j1979_2#6.1 Table 3; 7.8",
+      "confidence": "standard"
     },
     {
       "classic": "09",
-      "uds": "22 ReadDataByIdentifier, DID F800 + InfoType",
+      "uds": "22 ReadDataByIdentifier, DID F800-F8FF",
       "request": "22 F8 02",
-      "description": "Vehicle information: DID = 0xF800 + InfoType; VIN = F802, CALID = F804, CVN = F806, ECU name = F80A.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Range and VIN (F802, Softing 2023) are high confidence; the other DIDs follow by composition (medium)."
+      "description": "Vehicle information: DID = F800 + InfoType, one per request; no message-count byte in the answer.",
+      "source": "sae_j1979_2#6.1 Table 3; 7.9",
+      "confidence": "standard"
     },
     {
-      "classic": "09 00",
-      "uds": "22 ReadDataByIdentifier, DID F800",
-      "request": "22 F8 00",
-      "description": "Supported InfoTypes bitmap.",
-      "source": "autosar_dcm#OBD InfoType range (F800-F8FF)",
-      "confidence": "from_repo",
-      "notes": "By composition; further bitmaps F820, ..."
+      "classic": "0A",
+      "uds": "19 55 reportWWHOBDDTCWithPermanentStatus",
+      "request": "19 55 33",
+      "description": "Permanent DTCs; service 14 cannot erase them.",
+      "source": "sae_j1979_2#6.1 Table 3; 7.10",
+      "confidence": "standard"
     },
     {
-      "classic": "09 08/0B",
-      "uds": "19 1A reportSupportedDTCExtDataRecord, then 19 06 per DTC",
-      "request": "19 1A <recNo>",
-      "description": "IUMPR (in-use performance): per-DTC extended data; 19 1A lists the DTCs that support a record, 19 06 <DTC(3)> <recNo> reads it.",
-      "source": "eti_slides#IUMPR",
-      "confidence": "low",
-      "notes": "Record numbers and layouts unknown (J1979-2/J1979-DA); 0x91 (IUMPR) and 0x93 (monitor activity) are unverified guesses. 7F 19 31 if no DTC supports the record (AUTOSAR Dcm SWS_Dcm_01609). AUTOSAR Dem SWS_Dem_01365/01367."
+      "classic": "none",
+      "uds": "19 56 reportWWHOBDDTCByReadinessGroupIdentifier",
+      "request": "19 56 33 03",
+      "description": "New: DTCs of one readiness group with their status (DTC-based readiness).",
+      "source": "sae_j1979_2#6.1 Table 4; 7.13",
+      "confidence": "standard"
     },
     {
-      "classic": "readiness",
-      "uds": "19 56 reportDTCInformationByDTCReadinessGroupIdentifier, FGID 33",
-      "request": "19 56 33 <RGID>",
-      "description": "Which DTCs belong to a readiness group and whether they are complete: status bit 4 (0x10) = 0 means complete since clear, bit 6 (0x40) = 0 complete this cycle.",
-      "source": "autosar_dcm#7.6.2.5.14 SWS_Dcm_01610-01612",
-      "confidence": "from_repo",
-      "notes": "ReadinessGroupIdentifier values (J1979-DA) not found in free sources; discovery fallback: iterate RGID 00-FF with physical addressing, rate-limited, keep those not answered with 7F 19 31. Response 59 56 33 <statusAvail> <format> <RGID> {DTC(3) status(1)}*."
+      "classic": "none",
+      "uds": "19 1A reportSupportedDTCExtDataRecord",
+      "request": "19 1A 91",
+      "description": "New: which DTCs carry a given extended data record (90-9F).",
+      "source": "sae_j1979_2#6.1 Table 4; 7.11",
+      "confidence": "standard"
     },
     {
-      "classic": "MIL status",
-      "uds": "19 42 status bit 7 (warningIndicatorRequested) and/or DID F501",
-      "request": "19 42 33 08 1E",
-      "description": "Malfunction indicator lamp on/off.",
-      "source": "eti_slides#DTC Status bits",
-      "confidence": "low",
-      "notes": "The ETI deck marks bit 7 optional; for WWH-OBD PID 01 does not carry DTC count/MIL (AUTOSAR Dem SWS_Dem_01137/01139)."
+      "classic": "none",
+      "uds": "19 06 reportDTCExtDataRecordByDTCNumber",
+      "request": "19 06 01 42 11 91",
+      "description": "New: one extended data record (IUMPR, test results, activity) of one DTC.",
+      "source": "sae_j1979_2#6.1 Table 4; 7.12",
+      "confidence": "standard"
     }
   ],
   "did_ranges": [
     {
       "first": "F400",
       "last": "F4FF",
-      "maps_to": "pids/sae_j1979_mode01.json",
-      "rule": "DID = 0xF400 + PID; request 22 F4 pp, response 62 F4 pp <data>; decode <data> exactly like the classic service 01 PID pp. Supported-PID bitmaps: F400, F420, ... F4E0.",
-      "source": "autosar_dcm#compose the DidId by adding 0xF400 to the Pid",
-      "confidence": "standard",
-      "notes": "Also ETI deck (PID 00-FF -> F400-F5FF) and udsoncan dids.py:146-149."
+      "maps_to": "pids/sae_j1979_mode01.json (service 01 PIDs 00-FF)",
+      "rule": "DID = F400 + PID; data bytes identical to the classic PID",
+      "source": "sae_j1979_2#6.1 Table 3",
+      "confidence": "standard"
     },
     {
       "first": "F500",
       "last": "F5FF",
-      "maps_to": "SAE J1979-DA PIDs >= 0x100 (no table in this package)",
-      "rule": "Continuation of the OBD data identifier range; no decode table from free sources: show raw hex.",
-      "source": "eti_slides#Data - Changes in J1979 DA",
-      "confidence": "from_repo",
-      "notes": "Bitmap continuation (F500, ...) is unverified background knowledge."
-    },
-    {
-      "first": "F501",
-      "last": "F501",
-      "maps_to": "I/M readiness data (replaces service 01 PID 01)",
-      "rule": "Read with 22 F5 01; byte layout unknown: show raw hex and derive readiness from DTC status bits 4 and 6 via 19 56.",
-      "source": "autosar_dem#SWS_Dem_01368",
-      "confidence": "from_repo",
-      "notes": "Existence sourced; layout not found in free sources (low)."
+      "maps_to": "extended PIDs (F501 readiness, F502-F505 misfire counts)",
+      "rule": "J1979-2-only data; layouts in J1979-DA Annex B",
+      "source": "sae_j1979_2#6.1 Table 3",
+      "confidence": "standard"
     },
     {
       "first": "F600",
       "last": "F6FF",
-      "maps_to": "Mode 06 MIDs (kind mode06)",
-      "rule": "DID = 0xF600 + MID; request 22 F6 mm. Supported-MID bitmaps: F600, F620, ... F6E0.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Bitmap convention by composition (medium). Payload equality with classic service 06 must be verified per item (low)."
+      "maps_to": "Mode 06 MIDs (kind mode06), MID 00-FF",
+      "rule": "DID = F600 + MID; 8-byte test-result records",
+      "source": "sae_j1979_2#7.6",
+      "confidence": "standard"
     },
     {
       "first": "F700",
       "last": "F7FF",
-      "maps_to": "unknown: OBD monitor DIDs (udsoncan, ETI deck F600-F7FF) or OBD data identifiers (py-uds, 2020)",
-      "rule": "Do not assume a meaning; probe.",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "low"
+      "maps_to": "further PIDs",
+      "rule": "reached through the supported-DID chain F5E0 -> F700",
+      "source": "sae_j1979_2#6.1 Table 3; 7.1.2.1",
+      "confidence": "standard"
     },
     {
       "first": "F800",
       "last": "F8FF",
-      "maps_to": "Mode 09 InfoTypes (kind mode09)",
-      "rule": "DID = 0xF800 + InfoType; request 22 F8 ii. VIN = F802, CALID = F804, CVN = F806, ECU name = F80A; supported-InfoType bitmaps F800, F820, ...",
-      "source": "eti_slides#Overview Service-Mapping",
-      "confidence": "standard",
-      "notes": "Payload after the DID is expected to match the classic data after the InfoType minus the number-of-data-items byte: verify per item (low). F810 is the OBDonUDS protocol identification DID used for detection; its value table is not available."
+      "maps_to": "Mode 09 InfoTypes (kind mode09), InfoType 00-FF",
+      "rule": "DID = F800 + InfoType; one per request",
+      "source": "sae_j1979_2#7.9",
+      "confidence": "standard"
+    },
+    {
+      "first": "E000",
+      "last": "E1FF",
+      "maps_to": "service 08 TID",
+      "rule": "RID = E000 + TID, used with 31 01",
+      "source": "sae_j1979_2#7.8",
+      "confidence": "standard"
     }
   ],
   "detection": [
     {
       "step": 1,
       "request": "01 00",
-      "addressing": "functional: 7DF (11-bit) or 18DB33F1 (29-bit); try 500k/11-bit, 500k/29-bit, 250k/11-bit, 250k/29-bit",
-      "meaning": "Bring up CAN as for classic OBD. On an ELM327: ATSP6/7/8/9 (or ATSP0) then 0100. Response = bus OK, CAN error = wrong bit rate, silence = wrong identifier width.",
-      "source": "css_obd2#Bit-rate and ID validation",
+      "addressing": "functional",
+      "transport": "docan",
+      "meaning": "Any positive answer: the vehicle speaks classic J1979 (stop here, use the classic services).",
+      "source": "sae_j1979_2#6.2.1",
       "confidence": "standard"
     },
     {
       "step": 2,
-      "request": "01 00",
+      "request": "22 F8 10",
       "addressing": "functional",
-      "meaning": "Any 41 00 ... answer: dialect = classic J1979 for this bus (a vehicle does not mix J1979 and UDS-based OBD). Record the responders (7E8.../18DAF1xx); optionally read 01 1C.",
-      "source": "softing_2023#no mixture of J1979 and UDS-based protocols",
-      "confidence": "from_repo"
+      "transport": "docan",
+      "meaning": "No classic answer: ask every ECU for its protocol identification. Each answer 62 F8 10 01 is an OBDonUDS ECU (J1979-2 / ZEVonUDS). Wait the full P2 window before the next request, because the number of responders is unknown.",
+      "source": "sae_j1979_2#6.2.1; 6.2.4.1",
+      "confidence": "standard"
     },
     {
       "step": 3,
       "request": "22 F8 10",
-      "addressing": "functional: 7DF or 18DB33F1",
-      "meaning": "Send when step 2 got no positive response (silence or 7F 01 11) but CAN is acknowledged, or always when cheap. 62 F8 10 ... from at least one ECU: dialect = UDS-based OBD (OBDonUDS or WWH-OBD). No answer: also try 22 F4 00 and 22 F8 00 before giving up (some early implementations may lack F810, unverified). On an ELM327 force the protocol (ATSP6, ATSP7, ...) and headers and send 22F810 directly: the automatic search validates with 0100 and ends in UNABLE TO CONNECT / NO DATA on an OBDonUDS-only car.",
-      "source": "css_obd2#OBD2/OBDonEDS vs. WWH-OBD/OBDonUDS",
-      "confidence": "from_repo"
+      "addressing": "functional",
+      "transport": "docan",
+      "meaning": "7F 22 21 (busy) during start-up: repeat, at most 5 times. An ECU that never answers F810 positively is not an OBDonUDS ECU.",
+      "source": "sae_j1979_2#6.2.1 Table 12",
+      "confidence": "standard"
     },
     {
       "step": 4,
       "request": "22 F4 1C",
-      "addressing": "functional or physical to the responders of step 3",
-      "meaning": "Soft classification (labels only, not wire format): value 0x15 (21) = WWH-OBD; HD OBD / OBD-II values on a UDS-only responder = OBDonUDS; ZEV value (27) or no ICE PIDs = ZEVonUDS. Keep the raw F810 and F41C bytes in the session log.",
-      "source": "wiki_pids#Service 01 PID 1C",
+      "addressing": "physical",
+      "transport": "any",
+      "meaning": "Per OBDonUDS ECU: the OBD standard this vehicle was certified to (PID 1C). Tells a combustion OBDonUDS ECU from a ZEVonUDS one (see pids/j1979_3_zev.json).",
+      "source": "automulti_notes#31_obd_on_uds.md section 3",
       "confidence": "low"
     },
     {
       "step": 5,
-      "request": "none",
-      "addressing": "none",
-      "meaning": "Cache per vehicle {bitrate, id_width, dialect, responders}; re-probe on mismatch, e.g. 7F 22 11 from all responders.",
-      "source": "automulti_notes#31_obd_on_uds.md section 3",
+      "request": "22 F4 00 F4 20 F4 40",
+      "addressing": "physical",
+      "transport": "any",
+      "meaning": "Build the supported-DID list per ECU (bitmaps, chained F4E0 -> F500 and F5E0 -> F700), then read only supported DIDs.",
+      "source": "sae_j1979_2#7.1.2.1; 7.1.4.1",
+      "confidence": "standard"
+    }
+  ],
+  "services": [
+    {
+      "sid": "22",
+      "key": "read_current_data",
+      "name": "Current data by DID (service 01 replacement)",
+      "request": "22 <DID>{1-6}",
+      "response": "62 {<DID> <data>}*",
+      "layout": "read_dids",
+      "access": "read",
+      "addressing": "both",
+      "max_ids": 6,
+      "nrcs": [
+        "13",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.1; 6.3.1.1",
+      "confidence": "standard",
+      "notes": "Up to 6 DIDs per physical request; a functional request fits only 3 (7-byte single frame). Never mix supported-DID bitmaps and value DIDs in one request. Answers may come in any order and may repeat a DID."
+    },
+    {
+      "sid": "22",
+      "key": "read_supported_dids",
+      "name": "Supported-DID bitmaps",
+      "request": "22 F4 00 [F4 20 ...]",
+      "response": "62 {<bitmap DID> <4 bytes>}*",
+      "layout": "supported_bitmap",
+      "access": "read",
+      "addressing": "both",
+      "max_ids": 6,
+      "nrcs": [
+        "13",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "sid": "19",
+      "sub": "04",
+      "key": "read_freeze_frame",
+      "name": "Freeze frame of one DTC (service 02 replacement)",
+      "request": "19 04 <DTC 3 bytes> <00|F0>",
+      "response": "59 04 <DTC> <status> [<record> <count> {<DID> <data>}*]",
+      "layout": "snapshot",
+      "access": "read",
+      "addressing": "physical",
+      "nrcs": [
+        "12",
+        "13",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.2",
+      "confidence": "standard",
+      "notes": "Record 00 = first freeze frame, F0 = latest. Ask only for DTCs from the 19 42 lists."
+    },
+    {
+      "sid": "19",
+      "sub": "42",
+      "key": "read_confirmed_dtcs",
+      "name": "Confirmed emission DTCs (service 03 replacement)",
+      "request": "19 42 33 08 02",
+      "response": "59 42 33 <status avail> <severity avail> <format> {<severity> <DTC> <status>}*",
+      "layout": "dtc_by_severity",
+      "access": "read",
+      "addressing": "both",
+      "nrcs": [
+        "12",
+        "13",
+        "31"
+      ],
+      "pending_allowed": true,
+      "source": "sae_j1979_2#7.3",
+      "confidence": "standard",
+      "notes": "Order of the masks is status, then severity; severity 02 = DTC class 1 (emission related). 7F 19 78 allowed, final answer within 5 s."
+    },
+    {
+      "sid": "19",
+      "sub": "42",
+      "key": "read_pending_dtcs",
+      "name": "Pending emission DTCs (service 07 replacement)",
+      "request": "19 42 33 04 02",
+      "response": "as read_confirmed_dtcs",
+      "layout": "dtc_by_severity",
+      "access": "read",
+      "addressing": "both",
+      "nrcs": [
+        "12",
+        "13",
+        "31"
+      ],
+      "pending_allowed": true,
+      "source": "sae_j1979_2#7.7",
+      "confidence": "standard"
+    },
+    {
+      "sid": "19",
+      "sub": "55",
+      "key": "read_permanent_dtcs",
+      "name": "Permanent DTCs (service 0A replacement)",
+      "request": "19 55 33",
+      "response": "59 55 33 <status avail> <format> {<DTC> <status>}*",
+      "layout": "dtc_permanent",
+      "access": "read",
+      "addressing": "both",
+      "nrcs": [
+        "12",
+        "13",
+        "31"
+      ],
+      "pending_allowed": true,
+      "source": "sae_j1979_2#7.10",
+      "confidence": "standard"
+    },
+    {
+      "sid": "19",
+      "sub": "56",
+      "key": "read_readiness_group_dtcs",
+      "name": "DTCs of one readiness group",
+      "request": "19 56 33 <RGID>",
+      "response": "59 56 33 <status avail> <format> <RGID> {<DTC> <status>}*",
+      "layout": "dtc_readiness_group",
+      "access": "read",
+      "addressing": "physical",
+      "nrcs": [
+        "12",
+        "13",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.13",
+      "confidence": "standard",
+      "notes": "Functional support is optional for the ECU: ask physically. RGID values: pids/j1979_da_tables.json / J1979-DA."
+    },
+    {
+      "sid": "19",
+      "sub": "1A",
+      "key": "read_dtcs_with_ext_record",
+      "name": "DTCs that support one extended data record",
+      "request": "19 1A <EDRN 90-9F>",
+      "response": "59 1A <status avail> <EDRN> {<DTC> <status>}*",
+      "layout": "dtc_by_record",
+      "access": "read",
+      "addressing": "physical",
+      "nrcs": [
+        "12",
+        "13",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.11",
+      "confidence": "standard",
+      "notes": "Positive answer even when no DTC supports the record."
+    },
+    {
+      "sid": "19",
+      "sub": "06",
+      "key": "read_ext_data_record",
+      "name": "One extended data record of one DTC",
+      "request": "19 06 <DTC 3 bytes> <EDRN>",
+      "response": "59 06 <DTC> <status> <EDRN> <data>",
+      "layout": "extended_data",
+      "access": "read",
+      "addressing": "physical",
+      "nrcs": [
+        "12",
+        "13",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.12",
+      "confidence": "standard"
+    },
+    {
+      "sid": "14",
+      "key": "clear_emission_dtcs",
+      "name": "Clear emission-related diagnostic information (service 04 replacement)",
+      "request": "14 FF FF 33",
+      "response": "54",
+      "layout": "clear",
+      "access": "clear",
+      "addressing": "both",
+      "nrcs": [
+        "13",
+        "22",
+        "31",
+        "72",
+        "78"
+      ],
+      "pending_allowed": true,
+      "source": "sae_j1979_2#7.4; 6.1.1.4",
+      "confidence": "standard",
+      "notes": "Only group FFFF33 (or FFFFFF) touches emission DTCs. 22 = conditions not correct (e.g. engine running), 72 = memory error. Final answer within 5 s after 7F 14 78."
+    },
+    {
+      "sid": "22",
+      "key": "read_test_results",
+      "name": "Monitor test results (service 06 replacement)",
+      "request": "22 F6 <MID>",
+      "response": "62 F6 <MID> {<TID> <UASID> <value 2> <min 2> <max 2>}*",
+      "layout": "test_results",
+      "access": "read",
+      "addressing": "both",
+      "max_ids": 1,
+      "nrcs": [
+        "13",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.6",
+      "confidence": "standard",
+      "notes": "One MID per request (fixed-length misfire MIDs F6A1-F6AD excepted)."
+    },
+    {
+      "sid": "22",
+      "key": "read_vehicle_info",
+      "name": "Vehicle information (service 09 replacement)",
+      "request": "22 F8 <ITID>",
+      "response": "62 F8 <ITID> <data>",
+      "layout": "read_dids",
+      "access": "read",
+      "addressing": "both",
+      "max_ids": 1,
+      "nrcs": [
+        "13",
+        "21",
+        "31",
+        "78"
+      ],
+      "pending_allowed": true,
+      "source": "sae_j1979_2#7.9; 6.2.5",
+      "confidence": "standard",
+      "notes": "One InfoType per request. 78 is allowed for CVN (F806), NOx binning and GHG tracking; CVN may take up to P4Server max. VIN (F802) answers even when not programmed."
+    },
+    {
+      "sid": "31",
+      "sub": "01",
+      "key": "read_supported_routines",
+      "name": "Supported routine IDs",
+      "request": "31 01 E0 00",
+      "response": "71 01 E0 00 00 <A B C D>",
+      "layout": "routine_supported",
+      "access": "actuate",
+      "addressing": "both",
+      "max_ids": 1,
+      "nrcs": [
+        "12",
+        "13",
+        "22",
+        "24",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.8",
+      "confidence": "standard",
+      "notes": "Formally a startRoutine of the 'supported' RID; harmless but still service 31, so it is gated with the other routines."
+    },
+    {
+      "sid": "31",
+      "sub": "01",
+      "key": "start_routine",
+      "name": "Start an on-board test (service 08 replacement)",
+      "request": "31 01 <RID E001-E1FF> [<options>]",
+      "response": "71 01 <RID> <info> [<status>]",
+      "layout": "routine_start",
+      "access": "actuate",
+      "addressing": "physical",
+      "max_ids": 1,
+      "nrcs": [
+        "12",
+        "13",
+        "22",
+        "24",
+        "31"
+      ],
+      "pending_allowed": false,
+      "source": "sae_j1979_2#7.8",
+      "confidence": "standard",
+      "notes": "Changes vehicle state (e.g. seals the evap system). Expert mode only."
+    }
+  ],
+  "layouts": [
+    {
+      "key": "read_dids",
+      "name": "ReadDataByIdentifier answer",
+      "response": "62 {DID_hi DID_lo data...}*",
+      "decoder": "uds_read_dids",
+      "parts": [
+        {
+          "at": "0",
+          "name": "62"
+        },
+        {
+          "at": "1-2",
+          "name": "DID"
+        },
+        {
+          "at": "3..",
+          "name": "data of that DID, length from its definition, then the next DID"
+        }
+      ],
+      "source": "sae_j1979_2#7.1.2.4; 7.1.4.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "supported_bitmap",
+      "name": "Supported-DID bitmap",
+      "response": "62 DID_hi DID_lo A B C D",
+      "record_bytes": 4,
+      "parts": [
+        {
+          "at": "3",
+          "name": "A",
+          "values": "bit 7 = DID+1 ... bit 0 = DID+8"
+        },
+        {
+          "at": "6",
+          "name": "D",
+          "values": "bit 0 = DID+0x20: the next bitmap is answered too (F4E0 -> F500, F5E0 -> F700)"
+        }
+      ],
+      "source": "sae_j1979_2#7.1.2.1; 7.1.2.2",
+      "confidence": "standard",
+      "notes": "Decoded per DID with uds_supported_dids; see the bitmap DIDs in `dids`."
+    },
+    {
+      "key": "snapshot",
+      "name": "Freeze frame (19 04)",
+      "response": "59 04 DTC(3) status {record count {DID(2) data}*}*",
+      "decoder": "uds_snapshots",
+      "parts": [
+        {
+          "at": "2-4",
+          "name": "DTC"
+        },
+        {
+          "at": "5",
+          "name": "DTC status"
+        },
+        {
+          "at": "6",
+          "name": "record number",
+          "values": "00 first, F0 latest"
+        },
+        {
+          "at": "7",
+          "name": "number of DIDs in the record"
+        },
+        {
+          "at": "8..",
+          "name": "DID + data, repeated"
+        }
+      ],
+      "source": "sae_j1979_2#7.2.2; 7.2.4",
+      "confidence": "standard",
+      "notes": "No record part = no freeze frame stored. Supported-DID bitmaps are never inside a snapshot. The DTC format is not repeated: use the one from 19 42."
+    },
+    {
+      "key": "dtc_by_severity",
+      "name": "DTC list with severity (19 42)",
+      "response": "59 42 FGID statusAvail severityAvail format {severity DTC(3) status}*",
+      "record_bytes": 5,
+      "decoder": "uds_dtc_list",
+      "parts": [
+        {
+          "at": "2",
+          "name": "functional group",
+          "values": "33 = emissions (ZEV propulsion on J1979-3)"
+        },
+        {
+          "at": "3",
+          "name": "status availability mask",
+          "values": "FF, DF, 7F or 5F"
+        },
+        {
+          "at": "4",
+          "name": "severity availability mask",
+          "values": "bit 1 (class 1) must be set"
+        },
+        {
+          "at": "5",
+          "name": "DTC format",
+          "values": "04 = J2012, 02 = J1939"
+        },
+        {
+          "at": "r+0",
+          "name": "severity"
+        },
+        {
+          "at": "r+1..r+3",
+          "name": "DTC"
+        },
+        {
+          "at": "r+4",
+          "name": "status"
+        }
+      ],
+      "source": "sae_j1979_2#7.3.2.2; 6.1.1.2; 6.1.1.5",
+      "confidence": "standard",
+      "notes": "Empty list = header only. A record of all zero bytes is padding."
+    },
+    {
+      "key": "dtc_permanent",
+      "name": "Permanent DTC list (19 55)",
+      "response": "59 55 FGID statusAvail format {DTC(3) status}*",
+      "record_bytes": 4,
+      "decoder": "uds_dtc_list",
+      "parts": [
+        {
+          "at": "2",
+          "name": "functional group"
+        },
+        {
+          "at": "3",
+          "name": "status availability mask"
+        },
+        {
+          "at": "4",
+          "name": "DTC format"
+        },
+        {
+          "at": "r+0..r+2",
+          "name": "DTC"
+        },
+        {
+          "at": "r+3",
+          "name": "status"
+        }
+      ],
+      "source": "sae_j1979_2#7.10",
+      "confidence": "standard"
+    },
+    {
+      "key": "dtc_readiness_group",
+      "name": "DTCs of a readiness group (19 56)",
+      "response": "59 56 FGID statusAvail format RGID {DTC(3) status}*",
+      "record_bytes": 4,
+      "decoder": "uds_dtc_list",
+      "parts": [
+        {
+          "at": "2",
+          "name": "functional group"
+        },
+        {
+          "at": "3",
+          "name": "status availability mask"
+        },
+        {
+          "at": "4",
+          "name": "DTC format"
+        },
+        {
+          "at": "5",
+          "name": "readiness group"
+        },
+        {
+          "at": "r+0..r+2",
+          "name": "DTC"
+        },
+        {
+          "at": "r+3",
+          "name": "status",
+          "values": "bit 4 or bit 6 set = that monitor has not completed"
+        }
+      ],
+      "source": "sae_j1979_2#7.13",
+      "confidence": "standard"
+    },
+    {
+      "key": "dtc_by_record",
+      "name": "DTCs supporting an extended data record (19 1A)",
+      "response": "59 1A statusAvail EDRN {DTC(3) status}*",
+      "record_bytes": 4,
+      "decoder": "uds_dtc_list",
+      "parts": [
+        {
+          "at": "2",
+          "name": "status availability mask"
+        },
+        {
+          "at": "3",
+          "name": "extended data record number"
+        },
+        {
+          "at": "r+0..r+2",
+          "name": "DTC"
+        },
+        {
+          "at": "r+3",
+          "name": "status"
+        }
+      ],
+      "source": "sae_j1979_2#7.11",
+      "confidence": "standard",
+      "notes": "No DTC format byte; the codes use the format the ECU reports in 19 42."
+    },
+    {
+      "key": "extended_data",
+      "name": "Extended data record (19 06)",
+      "response": "59 06 DTC(3) status EDRN data",
+      "decoder": "uds_extended_data",
+      "parts": [
+        {
+          "at": "2-4",
+          "name": "DTC"
+        },
+        {
+          "at": "5",
+          "name": "status"
+        },
+        {
+          "at": "6",
+          "name": "record number",
+          "values": "90-9F, layouts in pids/j1979_da_tables.json"
+        },
+        {
+          "at": "7..",
+          "name": "record data"
+        }
+      ],
+      "source": "sae_j1979_2#7.12",
+      "confidence": "standard",
+      "notes": "Record 92 is variable length: a count byte, then 8-byte results UASID(2) value(2) min(2) max(2)."
+    },
+    {
+      "key": "test_results",
+      "name": "Monitor test results (22 F6xx)",
+      "response": "62 F6 MID {TID UASID value(2) min(2) max(2)}*",
+      "record_bytes": 8,
+      "decoder": "uds_test_results",
+      "parts": [
+        {
+          "at": "2",
+          "name": "MID"
+        },
+        {
+          "at": "r+0",
+          "name": "test ID",
+          "values": "01-0C standard (0B/0C misfire), 80-FE manufacturer"
+        },
+        {
+          "at": "r+1",
+          "name": "Unit-and-Scaling ID",
+          "values": "pids/mode06.json units; 80-FE signed"
+        },
+        {
+          "at": "r+2..r+3",
+          "name": "test value"
+        },
+        {
+          "at": "r+4..r+5",
+          "name": "minimum limit"
+        },
+        {
+          "at": "r+6..r+7",
+          "name": "maximum limit"
+        }
+      ],
+      "source": "sae_j1979_2#7.6.2.4; 7.6.3",
+      "confidence": "standard",
+      "notes": "All-zero value and limits = test not completed. Passed when min <= value <= max."
+    },
+    {
+      "key": "routine_supported",
+      "name": "Supported routines (31 01 E000)",
+      "response": "71 01 E0 00 info A B C D",
+      "parts": [
+        {
+          "at": "4",
+          "name": "routine info"
+        },
+        {
+          "at": "5-8",
+          "name": "bitmap of RIDs E001-E020, same convention as DID bitmaps"
+        }
+      ],
+      "source": "sae_j1979_2#7.8.2.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "routine_start",
+      "name": "Routine started (31 01 E0xx)",
+      "response": "71 01 RID(2) info [status]",
+      "parts": [
+        {
+          "at": "2-3",
+          "name": "RID"
+        },
+        {
+          "at": "4",
+          "name": "routine info"
+        },
+        {
+          "at": "5..",
+          "name": "optional status record, manufacturer defined"
+        }
+      ],
+      "source": "sae_j1979_2#7.8.2.4",
+      "confidence": "standard"
+    },
+    {
+      "key": "clear",
+      "name": "Clear answer (14)",
+      "response": "54",
+      "parts": [
+        {
+          "at": "0",
+          "name": "54 = done"
+        }
+      ],
+      "source": "sae_j1979_2#7.4.2.2",
+      "confidence": "standard"
+    }
+  ],
+  "rules": [
+    {
+      "key": "p2_client",
+      "topic": "timing",
+      "rule": "Every ECU starts its answer (single or first frame) within P2. The tester waits at least this long, and restarts the wait after every single/first frame received from any ECU (P2 reload); when it runs out without a new frame, no more answers are coming.",
+      "value": 50,
+      "unit": "ms",
+      "source": "sae_j1979_2#6.2.3.2 Table 11",
+      "confidence": "standard"
+    },
+    {
+      "key": "p2_star_client",
+      "topic": "timing",
+      "rule": "After 7F xx 78 the next message from that ECU comes within this time; the ECU may send 78 again.",
+      "value": 5000,
+      "unit": "ms",
+      "source": "sae_j1979_2#6.2.3.2 Table 11",
+      "confidence": "standard"
+    },
+    {
+      "key": "p4_server",
+      "topic": "timing",
+      "rule": "Longest time to the final answer. 0 for most requests (answer inside P2); clearing DTCs 5000 ms; CVN up to the maximum.",
+      "value": 0,
+      "max": 600000,
+      "unit": "ms",
+      "source": "sae_j1979_2#6.2.3.2 Table 11",
+      "confidence": "standard"
+    },
+    {
+      "key": "next_request",
+      "topic": "timing",
+      "rule": "A new request may follow as soon as all answers of the previous one are in. When the number of answers is unknown (first 22 F810), wait until P2 runs out.",
+      "source": "sae_j1979_2#6.2.4.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "nrc_allowed",
+      "topic": "nrc",
+      "rule": "Negative responses an OBDonUDS ECU may give: 11, 12, 13, 21, 22, 24, 31, 72, 78. After a 78 any of them may follow, even to a functional request.",
+      "source": "sae_j1979_2#6.2.5; 6.3.1.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "nrc_functional_silence",
+      "topic": "nrc",
+      "rule": "A functional request for something the ECU does not support gets no answer at all. A physical one gets 31 (unknown DID, MID, InfoType, RID or DTC), 11 (service) or 12 (sub-function). 13 (wrong length) can come on both.",
+      "source": "sae_j1979_2#6.2.5.1.3",
+      "confidence": "standard"
+    },
+    {
+      "key": "nrc_78_scope",
+      "topic": "nrc",
+      "rule": "7F xx 78 is only used for 14, 22 F8xx (CVN, NOx binning, GHG tracking) and 19 42 / 19 55. Never for 22 F4xx / F5xx / F6xx or 31.",
+      "source": "sae_j1979_2#6.2.5 Table 12",
+      "confidence": "standard"
+    },
+    {
+      "key": "nrc_22_scope",
+      "topic": "nrc",
+      "rule": "7F xx 22 (conditions not correct) is not used for 19 or for 22 F4xx / F6xx; it is for 14 and 31.",
+      "source": "sae_j1979_2#6.2.5 Table 12",
+      "confidence": "standard"
+    },
+    {
+      "key": "nrc_21_f810",
+      "topic": "nrc",
+      "rule": "22 F810 may be answered 7F 22 21 (busy) while the ECU starts; repeat, at most 5 times.",
+      "value": 5,
+      "source": "sae_j1979_2#6.2.1 Table 12",
+      "confidence": "standard"
+    },
+    {
+      "key": "max_dids_physical",
+      "topic": "size",
+      "rule": "An ECU accepts at least this many DIDs in one physical 22 request.",
+      "value": 6,
+      "source": "sae_j1979_2#7.1.2.3",
+      "confidence": "standard"
+    },
+    {
+      "key": "max_dids_functional",
+      "topic": "size",
+      "rule": "A functional request is one single frame (7 data bytes): service byte + at most 3 DIDs.",
+      "value": 3,
+      "source": "sae_j1979_2#6.3.1.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "one_mid_itid",
+      "topic": "size",
+      "rule": "Only one MID (F6xx) or InfoType (F8xx) per request, except the fixed-length misfire MIDs and VIN.",
+      "value": 1,
+      "source": "sae_j1979_2#7.6; 7.9",
+      "confidence": "standard"
+    },
+    {
+      "key": "no_mixed_supported",
+      "topic": "size",
+      "rule": "Do not mix supported-DID bitmaps and value DIDs in one request.",
+      "source": "sae_j1979_2#7.1.2.3",
+      "confidence": "standard"
+    },
+    {
+      "key": "ff_es",
+      "topic": "transport",
+      "rule": "Answers to 19 42, 19 56 and 19 1A can exceed 4095 bytes; DoCAN then uses the first-frame escape sequence (12-bit length 0, 32-bit length follows).",
+      "source": "sae_j1979_2#8.5",
+      "confidence": "standard"
+    },
+    {
+      "key": "invalid_signal",
+      "topic": "data",
+      "rule": "A signal that is invalid is reported as its minimum (00 / 0000) or maximum (FF / FFFF); a value outside the range is reported as FF / FFFF. Show these as 'no value'.",
+      "source": "sae_j1979_2#6.2.6; 6.2.7",
+      "confidence": "standard"
+    },
+    {
+      "key": "ecu_answers_ranges",
+      "topic": "supported",
+      "rule": "An ECU answers only the bitmap DIDs of ranges it supports, and an unsupported range only when a later range is supported.",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "bitmap_chain",
+      "topic": "supported",
+      "rule": "Bitmaps chain: the last bit of F4E0 announces F500, the last bit of F5E0 announces F700 (F6xx is test results). J1979-DA Annex A says the last bit of F4E0 is 0; probe F500 / F700 anyway.",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "low",
+      "notes": "Conflict between J1979-2 and J1979-DA; the client asks either way, so it does not matter in practice."
+    },
+    {
+      "key": "status_availability",
+      "topic": "dtc",
+      "rule": "Valid status availability masks are FF, DF, 7F and 5F (bits 5 and 7 optional).",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "dtc_format",
+      "topic": "dtc",
+      "rule": "Format 04 (J2012 code + failure type) for passenger cars and light trucks; format 02 (J1939 SPN/FMI) allowed for medium/heavy duty. One format per ECU.",
+      "source": "sae_j1979_2#6.1.1.5",
+      "confidence": "standard"
+    },
+    {
+      "key": "j1939_example_typo",
+      "topic": "dtc",
+      "rule": "J1939 packing: byte 1 = SPN bits 0-7, byte 2 = bits 8-15, byte 3 = SPN bits 16-18 in its top 3 bits + FMI in the low 5. The standard's worked example of this layout does not match its own rule; follow the rule.",
+      "source": "sae_j1979_2#6.1.1.5.1",
       "confidence": "low"
     },
     {
-      "step": 6,
-      "request": "22 F1 90",
-      "addressing": "physical",
-      "meaning": "Negative rule: never conclude UDS-based OBD from a positive 22 F1 90 or any other non-OBD DID; almost every modern ECU answers enhanced UDS on its physical ID, including classic-OBD cars.",
-      "source": "automulti_notes#31_obd_on_uds.md section 3",
+      "key": "severity_byte",
+      "topic": "dtc",
+      "rule": "Severity byte: bits 0-4 = DTC class 0-4 (class 1 = emission related on CARB/R83, ZEV propulsion on ACC II); bits 5-7 are ISO 14229 severity (maintenance only, check at next halt, check immediately). Class table: pids/j1979_da_tables.json dtc_class_bits.",
+      "source": "sae_j1979_2#6.1.1.2",
+      "confidence": "standard"
+    },
+    {
+      "key": "clear_group",
+      "topic": "clear",
+      "rule": "Only groupOfDTC FFFF33 (emissions) or FFFFFF (all) clears emission DTCs; other groups must not change them.",
+      "source": "sae_j1979_2#6.1.1.4",
+      "confidence": "standard"
+    },
+    {
+      "key": "clear_effects",
+      "topic": "clear",
+      "rule": "A clear erases confirmed and pending DTCs, freeze frames and test results (F6xx, misfire counts of TID 0B), resets MIL / DTC count / readiness (F401, F441, F501) and the counters F421, F430, F431, F44D, F44E. Permanent DTCs (19 55) stay. ECUs must accept it with ignition on and engine off.",
+      "source": "sae_j1979_2#7.4.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "clear_addressing",
+      "topic": "addressing",
+      "rule": "Clear is sent functionally to all OBD ECUs; a physical clear is allowed for coordinated clearing and may be refused with 31.",
+      "source": "sae_j1979_2#8; 7.4.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "functional_requests",
+      "topic": "addressing",
+      "rule": "Functional: protocol id (22 F810), VIN (22 F802), I/M readiness (22 F401), clear (14 FFFF33). Everything else physical, to several ECUs in parallel if wanted.",
+      "source": "sae_j1979_2#8",
+      "confidence": "standard"
+    },
+    {
+      "key": "ff_records",
+      "topic": "freeze_frame",
+      "rule": "Snapshots exist for at least the first 5 DTCs: record 00 = first occurrence, F0 = latest (updated at most once per drive cycle). Stored when status bit 1 goes 0 -> 1.",
+      "value": 5,
+      "source": "sae_j1979_2#7.2.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "ff_procedure",
+      "topic": "freeze_frame",
+      "rule": "Read the 19 42 lists first; for each DTC with status bit 2 or 3 set, ask physically 19 04 <DTC> 00 and 19 04 <DTC> F0.",
+      "source": "sae_j1979_2#7.2.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "readiness_dtc_based",
+      "topic": "readiness",
+      "rule": "Readiness is per DTC: status bit 4 (not completed since clear) and bit 6 (not completed this cycle). 19 56 lists the DTCs of one readiness group; F501 gives the summary.",
+      "source": "sae_j1979_2#7.13; 6.1.1.1",
+      "confidence": "standard"
+    },
+    {
+      "key": "rgid_conflict",
+      "topic": "readiness",
+      "rule": "The J1979-2 example uses readiness group 02 for misfire; J1979-DA (normative) has 02 = heated catalyst and 03 = misfire. Use the DA table.",
+      "source": "sae_j1979_da#Readiness Group IDs",
       "confidence": "low"
+    },
+    {
+      "key": "iumpr_general",
+      "topic": "readiness",
+      "rule": "General denominator and ignition counter are DID F882; per-DTC ratios are extended data record 91, monitor activity record 93 with denominator DID F879.",
+      "source": "sae_j1979_da#Annex G F882; Annex I",
+      "confidence": "standard"
+    }
+  ],
+  "status_bits": [
+    {
+      "bit": 0,
+      "key": "test_failed",
+      "name": "Test failed now",
+      "use": "mandatory",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 1,
+      "key": "failed_this_cycle",
+      "name": "Test failed during this operation cycle",
+      "use": "mandatory",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 2,
+      "key": "pending",
+      "name": "Pending DTC",
+      "use": "mandatory",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 3,
+      "key": "confirmed",
+      "name": "Confirmed DTC",
+      "use": "mandatory",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 4,
+      "key": "not_completed_since_clear",
+      "name": "Test not completed since last clear",
+      "use": "mandatory",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 5,
+      "key": "failed_since_clear",
+      "name": "Test failed since last clear",
+      "use": "optional",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard",
+      "notes": "Not used for emission DTCs."
+    },
+    {
+      "bit": 6,
+      "key": "not_completed_this_cycle",
+      "name": "Test not completed this operation cycle",
+      "use": "mandatory",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard"
+    },
+    {
+      "bit": 7,
+      "key": "warning_indicator",
+      "name": "Warning indicator (MIL) requested",
+      "use": "optional",
+      "source": "sae_j1979_2#6.1.1.1",
+      "confidence": "standard",
+      "notes": "Not used for emission DTCs; the MIL is in F401 / F501."
+    }
+  ],
+  "dids": [
+    {
+      "id": "F400",
+      "key": "supported_f400",
+      "name": "Supported DIDs F401-F420",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F420",
+      "key": "supported_f420",
+      "name": "Supported DIDs F421-F440",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F440",
+      "key": "supported_f440",
+      "name": "Supported DIDs F441-F460",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F460",
+      "key": "supported_f460",
+      "name": "Supported DIDs F461-F480",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F480",
+      "key": "supported_f480",
+      "name": "Supported DIDs F481-F4A0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4A0",
+      "key": "supported_f4a0",
+      "name": "Supported DIDs F4A1-F4C0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4C0",
+      "key": "supported_f4c0",
+      "name": "Supported DIDs F4C1-F4E0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F4E0",
+      "key": "supported_f4e0",
+      "name": "Supported DIDs F4E1-F500",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F500",
+      "key": "supported_f500",
+      "name": "Supported DIDs F501-F520",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F520",
+      "key": "supported_f520",
+      "name": "Supported DIDs F521-F540",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F540",
+      "key": "supported_f540",
+      "name": "Supported DIDs F541-F560",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F560",
+      "key": "supported_f560",
+      "name": "Supported DIDs F561-F580",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F580",
+      "key": "supported_f580",
+      "name": "Supported DIDs F581-F5A0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F5A0",
+      "key": "supported_f5a0",
+      "name": "Supported DIDs F5A1-F5C0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F5C0",
+      "key": "supported_f5c0",
+      "name": "Supported DIDs F5C1-F5E0",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F5E0",
+      "key": "supported_f5e0",
+      "name": "Supported DIDs F5E1-F600",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F600",
+      "key": "supported_f600",
+      "name": "Supported DIDs F601-F620",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F700",
+      "key": "supported_f700",
+      "name": "Supported DIDs F701-F720",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F800",
+      "key": "supported_f800",
+      "name": "Supported DIDs F801-F820",
+      "bytes": 4,
+      "decoder": "uds_supported_dids",
+      "category": "status",
+      "tier": "static",
+      "source": "sae_j1979_2#7.1.2.1",
+      "confidence": "standard"
+    },
+    {
+      "id": "F501",
+      "key": "im_readiness",
+      "name": "I/M readiness, MIL and DTC count (J1979-2 extended form of PID 01)",
+      "bytes": 6,
+      "fields": [
+        {
+          "key": "mil_on",
+          "name": "MIL on",
+          "formula": "bit(A,7)",
+          "min": 0,
+          "max": 1
+        },
+        {
+          "key": "dtc_count",
+          "name": "Emission DTCs confirmed",
+          "formula": "band(A,127)",
+          "unit": "count",
+          "min": 0,
+          "max": 127
+        },
+        {
+          "key": "readiness_supported_b",
+          "name": "Monitors supported (byte B)",
+          "formula": "band(B,15)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "misfire",
+              "name": "Misfire"
+            },
+            {
+              "bit": 1,
+              "key": "fuel_system",
+              "name": "Fuel system"
+            },
+            {
+              "bit": 2,
+              "key": "components",
+              "name": "Comprehensive components"
+            },
+            {
+              "bit": 3,
+              "key": "cooling",
+              "name": "Engine cooling system"
+            }
+          ]
+        },
+        {
+          "key": "readiness_incomplete_b",
+          "name": "Monitors not complete since clear (byte B)",
+          "formula": "shr(B,4)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "misfire",
+              "name": "Misfire"
+            },
+            {
+              "bit": 1,
+              "key": "fuel_system",
+              "name": "Fuel system"
+            },
+            {
+              "bit": 2,
+              "key": "components",
+              "name": "Comprehensive components"
+            },
+            {
+              "bit": 3,
+              "key": "cooling",
+              "name": "Engine cooling system"
+            }
+          ]
+        },
+        {
+          "key": "readiness_supported_c",
+          "name": "Monitors supported (byte C)",
+          "formula": "band(C,15)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "catalyst",
+              "name": "Catalyst"
+            },
+            {
+              "bit": 1,
+              "key": "heated_catalyst",
+              "name": "Heated catalyst"
+            },
+            {
+              "bit": 2,
+              "key": "nmhc_catalyst",
+              "name": "NMHC catalyst"
+            },
+            {
+              "bit": 3,
+              "key": "nox_catalyst",
+              "name": "NOx catalyst / SCR"
+            }
+          ]
+        },
+        {
+          "key": "readiness_incomplete_c",
+          "name": "Monitors not complete since clear (byte C)",
+          "formula": "shr(C,4)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "catalyst",
+              "name": "Catalyst"
+            },
+            {
+              "bit": 1,
+              "key": "heated_catalyst",
+              "name": "Heated catalyst"
+            },
+            {
+              "bit": 2,
+              "key": "nmhc_catalyst",
+              "name": "NMHC catalyst"
+            },
+            {
+              "bit": 3,
+              "key": "nox_catalyst",
+              "name": "NOx catalyst / SCR"
+            }
+          ]
+        },
+        {
+          "key": "readiness_supported_d",
+          "name": "Monitors supported (byte D)",
+          "formula": "band(D,15)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "evap",
+              "name": "Evaporative system"
+            },
+            {
+              "bit": 1,
+              "key": "secondary_air",
+              "name": "Secondary air"
+            },
+            {
+              "bit": 2,
+              "key": "boost_pressure",
+              "name": "Boost pressure"
+            },
+            {
+              "bit": 3,
+              "key": "pm_filter",
+              "name": "Particulate filter"
+            }
+          ]
+        },
+        {
+          "key": "readiness_incomplete_d",
+          "name": "Monitors not complete since clear (byte D)",
+          "formula": "shr(D,4)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "evap",
+              "name": "Evaporative system"
+            },
+            {
+              "bit": 1,
+              "key": "secondary_air",
+              "name": "Secondary air"
+            },
+            {
+              "bit": 2,
+              "key": "boost_pressure",
+              "name": "Boost pressure"
+            },
+            {
+              "bit": 3,
+              "key": "pm_filter",
+              "name": "Particulate filter"
+            }
+          ]
+        },
+        {
+          "key": "readiness_supported_e",
+          "name": "Monitors supported (byte E)",
+          "formula": "band(E,15)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "exhaust_sensor",
+              "name": "Exhaust gas sensor"
+            },
+            {
+              "bit": 1,
+              "key": "pcv",
+              "name": "Crankcase ventilation"
+            },
+            {
+              "bit": 2,
+              "key": "egr",
+              "name": "EGR"
+            },
+            {
+              "bit": 3,
+              "key": "vvt",
+              "name": "Variable valve timing"
+            }
+          ]
+        },
+        {
+          "key": "readiness_incomplete_e",
+          "name": "Monitors not complete since clear (byte E)",
+          "formula": "shr(E,4)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "exhaust_sensor",
+              "name": "Exhaust gas sensor"
+            },
+            {
+              "bit": 1,
+              "key": "pcv",
+              "name": "Crankcase ventilation"
+            },
+            {
+              "bit": 2,
+              "key": "egr",
+              "name": "EGR"
+            },
+            {
+              "bit": 3,
+              "key": "vvt",
+              "name": "Variable valve timing"
+            }
+          ]
+        },
+        {
+          "key": "readiness_supported_f",
+          "name": "Monitors supported (byte F)",
+          "formula": "band(F,15)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "dor",
+              "name": "Direct ozone reduction"
+            },
+            {
+              "bit": 1,
+              "key": "cold_start",
+              "name": "Cold start emission reduction"
+            },
+            {
+              "bit": 2,
+              "key": "nox_adsorber",
+              "name": "NOx adsorber"
+            },
+            {
+              "bit": 3,
+              "key": "other",
+              "name": "Other"
+            }
+          ]
+        },
+        {
+          "key": "readiness_incomplete_f",
+          "name": "Monitors not complete since clear (byte F)",
+          "formula": "shr(F,4)",
+          "flags": [
+            {
+              "bit": 0,
+              "key": "dor",
+              "name": "Direct ozone reduction"
+            },
+            {
+              "bit": 1,
+              "key": "cold_start",
+              "name": "Cold start emission reduction"
+            },
+            {
+              "bit": 2,
+              "key": "nox_adsorber",
+              "name": "NOx adsorber"
+            },
+            {
+              "bit": 3,
+              "key": "other",
+              "name": "Other"
+            }
+          ]
+        }
+      ],
+      "category": "status",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex B F501",
+      "confidence": "standard",
+      "notes": "Low nibble of bytes B-F: monitor supported; high nibble: monitor NOT complete since clear (1 = not ready). Replaces the spark/compression split of PID 01."
+    },
+    {
+      "id": "F502",
+      "key": "misfire_cyl1_8_current",
+      "name": "Misfire counts cylinders 1-8 (current cycle)",
+      "bytes": 17,
+      "fields": [
+        {
+          "key": "misfire_cyl1",
+          "name": "Cylinder 1 misfire count (current cycle)",
+          "formula": "u16(B,C)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "misfire_cyl2",
+          "name": "Cylinder 2 misfire count (current cycle)",
+          "formula": "u16(D,E)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "misfire_cyl3",
+          "name": "Cylinder 3 misfire count (current cycle)",
+          "formula": "u16(F,G)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "misfire_cyl4",
+          "name": "Cylinder 4 misfire count (current cycle)",
+          "formula": "u16(H,I)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "misfire_cyl5",
+          "name": "Cylinder 5 misfire count (current cycle)",
+          "formula": "u16(J,K)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "misfire_cyl6",
+          "name": "Cylinder 6 misfire count (current cycle)",
+          "formula": "u16(L,M)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "misfire_cyl7",
+          "name": "Cylinder 7 misfire count (current cycle)",
+          "formula": "u16(N,O)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "misfire_cyl8",
+          "name": "Cylinder 8 misfire count (current cycle)",
+          "formula": "u16(P,Q)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "engine",
+      "tier": "medium",
+      "source": "sae_j1979_da#Annex B F502",
+      "confidence": "standard",
+      "notes": "Byte A: bit n = cylinder (first + n) reported; then one 16-bit count per cylinder."
+    },
+    {
+      "id": "F503",
+      "key": "misfire_cyl9_16_current",
+      "name": "Misfire counts cylinders 9-16 (current cycle)",
+      "bytes": 17,
+      "fields": [
+        {
+          "key": "misfire_cyl9",
+          "name": "Cylinder 9 misfire count (current cycle)",
+          "formula": "u16(B,C)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "misfire_cyl10",
+          "name": "Cylinder 10 misfire count (current cycle)",
+          "formula": "u16(D,E)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "misfire_cyl11",
+          "name": "Cylinder 11 misfire count (current cycle)",
+          "formula": "u16(F,G)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "misfire_cyl12",
+          "name": "Cylinder 12 misfire count (current cycle)",
+          "formula": "u16(H,I)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "misfire_cyl13",
+          "name": "Cylinder 13 misfire count (current cycle)",
+          "formula": "u16(J,K)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "misfire_cyl14",
+          "name": "Cylinder 14 misfire count (current cycle)",
+          "formula": "u16(L,M)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "misfire_cyl15",
+          "name": "Cylinder 15 misfire count (current cycle)",
+          "formula": "u16(N,O)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "misfire_cyl16",
+          "name": "Cylinder 16 misfire count (current cycle)",
+          "formula": "u16(P,Q)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "engine",
+      "tier": "medium",
+      "source": "sae_j1979_da#Annex B F503",
+      "confidence": "standard",
+      "notes": "Byte A: bit n = cylinder (first + n) reported; then one 16-bit count per cylinder."
+    },
+    {
+      "id": "F504",
+      "key": "misfire_cyl1_8_ewma",
+      "name": "Misfire counts cylinders 1-8 (EWMA)",
+      "bytes": 17,
+      "fields": [
+        {
+          "key": "misfire_cyl1",
+          "name": "Cylinder 1 misfire count (EWMA)",
+          "formula": "u16(B,C)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "misfire_cyl2",
+          "name": "Cylinder 2 misfire count (EWMA)",
+          "formula": "u16(D,E)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "misfire_cyl3",
+          "name": "Cylinder 3 misfire count (EWMA)",
+          "formula": "u16(F,G)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "misfire_cyl4",
+          "name": "Cylinder 4 misfire count (EWMA)",
+          "formula": "u16(H,I)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "misfire_cyl5",
+          "name": "Cylinder 5 misfire count (EWMA)",
+          "formula": "u16(J,K)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "misfire_cyl6",
+          "name": "Cylinder 6 misfire count (EWMA)",
+          "formula": "u16(L,M)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "misfire_cyl7",
+          "name": "Cylinder 7 misfire count (EWMA)",
+          "formula": "u16(N,O)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "misfire_cyl8",
+          "name": "Cylinder 8 misfire count (EWMA)",
+          "formula": "u16(P,Q)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "engine",
+      "tier": "medium",
+      "source": "sae_j1979_da#Annex B F504",
+      "confidence": "standard",
+      "notes": "Byte A: bit n = cylinder (first + n) reported; then one 16-bit count per cylinder."
+    },
+    {
+      "id": "F505",
+      "key": "misfire_cyl9_16_ewma",
+      "name": "Misfire counts cylinders 9-16 (EWMA)",
+      "bytes": 17,
+      "fields": [
+        {
+          "key": "misfire_cyl9",
+          "name": "Cylinder 9 misfire count (EWMA)",
+          "formula": "u16(B,C)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,0)"
+        },
+        {
+          "key": "misfire_cyl10",
+          "name": "Cylinder 10 misfire count (EWMA)",
+          "formula": "u16(D,E)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,1)"
+        },
+        {
+          "key": "misfire_cyl11",
+          "name": "Cylinder 11 misfire count (EWMA)",
+          "formula": "u16(F,G)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,2)"
+        },
+        {
+          "key": "misfire_cyl12",
+          "name": "Cylinder 12 misfire count (EWMA)",
+          "formula": "u16(H,I)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,3)"
+        },
+        {
+          "key": "misfire_cyl13",
+          "name": "Cylinder 13 misfire count (EWMA)",
+          "formula": "u16(J,K)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,4)"
+        },
+        {
+          "key": "misfire_cyl14",
+          "name": "Cylinder 14 misfire count (EWMA)",
+          "formula": "u16(L,M)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,5)"
+        },
+        {
+          "key": "misfire_cyl15",
+          "name": "Cylinder 15 misfire count (EWMA)",
+          "formula": "u16(N,O)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,6)"
+        },
+        {
+          "key": "misfire_cyl16",
+          "name": "Cylinder 16 misfire count (EWMA)",
+          "formula": "u16(P,Q)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535,
+          "valid_if": "bit(A,7)"
+        }
+      ],
+      "category": "engine",
+      "tier": "medium",
+      "source": "sae_j1979_da#Annex B F505",
+      "confidence": "standard",
+      "notes": "Byte A: bit n = cylinder (first + n) reported; then one 16-bit count per cylinder."
+    },
+    {
+      "id": "F810",
+      "key": "protocol_id",
+      "name": "Protocol identification",
+      "bytes": 1,
+      "fields": [
+        {
+          "key": "protocol_id",
+          "name": "Protocol",
+          "formula": "A",
+          "enum": {
+            "1": "OBDonUDS or ZEVonUDS"
+          }
+        }
+      ],
+      "category": "identification",
+      "tier": "static",
+      "source": "sae_j1979_da#Annex G F810",
+      "confidence": "standard",
+      "notes": "00 and 02-FF reserved. Every OBDonUDS ECU answers it with a non-zero value."
+    },
+    {
+      "id": "F879",
+      "key": "monitor_activity_denominator",
+      "name": "Monitor activity denominator",
+      "bytes": 1,
+      "fields": [
+        {
+          "key": "mad",
+          "name": "Monitor activity denominator",
+          "formula": "A",
+          "unit": "count",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "category": "counters",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex G F879",
+      "confidence": "standard",
+      "notes": "One per ECU; denominator of extended data record 93."
+    },
+    {
+      "id": "F882",
+      "key": "iumpr_general",
+      "name": "In-use performance data for OBDonUDS",
+      "bytes": 4,
+      "fields": [
+        {
+          "key": "obd_conditions_count",
+          "name": "General denominator (OBD monitoring conditions met)",
+          "formula": "u16(A,B)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535
+        },
+        {
+          "key": "ignition_cycles",
+          "name": "Ignition cycle counter",
+          "formula": "u16(C,D)",
+          "unit": "count",
+          "min": 0,
+          "max": 65535
+        }
+      ],
+      "category": "counters",
+      "tier": "slow",
+      "source": "sae_j1979_da#Annex G F882",
+      "confidence": "standard",
+      "notes": "Required on OBDonUDS instead of F808 / F80B. Both counters roll over to 0 after 65535."
     }
   ]
 }
