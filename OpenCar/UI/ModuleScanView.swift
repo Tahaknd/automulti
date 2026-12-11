@@ -19,6 +19,8 @@ struct ModuleScanView: View {
         clearTargets = modules
         confirmClear = true
     }
+    /// BMW chassis code (G20, F30, …): picks the series in the BMW catalogue so each address gets its ECU names.
+    @AppStorage(BMWCatalog.chassisKey) private var bmwChassis = ""
 
     var body: some View {
         ScreenScroll {
@@ -91,6 +93,14 @@ struct ModuleScanView: View {
         }
     }
 
+    /// Which BMW series the typed chassis code selects, or how to get names when it selects none.
+    private var bmwSeriesNote: String {
+        if let series = BMWCatalog.bundled?.series(forChassis: bmwChassis) {
+            return String(format: String(localized: "BMW_CHASSIS_SERIES"), series)
+        }
+        return String(localized: "BMW_CHASSIS_HINT")
+    }
+
     /// The VIN the modules reported (F190): it picks the platform for named coding bits.
     private var scanVIN: String? { session.vagModules.lazy.compactMap(\.vin).first }
 
@@ -108,6 +118,16 @@ struct ModuleScanView: View {
                 Button("Cancel") { session.cancelVAGScan() }
                     .buttonStyle(SecondaryButton())
             } else {
+                if ScanFamily.of(vin: session.vin) == .bmw {
+                    TextField("BMW_CHASSIS_PLACEHOLDER", text: $bmwChassis)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .textFieldStyle(.roundedBorder)
+                    Text(bmwSeriesNote)
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 // Reading the modules is the point, so it is the filled button; the full 0x700–0x7DF sweep
                 // costs far more bus time and is the deliberate second choice.
                 Button("VAG_SCAN_ALL") { session.runVAGScan(sweep: false) }
@@ -294,6 +314,13 @@ struct BMWModuleCard: View {
     let module: VAGModuleResult
     let info: BMWModuleInfo
     let carVIN: String?
+    @AppStorage(BMWCatalog.chassisKey) private var bmwChassis = ""
+
+    /// The title came from the BMW catalogue (PSdZData) for the typed chassis code.
+    private var fromCatalog: Bool {
+        guard let c = BMWCatalog.bundled, let series = c.series(forChassis: bmwChassis) else { return false }
+        return c.label(series: series, address: Int(info.address)) == module.friendlyName
+    }
 
     private var friendly: String {
         (Bundle.main.preferredLocalizations.first == "tr") ? module.friendlyNameTR : module.friendlyName
@@ -309,7 +336,12 @@ struct BMWModuleCard: View {
                 Chip(text: String(format: "0x%02X", info.address))
             }
             .inset()
-            if BMWScan.typicalName(info.address, turkish: false) != nil {
+            if fromCatalog {
+                Text("BMW_CATALOG_NAME_NOTE")
+                    .provenance()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .inset()
+            } else if BMWScan.typicalName(info.address, turkish: false) != nil {
                 Text("BMW_TYPICAL_NAME_NOTE")
                     .provenance()
                     .fixedSize(horizontal: false, vertical: true)
