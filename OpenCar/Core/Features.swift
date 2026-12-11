@@ -21,4 +21,10 @@ enum Features {
     /// read-only (services 0x22 and 0x19 only, enforced in `Elm327Adapter`). Shown only on ISO 15765-4 CAN
     /// 11-bit, which `VehicleSession.vagApplicable` decides. Set this to `false` to hide the screen entirely.
     static let moduleScan = true
+
+    /// Manufacturer modules from the data package (`brands/**`): read-only values from a make's own
+    /// control units, chosen by the VIN or by hand. Most are transcribed from open-source projects and not
+    /// confirmed on a car, and the screen says so on every such module. Shown on CAN vehicles only.
+    /// Set this to `false` to hide the screen entirely.
+    static let brandModules = true
 }

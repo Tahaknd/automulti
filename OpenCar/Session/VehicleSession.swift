@@ -66,6 +66,17 @@ final class VehicleSession: ObservableObject {
     /// The same, for the current drive cycle only (mode 01 PID 41). Not every vehicle answers it.
     @Published var readinessThisCycle: MonitorStatus?
     @Published var readingReadiness = false
+    /// The freeze frame, read only when asked for (`readFreezeFrame`).
+    @Published private(set) var freezeFrame: FreezeFrameRead?
+    @Published private(set) var readingFreezeFrame = false
+    /// Mode 06 monitor test results in physical units, read only when asked for (`readMonitorTests`).
+    @Published private(set) var monitorTests: [MonitorTest]?
+    @Published private(set) var readingMonitorTests = false
+    /// Brand modules of the data package: what was read from each (module id → result), which one is
+    /// being read, and the modules chosen by hand for this vehicle.
+    @Published private(set) var brandResults: [String: BrandModuleResult] = [:]
+    @Published private(set) var readingBrand: String?
+    @Published private(set) var brandChosen: Set<String> = []
     /// What the adapter between the phone and the car can actually do.
     @Published var adapterCheck: AdapterCheck?
     @Published var checkingAdapter = false
@@ -168,6 +179,10 @@ final class VehicleSession: ObservableObject {
         // beside a different one is worse than no result at all.
         readiness = nil
         readinessThisCycle = nil
+        freezeFrame = nil
+        monitorTests = nil
+        brandResults = [:]
+        brandChosen = []
         adapterCheck = nil
         vehicle = nil
         supportedPids = []
@@ -257,6 +272,7 @@ final class VehicleSession: ObservableObject {
             phase = .connecting(String(localized: "PHASE_ASKING"))
             await discover(a)
             registerVehicle()
+            loadBrandChoice()
             phase = .live
             await poll(a)
             // The poll gives up when the link is gone. It used to leave the session open, so a recording
@@ -539,6 +555,126 @@ final class VehicleSession: ObservableObject {
         }
     }
 
+
+    // MARK: - Freeze frame and monitor tests (on demand)
+
+    /// Reads freeze frame 00 from every ECU that holds one. Never automatic: it is a few dozen requests,
+    /// and it is asked for by the person looking at a stored code.
+    func readFreezeFrame() {
+        guard let a = adapter, isLive, !readingFreezeFrame, !readingDtcs else { return }
+        readingFreezeFrame = true
+        pollPaused = true
+        Task {
+            let read = await FreezeFrame.read { try await a.exchange($0) }
+            freezeFrame = read
+            log.record(.info, "freeze frame: \(read.frames.count) frame(s) from \(read.answered.count) ECU(s)")
+            pollPaused = false
+            readingFreezeFrame = false
+        }
+    }
+
+    /// Reads every monitor the vehicle announced (Mode 06) and scales the results with the package's unit
+    /// table. Each monitor is asked once; the answer used is from an ECU that announced it.
+    func readMonitorTests() {
+        guard let a = adapter, isLive, !readingMonitorTests else { return }
+        readingMonitorTests = true
+        pollPaused = true
+        let mids = supportedMids.subtracting(SupportMap.bitmapIDs).subtracting([0x00]).sorted()
+        let support = midSupport
+        Task {
+            var tests: [MonitorTest] = []
+            for mid in mids {
+                if Task.isCancelled || !isLive { break }
+                guard let responses = try? await a.exchange(Mode06.request(mid: mid)),
+                      let answer = support.choose(responses, for: mid),
+                      let decoded = try? Mode06.tests(answer.payload, mid: mid) else { continue }
+                tests.append(contentsOf: decoded)
+            }
+            monitorTests = tests
+            log.record(.info, "Mode 06: \(tests.count) test result(s) from \(mids.count) monitor(s)")
+            pollPaused = false
+            readingMonitorTests = false
+        }
+    }
+
+    // MARK: - Brand modules (data package)
+
+    struct BrandModuleResult: Equatable {
+        /// Parameter key → what came back.
+        var outcomes: [String: BrandRead.Outcome] = [:]
+        /// Parameter key → why it was not asked.
+        var skipped: [String: BrandRead.Skip] = [:]
+        /// ECUs that refused the extended session their rows need.
+        var sessionRefused: Set<String> = []
+        var at = Date()
+    }
+
+    /// The package's brand modules. Read through the adapter's CAN addressing, so only on a CAN vehicle.
+    var brandModulesAvailable: Bool { vagApplicable && !DataPackage.bundled.brandModules.isEmpty }
+
+    /// The modules for the connected vehicle: those its VIN selects and those chosen by hand.
+    var brandModules: [BrandModule] {
+        BrandSelection.modules(vin: vin, chosen: brandChosen, in: DataPackage.bundled.brandModules)
+    }
+
+    /// Every module that is not already selected, for the "add by hand" list.
+    var otherBrandModules: [BrandModule] {
+        let selected = Set(brandModules.map(\.id))
+        return DataPackage.bundled.brandModules.filter { !selected.contains($0.id) }
+    }
+
+    func brandIsAutomatic(_ module: BrandModule) -> Bool { BrandSelection.isAutomatic(module, vin: vin) }
+
+    /// Where the hand choice is kept: per vehicle when it gave a VIN, otherwise for vehicles without one.
+    private var brandChoiceKey: String { "brandModules.\(vin ?? "no-vin")" }
+
+    private func loadBrandChoice() {
+        brandChosen = Set(UserDefaults.standard.stringArray(forKey: brandChoiceKey) ?? [])
+    }
+
+    /// Adds or removes a module by hand. The choice is remembered for this vehicle.
+    func chooseBrandModule(_ id: String, _ on: Bool) {
+        if on { brandChosen.insert(id) } else { brandChosen.remove(id); brandResults[id] = nil }
+        UserDefaults.standard.set(brandChosen.sorted(), forKey: brandChoiceKey)
+    }
+
+    /// Reads one brand module: every row the planner lets through, ECU by ECU. Read-only — the requests
+    /// are the file's own bytes and only services 01, 21, 22 and 1A (`BrandRead`, checked again in the
+    /// adapter). Rows that need the extended session are asked inside `10 03` only because the policy
+    /// lets a read session go without approval; otherwise they are skipped with that reason.
+    func readBrandModule(_ module: BrandModule) {
+        guard let a = adapter, isLive, readingBrand == nil, !vagScanning else { return }
+        readingBrand = module.id
+        pollPaused = true
+        let plan = BrandRead.plan(module, headerLen: is29Bit ? 8 : 3,
+                                  extendedSessionPermitted: WritePolicy.isAllowedWithoutApproval(BrandRead.extendedSession))
+        Task {
+            var result = BrandModuleResult(skipped: plan.skipped)
+            for ecu in plan.ecus {
+                if Task.isCancelled || !isLive { break }
+                do {
+                    let answers = try await a.readBrand(ecu)
+                    if answers.sessionRefused { result.sessionRefused.insert(ecu.ecu) }
+                    for step in ecu.steps + ecu.extendedSteps {
+                        guard let parameter = module.parameter(step.parameter) else { continue }
+                        // A row that was not reached (the ECU stayed silent, or refused the session) is silent.
+                        let response = answers.answers[step.parameter] ?? nil
+                        result.outcomes[step.parameter] = BrandRead.decode(parameter, request: step.request, response: response)
+                    }
+                } catch {
+                    let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    log.record(.error, "\(module.id) \(ecu.ecu): \(message)")
+                    for step in ecu.steps + ecu.extendedSteps { result.outcomes[step.parameter] = .unreadable(message) }
+                }
+                brandResults[module.id] = result
+            }
+            brandResults[module.id] = result
+            let read = result.outcomes.values.filter { if case .values = $0 { return true }; return false }.count
+            log.record(.info, "\(module.id): \(read) of \(module.parameters.count) row(s) read, \(plan.skipped.count) not asked")
+            pollPaused = false
+            readingBrand = nil
+        }
+    }
 
     /// Asks every ECU in the standard OBD address range for its fault memory.
     ///

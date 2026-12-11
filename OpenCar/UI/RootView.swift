@@ -100,6 +100,11 @@ struct SessionView: View {
                 ModuleScanView()
                     .tabItem { Label("MODULE_SCAN_TAB", systemImage: "cpu") }
             }
+            // Manufacturer modules from the data package: CAN only, like the module scan.
+            if Features.brandModules && session.brandModulesAvailable {
+                BrandModulesView()
+                    .tabItem { Label("BRAND_TAB", systemImage: "shippingbox") }
+            }
             AdapterCheckView()
                 .tabItem { Label("ADAPTER_TAB", systemImage: "cable.connector") }
             LogView()
