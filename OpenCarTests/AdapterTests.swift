@@ -403,6 +403,55 @@ final class AdapterTests: XCTestCase {
         return stream
     }
 
+    /// J1979-2 multi-DID reads: a request refused as a whole (NRC 31, also 13 / 14) is asked again one
+    /// DID at a time; what the ECU turns down is told apart from an ECU that is only busy.
+    @MainActor
+    func testMultiDIDReadFallsBackToSingleDIDsAndTellsBusyFromRefused() async throws {
+        let stream = udsCar()
+        stream.script["22F40CF40DF405"] = ok("7E8 03 7F 22 31")
+        stream.script["22F405"] = ok("7E8 03 7F 22 31")
+        stream.script["22F40CF40DF404"] = ok("7E8 03 7F 22 21")
+        stream.script["22F40CF40DF411"] = ok("7E8 03 7F 22 13")
+        stream.script["22F411"] = ok("7E8 04 62 F4 11 80")
+        stream.script["22F40CF411"] = ok("7E8 03 7F 22 11")
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+        let per = await a.didsPerRequest
+        XCTAssertEqual(per, 3, "a plain ELM327 sends one frame: three DIDs")
+
+        let refused = await a.readDIDsDetailed([0xF40C, 0xF40D, 0xF405], ecu: "7E8")
+        XCTAssertEqual(refused.data, [0xF40C: [0x1A, 0xF8], 0xF40D: [0x00]])
+        XCTAssertEqual(refused.refused, [0xF405])
+        XCTAssertFalse(refused.busy)
+        XCTAssertEqual(Array(stream.requests.suffix(4)), ["22F40CF40DF405", "22F40C", "22F40D", "22F405"])
+
+        // Wrong length for this ECU (13): one at a time, everything read.
+        let short = await a.readDIDsDetailed([0xF40C, 0xF40D, 0xF411], ecu: "7E8")
+        XCTAssertEqual(short.data.keys.sorted(), [0xF40C, 0xF40D, 0xF411])
+        XCTAssertEqual(short.refused, [])
+
+        // Busy: nothing is known about the DIDs, and they are not asked one by one.
+        let count = stream.requests.count
+        let busy = await a.readDIDsDetailed([0xF40C, 0xF40D, 0xF404], ecu: "7E8")
+        XCTAssertTrue(busy.busy)
+        XCTAssertEqual(busy.refused, [])
+        XCTAssertEqual(busy.data, [:])
+        XCTAssertEqual(Set(stream.requests[count...]), ["22F40CF40DF404"], "repeated as busy asks, never split")
+
+        // Any other refusal is about the request as it stands: its DIDs count as refused, no retry.
+        let other = await a.readDIDsDetailed([0xF40C, 0xF411], ecu: "7E8")
+        XCTAssertEqual(other.refused, [0xF40C, 0xF411])
+        XCTAssertEqual(stream.requests.last, "22F40CF411")
+    }
+
+    func testDIDBatches() {
+        let lengths: [UInt16: Int] = [0xF40C: 2, 0xF40D: 1, 0xF405: 1, 0xF404: 1, 0xF400: 4, 0xF501: 6, 0xF601: 8]
+        XCTAssertEqual(ObdOnUds.batches([0xF40C, 0xF400, 0xF40D, 0xF405, 0xF404, 0xF810, 0xF601], lengths: lengths, size: 3),
+                       [[0xF40C, 0xF40D, 0xF405], [0xF404], [0xF400], [0xF810], [0xF601]])
+        XCTAssertEqual(ObdOnUds.batches([0xF40C, 0xF40D], lengths: lengths), [[0xF40C, 0xF40D]])
+        XCTAssertEqual(ObdOnUds.batches([], lengths: lengths), [])
+    }
+
     @MainActor
     func testObdOnUdsCarReadsEverythingPhysically() async throws {
         let stream = udsCar()

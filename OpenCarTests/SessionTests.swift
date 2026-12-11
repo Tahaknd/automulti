@@ -90,6 +90,43 @@ final class SessionTests: XCTestCase {
 
     // MARK: - A combustion car on OBD on UDS (SAE J1979-2)
 
+    /// Live polling on OBD on UDS: several PIDs per physical request, and a PID the ECU announces but
+    /// keeps leaving out of its answers is dropped for the connection after three such misses, while the
+    /// ECU answers the others. Then it is no longer asked for at all.
+    @MainActor
+    func testAnAnnouncedButRefusedPIDIsDroppedAfterThreeMisses() async throws {
+        _ = TestData.package
+        let stream = ScriptedStream()
+        stream.script["ATZ"] = ok("ELM327 v2.2")
+        stream.script["STI"] = ok("?")
+        stream.script["ATDPN"] = ok("0")
+        stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"), .text("NO DATA\r\r>")]
+        var data: [UInt16: [UInt8]] = [
+            0xF810: [0x01], 0xF41C: [0x22], 0xF40D: [0x2A], 0xF501: [0x00, 0x07, 0x01, 0x11, 0x00, 0x00],
+            0xF802: Array("WVWZZZ1KZAW000001".utf8),
+        ]
+        // Engine speed (0C) is announced, and there is no data for it.
+        data[0xF400] = Self.bitmap(0x00, [0x0C, 0x0D, 0x1C])
+        Self.answer(stream, data: data, faults: [:])
+
+        let session = VehicleSession()
+        session.persists = false
+        session.start(stream: stream, what: "scripted OBD-on-UDS car", minInterval: 0)
+        await wait(30, "the session to go live") { session.isLive || { if case .failed = session.phase { return true }; return false }() }
+        guard session.isLive else { return XCTFail("the session did not go live: \(session.phase)") }
+        // Both PIDs in one request while engine speed is still asked for; speed alone afterwards.
+        await wait(30, "engine speed to be dropped") { stream.requests.suffix(3) == ["22F40D", "22F40D", "22F40D"] }
+        let before = stream.requests.filter { $0.contains("F40C") }.count
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        session.disconnect()
+        XCTAssertEqual(stream.requests.filter { $0.contains("F40C") }.count, before, "not asked again on this connection")
+        // From the first pass on (both PIDs in one request): engine speed asked three times, no more.
+        let first = try XCTUnwrap(stream.requests.firstIndex(of: "22F40CF40D"))
+        XCTAssertEqual(stream.requests[first...].filter { $0.contains("F40C") }.count, 3, "three misses, each with the ECU answering")
+        XCTAssertEqual(session.readings.first { $0.key == "vehicle_speed" }?.value, 42)
+        XCTAssertNil(session.readings.first { $0.key == "rpm" })
+    }
+
     /// Fault codes of a J1979-2 car, through the whole session: the third byte is kept as the failure
     /// type, a code with two failure types is two findings, a record whose status does not match what was
     /// asked is left out, and a J1939-format answer is printed as SPN / FMI, never as a P-code.

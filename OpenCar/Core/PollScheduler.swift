@@ -24,6 +24,7 @@ struct PollScheduler {
     private struct State {
         var lastSent: Date?
         var misses = 0
+        var dropped = false
     }
 
     let entries: [Entry]
@@ -49,6 +50,7 @@ struct PollScheduler {
     }
 
     func isDue(_ entry: Entry, at now: Date) -> Bool {
+        if state[entry.request]?.dropped == true { return false }
         guard let last = state[entry.request]?.lastSent else { return true }
         return now.timeIntervalSince(last) >= effectiveInterval(entry)
     }
@@ -89,4 +91,12 @@ struct PollScheduler {
     }
 
     func misses(_ request: [UInt8]) -> Int { state[request]?.misses ?? 0 }
+
+    /// Not asked again by this scheduler (which lives as long as one connection). For a request the ECU
+    /// keeps turning down while it answers the others: asking less often would only repeat the refusal.
+    mutating func drop(_ request: [UInt8]) {
+        state[request, default: State()].dropped = true
+    }
+
+    func isDropped(_ request: [UInt8]) -> Bool { state[request]?.dropped == true }
 }

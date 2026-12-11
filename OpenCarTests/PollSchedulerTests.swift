@@ -93,4 +93,17 @@ final class PollSchedulerTests: XCTestCase {
         XCTAssertFalse(Signals.packOnly.isEmpty)
         XCTAssertTrue(Signals.packOnly.allSatisfy { $0.pid.map { !builtinPids.contains($0) } ?? false })
     }
+
+    /// A dropped request is never due again, whatever its interval.
+    func testADroppedRequestIsNotAskedAgain() {
+        var scheduler = PollScheduler(entries: [
+            .init(request: [0x01, 0x0C], interval: 0, longTail: false),
+            .init(request: [0x01, 0x0D], interval: 0, longTail: false),
+        ])
+        let t0 = Date()
+        XCTAssertEqual(scheduler.nextPass(at: t0), [[0x01, 0x0C], [0x01, 0x0D]])
+        scheduler.drop([0x01, 0x0C])
+        XCTAssertTrue(scheduler.isDropped([0x01, 0x0C]))
+        XCTAssertEqual(scheduler.nextPass(at: t0.addingTimeInterval(3600)), [[0x01, 0x0D]])
+    }
 }

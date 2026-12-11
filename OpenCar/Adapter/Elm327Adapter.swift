@@ -942,22 +942,62 @@ actor Elm327Adapter {
         segmentsLongRequests ? ObdOnUds.maxDIDsPhysical : (Self.singleFrameLimit(extended: false) - 1) / 2
     }
 
-    /// Several DIDs from one OBD-on-UDS responder, `didsPerRequest` per physical request. Each DID's
-    /// data, split with the package's lengths.
-    func readDIDs(_ dids: [UInt16], ecu: String, package: DataPackage = .bundled) async throws -> [UInt16: [UInt8]] {
-        var out: [UInt16: [UInt8]] = [:]
+    /// What a multi-DID read brought, and what it says about the DIDs that are missing from it.
+    struct DIDRead: Equatable {
+        /// Each DID's data.
+        var data: [UInt16: [UInt8]] = [:]
+        /// DIDs the ECU itself turned down (a negative response that is about the DID), or left out of an
+        /// answer it gave. Only these count against a DID; silence, a lost link and "busy" do not.
+        var refused: Set<UInt16> = []
+        /// The ECU said busy / still pending (NRC 21 / 78) to at least one request: it is there, the answer
+        /// is not. Says nothing about whether the DIDs are supported.
+        var busy = false
+    }
+
+    /// Several DIDs from one OBD-on-UDS responder: DIDs of known length `didsPerRequest` per physical
+    /// request, the others alone. A multi-DID request the ECU refuses as a whole with `ObdOnUds.splitNRCs`,
+    /// or answers with something that cannot be split, is asked again one DID at a time.
+    func readDIDsDetailed(_ dids: [UInt16], ecu: String, package: DataPackage = .bundled) async -> DIDRead {
+        var out = DIDRead()
         let lengths = package.udsDIDLengths
-        let per = didsPerRequest
-        for start in stride(from: 0, to: dids.count, by: per) {
-            let chunk = Array(dids[start..<min(start + per, dids.count)])
-            guard let answers = try? await readUDS(ObdOnUds.readRequest(chunk), ecu: ecu) else { continue }
-            for a in answers where a.payload.first == 0x62 {
-                for item in (try? DataDecode.udsReadDIDs(a.payload, didLengths: lengths)) ?? [] where chunk.contains(item.did) {
-                    out[item.did] = item.data
-                }
+        func single(_ did: UInt16) async {
+            guard let answers = try? await readUDS(ObdOnUds.readRequest([did]), ecu: ecu) else { return }
+            let head: [UInt8] = [0x62, UInt8(did >> 8), UInt8(did & 0xFF)]
+            if let hit = answers.first(where: { Array($0.payload.prefix(3)) == head }) {
+                out.data[did] = Array(hit.payload.dropFirst(3))
+            } else if let nrc = Self.refusal(answers) {
+                if ObdOnUds.busyNRCs.contains(nrc) { out.busy = true } else { out.refused.insert(did) }
             }
         }
+        for chunk in ObdOnUds.batches(dids, lengths: lengths, size: didsPerRequest) {
+            if chunk.count == 1 { await single(chunk[0]); continue }
+            guard let answers = try? await readUDS(ObdOnUds.readRequest(chunk), ecu: ecu) else { continue }
+            if let positive = answers.first(where: { $0.payload.first == 0x62 }) {
+                if let items = try? DataDecode.udsReadDIDs(positive.payload, didLengths: lengths) {
+                    for item in items where chunk.contains(item.did) { out.data[item.did] = item.data }
+                    // A DID left out of a positive answer is one this ECU does not have (ISO 14229-1).
+                    out.refused.formUnion(chunk.filter { out.data[$0] == nil })
+                    continue
+                }
+                // An ECU with other lengths than the table's: one at a time, where no length is needed.
+            } else {
+                guard let nrc = Self.refusal(answers) else { continue }
+                if ObdOnUds.busyNRCs.contains(nrc) { out.busy = true; continue }
+                guard ObdOnUds.splitNRCs.contains(nrc) else { out.refused.formUnion(chunk); continue }
+            }
+            for did in chunk { await single(did) }
+        }
         return out
+    }
+
+    /// The NRC of the first negative response to a `22`, if any.
+    private static func refusal(_ answers: [EcuResponse]) -> UInt8? {
+        answers.first { $0.payload.count >= 3 && $0.payload[0] == 0x7F && $0.payload[1] == ObdOnUds.readDID }?.payload[2]
+    }
+
+    /// Each DID's data (see `readDIDsDetailed`).
+    func readDIDs(_ dids: [UInt16], ecu: String, package: DataPackage = .bundled) async throws -> [UInt16: [UInt8]] {
+        await readDIDsDetailed(dids, ecu: ecu, package: package).data
     }
 
     /// Restores broadcast addressing. Always called after a targeted request.
