@@ -23,6 +23,9 @@ final class DTCTitleStore: ObservableObject {
         started = true
         let turkish = AppLanguage.isTurkish
         Task.detached(priority: .utility) {
+            // The brand module files (27 of them) are parsed on first use as well, and their first use
+            // is a view body deciding whether to show the tab: read them here first.
+            _ = DataPackage.bundled.brandModules
             DataPackage.bundled.prepareDTCTitles(turkish: turkish)
             await MainActor.run { DTCTitleStore.shared.ready = true }
         }
