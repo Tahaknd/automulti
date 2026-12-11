@@ -106,10 +106,10 @@ final class DataPackageTests: XCTestCase {
     /// the package classes 0x23 ReadMemoryByAddress as `security` (it can read out protected memory),
     /// while `WritePolicy` allows it as a read. Anything else that drifts fails this test.
     func testWritePolicyAgreesWithThePackage() {
-        let knownDifferences: Set<UInt8> = [0x23]
         XCTAssertEqual(pack.service(0x02)?.access, "read", "freeze frame is a read")
-        XCTAssertEqual(pack.service(0x23)?.access, "security", "if the package changed its mind, drop the exception above")
-        for sid in WritePolicy.readServices.subtracting(knownDifferences) {
+        XCTAssertEqual(pack.service(0x23)?.access, "security")
+        XCTAssertFalse(WritePolicy.readServices.contains(0x23), "ReadMemoryByAddress is not a read here either")
+        for sid in WritePolicy.readServices {
             if let service = pack.service(sid) {
                 XCTAssertEqual(service.access, "read", "service \(String(format: "%02X", sid)) is a read in WritePolicy")
             }

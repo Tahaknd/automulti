@@ -631,6 +631,8 @@
 "WRITE_RESULT_MISMATCH" = "Gönderildi ama modül farklı bir değer döndürüyor. Kayda bakın, gerekirse geri alın.";
 "WRITE_NEEDS_PRO" = "Yazma için Pro mod gerekir (Profil).";
 "WRITE_STATIONARY" = "Yazmadan önce aracı durdurun.";
+"WRITE_SPEED_UNKNOWN" = "Araç hızını bildirmedi; uygulama aracın durduğunu doğrulayamıyor. Hiçbir şey yazılmadı.";
+"CLEAR_SPEED_UNKNOWN" = "Araç hızını bildirmedi; uygulama aracın durduğunu doğrulayamıyor. Hiçbir şey silinmedi.";
 "WRITE_SAFETY_ACK" = "Bu %@ modülü: önce güvenlik onayını işaretleyin.";
 "WRITE_BUSY" = "Başka bir yazma sürüyor.";
 

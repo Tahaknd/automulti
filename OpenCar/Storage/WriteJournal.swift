@@ -16,8 +16,22 @@ struct WriteJournal {
         var newHex: String
         /// nil until the write finished: true = read back as written, false = sent but not verified.
         var verified: Bool?
+        /// What is known about a finished write. Nil in entries stored before this field existed.
+        var outcome: Outcome?
         var undoOf: UUID?
         var undone = false
+    }
+
+    enum Outcome: String, Codable, Equatable {
+        /// Read back exactly as written.
+        case verified
+        /// The module accepted the write; what was read back differs or could not be read.
+        case unverified
+        /// The module answered with a negative response: nothing changed.
+        case refused
+        /// No final answer (silence, or "response pending" and then nothing) and the read-back does not
+        /// settle it. The module may hold either value.
+        case unknown
     }
 
     private(set) var entries: [Entry] = []
@@ -42,9 +56,10 @@ struct WriteJournal {
         try save()
     }
 
-    mutating func finish(_ id: UUID, verified: Bool) {
+    mutating func finish(_ id: UUID, verified: Bool, outcome: Outcome? = nil) {
         guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
         entries[i].verified = verified
+        entries[i].outcome = outcome ?? (verified ? .verified : .unverified)
         if verified, let of = entries[i].undoOf, let j = entries.firstIndex(where: { $0.id == of }) {
             entries[j].undone = true
         }

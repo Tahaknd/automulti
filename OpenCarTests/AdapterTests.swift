@@ -1,0 +1,452 @@
+import XCTest
+@testable import OpenCar
+
+/// A scripted adapter on the other end of the byte stream: every command the app sends is recorded, and
+/// answered from a script. Tests look at what went out on the wire, not at what a function returned.
+final class ScriptedStream: ByteStream {
+    enum Reply {
+        /// The text up to the prompt.
+        case text(String)
+        /// The adapter is still waiting when the app's timeout expires: `partial` has arrived, and the
+        /// rest (with the prompt) arrives on the next read.
+        case late(partial: String, rest: String)
+    }
+
+    var streamDescription: String { "scripted" }
+    var details: [String: String] { [:] }
+    /// Everything written, without the trailing CR, in order.
+    private(set) var sent: [String] = []
+    /// Command → replies, used in order; the last one repeats.
+    var script: [String: [Reply]] = [:]
+    private var used: [String: Int] = [:]
+    private var pendingRead: [String] = []
+    private var partial = ""
+
+    /// Requests to the vehicle: everything that is not an adapter command.
+    var requests: [String] { sent.filter { !$0.hasPrefix("AT") && !$0.hasPrefix("ST") && !$0.isEmpty } }
+
+    func open() async throws {}
+    func close() async {}
+
+    func write(_ data: [UInt8]) async throws {
+        let command = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        sent.append(command)
+        partial = ""
+        if command.isEmpty { pendingRead = ["STOPPED\r>"]; return }   // the resync nudge
+        let replies = script[command] ?? [.text(command.hasPrefix("AT") || command.hasPrefix("ST") ? "OK\r\r>" : "NO DATA\r\r>")]
+        let index = min(used[command, default: 0], replies.count - 1)
+        used[command, default: 0] += 1
+        switch replies[index] {
+        case .text(let text): pendingRead = [text]
+        case .late(let first, let rest): partial = first; pendingRead = ["", first + rest]
+        }
+    }
+
+    func readUntil(_ terminator: UInt8, timeout: TimeInterval) async throws -> [UInt8] {
+        guard !pendingRead.isEmpty else { throw TransportError.timeout("nothing scripted") }
+        let next = pendingRead.removeFirst()
+        if next.isEmpty { throw TransportError.timeout("scripted: no prompt yet") }
+        partial = ""
+        return Array(next.utf8)
+    }
+
+    func buffered() -> [UInt8] { Array(partial.utf8) }
+}
+
+/// What actually leaves the phone, through the real `Elm327Adapter`.
+final class AdapterTests: XCTestCase {
+    @MainActor
+    private func adapter(_ stream: ScriptedStream) -> Elm327Adapter {
+        _ = TestData.package
+        return Elm327Adapter(stream: stream, log: TrafficLog())
+    }
+
+    private func ok(_ lines: String...) -> [ScriptedStream.Reply] { [.text(lines.joined(separator: "\r") + "\r\r>")] }
+
+    // MARK: - The one send path
+
+    /// Nothing that is not a read reaches the wire without the confirmation — and, except Mode 04, Pro mode.
+    @MainActor
+    func testNoWriteLeavesWithoutApprovalAndProMode() async {
+        let stream = ScriptedStream()
+        let a = adapter(stream)
+        for payload: [UInt8] in [[0x2E, 0xF1, 0x90, 0x00], [0x10, 0x02], [0x27, 0x01], [0x23, 0x14, 0x00, 0x00, 0x00, 0x00, 0x10], [0x04], [0x14, 0xFF, 0xFF, 0xFF], [0x31, 0x01, 0x02, 0x03]] {
+            do { _ = try await a.exchange(payload); XCTFail("\(payload) went out through exchange") } catch {}
+            do { _ = try await a.exchangeTargeted(payload, to: "7E0", from: "7E8"); XCTFail("\(payload) went out targeted") } catch {}
+            do { _ = try await a.scanModule(request: "713", reply: "77D", reads: [payload]); XCTFail("\(payload) went out through the scan") } catch {}
+            do { _ = try await a.sweepExtended(txID: "6F1", addresses: [0x12], probe: payload); XCTFail("\(payload) went out as a probe") } catch {}
+        }
+        do { _ = try await a.clearEmissionCodes(confirmed: false); XCTFail("Mode 04 without confirmation") } catch {}
+        do { _ = try await a.clearModuleFaults(request: "713", reply: "77D", pro: false, confirmed: true); XCTFail("14 without Pro") } catch {}
+        do { _ = try await a.clearModuleFaults(request: "713", reply: "77D", pro: true, confirmed: false); XCTFail("14 without confirmation") } catch {}
+        do {
+            _ = try await a.writeDID(request: "713", reply: "77D", did: 0x0600, value: [1], expectOld: nil, loginCode: nil,
+                                     pro: false, confirmed: true, onBackup: { _ in })
+            XCTFail("2E without Pro")
+        } catch {}
+        do {
+            _ = try await a.writeDID(request: "713", reply: "77D", did: 0x0600, value: [1], expectOld: nil, loginCode: nil,
+                                     pro: true, confirmed: false, onBackup: { _ in })
+            XCTFail("2E without confirmation")
+        } catch {}
+        XCTAssertEqual(stream.requests, [], "not one request to the vehicle")
+        XCTAssertEqual(stream.sent, [], "and not even an adapter command")
+    }
+
+    /// Mode 04 goes out on the confirmation alone; a module clear needs Pro mode as well.
+    @MainActor
+    func testConfirmedClearsAreSent() async throws {
+        let stream = ScriptedStream()
+        stream.script["04"] = ok("7E8 01 44")
+        stream.script["1003"] = ok("77D 02 50 03")
+        stream.script["14FFFFFF"] = ok("77D 01 54")
+        let a = adapter(stream)
+        let cleared = try await a.clearEmissionCodes(confirmed: true)
+        XCTAssertEqual(cleared.map(\.payload), [[0x44]])
+        let module = try await a.clearModuleFaults(request: "713", reply: "77D", pro: true, confirmed: true)
+        XCTAssertEqual(module, [0x54])
+        XCTAssertEqual(stream.requests, ["04", "1003", "14FFFFFF", "1001"])
+    }
+
+    // MARK: - Response pending
+
+    /// ELM 2.1 and later keep waiting after `7F 22 78`: so does the app, and it never asks twice.
+    @MainActor
+    func testPendingExtendsTheWaitAndNeverResends() async throws {
+        let stream = ScriptedStream()
+        stream.script["22F190"] = [.late(partial: "7E8 03 7F 22 78\r", rest: "7E8 03 7F 22 78\r7E8 05 62 F1 90 41 42\r\r>")]
+        let a = adapter(stream)
+        let answer = try await a.exchange([0x22, 0xF1, 0x90])
+        XCTAssertEqual(answer.map(\.payload), [[0x62, 0xF1, 0x90, 0x41, 0x42]])
+        XCTAssertEqual(stream.requests, ["22F190"])
+    }
+
+    /// A clone returns to its prompt with only the pending frame: the answer is lost, and the app says so
+    /// by handing back the pending frame — it does not send the request again.
+    @MainActor
+    func testPendingOnlyBlockIsNotRetried() async throws {
+        let stream = ScriptedStream()
+        stream.script["22F190"] = ok("7E8 03 7F 22 78")
+        let a = adapter(stream)
+        let answer = try await a.exchange([0x22, 0xF1, 0x90])
+        XCTAssertEqual(answer.map(\.payload), [[0x7F, 0x22, 0x78]])
+        XCTAssertEqual(stream.requests, ["22F190"])
+    }
+
+    /// A timeout with nothing pending is a timeout.
+    @MainActor
+    func testATimeoutWithoutPendingIsATimeout() async {
+        let stream = ScriptedStream()
+        stream.script["22F190"] = [.late(partial: "7E8 10 14 62 F1 90 41 42 43\r", rest: "\r>")]
+        let a = adapter(stream)
+        do {
+            _ = try await a.exchange([0x22, 0xF1, 0x90])
+            XCTFail("expected a timeout")
+        } catch TransportError.timeout {
+        } catch { XCTFail("\(error)") }
+        XCTAssertEqual(stream.requests, ["22F190"])
+    }
+
+    /// `7F xx 21` (busy, repeat request): a read is asked once more, and only once.
+    @MainActor
+    func testBusyRepeatRequestIsRetriedOnce() async throws {
+        let stream = ScriptedStream()
+        stream.script["22F187"] = [.text("7E8 03 7F 22 21\r\r>"), .text("7E8 04 62 F1 87 31\r\r>")]
+        let a = adapter(stream)
+        let answer = try await a.exchange([0x22, 0xF1, 0x87])
+        XCTAssertEqual(answer.map(\.payload), [[0x62, 0xF1, 0x87, 0x31]])
+        XCTAssertEqual(stream.requests, ["22F187", "22F187"])
+
+        let busy = ScriptedStream()
+        busy.script["22F187"] = ok("7E8 03 7F 22 21")
+        let b = adapter(busy)
+        let still = try await b.exchange([0x22, 0xF1, 0x87])
+        XCTAssertEqual(still.map(\.payload), [[0x7F, 0x22, 0x21]])
+        XCTAssertEqual(busy.requests.count, 2)
+    }
+
+    // MARK: - A write whose answer is pending
+
+    private func writeScript(_ stream: ScriptedStream, write: String, readback: String) {
+        stream.script["1003"] = ok("77D 02 50 03")
+        stream.script["220600"] = [.text("77D 04 62 06 00 AA\r\r>"), .text(readback + "\r\r>")]
+        stream.script["2E0600BB"] = ok(write)
+    }
+
+    @MainActor
+    private func write(_ stream: ScriptedStream) async throws -> CodingWrite.Result {
+        try await adapter(stream).writeDID(request: "713", reply: "77D", did: 0x0600, value: [0xBB], expectOld: [0xAA],
+                                           loginCode: nil, pro: true, confirmed: true, onBackup: { _ in })
+    }
+
+    /// Pending and then nothing, but the value reads back as written: written, verified, sent once.
+    @MainActor
+    func testWriteWithPendingAnswerIsSettledByReadingBack() async throws {
+        let stream = ScriptedStream()
+        writeScript(stream, write: "77D 03 7F 2E 78", readback: "77D 04 62 06 00 BB")
+        let result = try await write(stream)
+        XCTAssertTrue(result.verified)
+        XCTAssertEqual(stream.requests.filter { $0 == "2E0600BB" }.count, 1, "a write is never sent twice")
+        XCTAssertEqual(stream.requests.last, "1001")
+    }
+
+    /// Pending and then nothing, and the old value still reads back: unknown — not "refused".
+    @MainActor
+    func testWriteWithPendingAnswerIsNotRecordedAsRefused() async {
+        let stream = ScriptedStream()
+        writeScript(stream, write: "77D 03 7F 2E 78", readback: "77D 04 62 06 00 AA")
+        do {
+            _ = try await write(stream)
+            XCTFail("expected an unknown outcome")
+        } catch let refusal as CodingWrite.Refusal {
+            XCTAssertEqual(refusal, .outcomeUnknown(readback: [0xAA]))
+        } catch { XCTFail("\(error)") }
+        XCTAssertEqual(stream.requests.filter { $0 == "2E0600BB" }.count, 1)
+    }
+
+    /// Pending and then the real answer in one block: the answer counts, whichever it is.
+    @MainActor
+    func testWriteAnswersAfterPending() async throws {
+        let accepted = ScriptedStream()
+        writeScript(accepted, write: "77D 03 7F 2E 78\r77D 03 6E 06 00", readback: "77D 04 62 06 00 BB")
+        let result = try await write(accepted)
+        XCTAssertTrue(result.verified)
+
+        let refused = ScriptedStream()
+        writeScript(refused, write: "77D 03 7F 2E 78\r77D 03 7F 2E 22", readback: "77D 04 62 06 00 AA")
+        do {
+            _ = try await write(refused)
+            XCTFail("expected a refusal")
+        } catch let refusal as CodingWrite.Refusal {
+            XCTAssertEqual(refusal, .writeRefused(0x22))
+        } catch { XCTFail("\(error)") }
+        XCTAssertEqual(refused.requests.filter { $0 == "220600" }.count, 1, "a refused write is not read back as if it might have happened")
+    }
+
+    func testJournalKeepsRefusedAndUnknownApart() throws {
+        var journal = WriteJournal(url: nil)
+        let refused = WriteJournal.Entry(req: "713", resp: "77D", module: "m", did: "0600", oldHex: "AA", newHex: "BB")
+        let unknown = WriteJournal.Entry(req: "713", resp: "77D", module: "m", did: "0600", oldHex: "AA", newHex: "BB")
+        try journal.begin(refused)
+        try journal.begin(unknown)
+        journal.finish(refused.id, verified: false, outcome: .refused)
+        journal.finish(unknown.id, verified: false, outcome: .unknown)
+        XCTAssertEqual(journal.entries.first { $0.id == refused.id }?.outcome, .refused)
+        XCTAssertEqual(journal.entries.first { $0.id == unknown.id }?.outcome, .unknown)
+        // An entry written before the field existed still loads.
+        let old = #"[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","date":0,"req":"713","resp":"77D","module":"m","did":"0600","oldHex":"AA","newHex":"BB","verified":true,"undone":false}]"#
+        let decoded = try JSONDecoder().decode([WriteJournal.Entry].self, from: Data(old.utf8))
+        XCTAssertNil(decoded.first?.outcome)
+        XCTAssertEqual(decoded.first?.verified, true)
+    }
+
+    // MARK: - Protocol detection through the adapter
+
+    @MainActor
+    func testDetectsClassic29BitCAN() async throws {
+        let stream = ScriptedStream()
+        stream.script["0100"] = ok("SEARCHING...", "18 DA F1 10 06 41 00 BE 1F A8 13")
+        stream.script["ATDPN"] = ok("A7")
+        let a = adapter(stream)
+        try await a.detectVehicle()
+        let identity = await a.currentIdentity()
+        XCTAssertEqual(identity["protocol_id"], "7")
+        XCTAssertEqual(identity["obd_dialect"], "classic")
+        XCTAssertTrue(identity["protocol"]?.contains("29 bit") ?? false)
+        let headerLen = await a.headerLen
+        XCTAssertEqual(headerLen, 8)
+    }
+
+    /// The adapter's search fails on a car that only speaks OBD on UDS; the sweep finds the bus and the
+    /// probe finds the dialect. After that a classic request is asked through UDS and answered in the
+    /// classic shape.
+    @MainActor
+    func testDetectsObdOnUdsAndReadsThroughIt() async throws {
+        let stream = ScriptedStream()
+        stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"), .text("NO DATA\r\r>")]
+        stream.script["ATDPN"] = ok("0")
+        stream.script["22F810"] = ok("7E8 04 62 F8 10 01")
+        stream.script["22F40C"] = ok("7E8 05 62 F4 0C 1A F8")
+        stream.script["194233081E"] = ok("7E8 10 10 59 42 33 5C 1E 04 02", "7E8 21 20 3D 00 2F 02 04 20", "7E8 22 00 24 00 00 00 00 00")
+        stream.script["22F802"] = ok("7E8 10 14 62 F8 02 57 56 57", "7E8 21 5A 5A 5A 31 4B 5A 41", "7E8 22 57 31 32 33 34 35 36")
+        let a = adapter(stream)
+        try await a.detectVehicle()
+        let identity = await a.currentIdentity()
+        XCTAssertEqual(identity["protocol_id"], "6")
+        XCTAssertEqual(identity["obd_dialect"], "obd_on_uds")
+        XCTAssertEqual(identity["protocol_search"], "manual sweep")
+
+        let rpm = try await a.exchange([0x01, 0x0C])
+        XCTAssertEqual(rpm.map(\.payload), [[0x41, 0x0C, 0x1A, 0xF8]])
+        let stored = OBD.faultRead(try await a.exchange([0x03]), kind: .stored)
+        XCTAssertEqual(stored.codes, ["P203D"], "the second record's status has no confirmed bit and is filtered out")
+        let vinAnswer = try await a.exchangeFirst([0x09, 0x02])
+        let vin = try OBD.vehicleInfoText(try XCTUnwrap(vinAnswer).payload, infoType: 0x02)
+        XCTAssertEqual(vin, "WVWZZZ1KZAW123456")
+        // No mapping this app trusts: not sent at all.
+        let before = stream.requests.count
+        for unmapped: [UInt8] in [[0x06, 0x00], [0x02, 0x02, 0x00]] {
+            do { _ = try await a.exchange(unmapped); XCTFail("\(unmapped)") } catch ElmError.noData {} catch { XCTFail("\(error)") }
+        }
+        XCTAssertEqual(stream.requests.count, before)
+        do { _ = try await a.clearEmissionCodes(confirmed: true); XCTFail("no clear over UDS") } catch {}
+        XCTAssertFalse(stream.requests.contains("04"))
+        XCTAssertFalse(stream.requests.contains { $0.hasPrefix("14") })
+        // Everything that went to the car was a read.
+        XCTAssertTrue(stream.requests.allSatisfy { WritePolicy.isAllowedWithoutApproval(TestData.bytes($0)) })
+    }
+
+    @MainActor
+    func testDetectsKLineBySweepAndReadsIt() async throws {
+        let stream = ScriptedStream()
+        // The search gives up; CAN protocols report a CAN error; ISO 9141-2 answers.
+        stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"),
+                                 .text("CAN ERROR\r\r>"), .text("CAN ERROR\r\r>"), .text("CAN ERROR\r\r>"), .text("CAN ERROR\r\r>"),
+                                 .text("BUS INIT: OK\r48 6B 10 41 00 BE 1F B8 11 AA\r\r>")]
+        stream.script["ATDPN"] = ok("0")
+        stream.script["010C"] = ok("48 6B 10 41 0C 0B B8 E3")
+        let a = adapter(stream)
+        try await a.detectVehicle()
+        let identity = await a.currentIdentity()
+        XCTAssertEqual(identity["protocol_id"], "3")
+        let isCAN = await a.isCAN
+        XCTAssertFalse(isCAN)
+        XCTAssertEqual(stream.sent.filter { $0.hasPrefix("ATTP") }, ["ATTP6", "ATTP7", "ATTP8", "ATTP9", "ATTP3"])
+        let rpm = try await a.exchange([0x01, 0x0C])
+        XCTAssertEqual(rpm, [EcuResponse(source: "10", payload: [0x41, 0x0C, 0x0B, 0xB8])])
+        // Per-module addressing does not exist on K-line: refused before anything is sent.
+        let before = stream.sent.count
+        do { _ = try await a.scanModule(request: "713", reply: "77D", reads: [[0x22, 0xF1, 0x90]]); XCTFail("scan on K-line") } catch {}
+        XCTAssertEqual(stream.sent.count, before)
+    }
+
+    @MainActor
+    func testNothingAnswersAnywhere() async {
+        let stream = ScriptedStream()
+        stream.script["0100"] = ok("UNABLE TO CONNECT")
+        stream.script["ATDPN"] = ok("0")
+        let a = adapter(stream)
+        do { try await a.detectVehicle(); XCTFail("expected a failure") } catch {}
+        XCTAssertEqual(stream.requests.filter { $0 != "0100" }, [], "only the classic probe went out: no bus, no UDS probe")
+    }
+
+    /// `LP ALERT`: the adapter is about to sleep and will have forgotten its settings.
+    @MainActor
+    func testSettingsAreSentAgainAfterAnAdapterRestart() async throws {
+        let stream = ScriptedStream()
+        stream.script["010C"] = [.text("LP ALERT\r\r>"), .text("7E8 04 41 0C 0B B8\r\r>")]
+        let a = adapter(stream)
+        do { _ = try await a.exchange([0x01, 0x0C]); XCTFail("expected the adapter error") } catch ElmError.reported(let fault) {
+            XCTAssertEqual(fault.key, "lp_alert")
+        } catch { XCTFail("\(error)") }
+        let again = try await a.exchange([0x01, 0x0C])
+        XCTAssertEqual(again.map(\.payload), [[0x41, 0x0C, 0x0B, 0xB8]])
+        XCTAssertEqual(stream.sent, ["010C", "ATE0", "ATL0", "ATS0", "ATH1", "010C"])
+    }
+
+    // MARK: - Brand modules
+
+    private func module(_ json: String) throws -> BrandModule {
+        BrandModule(path: "brands/test/doctored.json", file: try JSONDecoder().decode(BrandFile.self, from: Data(json.utf8)))
+    }
+
+    /// A brand file is data. Whatever it says, only 01 / 21 / 22 / 1A requests leave, byte for byte.
+    @MainActor
+    func testABrandFileCannotCauseAnotherServiceToBeSent() async throws {
+        let doctored = try module(#"""
+        {"schema":1,"kind":"brand_module","brand":"test","status":"community","makes":[],"wmi":[],
+         "ecus":[{"key":"e","name":"E","tx":"7E0","rx":"7E8","bus":"obd_can"}],
+         "parameters":[
+          {"key":"good","name":"g","ecu":"e","service":"22","request":"22F190","fields":[]},
+          {"key":"kwp","name":"k","ecu":"e","service":"21","request":"2101","fields":[]},
+          {"key":"write","name":"w","ecu":"e","service":"2E","request":"2EF19000","fields":[]},
+          {"key":"lying","name":"l","ecu":"e","service":"22","request":"2EF19000","fields":[]},
+          {"key":"routine","name":"r","ecu":"e","service":"31","request":"310102","fields":[]},
+          {"key":"session","name":"s","ecu":"e","service":"10","request":"1002","fields":[]},
+          {"key":"clear","name":"c","ecu":"e","service":"22","request":"14FFFFFF","fields":[]},
+          {"key":"junk","name":"j","ecu":"e","service":"22","request":"22F1ZZ","fields":[]},
+          {"key":"long","name":"x","ecu":"e","service":"22","request":"22F190F191F192F193","fields":[]},
+          {"key":"bare","name":"b","ecu":"e","service":"22","request":"22","fields":[]},
+          {"key":"ext","name":"e","ecu":"e","service":"22","request":"22F191","session":"extended","fields":[]}
+         ]}
+        """#)
+        let plan = BrandRead.plan(doctored, headerLen: 3, extendedSessionPermitted: true)
+        XCTAssertEqual(plan.ecus.count, 1)
+        XCTAssertEqual(plan.ecus[0].steps.map(\.parameter), ["good", "kwp"])
+        XCTAssertEqual(plan.ecus[0].extendedSteps.map(\.parameter), ["ext"])
+        for key in ["write", "lying", "routine", "session", "clear", "junk", "long", "bare"] {
+            guard case .invalidRequest = plan.skipped[key] else { XCTFail("\(key): \(String(describing: plan.skipped[key]))"); continue }
+        }
+        XCTAssertEqual(BrandRead.plan(doctored, headerLen: 3, extendedSessionPermitted: false).skipped["ext"], .sessionNotPermitted)
+
+        let stream = ScriptedStream()
+        stream.script["22F190"] = ok("7E8 05 62 F1 90 41 42")
+        stream.script["1003"] = ok("7E8 02 50 03")
+        let a = adapter(stream)
+        let answers = try await a.readBrand(plan.ecus[0])
+        XCTAssertEqual(stream.requests, ["22F190", "2101", "1003", "22F191", "1001"])
+        XCTAssertFalse(answers.sessionRefused)
+        XCTAssertEqual(answers.answers["good"], [0x62, 0xF1, 0x90, 0x41, 0x42])
+        XCTAssertEqual(answers.answers["kwp"], .some(nil))
+
+        // A plan built by hand around the planner is stopped by the adapter before anything is sent.
+        let forged = ScriptedStream()
+        let b = adapter(forged)
+        for bad: [UInt8] in [[0x2E, 0xF1, 0x90, 0x00], [0x10, 0x02], [0x27, 0x01], [0x14, 0xFF, 0xFF, 0xFF], [0x31, 0x01, 0x02, 0x03], [0x11, 0x01], [0x3E, 0x00], [0x19, 0x02, 0xFF]] {
+            for extended in [false, true] {
+                var forgedPlan = BrandRead.ECUPlan(ecu: "e", tx: "7E0", rx: "7E8")
+                let step = BrandRead.Step(parameter: "p", request: bad)
+                if extended { forgedPlan.extendedSteps = [step] } else { forgedPlan.steps = [.init(parameter: "ok", request: [0x22, 0xF1, 0x90]), step] }
+                do { _ = try await b.readBrand(forgedPlan); XCTFail("\(bad) was accepted") } catch {}
+            }
+        }
+        XCTAssertEqual(forged.sent, [])
+    }
+
+    /// Every brand file of the package through the real adapter, on an 11-bit and on a 29-bit connection:
+    /// what reaches the wire is the four read services, and the read session around the rows that ask for it.
+    @MainActor
+    func testEveryPackageBrandModuleSendsOnlyReads() async throws {
+        let modules = TestData.package.brandModules
+        XCTAssertEqual(modules.count, 27)
+        var sentRequests = 0
+        var planned = 0, skipped = 0
+        for wide in [false, true] {
+            let stream = ScriptedStream()
+            stream.script["1003"] = ok(wide ? "18DAF110 02 50 03" : "7E8 02 50 03")
+            let a = adapter(stream)
+            if wide {
+                stream.script["0100"] = ok("18 DA F1 10 06 41 00 BE 1F A8 13")
+                stream.script["ATDPN"] = ok("A7")
+                try await a.detectVehicle()
+            }
+            for module in modules {
+                let plan = BrandRead.plan(module, headerLen: wide ? 8 : 3, extendedSessionPermitted: true)
+                XCTAssertEqual(plan.ecus.map { $0.steps.count + $0.extendedSteps.count }.reduce(0, +) + plan.skipped.count, module.parameters.count, module.id)
+                planned += plan.ecus.map { $0.steps.count + $0.extendedSteps.count }.reduce(0, +)
+                skipped += plan.skipped.count
+                for step in plan.ecus.flatMap({ $0.steps + $0.extendedSteps }) {
+                    // Byte for byte what the file says, and one of the four read services.
+                    XCTAssertEqual(Bytes.hex(step.request), module.parameter(step.parameter)?.request, "\(module.id) \(step.parameter)")
+                    XCTAssertTrue(BrandRead.isPermitted(step.request), "\(module.id) \(step.parameter)")
+                }
+                for ecu in plan.ecus {
+                    // The scripted ECU answers 10 03 only on its own id; give every ECU that answer.
+                    stream.script["1003"] = ok("\(ecu.rx) 02 50 03")
+                    _ = try await a.readBrand(ecu, timeout: 0.1)
+                }
+            }
+            let requests = stream.requests.filter { $0 != "0100" }
+            sentRequests += requests.count
+            for request in requests {
+                let bytes = TestData.bytes(request)
+                XCTAssertTrue(BrandRead.allowedServices.contains(bytes[0]) || bytes == BrandRead.extendedSession || bytes == BrandRead.defaultSession, request)
+                XCTAssertTrue(WritePolicy.isAllowedWithoutApproval(bytes), request)
+            }
+        }
+        // Nothing answers in this script, so each ECU is given up after three silent rows.
+        XCTAssertGreaterThan(sentRequests, 100)
+        XCTAssertEqual(planned + skipped, 2 * modules.map(\.parameters.count).reduce(0, +))
+        XCTAssertEqual(modules.map(\.parameters.count).reduce(0, +), 839)
+    }
+}

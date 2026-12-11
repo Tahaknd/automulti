@@ -24,6 +24,7 @@ final class WritePolicyTests: XCTestCase {
     func testReadOnlyDefaultIsUnchanged() {
         XCTAssertTrue(WritePolicy.isAllowedWithoutApproval([0x22, 0xf1, 0x90]))
         XCTAssertTrue(WritePolicy.isAllowedWithoutApproval([0x10, 0x03]))
+        XCTAssertFalse(WritePolicy.isAllowedWithoutApproval([0x10, 0x02]))
         XCTAssertFalse(WritePolicy.isAllowedWithoutApproval([0x2e, 0xf1, 0x90, 0x00]))
         XCTAssertFalse(WritePolicy.isAllowedWithoutApproval([0x14, 0xff, 0xff, 0xff]))
     }
@@ -47,10 +48,106 @@ final class WritePolicyTests: XCTestCase {
         XCTAssertTrue(WritePolicy.mayApprove([0x10, 0x03], pro: false))
     }
 
+    /// Only the default and the extended diagnostic session are read sessions. Every other `10 xx` — the
+    /// programming session above all — needs Pro mode and the user's approval of that very request.
+    func testOnlyTheTwoReadSessionsGoWithoutApproval() {
+        for sub in 0...0xFF {
+            let payload: [UInt8] = [0x10, UInt8(sub)]
+            let readSession = sub == 0x01 || sub == 0x03
+            XCTAssertEqual(WritePolicy.isAllowedWithoutApproval(payload), readSession, "10 \(String(sub, radix: 16))")
+            XCTAssertEqual(WritePolicy.permits(payload, pro: true, approved: false), readSession)
+            XCTAssertEqual(WritePolicy.permits(payload, pro: false, approved: true), readSession)
+            XCTAssertTrue(WritePolicy.permits(payload, pro: true, approved: true))
+        }
+        XCTAssertFalse(WritePolicy.permits([0x10, 0x02], pro: false, approved: true), "10 02 never without Pro mode")
+        XCTAssertFalse(WritePolicy.permits([0x10, 0x02], pro: true, approved: false), "10 02 never without approval")
+        XCTAssertFalse(WritePolicy.permits([0x10, 0x82], pro: false, approved: true), "nor with the suppress bit")
+        // Not a session request at all: no sub-function, or trailing bytes on a read session.
+        XCTAssertFalse(WritePolicy.isAllowedWithoutApproval([0x10]))
+        XCTAssertFalse(WritePolicy.isAllowedWithoutApproval([0x10, 0x03, 0x00]))
+        XCTAssertFalse(WritePolicy.permits([0x10], pro: true, approved: true))
+    }
+
+    /// ReadMemoryByAddress is a read by name only: it can copy keys out of an ECU.
+    func testReadMemoryByAddressIsNotARead() {
+        XCTAssertEqual(WritePolicy.classify(0x23), .writePro)
+        XCTAssertFalse(WritePolicy.isAllowedWithoutApproval([0x23, 0x14, 0x00, 0x00, 0x00, 0x00, 0x10]))
+        XCTAssertFalse(WritePolicy.permits([0x23, 0x14, 0x00, 0x00, 0x00, 0x00, 0x10], pro: false, approved: true))
+        XCTAssertFalse(WritePolicy.permits([0x23, 0x14, 0x00, 0x00, 0x00, 0x00, 0x10], pro: true, approved: false))
+    }
+
+    /// Every service of `uds/services.json`, with every sub-function value: whatever the package does not
+    /// class as a read is never sent without the user's approval, and never without Pro mode — with the
+    /// two stated exceptions and no other: the read sessions 10 01 / 10 03 (no approval), and Mode 04
+    /// (approval, no Pro mode).
+    func testEveryNonReadServiceOfThePackageIsGated() throws {
+        let services = TestData.package.services.values.sorted { $0.sid < $1.sid }
+        XCTAssertEqual(services.count, 54)
+        var gated = 0
+        for service in services {
+            for sub in 0...0xFF {
+                let subfunction = UInt8(sub)
+                // One byte for the OBD modes without a parameter, otherwise service + one byte + filler.
+                let shapes: [[UInt8]] = [[service.sid], [service.sid, subfunction], [service.sid, subfunction, 0x00, 0x00]]
+                let access = service.hasSubfunction ? service.access(subfunction: subfunction & 0x7F) : service.access
+                for payload in shapes {
+                    let tag = "\(Bytes.hex(payload)) (\(access))"
+                    if access == "read" {
+                        // A read in the package is a read here or not sent at all — never something to approve.
+                        XCTAssertNotEqual(WritePolicy.classify(service.sid), .writePro, tag)
+                        continue
+                    }
+                    if WritePolicy.isReadSession(payload) {
+                        XCTAssertEqual(access, "session", tag)
+                        continue
+                    }
+                    gated += 1
+                    XCTAssertFalse(WritePolicy.isAllowedWithoutApproval(payload), tag)
+                    XCTAssertFalse(WritePolicy.permits(payload, pro: true, approved: false), "\(tag): sent without approval")
+                    XCTAssertFalse(WritePolicy.permits(payload, pro: false, approved: false), tag)
+                    if WritePolicy.confirmOnlyServices.contains(service.sid) {
+                        XCTAssertEqual(access, "clear", tag)
+                    } else {
+                        XCTAssertFalse(WritePolicy.permits(payload, pro: false, approved: true), "\(tag): approvable without Pro mode")
+                        XCTAssertFalse(WritePolicy.mayApprove(payload, pro: false), tag)
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(gated, 20_000)
+        XCTAssertEqual(WritePolicy.confirmOnlyServices, [0x04])
+        // The other direction: everything this policy calls a read is a read in the package.
+        for sid in WritePolicy.readServices {
+            XCTAssertEqual(TestData.package.service(sid)?.access, "read", String(sid, radix: 16))
+        }
+        // And the sub-function classes the package states.
+        let session = try XCTUnwrap(TestData.package.service(0x10))
+        XCTAssertEqual(session.access(subfunction: 0x02), "flash")
+        XCTAssertEqual(session.access(subfunction: 0x03), "session")
+    }
+
+
     func testProhibitedNeverApprovable() {
         XCTAssertFalse(WritePolicy.mayApprove([0x28, 0x00], pro: true))
         XCTAssertFalse(WritePolicy.mayApprove([0x85, 0x02], pro: true))
         XCTAssertFalse(WritePolicy.mayApprove([], pro: true))
+    }
+
+    /// AUD-25: a speed that is not known is not a speed of zero.
+    func testUnknownSpeedIsNotStandingStill() {
+        XCTAssertEqual(Stationary.verdict([]), .unknown)
+        XCTAssertEqual(Stationary.verdict([EcuResponse(source: "7E8", payload: [0x7F, 0x01, 0x12])]), .unknown)
+        XCTAssertEqual(Stationary.verdict([EcuResponse(source: "7E8", payload: [0x41, 0x0C, 0x00, 0x00])]), .unknown)
+        XCTAssertEqual(Stationary.verdict([EcuResponse(source: "7E8", payload: [0x41, 0x0D, 0x00])]), .stationary)
+        XCTAssertEqual(Stationary.verdict([EcuResponse(source: "7E8", payload: [0x41, 0x0D, 0x00]),
+                                           EcuResponse(source: "7E9", payload: [0x41, 0x0D, 0x05])]), .moving(5))
+        XCTAssertFalse(Stationary.Verdict.unknown.allowsWrites)
+        XCTAssertFalse(Stationary.Verdict.moving(3).allowsWrites)
+        let now = Date()
+        XCTAssertEqual(Stationary.verdict(speed: nil, takenAt: nil, now: now), .unknown)
+        XCTAssertEqual(Stationary.verdict(speed: 0, takenAt: now.addingTimeInterval(-1), now: now), .stationary)
+        XCTAssertEqual(Stationary.verdict(speed: 0, takenAt: now.addingTimeInterval(-30), now: now), .unknown, "an old zero is not a zero")
+        XCTAssertEqual(Stationary.verdict(speed: 12, takenAt: now, now: now), .moving(12))
     }
 
     func testObdClearNeedsOnlyConfirmation() {

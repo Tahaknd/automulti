@@ -631,6 +631,8 @@
 "WRITE_RESULT_MISMATCH" = "Sent, but the module reads back a different value. Check the journal and undo if needed.";
 "WRITE_NEEDS_PRO" = "Writes need Pro mode (Profile).";
 "WRITE_STATIONARY" = "Stop the car before writing.";
+"WRITE_SPEED_UNKNOWN" = "The vehicle did not report its speed, so the app cannot tell that it is standing still. Nothing was written.";
+"CLEAR_SPEED_UNKNOWN" = "The vehicle did not report its speed, so the app cannot tell that it is standing still. Nothing was cleared.";
 "WRITE_SAFETY_ACK" = "This is the %@ module: confirm the safety switch first.";
 "WRITE_BUSY" = "Another write is running.";
 

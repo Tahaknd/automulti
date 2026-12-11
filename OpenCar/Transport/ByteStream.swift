@@ -31,6 +31,13 @@ protocol ByteStream: AnyObject {
     func write(_ data: [UInt8]) async throws
     /// Reads until `terminator` arrives. Throws `TransportError.timeout` if it does not.
     func readUntil(_ terminator: UInt8, timeout: TimeInterval) async throws -> [UInt8]
+    /// What has arrived and not been read yet, left in place. Used after a timeout to see whether the
+    /// adapter is silent or in the middle of an answer.
+    func buffered() -> [UInt8]
+}
+
+extension ByteStream {
+    func buffered() -> [UInt8] { [] }
 }
 
 /// Accumulates bytes delivered by a callback-based transport (CoreBluetooth, Network.framework) and hands
@@ -60,6 +67,13 @@ final class ReadBuffer {
         data.removeAll()
         failure = nil
         lock.unlock()
+    }
+
+    /// Everything buffered right now, left in the buffer.
+    func peek() -> [UInt8] {
+        lock.lock()
+        defer { lock.unlock() }
+        return data
     }
 
     /// Everything buffered right now, without waiting. Used to drain adapter chatter before a command.

@@ -356,6 +356,8 @@ final class BLEStream: NSObject, ByteStream {
     func readUntil(_ terminator: UInt8, timeout: TimeInterval) async throws -> [UInt8] {
         try await buffer.readUntil(terminator, timeout: timeout)
     }
+
+    func buffered() -> [UInt8] { buffer.peek() }
 }
 
 // MARK: - CoreBluetooth delegates

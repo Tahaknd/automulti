@@ -26,20 +26,29 @@ enum WritePolicy {
         0x19,  // ReadDTCInformation (UDS)
         0x18,  // ReadDTCInformation (KWP)
         0x21,  // ReadDataByLocalIdentifier (KWP)
-        0x23,  // ReadMemoryByAddress (explicit address + length; no sweep)
         0x17,  // ReadStatusOfDTC (legacy)
         0x1a,  // ReadEcuIdentification (KWP)
         0x3e,  // TesterPresent
     ]
 
-    /// DiagnosticSessionControl. Allowed (a read session changes nothing by itself); the programming
-    /// sub-function (10 02) is gated on Pro mode in `mayApprove`.
+    /// DiagnosticSessionControl. Only the two read sessions go out without approval: the default session
+    /// (10 01) and the extended diagnostic session (10 03), which by themselves change nothing. Every other
+    /// session — programming (10 02), safety system (10 04), a manufacturer's own — needs Pro mode and an
+    /// individual approval (`mayApprove`).
     static let sessionService: UInt8 = 0x10
+    static let readSessions: Set<UInt8> = [0x01, 0x03]
+
+    /// `10 01` or `10 03`, exactly two bytes. The suppress-positive-response bit is not accepted here: a
+    /// session change whose answer is suppressed cannot be confirmed.
+    static func isReadSession(_ payload: [UInt8]) -> Bool {
+        payload.count == 2 && payload[0] == sessionService && readSessions.contains(payload[1])
+    }
 
     /// Generic write / reprogramming / configuration primitives. Approvable only when Pro mode is on, and
     /// only one explicitly-confirmed request at a time. Mirrors the desktop `APPROVABLE_UDS | PRO_ONLY_UDS`.
     static let proWriteServices: Set<UInt8> = [
         0x14,  // ClearDiagnosticInformation
+        0x23,  // ReadMemoryByAddress: a read by name, a way to copy keys out of an ECU in practice (`security`)
         0x11,  // ECUReset
         0x27,  // SecurityAccess (seed/key transport only; key supplied by the owner)
         0x2c,  // DynamicallyDefineDataIdentifier
@@ -64,15 +73,17 @@ enum WritePolicy {
         return .prohibited  // 0x28/0x29/0x83/0x84/0x85/0x86/0x87 etc.
     }
 
-    /// Whether a request may be sent with no approval. This is the unchanged, always-on read-only behaviour:
-    /// read services, plus a plain default/extended/clear-less session change.
+    /// Whether a request may be sent with no approval. This is the always-on read-only behaviour: the read
+    /// services, and the two read sessions.
     static func isAllowedWithoutApproval(_ payload: [UInt8]) -> Bool {
         guard let service = payload.first else { return false }
-        return classify(service) == .read || service == sessionService
+        if service == sessionService { return isReadSession(payload) }
+        return classify(service) == .read
     }
 
-    /// Whether the owner may approve this exact request. Reads/sessions: always. Writes: only in Pro mode.
-    /// The programming session (10 02) needs Pro mode. Security-access level 0 is not a real request.
+    /// Whether the owner may approve this exact request. Reads and read sessions: always. Mode 04: the
+    /// confirmation is the gate. Everything else — writes, clears, resets, actuation, security access,
+    /// memory reads, any other session — only in Pro mode. Security-access level 0 is not a real request.
     /// Mirrors desktop `SafetyPolicy.check_approvable(req, pro:)`.
     static func mayApprove(_ payload: [UInt8], pro: Bool) -> Bool {
         guard let service = payload.first else { return false }
@@ -83,9 +94,9 @@ enum WritePolicy {
         case .read:
             return true
         case .session:
-            // 10 02 (programming session) is a Pro-only gateway; any other session is a read-level change.
-            if payload.count > 1, payload[1] & 0x7f == 0x02 { return pro }
-            return true
+            if isReadSession(payload) { return true }
+            // 10 02 (programming) and every other session: Pro only, and a session type must be named.
+            return pro && payload.count >= 2
         case .writePro:
             if !pro { return false }
             // 27 00 is not a valid security-access level; never used as a probe.
@@ -93,4 +104,16 @@ enum WritePolicy {
             return true
         }
     }
+
+    /// The one question the adapter asks before any request leaves the phone (`Elm327Adapter.transmit`).
+    /// `approved` is true only when the user confirmed this very action on screen; `pro` is the Pro-mode
+    /// switch at that moment. A read needs neither. Nothing else is sent without both — except Mode 04,
+    /// which needs the confirmation and not Pro mode (see `obdClear`).
+    static func permits(_ payload: [UInt8], pro: Bool, approved: Bool) -> Bool {
+        if isAllowedWithoutApproval(payload) { return true }
+        return approved && mayApprove(payload, pro: pro)
+    }
+
+    /// Services that need the user's confirmation but not Pro mode. Exactly one, by the owner's decision.
+    static let confirmOnlyServices: Set<UInt8> = [obdClear]
 }

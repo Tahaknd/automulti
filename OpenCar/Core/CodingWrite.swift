@@ -19,6 +19,9 @@ enum CodingWrite {
         case loginRefused(UInt8)
         case sessionRefused(UInt8?)
         case writeRefused(UInt8?)
+        /// The write was sent, no decisive answer came (silence, or only "response pending"), and the value
+        /// read back is not the new one — or could not be read back. Not a refusal: nobody knows.
+        case outcomeUnknown(readback: [UInt8]?)
 
         var errorDescription: String? {
             switch self {
@@ -33,6 +36,10 @@ enum CodingWrite {
             case .writeRefused(let nrc):
                 return nrc.map { "the module refused the write (\(OBD.nrcLabel($0)))" }
                     ?? "the module did not answer the write"
+            case .outcomeUnknown(let readback):
+                return "the module gave no final answer to the write; "
+                    + (readback.map { "it now reads \(Bytes.hex($0)), which is not the new value" } ?? "the value could not be read back")
+                    + ". The outcome is unknown: read the value again before doing anything else"
             }
         }
     }

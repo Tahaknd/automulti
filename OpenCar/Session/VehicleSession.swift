@@ -444,7 +444,7 @@ final class VehicleSession: ObservableObject {
                     answer = support.choose(responses, for: request[1])
                 } catch let e as ElmError {
                     scheduler.missed(request)
-                    if case .adapter(let m) = e {
+                    if let m = e.adapterMessage {
                         log.record(.error, "\(Bytes.hex(request)): \(m)")
                         // A transport-level fault means the link is gone; stop rather than spin.
                         if m.contains("disconnected") || m.contains("closed") { phase = .failed(m); return }
@@ -939,11 +939,12 @@ final class VehicleSession: ObservableObject {
     @Published var writingModule: String?
 
     enum WriteBlock: LocalizedError {
-        case proOff, moving, safetyAck(String), guardrail([String]), busy
+        case proOff, moving, speedUnknown, safetyAck(String), guardrail([String]), busy
         var errorDescription: String? {
             switch self {
             case .proOff: return String(localized: "WRITE_NEEDS_PRO")
             case .moving: return String(localized: "WRITE_STATIONARY")
+            case .speedUnknown: return String(localized: "WRITE_SPEED_UNKNOWN")
             case .safetyAck(let system): return String(format: String(localized: "WRITE_SAFETY_ACK"), system)
             case .guardrail(let problems): return problems.joined(separator: "\n")
             case .busy: return String(localized: "WRITE_BUSY")
@@ -959,16 +960,21 @@ final class VehicleSession: ObservableObject {
                         safetyAcknowledged: Bool, undoOf: UUID? = nil) async throws -> CodingWrite.Result {
         guard let a = adapter, isLive else { throw TransportError.failed(String(localized: "NOT_CONNECTED")) }
         guard proMode else { throw WriteBlock.proOff }
-        guard isStationary else { throw WriteBlock.moving }
         guard writingModule == nil else { throw WriteBlock.busy }
+        // Claimed before the first await: two taps must not both get past the speed check.
+        writingModule = m.req
+        defer { writingModule = nil }
+        switch await standingStill(a) {
+        case .stationary: break
+        case .moving: throw WriteBlock.moving
+        case .unknown: throw WriteBlock.speedUnknown
+        }
         if let system = VAGTools.safetyCritical(m.req), !safetyAcknowledged { throw WriteBlock.safetyAck(system) }
         if did == CodingWrite.codingDID, m.vw, let old = expectOld {
             let problems = VAGTools.codingWriteGuard(vagAddress: m.vagAddress, oldHex: VAGTools.spaced(old),
                                                      newHex: VAGTools.spaced(value), vin: vin)
             if !problems.isEmpty { throw WriteBlock.guardrail(problems) }
         }
-        writingModule = m.req
-        defer { writingModule = nil }
         let entryID = UUID()
         let base = WriteJournal.Entry(id: entryID, vin: vin, req: m.req, resp: m.resp, module: m.friendlyName,
                                       did: String(format: "%04X", Int(did)), oldHex: "", newHex: VAGTools.spaced(value),
@@ -983,7 +989,7 @@ final class VehicleSession: ObservableObject {
                     e.oldHex = VAGTools.spaced(old)
                     try self.writeJournal.begin(e)
                 })
-            if begun { writeJournal.finish(entryID, verified: result.verified) }
+            if begun { writeJournal.finish(entryID, verified: result.verified, outcome: result.verified ? .verified : .unverified) }
             log.record(result.verified || result.unchanged ? .info : .error,
                        String(format: "%@: DID %04X ", m.req, Int(did))
                        + (result.unchanged ? "already had this value" : result.verified ? "written and verified" : "written, read-back differs"))
@@ -993,7 +999,15 @@ final class VehicleSession: ObservableObject {
             }
             return result
         } catch {
-            if begun { writeJournal.finish(entryID, verified: false) }
+            // What the journal says must be what is known: a module that refused did not change, a module
+            // that never gave a final answer may have. Neither is recorded as the other.
+            if begun {
+                switch error as? CodingWrite.Refusal {
+                case .writeRefused(.some): writeJournal.finish(entryID, verified: false, outcome: .refused)
+                case .outcomeUnknown: writeJournal.finish(entryID, verified: false, outcome: .unknown)
+                default: writeJournal.finish(entryID, verified: false, outcome: .unverified)
+                }
+            }
             log.record(.error, String(format: "%@: DID %04X not written: ", m.req, Int(did))
                        + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
             throw error
@@ -1019,22 +1033,40 @@ final class VehicleSession: ObservableObject {
     @Published var clearNote: String?
     @Published var clearingModules: Set<String> = []
 
-    /// Stationary as far as the car told us: no speed reading, or under 1 km/h.
-    var isStationary: Bool { (readings.first { $0.key == "vehicle_speed" }?.value ?? 0) < 1 }
+    /// Standing still as far as the last polled speed says. False when there is no recent speed reading:
+    /// a speed that is not known is not a speed of zero. A write or a clear does not rely on this — it asks
+    /// the car again (`standingStill`); this is for showing or hiding a control.
+    var isStationary: Bool {
+        let speed = readings.first { $0.key == "vehicle_speed" }
+        return Stationary.verdict(speed: speed?.value, takenAt: speed?.at).allowsWrites
+    }
+
+    /// Asks the car for its speed now (`01 0D`), immediately before something is written or cleared.
+    private func standingStill(_ a: Elm327Adapter) async -> Stationary.Verdict {
+        let verdict = (try? await a.exchange(Stationary.request)).map(Stationary.verdict) ?? .unknown
+        if verdict != .stationary {
+            log.record(.info, "speed check before a write: \(verdict == .unknown ? "the vehicle gave no speed" : "the vehicle is moving")")
+        }
+        return verdict
+    }
 
     /// OBD Mode 04 on every ECU, after the user confirmed it on screen. The codes are read (and stored) just
     /// before and after, so what was cleared stays on record, as on the desktop. Stationary only.
     func clearOBDCodes() {
         guard let a = adapter, isLive, !clearingCodes, !readingDtcs else { return }
-        guard isStationary else {
-            clearNote = String(localized: "CLEAR_STOP_FIRST")
-            return
-        }
         clearingCodes = true
         readingDtcs = true
         pollPaused = true
         clearNote = nil
         Task {
+            let standing = await standingStill(a)
+            guard standing.allowsWrites else {
+                clearNote = String(localized: standing == .unknown ? "CLEAR_SPEED_UNKNOWN" : "CLEAR_STOP_FIRST")
+                pollPaused = false
+                readingDtcs = false
+                clearingCodes = false
+                return
+            }
             await readDTCsNow(a)
             do {
                 let answers = try await a.clearEmissionCodes(confirmed: true)
@@ -1091,14 +1123,17 @@ final class VehicleSession: ObservableObject {
     /// reads each module's faults again so the list shows what came back.
     func clearModules(_ targets: [VAGModuleResult]) {
         guard let a = adapter, isLive, proMode, clearingModules.isEmpty, !vagScanning else { return }
-        guard isStationary else {
-            clearNote = String(localized: "CLEAR_STOP_FIRST")
-            return
-        }
         clearingModules = Set(targets.map(\.req))
         pollPaused = true
         clearNote = nil
         Task {
+            let standing = await standingStill(a)
+            guard standing.allowsWrites else {
+                clearNote = String(localized: standing == .unknown ? "CLEAR_SPEED_UNKNOWN" : "CLEAR_STOP_FIRST")
+                clearingModules = []
+                pollPaused = false
+                return
+            }
             var cleared = 0
             for m in targets {
                 defer { clearingModules.remove(m.req) }
