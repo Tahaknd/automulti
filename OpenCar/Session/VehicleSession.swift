@@ -503,11 +503,8 @@ final class VehicleSession: ObservableObject {
                     answer = support.choose(responses, for: request[1])
                 } catch let e as ElmError {
                     scheduler.missed(request)
-                    if let m = e.adapterMessage {
-                        log.record(.error, "\(Bytes.hex(request)): \(m)")
-                        // A transport-level fault means the link is gone; stop rather than spin.
-                        if m.contains("disconnected") || m.contains("closed") { phase = .failed(m); return }
-                    }
+                    // An adapter error is about one request; a lost link arrives as TransportError below.
+                    if let m = e.adapterMessage { log.record(.error, "\(Bytes.hex(request)): \(m)") }
                     continue
                 } catch let e as TransportError {
                     let m = e.errorDescription ?? "link failure"
@@ -885,11 +882,20 @@ final class VehicleSession: ObservableObject {
     /// shown and failing.
     /// The module scan runs on ISO 15765-4 CAN. A 29-bit car gets the generic 18DAxxF1 scan; the VW-group
     /// catalogue and BMW D-CAN are 11-bit.
-    var vagApplicable: Bool {
-        guard let p = identity["protocol"] else { return false }
-        return p.contains("11 bit") || p.contains("29 bit")
+    var vagApplicable: Bool { Self.canIDBits(identity) != nil }
+    var is29Bit: Bool { Self.canIDBits(identity) == 29 }
+
+    /// 11 or 29 on an ISO 15765-4 CAN vehicle, nil otherwise: from the protocol number the adapter
+    /// reported, not from the words of its description (AUD-53). An identity without a number (an older
+    /// stored session) falls back to the description.
+    static func canIDBits(_ identity: [String: String]) -> Int? {
+        if let id = identity["protocol_id"], !id.isEmpty {
+            let settings = ProtocolDetect.settings(id, protocols: DataPackage.bundled.elmProtocols)
+            return settings.can && ["6", "7", "8", "9"].contains(id.uppercased()) ? settings.idBits : nil
+        }
+        guard let p = identity["protocol"] else { return nil }
+        return p.contains("29 bit") ? 29 : p.contains("11 bit") ? 11 : nil
     }
-    var is29Bit: Bool { identity["protocol"]?.contains("29 bit") ?? false }
 
     /// The car's VIN names a maker outside the VW group: the scan then reads every standard address with the
     /// standard UDS identity and fault reads, without the VW catalogue, gateway list, coding or fault environment.

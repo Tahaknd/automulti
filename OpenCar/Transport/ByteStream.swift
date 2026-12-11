@@ -10,12 +10,23 @@ enum TransportError: LocalizedError {
     case notOpen(String)
     case timeout(String)
     case failed(String)
+    /// The link itself is gone (disconnected, closed, or given up): nothing more will come over it.
+    case linkLost(String)
 
     var errorDescription: String? {
         switch self {
         case .notOpen(let m): return m
         case .timeout(let m): return m
         case .failed(let m): return m
+        case .linkLost(let m): return m
+        }
+    }
+
+    /// Whether the link is gone, as a kind, not as words in a message (AUD-53).
+    var isLinkLost: Bool {
+        switch self {
+        case .linkLost, .notOpen: return true
+        case .timeout, .failed: return false
         }
     }
 }
@@ -105,7 +116,7 @@ final class ReadBuffer {
             lock.lock()
             if let failure {
                 lock.unlock()
-                throw TransportError.failed(failure)
+                throw TransportError.linkLost(failure)
             }
             if let idx = data.firstIndex(of: terminator) {
                 let out = Array(data[...idx])

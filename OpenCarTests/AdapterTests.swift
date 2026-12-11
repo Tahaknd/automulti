@@ -607,4 +607,32 @@ final class AdapterTests: XCTestCase {
         XCTAssertFalse(stream.sent.contains { $0.contains("7E0") })
     }
 
+
+    // MARK: - Kinds, not words (AUD-53)
+
+    /// A lost link is a kind of error; the bus width comes from the protocol number.
+    @MainActor
+    func testALostLinkAndTheBusWidthAreTyped() async {
+        let buffer = ReadBuffer()
+        buffer.fail("Bluetooth disconnected: gone")
+        do {
+            _ = try await buffer.readUntil(0x3E, timeout: 0.1)
+            XCTFail("a failed link read something")
+        } catch let error as TransportError {
+            XCTAssertTrue(error.isLinkLost)
+            guard case .linkLost = error else { return XCTFail("\(error)") }
+        } catch {
+            XCTFail("\(error)")
+        }
+        XCTAssertFalse(TransportError.timeout("x").isLinkLost)
+        XCTAssertFalse(TransportError.failed("the link was closed, says the text").isLinkLost, "words do not decide")
+
+        XCTAssertEqual(VehicleSession.canIDBits(["protocol_id": "6"]), 11)
+        XCTAssertEqual(VehicleSession.canIDBits(["protocol_id": "9", "protocol": "something else"]), 29)
+        XCTAssertNil(VehicleSession.canIDBits(["protocol_id": "3"]), "K-line")
+        XCTAssertNil(VehicleSession.canIDBits(["protocol_id": "A"]), "user CAN is not ISO 15765-4")
+        XCTAssertEqual(VehicleSession.canIDBits(["protocol": "ISO 15765-4 CAN (29 bit, 500 kbaud)"]), 29, "an older identity")
+        XCTAssertNil(VehicleSession.canIDBits([:]))
+    }
+
 }
