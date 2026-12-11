@@ -634,17 +634,23 @@ actor Elm327Adapter {
     /// Brings the adapter to a known state: `ATZ`, and where that gets no answer or a `?`, `ATWS` and
     /// then `ATD`. Returns the banner lines; `identity["reset"]` names the command that worked. `ATD`
     /// prints no banner, so the version is then asked for with `ATI`.
+    ///
+    /// Only the first reset waits the long reset timeout (link set-up plus a cold start). Once one has
+    /// gone unanswered the link is up and the adapter is either not there or not restarting: the others
+    /// get the ordinary command timeout, so an adapter that says nothing is given up on in
+    /// reset + 2 × command, not 2 × reset + command. A link that is gone ends it at once.
     private func reset() async throws -> [String] {
         var silent: Error?
         for command in Self.resetCommands {
-            // BT clones: link setup plus reset took 3.7 s on the reference hardware, so the resets get a long timeout.
-            let timeout = command == "ATD" ? profile.timeouts.command : profile.timeouts.reset
+            // BT clones: link setup plus reset took 3.7 s on the reference hardware, so the reset gets a long timeout.
+            let timeout = command == "ATD" || silent != nil ? profile.timeouts.command : profile.timeouts.reset
             let text: String
             do {
                 text = try await cmd(command, timeout: timeout)
             } catch {
                 silent = silent ?? error
                 log.log(.info, "reset: no answer to \(command)")
+                if let lost = error as? TransportError, lost.isLinkLost { break }
                 continue
             }
             let all = ElmReply.lines(text).filter { ElmReply.normalized($0) != command }   // echo is still on
@@ -987,35 +993,58 @@ actor Elm327Adapter {
     struct DIDRead: Equatable {
         /// Each DID's data.
         var data: [UInt16: [UInt8]] = [:]
-        /// DIDs the ECU itself turned down (a negative response that is about the DID), or left out of an
-        /// answer it gave. Only these count against a DID; silence, a lost link and "busy" do not.
+        /// DIDs the ECU said it does not have (`ObdOnUds.absentNRCs`), or left out of an answer it gave.
+        /// Only these count against a DID; silence, a lost link, "busy" and a refusal that depends on the
+        /// vehicle's state (conditions not correct, with the ignition on and the engine off) do not.
         var refused: Set<UInt16> = []
         /// The ECU said busy / still pending (NRC 21 / 78) to at least one request: it is there, the answer
         /// is not. Says nothing about whether the DIDs are supported.
         var busy = false
+        /// The link to the adapter went away during the read (its description). Nothing after it was asked.
+        var linkLost: String?
     }
 
     /// Several DIDs from one OBD-on-UDS responder: DIDs of known length `didsPerRequest` per physical
-    /// request, the others alone. A multi-DID request the ECU refuses as a whole with `ObdOnUds.splitNRCs`,
-    /// or answers with something that cannot be split, is asked again one DID at a time.
+    /// request, the others alone. A multi-DID request the ECU refuses as a whole (for any reason but
+    /// busy), or answers with something that cannot be split, is asked again one DID at a time.
+    ///
+    /// An answer is split with the package's lengths, so it is only believed when it splits into exactly
+    /// DIDs that were asked for: an ECU whose DID is longer or shorter than the table says would otherwise
+    /// hand the bytes of one value to the next. Anything else is asked one DID at a time, where no length
+    /// is needed.
     func readDIDsDetailed(_ dids: [UInt16], ecu: String, package: DataPackage = .bundled) async -> DIDRead {
         var out = DIDRead()
         let lengths = package.udsDIDLengths
+        /// The answers, or nil when there were none; a link that is gone is noted and ends the read.
+        func ask(_ wire: [UInt8]) async -> [EcuResponse]? {
+            do {
+                return try await readUDS(wire, ecu: ecu)
+            } catch let error as TransportError where error.isLinkLost {
+                out.linkLost = error.errorDescription ?? "link lost"
+                return nil
+            } catch {
+                return nil
+            }
+        }
         func single(_ did: UInt16) async {
-            guard let answers = try? await readUDS(ObdOnUds.readRequest([did]), ecu: ecu) else { return }
+            guard out.linkLost == nil, let answers = await ask(ObdOnUds.readRequest([did])) else { return }
             let head: [UInt8] = [0x62, UInt8(did >> 8), UInt8(did & 0xFF)]
             if let hit = answers.first(where: { Array($0.payload.prefix(3)) == head }) {
                 out.data[did] = Array(hit.payload.dropFirst(3))
             } else if let nrc = Self.refusal(answers) {
-                if ObdOnUds.busyNRCs.contains(nrc) { out.busy = true } else { out.refused.insert(did) }
+                if ObdOnUds.busyNRCs.contains(nrc) { out.busy = true }
+                else if ObdOnUds.absentNRCs.contains(nrc) { out.refused.insert(did) }
             }
         }
         for chunk in ObdOnUds.batches(dids, lengths: lengths, size: didsPerRequest) {
+            if out.linkLost != nil { break }
             if chunk.count == 1 { await single(chunk[0]); continue }
-            guard let answers = try? await readUDS(ObdOnUds.readRequest(chunk), ecu: ecu) else { continue }
+            guard let answers = await ask(ObdOnUds.readRequest(chunk)) else { continue }
             if let positive = answers.first(where: { $0.payload.first == 0x62 }) {
-                if let items = try? DataDecode.udsReadDIDs(positive.payload, didLengths: lengths) {
-                    for item in items where chunk.contains(item.did) { out.data[item.did] = item.data }
+                if let items = try? DataDecode.udsReadDIDs(positive.payload, didLengths: lengths),
+                   !items.isEmpty, items.allSatisfy({ chunk.contains($0.did) }),
+                   Set(items.map(\.did)).count == items.count {
+                    for item in items { out.data[item.did] = item.data }
                     // A DID left out of a positive answer is one this ECU does not have (ISO 14229-1).
                     out.refused.formUnion(chunk.filter { out.data[$0] == nil })
                     continue
@@ -1024,7 +1053,8 @@ actor Elm327Adapter {
             } else {
                 guard let nrc = Self.refusal(answers) else { continue }
                 if ObdOnUds.busyNRCs.contains(nrc) { out.busy = true; continue }
-                guard ObdOnUds.splitNRCs.contains(nrc) else { out.refused.formUnion(chunk); continue }
+                // Any other refusal of the group may be about one DID of it (out of range, conditions not
+                // correct): each is asked alone, and what counts against a DID is its own answer.
             }
             for did in chunk { await single(did) }
         }

@@ -72,18 +72,27 @@ final class Database {
             throw DBError.open(String(cString: sqlite3_errmsg(h)))
         }
         handle = h
-        // WAL survives a crash mid-session better than the default journal, which matters when the phone is
-        // in a car and the app can be killed at any moment.
-        try execUnlocked("PRAGMA journal_mode=WAL;")
-        try execUnlocked("PRAGMA foreign_keys=ON;")
-        for statement in Schema.statements {
-            try execUnlocked(statement)
-        }
-        // Columns added since a table first shipped (see `Schema.addedColumns`).
-        var existing: [String: Set<String>] = [:]
-        for table in Set(Schema.addedColumns.map(\.table)) { existing[table] = try columnsUnlocked(of: table) }
-        for statement in Schema.migrations(existing: existing) {
-            try execUnlocked(statement)
+        do {
+            // WAL survives a crash mid-session better than the default journal, which matters when the phone is
+            // in a car and the app can be killed at any moment.
+            try execUnlocked("PRAGMA journal_mode=WAL;")
+            try execUnlocked("PRAGMA foreign_keys=ON;")
+            for statement in Schema.statements {
+                try execUnlocked(statement)
+            }
+            // Columns added since a table first shipped (see `Schema.addedColumns`).
+            var existing: [String: Set<String>] = [:]
+            for table in Set(Schema.addedColumns.map(\.table)) { existing[table] = try columnsUnlocked(of: table) }
+            for statement in Schema.migrations(existing: existing) {
+                try execUnlocked(statement)
+            }
+        } catch {
+            // Not left half open: a later `open()` would return at once as if the schema were in place,
+            // and every insert that names a column the migration did not add would fail unseen. Closed,
+            // the next `open()` tries the whole thing again (every statement is safe to repeat).
+            sqlite3_close(h)
+            handle = nil
+            throw error
         }
     }
 

@@ -64,11 +64,16 @@ enum ObdOnUds {
         return nil
     }
 
-    /// `22 DID DID …`: several DIDs in one physical request.
-    /// A multi-DID request refused with one of these is asked again one DID at a time: 13 (wrong length:
-    /// this ECU takes fewer DIDs per request), 14 (the answer would be too long), 31 (out of range: by
-    /// ISO 14229-1 when none of the DIDs is supported, on some ECUs already when one is not).
-    static let splitNRCs: Set<UInt8> = [0x13, 0x14, 0x31]
+    /// A multi-DID request (`22 DID DID …`) refused as a whole is asked again one DID at a time, whatever the reason but
+    /// busy: 13 (wrong length: this ECU takes fewer DIDs per request), 14 (the answer would be too long),
+    /// 31 (out of range: by ISO 14229-1 when none of the DIDs is supported, on some ECUs already when one
+    /// is not), 22 (conditions not correct for one of them). One DID's trouble must not cost the others
+    /// their answers; asked alone, each DID gets its own.
+    ///
+    /// The one refusal that says "this ECU does not have that DID": request out of range (ISO 14229-1,
+    /// service 22). Every other NRC is about the moment — conditions not correct (22) with the engine off,
+    /// a general reject, a session — and says nothing about whether the DID exists.
+    static let absentNRCs: Set<UInt8> = [0x31]
     /// Busy / still pending: the ECU is there, the answer is not. Not "unsupported".
     static let busyNRCs: Set<UInt8> = [0x21, 0x78]
 
@@ -85,6 +90,7 @@ enum ObdOnUds {
             + dids.filter { !grouped($0) }.map { [$0] }
     }
 
+    /// `22 DID DID …`: several DIDs in one physical request.
     static func readRequest(_ dids: [UInt16]) -> [UInt8] {
         [readDID] + dids.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xFF)] }
     }

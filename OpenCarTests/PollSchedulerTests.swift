@@ -94,6 +94,28 @@ final class PollSchedulerTests: XCTestCase {
         XCTAssertTrue(Signals.packOnly.allSatisfy { $0.pid.map { !builtinPids.contains($0) } ?? false })
     }
 
+    /// Only the ECU's own "I do not have it" adds up to a drop, three times with no answer in between.
+    /// Silence (the ignition off) makes a request asked less often and never drops it.
+    func testOnlyRefusalsDropARequestAndSilenceOnlySlowsIt() {
+        let entry = PollScheduler.Entry(request: [0x01, 0x0C], interval: 1, longTail: false)
+        var s = PollScheduler(entries: [entry])
+        for _ in 0..<50 { s.missed([0x01, 0x0C]) }
+        XCTAssertFalse(s.isDropped([0x01, 0x0C]), "fifty silences are not a refusal")
+        XCTAssertEqual(s.effectiveInterval(entry), 10, "asked less often meanwhile")
+        XCTAssertFalse(s.refused([0x01, 0x0C]))
+        XCTAssertFalse(s.refused([0x01, 0x0C]))
+        XCTAssertFalse(s.isDropped([0x01, 0x0C]), "two refusals and any number of silences: still asked")
+        s.answered([0x01, 0x0C])
+        XCTAssertEqual(s.refusals([0x01, 0x0C]), 0, "an answer starts the count again")
+        XCTAssertEqual(s.effectiveInterval(entry), 1)
+        XCTAssertFalse(s.refused([0x01, 0x0C]))
+        XCTAssertFalse(s.refused([0x01, 0x0C]))
+        XCTAssertTrue(s.refused([0x01, 0x0C]), "the third refusal in a row drops it")
+        XCTAssertTrue(s.isDropped([0x01, 0x0C]))
+        XCTAssertFalse(s.refused([0x01, 0x0C]), "dropped once")
+        XCTAssertEqual(s.nextPass(at: Date()), [])
+    }
+
     /// A dropped request is never due again, whatever its interval.
     func testADroppedRequestIsNotAskedAgain() {
         var scheduler = PollScheduler(entries: [

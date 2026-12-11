@@ -58,6 +58,31 @@ final class StorageTests: XCTestCase {
         again.close()
     }
 
+    /// A database whose schema cannot be brought up to date does not count as open: the failure is
+    /// reported every time, not once and then hidden behind a handle that is half set up (after which
+    /// every sample insert naming the new column would fail unseen).
+    func testAFailedOpenIsNotLeftHalfOpen() throws {
+        let path = folder.appendingPathComponent("broken.db").path
+        var raw: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(path, &raw), SQLITE_OK)
+        // `telemetry_samples` exists as a view: `CREATE TABLE IF NOT EXISTS` passes, the index cannot be made.
+        XCTAssertEqual(sqlite3_exec(raw, "CREATE VIEW telemetry_samples AS SELECT 1 AS session_id, 'x' AS signal, 1.0 AS ts;", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(raw)
+
+        let db = Database(path: path)
+        XCTAssertThrowsError(try db.open())
+        XCTAssertThrowsError(try db.open(), "the second open tries again and fails again, it does not pretend")
+        XCTAssertThrowsError(try db.query("SELECT 1"), "and the database is not usable in between")
+
+        // Repaired, the same object opens it.
+        XCTAssertEqual(sqlite3_open(path, &raw), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(raw, "DROP VIEW telemetry_samples;", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(raw)
+        try db.open()
+        XCTAssertTrue(try columns(db, "telemetry_samples").contains("ecu"))
+        db.close()
+    }
+
     /// A new database has the column from the start, and the store writes each sample with its ECU.
     func testSamplesAreStoredWithTheECUTheyCameFrom() throws {
         let db = Database(path: folder.appendingPathComponent("new.db").path)

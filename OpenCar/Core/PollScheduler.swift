@@ -24,6 +24,7 @@ struct PollScheduler {
     private struct State {
         var lastSent: Date?
         var misses = 0
+        var refusals = 0
         var dropped = false
     }
 
@@ -83,6 +84,7 @@ struct PollScheduler {
     /// The request was answered with something that belongs to it.
     mutating func answered(_ request: [UInt8]) {
         state[request, default: State()].misses = 0
+        state[request, default: State()].refusals = 0
     }
 
     /// The request got no usable answer (silence, an adapter error, a refusal).
@@ -91,6 +93,20 @@ struct PollScheduler {
     }
 
     func misses(_ request: [UInt8]) -> Int { state[request]?.misses ?? 0 }
+
+    /// The ECU itself said it does not have this identifier ("request out of range"), or left it out of an
+    /// answer it gave. Counted apart from `missed`: silence, a busy ECU, an adapter error and a refusal
+    /// that depends on the vehicle's state (ignition, engine running) never add up to a drop. After
+    /// `missLimit` of these with no answer in between the request is dropped; true when this call did it.
+    @discardableResult
+    mutating func refused(_ request: [UInt8]) -> Bool {
+        state[request, default: State()].refusals += 1
+        guard state[request]?.dropped != true, (state[request]?.refusals ?? 0) >= missLimit else { return false }
+        drop(request)
+        return true
+    }
+
+    func refusals(_ request: [UInt8]) -> Int { state[request]?.refusals ?? 0 }
 
     /// Not asked again by this scheduler (which lives as long as one connection). For a request the ECU
     /// keeps turning down while it answers the others: asking less often would only repeat the refusal.

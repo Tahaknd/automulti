@@ -16,6 +16,9 @@ final class ScriptedStream: ByteStream {
     var details: [String: String] { [:] }
     /// Everything written, without the trailing CR, in order.
     private(set) var sent: [String] = []
+    /// The timeout each command's answer was first waited for with, by command (the last time it was sent).
+    private(set) var waited: [String: TimeInterval] = [:]
+    private var awaitingFirstRead = false
     /// Command → replies, used in order; the last one repeats.
     var script: [String: [Reply]] = [:]
     private var used: [String: Int] = [:]
@@ -38,14 +41,19 @@ final class ScriptedStream: ByteStream {
     func open() async throws {}
     func close() async {}
 
+    /// The link is gone: every write fails with `linkLost`, and nothing is recorded as sent.
+    var lost = false
+
     /// Whether ATFCSH / ATFCSD have been set since the last reset: a real ELM327 answers `?` to ATFCSM1
     /// without both, and to ATFCSM2 without the data (data sheet, "Altering Flow Control Messages").
     private var flowControlHeader = false
     private var flowControlData = false
 
     func write(_ data: [UInt8]) async throws {
+        if lost { throw TransportError.linkLost("scripted: the link is gone") }
         let command = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         sent.append(command)
+        awaitingFirstRead = true
         partial = ""
         // A bare CR makes an idle ELM327 repeat its last command. Nothing may ever send one.
         if command.isEmpty { sent[sent.count - 1] = "<bare CR>"; pendingRead = ["STOPPED\r>"]; return }
@@ -67,6 +75,7 @@ final class ScriptedStream: ByteStream {
     }
 
     func readUntil(_ terminator: UInt8, timeout: TimeInterval) async throws -> [UInt8] {
+        if awaitingFirstRead, let last = sent.last { waited[last] = timeout; awaitingFirstRead = false }
         guard !pendingRead.isEmpty else { throw TransportError.timeout("nothing scripted") }
         let next = pendingRead.removeFirst()
         if next.isEmpty { throw TransportError.timeout("scripted: no prompt yet") }
@@ -453,6 +462,35 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(none.sent.filter { ["ATZ", "ATWS", "ATD"].contains($0) }, ["ATZ", "ATWS", "ATD"])
     }
 
+    /// An adapter that says nothing at all: the first reset gets the long reset timeout, the two after it
+    /// the ordinary command timeout — a silent adapter is given up on sooner than three resets' worth.
+    @MainActor
+    func testASilentAdapterIsNotWaitedForThreeResetTimeouts() async {
+        let silent = ScriptedStream()
+        for command in ["ATZ", "ATWS", "ATD"] { silent.script[command] = [.late(partial: "", rest: "")] }
+        let a = adapter(silent, paced: false)
+        do {
+            try await a.openAdapter()
+            XCTFail("a silent adapter was taken")
+        } catch {
+            XCTAssertTrue(((error as? LocalizedError)?.errorDescription ?? "").hasPrefix(String(localized: "ADAPTER_SILENT")))
+        }
+        let timeouts = AdapterProfile.unprobed().timeouts
+        XCTAssertEqual(silent.sent.filter { ["ATZ", "ATWS", "ATD"].contains($0) }, ["ATZ", "ATWS", "ATD"])
+        XCTAssertEqual(silent.waited["ATZ"], timeouts.reset)
+        XCTAssertEqual(silent.waited["ATWS"], timeouts.command)
+        XCTAssertEqual(silent.waited["ATD"], timeouts.command)
+        XCTAssertLessThan(timeouts.command, timeouts.reset)
+        XCTAssertEqual(silent.requests, [], "nothing was sent to a vehicle")
+
+        // An adapter that answers `?` to ATZ is there: its warm start still gets the long timeout.
+        let refuses = ScriptedStream()
+        refuses.script["ATZ"] = ok("?")
+        refuses.script["ATWS"] = ok("ELM327 v1.5")
+        try? await adapter(refuses, paced: false).openAdapter()
+        XCTAssertEqual(refuses.waited["ATWS"], timeouts.reset)
+    }
+
     /// The remembered protocol through the adapter: tried first with ATTP, and said in the identity.
     @MainActor
     func testTheRememberedProtocolIsSaidInTheIdentity() async throws {
@@ -520,10 +558,78 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(busy.data, [:])
         XCTAssertEqual(Set(stream.requests[count...]), ["22F40CF40DF404"], "repeated as busy asks, never split")
 
-        // Any other refusal is about the request as it stands: its DIDs count as refused, no retry.
+        // Any other refusal of the group says nothing about its DIDs: each is asked alone, none is refused.
         let other = await a.readDIDsDetailed([0xF40C, 0xF411], ecu: "7E8")
-        XCTAssertEqual(other.refused, [0xF40C, 0xF411])
-        XCTAssertEqual(stream.requests.last, "22F40CF411")
+        XCTAssertEqual(other.refused, [])
+        XCTAssertEqual(other.data, [0xF40C: [0x1A, 0xF8], 0xF411: [0x80]])
+        XCTAssertEqual(Array(stream.requests.suffix(3)), ["22F40CF411", "22F40C", "22F411"])
+    }
+
+    /// What counts against a DID is "request out of range" (31) and nothing else: "conditions not
+    /// correct" (22, the engine is off) or a general reject is about the moment. An ECU that is silent,
+    /// or whose link is gone, has not refused anything either.
+    @MainActor
+    func testOnlyOutOfRangeCountsAgainstADID() async throws {
+        let stream = udsCar()
+        stream.script["22F40CF40DF405"] = ok("7E8 03 7F 22 22")
+        stream.script["22F40C"] = ok("7E8 03 7F 22 22")
+        stream.script["22F405"] = ok("7E8 03 7F 22 10")
+        stream.script["22F404"] = ok("NO DATA")
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+
+        let engineOff = await a.readDIDsDetailed([0xF40C, 0xF40D, 0xF405], ecu: "7E8")
+        XCTAssertEqual(engineOff.data, [0xF40D: [0x00]], "the DID that can be read is read")
+        XCTAssertEqual(engineOff.refused, [], "7F 22 22 and 7F 22 10 are not \"I do not have it\"")
+        XCTAssertFalse(engineOff.busy)
+        XCTAssertNil(engineOff.linkLost)
+
+        let silent = await a.readDIDsDetailed([0xF404], ecu: "7E8")
+        XCTAssertEqual(silent, Elm327Adapter.DIDRead(), "silence: no data, nothing refused, not busy")
+
+        stream.script["22F405"] = ok("7E8 03 7F 22 31")
+        let absent = await a.readDIDsDetailed([0xF405], ecu: "7E8")
+        XCTAssertEqual(absent.refused, [0xF405])
+        XCTAssertEqual(ObdOnUds.absentNRCs, [0x31])
+    }
+
+    /// A multi-DID answer is believed only when it splits into DIDs that were asked for. An ECU whose DID
+    /// is longer than the package's table says would otherwise hand one value's bytes to the next.
+    @MainActor
+    func testAMultiDIDAnswerThatDoesNotSplitIntoWhatWasAskedIsReadOneByOne() async throws {
+        let stream = udsCar()
+        // F40D with two data bytes where the table says one: the split lands on "DID 2AF4" …
+        stream.script["22F40DF411"] = reply("7E8", "62F40D002AF41180")
+        // … or, with other bytes, on a DID the table does know and that was not asked for (F40C).
+        stream.script["22F40DF405"] = reply("7E8", "62F40D00F40C1AF8")
+        stream.script["22F411"] = ok("7E8 04 62 F4 11 80")
+        stream.script["22F405"] = ok("7E8 04 62 F4 05 5A")
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+
+        let odd = await a.readDIDsDetailed([0xF40D, 0xF411], ecu: "7E8")
+        XCTAssertEqual(odd.data, [0xF40D: [0x00], 0xF411: [0x80]])
+        XCTAssertEqual(Array(stream.requests.suffix(3)), ["22F40DF411", "22F40D", "22F411"])
+
+        let foreign = await a.readDIDsDetailed([0xF40D, 0xF405], ecu: "7E8")
+        XCTAssertEqual(foreign.data, [0xF40D: [0x00], 0xF405: [0x5A]], "nothing taken from an answer that names another DID")
+        XCTAssertEqual(foreign.refused, [], "and F405 is not held to be missing because of it")
+        XCTAssertEqual(Array(stream.requests.suffix(3)), ["22F40DF405", "22F40D", "22F405"])
+    }
+
+    /// A link that goes away during a multi-DID read is said, and nothing more is asked through it.
+    @MainActor
+    func testALostLinkDuringAMultiDIDReadIsReported() async throws {
+        let stream = udsCar()
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+        stream.lost = true
+        let count = stream.sent.count
+        let read = await a.readDIDsDetailed([0xF40C, 0xF40D, 0xF405, 0xF404], ecu: "7E8")
+        XCTAssertNotNil(read.linkLost)
+        XCTAssertEqual(read.data, [:])
+        XCTAssertEqual(read.refused, [])
+        XCTAssertEqual(stream.sent.count, count, "nothing reached the wire")
     }
 
     func testDIDBatches() {

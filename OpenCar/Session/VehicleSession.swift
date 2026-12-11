@@ -625,9 +625,11 @@ final class VehicleSession: ObservableObject {
             // OBD on UDS: the pass's PIDs asked of each ECU up to six DIDs per physical request
             // (J1979-2), not one request per PID; each answer is then handled as the classic one.
             var prefetched: [[UInt8]: EcuResponse] = [:]
-            // What counts against a PID here: the ECU turned it down while it answered. A busy ECU, a
-            // silent one, a pass that was interrupted say nothing about the PID and are not misses.
+            // What counts against a PID here: the ECU said it does not have it (`DIDRead.refused`). Silence
+            // (the ignition off) and a refusal about the moment make it asked less often, as on a classic
+            // car, and never dropped; a busy ECU and a pass that was interrupted count as nothing at all.
             var refused = Set<[UInt8]>()
+            var unanswered = Set<[UInt8]>()
             if udsDialect, !pollPaused {
                 var byECU: [String: [UInt8]] = [:]
                 for request in pass where request[0] == 0x01 {
@@ -636,12 +638,22 @@ final class VehicleSession: ObservableObject {
                 }
                 for (ecu, pids) in byECU.sorted(by: { $0.key < $1.key }) {
                     let got = await a.readDIDsDetailed(pids.map { ObdOnUds.pidBase | UInt16($0) }, ecu: ecu)
+                    if let lost = got.linkLost {
+                        // As on a classic car: a link that is gone ends the session, it is not polled.
+                        log.record(.error, lost)
+                        phase = .failed(lost)
+                        return
+                    }
                     for pid in pids {
                         let did = ObdOnUds.pidBase | UInt16(pid)
                         if let data = got.data[did] {
                             prefetched[[0x01, pid]] = EcuResponse(source: ecu, payload: [0x41, pid] + data)
-                        } else if got.refused.contains(did), !got.busy {
+                        } else if got.busy {
+                            continue
+                        } else if got.refused.contains(did) {
                             refused.insert([0x01, pid])
+                        } else {
+                            unanswered.insert([0x01, pid])
                         }
                     }
                 }
@@ -677,12 +689,16 @@ final class VehicleSession: ObservableObject {
                 } }
                 guard let r = answer else {
                     if udsDialect, request[0] == 0x01 {
-                        guard refused.contains(request) else { continue }
-                        scheduler.missed(request)
-                        // Three refusals from an ECU that answers: the car does not have it after all.
-                        if scheduler.misses(request) >= scheduler.missLimit {
-                            scheduler.drop(request)
-                            log.record(.info, "\(Bytes.hex(ObdOnUds.request(request) ?? request)): refused \(scheduler.missLimit) times by an ECU that answers; not asked again on this connection")
+                        if refused.contains(request) {
+                            // Three times "I do not have it" from the ECU: the car does not have it after all.
+                            if scheduler.refused(request) {
+                                log.record(.info, "\(Bytes.hex(ObdOnUds.request(request) ?? request)): refused \(scheduler.missLimit) times by an ECU that answers; not asked again on this connection")
+                            }
+                        } else if unanswered.contains(request) {
+                            scheduler.missed(request)
+                            if scheduler.misses(request) == scheduler.missLimit {
+                                log.record(.info, "\(Bytes.hex(ObdOnUds.request(request) ?? request)): announced but not answered; asking less often")
+                            }
                         }
                         continue
                     }

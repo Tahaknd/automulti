@@ -128,6 +128,70 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(session.readings.first { $0.key == "rpm" })
     }
 
+    /// Ignition on, engine off: the ECU answers engine speed with "conditions not correct" (7F 22 22). That
+    /// is about the moment, not about the PID: it is asked less often meanwhile, never dropped, the other
+    /// PID of the same request keeps its value, and when the engine runs the reading appears.
+    @MainActor
+    func testAPIDRefusedForTheMomentIsNotDropped() async throws {
+        _ = TestData.package
+        let stream = ScriptedStream()
+        stream.script["ATZ"] = ok("ELM327 v2.2")
+        stream.script["STI"] = ok("?")
+        stream.script["ATDPN"] = ok("0")
+        stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"), .text("NO DATA\r\r>")]
+        var data: [UInt16: [UInt8]] = [
+            0xF810: [0x01], 0xF41C: [0x22], 0xF40D: [0x2A], 0xF40C: [0x1A, 0xF8],
+            0xF501: [0x00, 0x07, 0x01, 0x11, 0x00, 0x00], 0xF802: Array("WVWZZZ1KZAW000001".utf8),
+        ]
+        data[0xF400] = Self.bitmap(0x00, [0x0C, 0x0D, 0x1C])
+        Self.answer(stream, data: data, faults: [:])
+        // Four times "conditions not correct", to the pair and to engine speed alone; then the engine runs.
+        let notNow: ScriptedStream.Reply = .text("7E8 03 7F 22 22\r\r>")
+        let both = Self.isotp("7E8", [0x62, 0xF4, 0x0C, 0x1A, 0xF8, 0xF4, 0x0D, 0x2A]) + "\r\r>"
+        stream.script["22F40CF40D"] = [notNow, notNow, notNow, notNow, .text(both)]
+        stream.script["22F40C"] = [notNow, notNow, notNow, notNow, .text("7E8 05 62 F4 0C 1A F8\r\r>")]
+
+        let session = VehicleSession()
+        session.persists = false
+        session.start(stream: stream, what: "scripted OBD-on-UDS car, engine off", minInterval: 0)
+        await wait(30, "the session to go live") { session.isLive || { if case .failed = session.phase { return true }; return false }() }
+        guard session.isLive else { return XCTFail("the session did not go live: \(session.phase)") }
+        await wait(30, "the speed, read alone while engine speed is refused") {
+            session.readings.first { $0.key == "vehicle_speed" }?.value == 42
+        }
+        await wait(30, "engine speed, once the engine runs") { session.readings.first { $0.key == "rpm" }?.value == 1726 }
+        session.disconnect()
+        XCTAssertGreaterThanOrEqual(stream.requests.filter { $0 == "22F40C" }.count, 4, "asked again after each refusal")
+        XCTAssertFalse(session.log.archived.contains { $0.text.contains("not asked again on this connection") })
+    }
+
+    /// The link to the adapter goes away while an OBD-on-UDS car is being polled: the session says so and
+    /// stops, as on a classic car, instead of polling a dead link for ever.
+    @MainActor
+    func testALostLinkEndsAnOBDOnUDSSession() async throws {
+        _ = TestData.package
+        let stream = ScriptedStream()
+        stream.script["ATZ"] = ok("ELM327 v2.2")
+        stream.script["STI"] = ok("?")
+        stream.script["ATDPN"] = ok("0")
+        stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"), .text("NO DATA\r\r>")]
+        var data: [UInt16: [UInt8]] = [
+            0xF810: [0x01], 0xF41C: [0x22], 0xF40D: [0x2A], 0xF40C: [0x1A, 0xF8],
+            0xF501: [0x00, 0x07, 0x01, 0x11, 0x00, 0x00], 0xF802: Array("WVWZZZ1KZAW000001".utf8),
+        ]
+        data[0xF400] = Self.bitmap(0x00, [0x0C, 0x0D, 0x1C])
+        Self.answer(stream, data: data, faults: [:])
+        let session = VehicleSession()
+        session.persists = false
+        session.start(stream: stream, what: "scripted OBD-on-UDS car", minInterval: 0)
+        await wait(30, "readings") { session.readings.contains { $0.key == "rpm" } }
+        stream.lost = true
+        await wait(10, "the session to notice the lost link") { if case .failed = session.phase { return true }; return false }
+        let sent = stream.sent.count
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(stream.sent.count, sent)
+    }
+
     /// Fault codes of a J1979-2 car, through the whole session: the third byte is kept as the failure
     /// type, a code with two failure types is two findings, a record whose status does not match what was
     /// asked is left out, and a J1939-format answer is printed as SPN / FMI, never as a P-code.
