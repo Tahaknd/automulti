@@ -569,8 +569,13 @@ final class VehicleSession: ObservableObject {
             if groups[request] == nil { order.append(request) }
             groups[request, default: []].append(s)
         }
-        // The hand-picked signals keep their cadence; the PIDs the data package adds share a small budget
-        // per pass, and a PID that stays silent is asked less often (`PollScheduler`).
+        // Classic OBD: tiers, the reading due longest first, and on CAN several PIDs per request.
+        if !udsDialect {
+            await pollClassic(a, order: order, groups: groups)
+            return
+        }
+        // OBD on UDS: the hand-picked signals keep their cadence; the PIDs the data package adds share a
+        // small budget per pass, and a PID that stays silent is asked less often (`PollScheduler`).
         let longTailKeys = Set(Signals.packOnly.map(\.key))
         var scheduler = PollScheduler(entries: order.map { request in
             let fields = groups[request] ?? []
@@ -739,6 +744,215 @@ final class VehicleSession: ObservableObject {
                 readings = Signals.pollable.compactMap { values[$0.key] } + zevValues.values.sorted { $0.key < $1.key }
             }
             if pass.isEmpty { try? await Task.sleep(nanoseconds: 50_000_000) }
+        }
+    }
+
+    // MARK: - Classic live poll
+
+    /// The live plan of a classic OBD car: each request with its interval and, for a Mode 01 PID, the
+    /// ECU whose answer is shown (`SupportMap.choose`).
+    nonisolated static func liveEntries(order: [[UInt8]], groups: [[UInt8]: [SignalDef]], support: SupportMap,
+                            package: DataPackage = .bundled) -> [LiveScheduler.Entry] {
+        order.map { request in
+            if request[0] == 0x01 {
+                let announced = support.ecus(supporting: request[1])
+                let ecu = support.primary.flatMap { announced.contains($0) ? $0 : nil } ?? announced.first
+                return LiveScheduler.Entry(request: request, interval: LiveTier.of(pid: request[1], package: package).interval, ecu: ecu)
+            }
+            // Mode 06 misfire counters: every few seconds, one monitor per request.
+            return LiveScheduler.Entry(request: request, interval: (groups[request] ?? []).map(\.defaultInterval).min() ?? 5)
+        }
+    }
+
+    /// Whether multi-PID requests were found to work on this connection (nil: not tried, or not CAN).
+    @Published private(set) var multiPID: Bool?
+
+    /// The poll of a classic OBD car (`LiveScheduler`): one request at a time, the reading that has been
+    /// due longest first; on CAN up to six PIDs of one ECU in a request, after a probe with two has shown
+    /// that the car and the adapter both handle it, and back to one PID per request when they do not.
+    /// Every value is stored with the time its answer arrived.
+    private func pollClassic(_ a: Elm327Adapter, order: [[UInt8]], groups: [[UInt8]: [SignalDef]]) async {
+        let entries = Self.liveEntries(order: order, groups: groups, support: pidSupport)
+        let ecuOf = Dictionary(entries.compactMap { e in e.ecu.map { (e.request, $0) } }, uniquingKeysWith: { first, _ in first })
+        var scheduler = LiveScheduler(entries: entries, multiPID: await a.multiPIDPossible)
+        // Data bytes of each PID as each ECU sends it, learnt from single answers: what a multi-PID answer
+        // is walked with. The data package's length stands in for an ECU that was never heard alone.
+        var lengths: [String: [UInt8: Int]] = [:]
+        func length(_ ecu: String, _ pid: UInt8) -> Int? {
+            lengths[ecu]?[pid] ?? DataPackage.bundled.pid(pid)?.bytes
+        }
+        multiPID = nil
+        log.record(.info, "live plan: \(entries.count) requests; "
+            + LiveTier.allCases.map { tier in "\(entries.filter { $0.request[0] == 0x01 && $0.interval == tier.interval }.count) PID(s) every \(tier.interval) s" }.joined(separator: ", "))
+
+        enum Outcome { case answered, missed, linkLost }
+
+        /// Decodes one request's answer into readings and samples stamped `at`. False when nothing decoded.
+        func take(_ request: [UInt8], _ r: EcuResponse, at: Date) -> Bool {
+            var decoded = false
+            for s in groups[request] ?? [] {
+                do {
+                    var v = try Signals.decode(s, r.payload)
+                    if let pid = s.pid, let o = scaling[r.source], let data = try? OBD.pidData(r.payload, pid: pid),
+                       let scaled = o.value(pid: pid, key: s.key, data) {
+                        v = scaled
+                    }
+                    values[s.key] = Reading(key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: at,
+                                            label: Signals.label(s, v))
+                    store.record(signal: s.key, value: v, ecu: r.source, at: at)
+                    samplesRead += 1
+                    decoded = true
+                } catch {
+                    // A field the ECU did not announce in its support byte is absent, not zero: nothing is
+                    // recorded. One that was shown before now reads "–", never its last number and never 0.
+                    if let old = values[s.key], old.ecu == r.source {
+                        values[s.key] = Reading(key: s.key, name: s.name, value: .nan, unit: s.unit, ecu: r.source, at: at)
+                    }
+                }
+            }
+            return decoded
+        }
+
+        func noteMiss(_ request: [UInt8]) {
+            scheduler.missed(request)
+            if scheduler.misses(request) == scheduler.missLimit {
+                log.record(.info, "\(Bytes.hex(request)): announced but not answered; asking less often until it answers again")
+            }
+        }
+
+        /// One request alone.
+        func single(_ request: [UInt8]) async -> Outcome {
+            let answer: Elm327Adapter.LiveAnswer
+            do {
+                answer = try await a.readLive(request)
+            } catch let e as ElmError {
+                noteMiss(request)
+                // An adapter error is about one request; a lost link arrives as TransportError below.
+                if let m = e.adapterMessage { log.record(.error, "\(Bytes.hex(request)): \(m)") }
+                return .missed
+            } catch let e as TransportError {
+                let m = e.errorDescription ?? "link failure"
+                log.record(.error, m)
+                phase = .failed(m)
+                return .linkLost
+            } catch {
+                noteMiss(request)
+                log.record(.error, "\(Bytes.hex(request)): \(error.localizedDescription)")
+                return .missed
+            }
+            if request[0] == 0x01 {
+                for r in answer.responses where r.payload.count > 2 && r.payload[0] == 0x41 && r.payload[1] == request[1] {
+                    lengths[r.source, default: [:]][request[1]] = r.payload.count - 2
+                }
+            }
+            // Several ECUs may answer one request. The value shown is from an ECU that announced this
+            // identifier, not from whichever frame happened to arrive first.
+            let support = request[0] == 0x06 ? midSupport : pidSupport
+            guard let r = support.choose(answer.responses, for: request[1]), take(request, r, at: answer.at) else {
+                // An answer nothing could be read from (a refusal, another PID) is a miss too.
+                noteMiss(request)
+                return .missed
+            }
+            // Only an answer from the ECU the entry belongs to teaches the length a group is walked with.
+            let own = request[0] == 0x01 && r.source == ecuOf[request]
+            scheduler.answered(request, length: own ? r.payload.count - 2 : nil)
+            return .answered
+        }
+
+        /// Several Mode 01 PIDs of one ECU in one request.
+        func group(_ batch: [[UInt8]]) async -> Outcome {
+            let pids = batch.map { $0[1] }
+            let probing = scheduler.capability == .unknown
+            var responses: [EcuResponse] = []
+            var at = Date()
+            do {
+                let answer = try await a.readLive(MultiPID.request(pids))
+                responses = answer.responses
+                at = answer.at
+            } catch let e as TransportError {
+                let m = e.errorDescription ?? "link failure"
+                log.record(.error, m)
+                phase = .failed(m)
+                return .linkLost
+            } catch {
+                // Silence or an adapter error: nothing usable, judged below like an answer without PIDs.
+                if let m = (error as? ElmError)?.adapterMessage { log.record(.error, "\(Bytes.hex(MultiPID.request(pids))): \(m)") }
+            }
+            let split = MultiPID.singles(responses, requested: pids, length: length)
+            var missing: [[UInt8]] = []
+            for request in batch {
+                if let r = pidSupport.choose(split.byPID[request[1]] ?? [], for: request[1]), r.source == ecuOf[request],
+                   take(request, r, at: at) {
+                    scheduler.answeredInGroup(request)
+                } else {
+                    missing.append(request)
+                }
+            }
+            readings = Signals.pollable.compactMap { values[$0.key] }
+            if probing {
+                let works = missing.isEmpty && split.complete
+                scheduler.probed(works: works)
+                multiPID = works
+                identity["multi_pid"] = works ? "yes" : "no"
+                log.record(.info, works
+                    ? "several PIDs per request: the car and the adapter answer them (\(Bytes.hex(MultiPID.request(pids)))); up to \(MultiPID.maxPerRequest) per request from here on"
+                    : "several PIDs per request: \(Bytes.hex(MultiPID.request(pids))) was not answered as asked; one PID per request on this connection")
+            }
+            if missing.isEmpty {
+                scheduler.groupWorked()
+                return .answered
+            }
+            if missing.count == batch.count {
+                // Nothing from the ECU that was asked. One PID alone tells a silent car from a request the
+                // car or the adapter cannot take.
+                switch await single(batch[0]) {
+                case .linkLost: return .linkLost
+                case .missed:
+                    for request in batch.dropFirst() { noteMiss(request) }
+                    return .missed
+                case .answered:
+                    if scheduler.groupFailedButSingleAnswers() {
+                        multiPID = false
+                        identity["multi_pid"] = "no"
+                        log.record(.info, "several PIDs per request stopped working while single PIDs answer; one PID per request from here on")
+                    }
+                    for request in batch.dropFirst() {
+                        if await single(request) == .linkLost { return .linkLost }
+                    }
+                    return .answered
+                }
+            }
+            // Some PIDs were left out of the answer: each is asked alone now, so no reading is lost, and
+            // one that keeps being left out while it answers alone is asked alone from then on.
+            scheduler.groupWorked()
+            for request in missing {
+                switch await single(request) {
+                case .linkLost: return .linkLost
+                case .answered:
+                    if scheduler.leftOutButAnswersAlone(request) {
+                        log.record(.info, "\(Bytes.hex(request)): left out of multi-PID answers; asked alone from here on")
+                    }
+                case .missed: break
+                }
+            }
+            return .answered
+        }
+
+        while !Task.isCancelled {
+            if pollPaused {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                continue
+            }
+            let batch = scheduler.next(at: Date())
+            if batch.isEmpty {
+                // Nothing is due: wait for the next reading, in short steps so a pause or a stop is seen.
+                let wait = min(0.05, max(0.005, scheduler.nextDue()?.timeIntervalSinceNow ?? 0.05))
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                continue
+            }
+            let outcome = batch.count == 1 ? await single(batch[0]) : await group(batch)
+            if outcome == .linkLost || Task.isCancelled { return }
+            readings = Signals.pollable.compactMap { values[$0.key] }
         }
     }
 

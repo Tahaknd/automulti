@@ -92,9 +92,37 @@ actor Elm327Adapter {
     private let errors: [ElmErrorDef]
     private let protocols: [ElmProtocolDef]
     /// Cheap clones overrun their own buffers if hammered; the desktop allows 10 requests/s.
+    ///
+    /// The pacing has two parts. A request is not sent sooner than `settleShare` of this after the
+    /// adapter's last prompt, nor sooner than `quickShare` of it after the request before: an adapter that
+    /// has printed its prompt is idle, so the full tenth of a second between two requests — which on a
+    /// clone that answers in 63 ms was 38 ms of waiting after every answer — is kept only for an adapter
+    /// that has shown it needs it (`cautious`): one that printed `BUFFER FULL`, `STOPPED` or a receive
+    /// error, or was found out of step, is paced at the full interval for the rest of the connection.
     static let defaultMinInterval: TimeInterval = 0.1
+    static let quickShare = 0.6
+    static let settleShare = 0.1
     private let minInterval: TimeInterval
     private var lastRequest = Date.distantPast
+    private var lastPrompt = Date.distantPast
+    private(set) var cautious = false
+
+    /// How long to wait before the next request may be written.
+    static func pacing(minInterval: TimeInterval, cautious: Bool, sinceRequest: TimeInterval,
+                       sincePrompt: TimeInterval) -> TimeInterval {
+        guard minInterval > 0 else { return 0 }
+        if cautious { return max(0, minInterval - sinceRequest) }
+        return max(0, minInterval * quickShare - sinceRequest, minInterval * settleShare - sincePrompt)
+    }
+
+    /// From now on the adapter gets the full interval between requests.
+    private func beCautious(_ why: String) {
+        guard !cautious else { return }
+        cautious = true
+        if minInterval > 0 {
+            log.log(.info, "adapter: \(why); requests are paced at \(Int(minInterval * 1000)) ms from here on")
+        }
+    }
 
     /// `minInterval` is the pacing between requests. The app always uses the default; a test that walks
     /// thousands of scripted rows may pass less, because a scripted stream has no buffer to overrun.
@@ -351,7 +379,9 @@ actor Elm327Adapter {
                 throw ElmError.adapter("the adapter did not switch on segmented sending (STCSEGT1); \(command) was not sent")
             }
         }
-        let wait = minInterval - Date().timeIntervalSince(lastRequest)
+        let wait = Self.pacing(minInterval: minInterval, cautious: cautious,
+                               sinceRequest: Date().timeIntervalSince(lastRequest),
+                               sincePrompt: Date().timeIntervalSince(lastPrompt))
         if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
         // The pacing wait is an await too: look once more, with no await between this and the write.
         if !stream.buffered().isEmpty { try await quietLine() }
@@ -378,6 +408,7 @@ actor Elm327Adapter {
         while true {
             do {
                 let text = Bytes.asciiString(try await stream.readUntil(elmPrompt, timeout: patience))
+                lastPrompt = Date()
                 log.log(.rx, text.replacingOccurrences(of: "\r", with: " ").trimmingCharacters(in: .whitespacesAndNewlines))
                 if let sign = resetSign(in: text) {
                     noteRestart(sign)
@@ -389,6 +420,7 @@ actor Elm327Adapter {
                 // before anything else is sent; only a read is then asked again (`askRead`).
                 if ElmReply.isOutOfStep(text) {
                     outOfStep = true
+                    beCautious("out of step")
                     log.log(.info, "\(command): answered with what belongs to another command; the adapter is out of step")
                 }
                 return text
@@ -586,6 +618,8 @@ actor Elm327Adapter {
         }
         if let error = parsed.error, !error.isStatus {
             log.log(.info, "adapter: \(error.key)")
+            // An adapter that loses data or is interrupted is given more time between requests.
+            if ["buffer_full", "rx_error", "data_error_line", "stopped"].contains(error.key) { beCautious(error.key) }
         }
         let mine = parsed.messages.filter { ElmReply.answers($0.payload, to: request) }
         if mine.count != parsed.messages.count {
@@ -869,6 +903,30 @@ actor Elm327Adapter {
             }
         }
         return try asAsked(responses, classic: payload, wire: wire)
+    }
+
+    /// What a live read brought, and when: `at` is taken as the adapter's prompt arrives, so a value is
+    /// stored with the time it was read and not the time the screen got round to it.
+    struct LiveAnswer {
+        var responses: [EcuResponse]
+        var at: Date
+    }
+
+    /// Whether several Mode 01 PIDs may be asked in one request here: classic OBD on CAN only. (OBD on
+    /// UDS has its own multi-DID read; K-line and J1850 carry one PID per request.)
+    var multiPIDPossible: Bool { settings.can && dialect == .classic }
+
+    /// One live request — `01 <pid>`, `06 <mid>`, or `01` with up to six PIDs on CAN — and the time its
+    /// answer arrived. Every ECU's answer is returned whole; a multi-PID answer is split by the caller
+    /// (`MultiPID.singles`).
+    func readLive(_ payload: [UInt8]) async throws -> LiveAnswer {
+        if payload.count > 2 {
+            guard payload.first == 0x01, payload.count - 1 <= MultiPID.maxPerRequest, multiPIDPossible else {
+                throw TransportError.failed("several PIDs in one request need Mode 01 on a CAN vehicle, six at most")
+            }
+        }
+        let responses = try await exchange(payload)
+        return LiveAnswer(responses: responses, at: lastPrompt)
     }
 
     /// The bytes that stand for a classic request on this vehicle.

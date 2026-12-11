@@ -77,10 +77,12 @@ final class SessionStore {
 
     /// `ecu`: the reply header of the control unit the value came from (`7E8`), so two ECUs reporting the
     /// same signal can be told apart afterwards (AUD-10). Nil where the source is not known.
-    func record(signal: String, value: Double?, error: String? = nil, ecu: String? = nil) {
+    /// `at`: when the value was read (the moment its answer arrived); now when not given. Several values
+    /// of one answer carry the same time, and a value is never stamped with the time it was written.
+    func record(signal: String, value: Double?, error: String? = nil, ecu: String? = nil, at: Date? = nil) {
         guard sessionID != nil else { return }
         lock.lock()
-        buffer.append((signal, DB.now(), value, error, ecu))
+        buffer.append((signal, at?.timeIntervalSince1970 ?? DB.now(), value, error, ecu))
         let due = buffer.count >= flushAt || Date().timeIntervalSince(lastFlush) >= flushEvery
         lock.unlock()
         if due { flush() }
