@@ -31,6 +31,13 @@ enum TestData {
         return package
     }()
 
+    /// CAN frames as an ELM327 prints them with headers on, through the app's parser (`ElmReply`).
+    static func can(_ lines: [String], extRx: UInt8? = nil) -> [EcuResponse] {
+        var settings = ElmReply.Settings()
+        settings.extRx = extRx
+        return ElmReply.parse(lines.joined(separator: "\r"), settings: settings).messages
+    }
+
     /// What the manifests list, so that counts follow a re-sync instead of being written into the tests.
     static func manifest(_ root: URL) -> (version: String, files: [String]) {
         let data = (try? Data(contentsOf: root.appendingPathComponent("MANIFEST.json"))) ?? Data()

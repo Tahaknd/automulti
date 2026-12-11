@@ -10,7 +10,7 @@ final class BMWScanTests: XCTestCase {
 
     func testFaultMemoryKeepsOnlyRealFaults() throws {
         let lines = faultReply.split(separator: " ").map(String.init)
-        let rs = try Elm327.parseCanReply(lines, headerLen: 3, extRx: 0xF1)
+        let rs = TestData.can(lines, extRx: 0xF1)
         XCTAssertEqual(rs.first?.payload.count, 0x8B)
         let f = BMWScan.faults(rs)
         XCTAssertTrue(f.read)
@@ -29,18 +29,18 @@ final class BMWScanTests: XCTestCase {
         XCTAssertNil(BMWScan.ident(.vin, .positive(Array("00000000000000000".utf8))), "zeros = not stored")
         XCTAssertEqual(BMWScan.ident(.manufactured, .positive([0x20, 0x11, 0x05])), "2020-11-05")
         XCTAssertEqual(BMWScan.ident(.supplier, .positive([0x00, 0x00, 0x17])), "000017")
-        let refusal = try? Elm327.parseCanReply(["601F1037F2231"], headerLen: 3, extRx: 0xF1)
-        XCTAssertEqual(BMWScan.classify(refusal ?? [], did: .serial), .negative(0x31))
+        let refusal = TestData.can(["601F1037F2231"], extRx: 0xF1)
+        XCTAssertEqual(BMWScan.classify(refusal, did: .serial), .negative(0x31))
         XCTAssertEqual(BMWScan.addresses.count, 238)
         XCTAssertFalse(BMWScan.addresses.contains(0xDF))
     }
 
     func testCVNIsHexAndEveryOneIsKept() throws {
-        let ecm = try Elm327.parseCanReply(["7E8074906018AA00540"], headerLen: 3)
+        let ecm = TestData.can(["7E8074906018AA00540"])
         XCTAssertEqual(try OBD.cvns(ecm[0].payload), ["8AA00540"])  // read as text this was "@"
-        let bscm = try Elm327.parseCanReply(["7EF100F490603B62E48", "7EF215D812B4AC2A83A", "7EF2214E5FFFFFFFFFF"], headerLen: 3)
+        let bscm = TestData.can(["7EF100F490603B62E48", "7EF215D812B4AC2A83A", "7EF2214E5FFFFFFFFFF"])
         XCTAssertEqual(try OBD.cvns(bscm[0].payload), ["B62E485D", "812B4AC2", "A83A14E5"])
-        let cal = try Elm327.parseCanReply(["7E81013490401384141", "7E82130303534300000", "7E82200000000000000"], headerLen: 3)
+        let cal = TestData.can(["7E81013490401384141", "7E82130303534300000", "7E82200000000000000"])
         XCTAssertEqual(try OBD.calibrationIDs(cal[0].payload), ["8AA00540"])
     }
 
@@ -61,15 +61,15 @@ final class BMWScanTests: XCTestCase {
 /// Fault reads with status mask 2D and the FF fallback; the shared module carries the desktop's fields.
 final class ModuleParityTests: XCTestCase {
     func testMask2DAndFallback() throws {
-        let d2 = try Elm327.parseCanReply(["601F10759022D930BD109"], headerLen: 3, extRx: 0xF1)
+        let d2 = TestData.can(["601F10759022D930BD109"], extRx: 0xF1)
         XCTAssertEqual(BMWScan.faults(d2).faults.map(\.code), ["930BD1"])
-        XCTAssertTrue(VAGScan.refused(try Elm327.parseCanReply(["601F1037F1931"], headerLen: 3, extRx: 0xF1)))
+        XCTAssertTrue(VAGScan.refused(TestData.can(["601F1037F1931"], extRx: 0xF1)))
         XCTAssertEqual(VAGScan.dtcRequest, [0x19, 0x02, 0x2D])
         XCTAssertTrue(VAGScan.isZeroVIN("00000000000000000"))
     }
 
     func testSharedModuleFields() throws {
-        let d2 = try Elm327.parseCanReply(["601F10759022D930BD109"], headerLen: 3, extRx: 0xF1)
+        let d2 = TestData.can(["601F10759022D930BD109"], extRx: 0xF1)
         let mod = VAGModuleResult(
             req: "6F1:01", resp: "601:F1", vagAddress: nil, friendlyName: "ACSM", friendlyNameTR: "ACSM",
             systemName: nil, partNumber: nil, software: nil, hardware: nil, vin: nil, coding: .unsupported,

@@ -66,12 +66,6 @@ struct WriteJournal {
         try? save()
     }
 
-    /// A begun entry whose write was not sent after all (refused, or the value was already there).
-    mutating func discard(_ id: UUID) {
-        entries.removeAll { $0.id == id }
-        try? save()
-    }
-
     func forModule(_ req: String) -> [Entry] { entries.filter { $0.req == req } }
 
     private func save() throws {

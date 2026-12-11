@@ -2,9 +2,8 @@ import Foundation
 
 /// Reads what an ELM327 printed in answer to one request: the block of text up to the `>` prompt.
 ///
-/// The older parser (`Elm327.parseCanReply`) failed the whole block on any error word and on one ECU's
-/// broken sequence, knew only CAN with headers, and hid `BUS INIT: ERROR` behind its own line filter. This
-/// one follows the rules the data package's vectors (`vectors/elm_responses.json`) pin down:
+/// The one parser of adapter answers (an older one, removed, failed the whole block on any error word and
+/// hid `BUS INIT: ERROR` behind its own line filter). It follows the rules the data package's vectors (`vectors/elm_responses.json`) pin down:
 ///
 /// - NUL bytes are removed first, lines are split on CR and LF, an echo of the request is dropped.
 /// - Every line is classified with `elm327/errors.json`, first match wins. A status line (`SEARCHING...`,

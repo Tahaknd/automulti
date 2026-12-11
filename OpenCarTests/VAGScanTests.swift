@@ -52,7 +52,7 @@ final class VAGScanTests: XCTestCase {
     private func responses(_ fx: [String: [String: String]], _ req: String, _ cmd: String) -> [EcuResponse] {
         guard let frames = fx[req]?[cmd] else { return [] }
         if frames.uppercased().contains("NO DATA") { return [] }
-        return (try? Elm327.parseCanReply(Elm327.cleanLines(frames), headerLen: 3)) ?? []
+        return TestData.can(Elm327.cleanLines(frames))
     }
 
     private func outcome(_ fx: [String: [String: String]], _ req: String, _ did: VAGScan.DID) -> VAGScan.DIDOutcome {
