@@ -240,8 +240,35 @@ actor Elm327Adapter {
     /// "response pending" (`7F <sid> 78`), the wait is extended — by P2* for each pending frame seen, a
     /// bounded number of times — and the request is never sent a second time. A wait that ends without a
     /// prompt leaves the adapter stopped and back at a known prompt before the timeout is reported.
+    ///
+    /// A request longer than one single frame (possible only on an STN, `segmentsLongRequests`) goes out
+    /// between `STCSEGT1` and `STCSEGT0`: the STN segments transmissions only while that is on, and it is
+    /// off by default. A functional (broadcast) request must be one single frame (ISO 15765-4 §10.3.2), so
+    /// a long one is refused whatever the adapter.
     private func transmit(_ payload: [UInt8], grant: Grant, timeout: TimeInterval, on expected: Addressing,
                           extRx: UInt8? = nil) async throws -> String {
+        let extended: Bool = { if case .module(_, _, let ext) = expected { return ext != nil }; return false }()
+        guard payload.count > Self.singleFrameLimit(extended: extended) else {
+            return try await transmitFrames(payload, grant: grant, timeout: timeout, on: expected, extRx: extRx,
+                                            segmented: false)
+        }
+        if case .module = expected {} else {
+            throw TransportError.failed(String(format: String(localized: "ADAPTER_REQUEST_TOO_LONG"),
+                                               payload.count, Self.singleFrameLimit(extended: false)))
+        }
+        do {
+            let text = try await transmitFrames(payload, grant: grant, timeout: timeout, on: expected, extRx: extRx,
+                                                segmented: true)
+            _ = try? await at("STCSEGT0")
+            return text
+        } catch {
+            _ = try? await at("STCSEGT0")
+            throw error
+        }
+    }
+
+    private func transmitFrames(_ payload: [UInt8], grant: Grant, timeout: TimeInterval, on expected: Addressing,
+                                extRx: UInt8?, segmented: Bool) async throws -> String {
         let approved: Bool, pro: Bool
         switch grant {
         case .read: (approved, pro) = (false, false)
@@ -268,6 +295,11 @@ actor Elm327Adapter {
             if expected == .broadcast, isRead { await restoreBroadcast() }
             guard addressing == expected else {
                 throw ElmError.adapter("the adapter is not set up for this request any more; \(command) was not sent")
+            }
+        }
+        if segmented {
+            guard (try await at("STCSEGT1")).contains("OK") else {
+                throw ElmError.adapter("the adapter did not switch on segmented sending (STCSEGT1); \(command) was not sent")
             }
         }
         let wait = minInterval - Date().timeIntervalSince(lastRequest)

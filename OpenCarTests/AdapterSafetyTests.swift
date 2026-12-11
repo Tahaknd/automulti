@@ -614,6 +614,22 @@ final class AdapterSafetyTests: XCTestCase {
                                           expectOld: nil, loginCode: nil, pro: true, confirmed: true, onBackup: { _ in })
         XCTAssertTrue(result.verified)
         XCTAssertEqual(stream.requests.filter { $0 == "2E06000102030405" }.count, 1)
+        // On the wire: segmentation switched on immediately before the long request and off after it;
+        // the short requests around it go out with it off.
+        let sent = stream.sent
+        let long = try XCTUnwrap(sent.firstIndex(of: "2E06000102030405"))
+        XCTAssertEqual(sent[long - 1], "STCSEGT1")
+        XCTAssertEqual(sent[long + 1], "STCSEGT0")
+        XCTAssertEqual(sent.filter { $0 == "STCSEGT1" }.count, 1, "\(sent)")
+
+        // A long functional (broadcast) request is refused even here: it must be one single frame.
+        let before = stream.sent.count
+        do {
+            _ = try await a.exchange([0x22, 0xF1, 0x90, 0xF1, 0x91, 0xF1, 0x92, 0xF1])
+            XCTFail("an 8-byte functional request left")
+        } catch {}
+        XCTAssertFalse(stream.sent[before...].contains { !$0.hasPrefix("AT") && !$0.hasPrefix("ST") }, "nothing reached the vehicle")
+        XCTAssertFalse(stream.sent[before...].contains("STCSEGT1"))
     }
 
     /// The write is made in the extended session, 10 03, and the session request is that constant.
