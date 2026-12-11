@@ -30,6 +30,20 @@ final class SessionStore {
     private let flushEvery: TimeInterval = 2.0
     private let flushAt = 100
 
+    // MARK: - Protocol memory
+
+    /// The most recent sessions, newest first, as `ProtocolMemory.pick` wants them. A read of what is
+    /// already recorded.
+    func recentIdentities(limit: Int = 30) -> [(vehicleID: String, identity: String?)] {
+        let rows = (try? db.query(
+            "SELECT vehicle_id, adapter_identity FROM diagnostic_sessions ORDER BY started_at DESC LIMIT ?",
+            [.int(Int64(limit))])) ?? []
+        return rows.compactMap { row in
+            guard let vehicle = row["vehicle_id"]?.stringValue else { return nil }
+            return (vehicleID: vehicle, identity: row["adapter_identity"]?.stringValue)
+        }
+    }
+
     // MARK: - Session lifecycle
 
     func begin(vehicleID: String, dataSource: String, transport: String?, proto: String?,

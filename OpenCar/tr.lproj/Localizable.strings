@@ -788,3 +788,7 @@
 "ZEV_STATE_OF_CHARGE" = "Şarj durumu";
 "ZEV_PACK_POWER" = "Paket gücü";
 "ZEV_PACK_POWER_SOURCE" = "gerilim × akım";
+
+/* Bağlantı: sıfırlama yedekleri, hatırlanan protokol */
+"ADAPTER_REFUSED_RESET" = "Adaptör bütün sıfırlama komutlarını reddetti (ATZ, ATWS, ATD). ELM327 gibi davranmıyor.";
+"PROTOCOL_MEMORY_OTHER_VEHICLE" = "Bu adaptör en son başka bir araçta kullanıldı. Protokol önce o aracınki denenerek bulundu; burada gösterilen her şey bu araçtan okundu.";

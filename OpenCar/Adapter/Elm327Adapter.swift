@@ -159,7 +159,7 @@ actor Elm327Adapter {
             throw TransportError.failed("the adapter command is not letters and digits only and will not be sent")
         }
         // After ATZ whatever was on the line is void anyway; everything else must start on a quiet line.
-        if upper == "ATZ" { _ = stream.discardBuffered() } else { try await quietLine() }
+        if Self.resetCommands.contains(upper) { _ = stream.discardBuffered() } else { try await quietLine() }
         let text = try await rawCommand(command, timeout: timeout)
         if !Self.printsBanner(upper), let sign = resetSign(in: text) {
             noteRestart(sign)
@@ -588,16 +588,8 @@ actor Elm327Adapter {
             identity["transport"] = stream.streamDescription
             log.log(.info, "link up: \(stream.streamDescription)")
 
-            var banner: [String]
-            do {
-                // BT clones: link setup plus reset took 3.7 s on the reference hardware, so ATZ gets a long timeout.
-                profile = AdapterProfile.unprobed()
-                banner = Elm327.cleanLines(try await cmd("ATZ", timeout: profile.timeouts.reset))
-            } catch {
-                // The advice is translated; the underlying error stays as the system reported it.
-                throw TransportError.failed(
-                    String(localized: "ADAPTER_SILENT") + " (\(error.localizedDescription))")
-            }
+            profile = AdapterProfile.unprobed()
+            let banner = try await reset()
             identity["elm_version"] = banner.first(where: { $0.uppercased().contains("ELM") }) ?? banner.last ?? "unknown"
 
             for c in ["ATE0", "ATL0", "ATS0", "ATH1", "ATSP0"] {
@@ -635,20 +627,65 @@ actor Elm327Adapter {
         }
     }
 
+    /// The resets tried at connect, in order: the full reset, the warm start, the defaults without a
+    /// restart. Each is sent once: three commands at most, never a loop.
+    static let resetCommands = ["ATZ", "ATWS", "ATD"]
+
+    /// Brings the adapter to a known state: `ATZ`, and where that gets no answer or a `?`, `ATWS` and
+    /// then `ATD`. Returns the banner lines; `identity["reset"]` names the command that worked. `ATD`
+    /// prints no banner, so the version is then asked for with `ATI`.
+    private func reset() async throws -> [String] {
+        var silent: Error?
+        for command in Self.resetCommands {
+            // BT clones: link setup plus reset took 3.7 s on the reference hardware, so the resets get a long timeout.
+            let timeout = command == "ATD" ? profile.timeouts.command : profile.timeouts.reset
+            let text: String
+            do {
+                text = try await cmd(command, timeout: timeout)
+            } catch {
+                silent = silent ?? error
+                log.log(.info, "reset: no answer to \(command)")
+                continue
+            }
+            let all = ElmReply.lines(text).filter { ElmReply.normalized($0) != command }   // echo is still on
+            let lines = Elm327.cleanLines(all.joined(separator: "\r"))
+            let refused = all.contains { ElmReply.normalized($0) == "?" }
+                || (command == "ATD" ? !all.contains { ElmReply.normalized($0) == "OK" } : lines.isEmpty)
+            if refused {
+                log.log(.info, "reset: \(command) refused")
+                continue
+            }
+            identity["reset"] = command
+            if command != "ATZ" { log.log(.info, "reset: the adapter did not take ATZ; \(command) worked") }
+            guard command == "ATD" else { return lines }
+            return Elm327.cleanLines((try? await cmd("ATI")) ?? "")
+        }
+        if let silent {
+            // The advice is translated; the underlying error stays as the system reported it.
+            throw TransportError.failed(String(localized: "ADAPTER_SILENT") + " (\(silent.localizedDescription))")
+        }
+        throw TransportError.failed(String(localized: "ADAPTER_REFUSED_RESET"))
+    }
+
     /// Finds the protocol and the dialect (`ProtocolDetect`): the adapter's own search first, then every
     /// protocol by hand, and on a CAN bus that carries frames but no classic answer, the OBD-on-UDS probes.
     /// `chosen`: a protocol the person picked (`ProtocolDetect.chosen`), tried alone; nil searches.
-    func detectVehicle(chosen: String? = nil) async throws {
+    /// `remembered`: the protocol this adapter's last vehicle used (`ProtocolMemory`), tried first.
+    func detectVehicle(chosen: String? = nil, remembered: String? = nil) async throws {
         connected = true
         do {
             let link = ProtocolDetect.Link(
                 at: { try await self.cmd($0) },
                 ask: { payload, id, timeout in try await self.probe(payload, protocolID: id, timeout: timeout) },
                 searchTimeout: profile.timeouts.search)
+            let pause = minInterval > 0 ? ProtocolDetect.searchRetryPause : 0
             let found: ProtocolDetect.Result
             do {
-                found = try await ProtocolDetect.run(link, protocols: protocols, chosen: chosen,
-                                                     retrySkippedRate: !profile.trustsNoData)
+                var paced = link
+                paced.pause = { _ in try await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000)) }
+                found = try await ProtocolDetect.run(paced, protocols: protocols, chosen: chosen,
+                                                     retrySkippedRate: !profile.trustsNoData, remembered: remembered,
+                                                     searchAttempts: ProtocolDetect.searchAttempts)
             } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) {
                 // A bus that carries frames with no OBD ECU on it, or no bus at all (ignition off).
                 throw TransportError.failed(String(localized: sawBus ? "NO_VEHICLE" : "NO_BUS"))
@@ -669,7 +706,11 @@ actor Elm327Adapter {
                 ?? "ELM protocol \(found.protocolID)"
             identity["protocol"] = name
             identity["protocol_id"] = found.protocolID
-            identity["protocol_search"] = found.automatic ? "automatic" : chosen != nil ? "chosen by hand" : "manual sweep"
+            identity["protocol_search"] = found.remembered ? "remembered" : found.automatic ? "automatic"
+                : chosen != nil ? "chosen by hand" : "manual sweep"
+            if chosen == nil, ProtocolDetect.chosen(remembered) != nil {
+                identity["protocol_memory"] = found.remembered ? "hit" : "miss"
+            }
             identity["obd_dialect"] = found.dialect.rawValue
             log.log(.info, "protocol: \(name) (\(found.automatic ? "found by the adapter" : "found by trying each protocol")), "
                 + (found.dialect == .obdOnUds ? "OBD on UDS" : "classic OBD"))

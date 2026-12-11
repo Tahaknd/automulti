@@ -403,6 +403,88 @@ final class AdapterTests: XCTestCase {
         return stream
     }
 
+    // MARK: - Reset fallbacks, remembered protocol
+
+    /// An adapter that does not know `ATZ` gets the warm start; one that knows neither gets `ATD`, whose
+    /// version then comes from `ATI`. Each reset is sent once.
+    @MainActor
+    func testResetFallsBackFromATZToATWSToATD() async throws {
+        let warm = ScriptedStream()
+        warm.script["ATZ"] = ok("?")
+        warm.script["ATWS"] = ok("ELM327 v1.5")
+        let a = adapter(warm, paced: false)
+        try await a.openAdapter()
+        var identity = await a.currentIdentity()
+        XCTAssertEqual(identity["reset"], "ATWS")
+        XCTAssertEqual(identity["elm_version"], "ELM327 v1.5")
+        XCTAssertEqual(warm.sent.filter { ["ATZ", "ATWS", "ATD"].contains($0) }, ["ATZ", "ATWS"])
+
+        let defaults = ScriptedStream()
+        defaults.script["ATZ"] = ok("?")
+        defaults.script["ATWS"] = ok("?")
+        defaults.script["ATD"] = ok("OK")
+        defaults.script["ATI"] = ok("ELM327 v2.1")
+        let b = adapter(defaults, paced: false)
+        try await b.openAdapter()
+        identity = await b.currentIdentity()
+        XCTAssertEqual(identity["reset"], "ATD")
+        XCTAssertEqual(identity["elm_version"], "ELM327 v2.1")
+        XCTAssertEqual(defaults.sent.filter { ["ATZ", "ATWS", "ATD"].contains($0) }, ["ATZ", "ATWS", "ATD"])
+
+        // The usual adapter: ATZ, and nothing else.
+        let usual = ScriptedStream()
+        usual.script["ATZ"] = ok("ELM327 v2.2")
+        let c = adapter(usual, paced: false)
+        try await c.openAdapter()
+        identity = await c.currentIdentity()
+        XCTAssertEqual(identity["reset"], "ATZ")
+        XCTAssertEqual(usual.sent.filter { ["ATZ", "ATWS", "ATD"].contains($0) }, ["ATZ"])
+
+        // Not an ELM327 at all: three commands, then an honest refusal.
+        let none = ScriptedStream()
+        for command in ["ATZ", "ATWS", "ATD"] { none.script[command] = ok("?") }
+        let d = adapter(none, paced: false)
+        do {
+            try await d.openAdapter()
+            XCTFail("an adapter that refuses every reset was taken")
+        } catch {
+            XCTAssertEqual((error as? LocalizedError)?.errorDescription, String(localized: "ADAPTER_REFUSED_RESET"))
+        }
+        XCTAssertEqual(none.sent.filter { ["ATZ", "ATWS", "ATD"].contains($0) }, ["ATZ", "ATWS", "ATD"])
+    }
+
+    /// The remembered protocol through the adapter: tried first with ATTP, and said in the identity.
+    @MainActor
+    func testTheRememberedProtocolIsSaidInTheIdentity() async throws {
+        let stream = ScriptedStream()
+        stream.script["ATZ"] = ok("ELM327 v2.2")
+        stream.script["0100"] = ok("7E8 06 41 00 BE 3F A8 13")
+        stream.script["ATDPN"] = ok("A6")
+        let a = adapter(stream, paced: false)
+        try await a.openAdapter()
+        try await a.detectVehicle(remembered: "6")
+        var identity = await a.currentIdentity()
+        XCTAssertEqual(identity["protocol_search"], "remembered")
+        XCTAssertEqual(identity["protocol_memory"], "hit")
+        XCTAssertEqual(identity["protocol_id"], "6")
+        XCTAssertTrue(stream.sent.contains("ATTP6"))
+        XCTAssertFalse(stream.sent.contains("ATDPN"), "no search")
+
+        let other = ScriptedStream()
+        other.script["ATZ"] = ok("ELM327 v2.2")
+        other.script["0100"] = [.text("NO DATA\r\r>"), .text("7E8 06 41 00 BE 3F A8 13\r\r>")]
+        other.script["ATDPN"] = ok("A6")
+        let b = adapter(other, paced: false)
+        try await b.openAdapter()
+        try await b.detectVehicle(remembered: "3")
+        identity = await b.currentIdentity()
+        XCTAssertEqual(identity["protocol_search"], "automatic")
+        XCTAssertEqual(identity["protocol_memory"], "miss")
+        XCTAssertEqual(identity["protocol_id"], "6")
+        let tp = try XCTUnwrap(other.sent.firstIndex(of: "ATTP3"))
+        XCTAssertEqual(other.sent[tp...].first { $0.hasPrefix("ATSP") }, "ATSP0", "back on automatic before the search")
+    }
+
     /// J1979-2 multi-DID reads: a request refused as a whole (NRC 31, also 13 / 14) is asked again one
     /// DID at a time; what the ECU turns down is told apart from an ECU that is only busy.
     @MainActor

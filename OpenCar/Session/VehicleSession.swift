@@ -221,6 +221,8 @@ final class VehicleSession: ObservableObject {
         extendedData = [:]
         readingExtendedData = nil
         zev = false
+        remembered = nil
+        rememberedForOtherVehicle = false
         freezeFrame = nil
         monitorTests = nil
         brandTask?.cancel()
@@ -321,7 +323,11 @@ final class VehicleSession: ObservableObject {
             try await a.openAdapter()
             identity = await a.currentIdentity()
             phase = .connecting(String(localized: "PHASE_LOOKING"))
-            try await a.detectVehicle(chosen: ProtocolDetect.chosen(UserDefaults.standard.string(forKey: ProtocolDetect.choiceKey)))
+            // The protocol this adapter's last vehicle used is tried first, unless the person chose one.
+            let chosen = ProtocolDetect.chosen(UserDefaults.standard.string(forKey: ProtocolDetect.choiceKey))
+            remembered = chosen == nil ? rememberedProtocol() : nil
+            if let remembered { log.record(.info, "trying protocol \(remembered.protocolID) first: this adapter's last vehicle used it") }
+            try await a.detectVehicle(chosen: chosen, remembered: remembered?.protocolID)
             identity = await a.currentIdentity()
             zev = await a.isZEV
             if zev { log.record(.info, "ZEVonUDS vehicle (SAE J1979-3): battery and drive values from the ZEV data identifiers") }
@@ -499,6 +505,16 @@ final class VehicleSession: ObservableObject {
 
     /// Recognises the car from what it just told us and opens a session against it. A failure here must
     /// never stop the diagnosis: the readings are the point, storing them is a convenience.
+    /// The protocol to try first (`ProtocolMemory`): read from the sessions already recorded.
+    private func rememberedProtocol() -> ProtocolMemory.Remembered? {
+        guard persists, (try? Database.shared.open()) != nil else { return nil }
+        return ProtocolMemory.pick(sessions: store.recentIdentities(), adapter: identity)
+    }
+
+    /// The protocol tried first was remembered for one vehicle and another one answered on it.
+    @Published private(set) var rememberedForOtherVehicle = false
+    private var remembered: ProtocolMemory.Remembered?
+
     private func registerVehicle() {
         guard persists else { return }
         do {
@@ -506,6 +522,11 @@ final class VehicleSession: ObservableObject {
             let (record, isNew) = try Garage.recognise(
                 vin: vin, facts: vehicleFacts, ecus: Array(ecuNames.keys).sorted(), pids: fingerprintPids)
             vehicle = record
+            if ProtocolMemory.otherVehicle(remembered, hit: identity["protocol_memory"] == "hit", vehicleID: record.id) {
+                rememberedForOtherVehicle = true
+                identity["protocol_memory_vehicle"] = "other"
+                log.record(.info, "the vehicle connected is not the one the remembered protocol belongs to")
+            }
             log.record(.info, isNew ? "new vehicle recorded: \(record.title)" : "known vehicle: \(record.title)")
             try store.begin(
                 vehicleID: record.id, dataSource: "vehicle",

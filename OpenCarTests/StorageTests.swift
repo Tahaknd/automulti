@@ -78,4 +78,35 @@ final class StorageTests: XCTestCase {
         XCTAssertEqual(rows.map { $0["signal"]?.stringValue }, ["rpm", "rpm", "coolant_temp"])
         store.end()
     }
+
+    /// The protocol memory reads what sessions already record: no table, no column, no setting of its own.
+    func testTheProtocolMemoryIsReadFromRecordedSessions() throws {
+        let db = Database(path: folder.appendingPathComponent("memory.db").path)
+        try db.open()
+        defer { db.close() }
+        try db.run("PRAGMA foreign_keys=OFF")
+        let store = SessionStore(database: db)
+        XCTAssertNil(ProtocolMemory.pick(sessions: store.recentIdentities(), adapter: ["ble_id": "A"]))
+        try store.begin(vehicleID: "v1", dataSource: "vehicle", transport: "BLE", proto: "ISO 15765-4 (CAN 11/500)",
+                        identity: ["ble_id": "A", "protocol_id": "6"])
+        store.end()
+        Thread.sleep(forTimeInterval: 0.01)
+        try store.begin(vehicleID: "v2", dataSource: "vehicle", transport: "BLE", proto: "ISO 9141-2",
+                        identity: ["ble_id": "B", "protocol_id": "3"])
+        store.end()
+        XCTAssertEqual(ProtocolMemory.pick(sessions: store.recentIdentities(), adapter: ["ble_id": "A"]),
+                       ProtocolMemory.Remembered(vehicleID: "v1", protocolID: "6"))
+        XCTAssertEqual(ProtocolMemory.pick(sessions: store.recentIdentities(), adapter: ["ble_id": "B"]),
+                       ProtocolMemory.Remembered(vehicleID: "v2", protocolID: "3"))
+        XCTAssertEqual(try db.query("SELECT name FROM sqlite_master WHERE type = 'table'").count,
+                       try Database(path: folder.appendingPathComponent("plain.db").path).tableCount())
+    }
+}
+
+private extension Database {
+    func tableCount() throws -> Int {
+        try open()
+        defer { close() }
+        return try query("SELECT name FROM sqlite_master WHERE type = 'table'").count
+    }
 }

@@ -353,6 +353,15 @@ struct LiveView: View {
                     } else {
                         DataRow(label: "vin", value: "—", tone: Theme.inkTertiary, note: session.vinNote)
                     }
+                    // The protocol was found by trying the last vehicle's first: say when this is another car.
+                    if session.rememberedForOtherVehicle {
+                        Text("PROTOCOL_MEMORY_OTHER_VEHICLE")
+                            .font(.text(.footnote))
+                            .foregroundStyle(Theme.signal)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 8)
+                    }
                     // Everything below came from the vehicle's own answers, not from a model database.
                     if let f = session.vehicleFacts.fuelType {
                         Rule()

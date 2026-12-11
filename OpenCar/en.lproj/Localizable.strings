@@ -788,3 +788,7 @@
 "ZEV_STATE_OF_CHARGE" = "State of charge";
 "ZEV_PACK_POWER" = "Pack power";
 "ZEV_PACK_POWER_SOURCE" = "voltage × current";
+
+/* Connect: reset fallbacks, remembered protocol */
+"ADAPTER_REFUSED_RESET" = "The adapter refused every reset command (ATZ, ATWS, ATD). It does not behave like an ELM327.";
+"PROTOCOL_MEMORY_OTHER_VEHICLE" = "This adapter was last used on another vehicle. The protocol was found by trying that vehicle's first; everything shown here was read from this one.";
