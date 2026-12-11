@@ -98,13 +98,17 @@ final class DTCInfoTests: XCTestCase {
     }
 
     func testNRCNamesComeFromThePackage() {
-        XCTAssertEqual(OBD.nrcText(0x22), pack.nrc(0x22)?.name)
-        XCTAssertEqual(OBD.nrcText(0x7E), pack.nrc(0x7E)?.name)   // one of the 64 the app did not know
+        // `nrcText` picks the app's language; the package carries both, so the test picks the same way.
+        func packName(_ id: UInt8) -> String? {
+            pack.nrc(id).map { AppLanguage.pick($0.name, $0.nameTR) }
+        }
+        XCTAssertEqual(OBD.nrcText(0x22), packName(0x22))
+        XCTAssertEqual(OBD.nrcText(0x7E), packName(0x7E))   // one of the 64 the app did not know
         XCTAssertEqual(OBD.nrcText(0x02), "see ISO 14229 NRC table")   // a reserved value has no name
-        XCTAssertEqual(OBD.nrcLabel(0x33), "NRC 33 (\(pack.nrc(0x33)?.name ?? ""))")
+        XCTAssertEqual(OBD.nrcLabel(0x33), "NRC 33 (\(packName(0x33) ?? ""))")
         XCTAssertEqual(OBD.nrcLabel(0x02), "NRC 02")
         let message = ObdError.negative(service: 0x22, nrc: 0x31).errorDescription ?? ""
-        XCTAssertTrue(message.contains("NRC 0x31") && message.contains(pack.nrc(0x31)?.name ?? "?"), message)
+        XCTAssertTrue(message.contains("NRC 0x31") && message.contains(packName(0x31) ?? "?"), message)
     }
 
     func testStatusBitNamesMatchTheDecoder() {

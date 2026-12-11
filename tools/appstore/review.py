@@ -4,11 +4,16 @@ from texts import REVIEW_NOTES
 
 aid = app_id()
 vid = call("GET", f"/v1/apps/{aid}/appStoreVersions?limit=1")["data"][0]["id"]
+rd = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail")["data"]
+# App Store Connect carries the contact details into a new version's review detail. Take the phone from
+# there when it is already set, so a routine note update does not need the number typed in again.
+phone = os.environ.get("REVIEW_PHONE") or (rd or {}).get("attributes", {}).get("contactPhone")
+if not phone:
+    raise SystemExit("set REVIEW_PHONE: this version has no review contact phone yet")
 attrs = {"contactFirstName": "Taha", "contactLastName": "Caliskan",
          "contactEmail": "alchimate@icloud.com",
-         "contactPhone": os.environ["REVIEW_PHONE"],
+         "contactPhone": phone,
          "demoAccountRequired": False, "notes": REVIEW_NOTES}
-rd = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail")["data"]
 if rd:
     call("PATCH", f"/v1/appStoreReviewDetails/{rd['id']}", {"data": {
         "type": "appStoreReviewDetails", "id": rd["id"], "attributes": attrs}})

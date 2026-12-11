@@ -9,12 +9,15 @@ from asc import call, app_id, TOKEN
 #   uv run --with "pyjwt[crypto]" python screenshots.py ipad
 WHICH = sys.argv[1] if len(sys.argv) > 1 else "iphone"
 ROOT = "/Users/knd/Projects/automulti/docs/store/screenshots"
+# The `captioned` directories, not `dark`: the raw device screenshots say nothing to someone
+# scrolling search results. `tools/store/captions.py` builds them from `dark` and numbers them in
+# the order the store should show them.
 DISPLAYS = {
     # 6.9" / 6.7"; 1320x2868 belongs here.
-    "iphone": ("APP_IPHONE_67", {"en-US": f"{ROOT}/en/dark", "tr": f"{ROOT}/tr/dark"}),
+    "iphone": ("APP_IPHONE_67", {"en-US": f"{ROOT}/en/captioned", "tr": f"{ROOT}/tr/captioned"}),
     # 12.9"/13"; 2048x2732 belongs here.
     "ipad": ("APP_IPAD_PRO_3GEN_129",
-             {"en-US": f"{ROOT}/ipad/en/dark", "tr": f"{ROOT}/ipad/tr/dark"}),
+             {"en-US": f"{ROOT}/ipad/en/captioned", "tr": f"{ROOT}/ipad/tr/captioned"}),
 }
 DISPLAY, SETS = DISPLAYS[WHICH]
 

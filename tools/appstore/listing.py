@@ -3,7 +3,7 @@ import re
 import urllib.error
 
 from asc import call, app_id
-from texts import COPYRIGHT, SUBTITLE, DESC_EN, DESC_TR, KEYWORDS, PROMO
+from texts import COPYRIGHT, NAME, SUBTITLE, DESC_EN, DESC_TR, KEYWORDS, PROMO
 
 PRIVACY = "https://tahaknd.github.io/automulti/site/privacy.html"
 SUPPORT = "https://tahaknd.github.io/automulti/site/index.html"
@@ -21,9 +21,12 @@ ver = call("GET", f"/v1/apps/{aid}/appStoreVersions?limit=1")["data"][0]
 vid = ver["id"]
 print("app", aid, "info", info, "version", vid, ver["attributes"]["versionString"])
 
-# Content rights: no third-party content in the app.
+# Content rights. From 1.3 the app shows data it did not write: generic fault-code titles (OBDex, CC0-1.0),
+# manufacturer parameter definitions (OBDb, CC-BY-SA-4.0) and failure-type / NRC wording (Bitwerk VAGKit and
+# udsoncan, MIT). Every one is open-licensed and named in the app's own Data sources screen and in
+# Resources/THIRD_PARTY_NOTICES.txt, so the rights are held; the declaration has to say so.
 call("PATCH", f"/v1/apps/{aid}", {"data": {"type": "apps", "id": aid,
-     "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}})
+     "attributes": {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"}}})
 print("content rights set")
 
 # Copyright lives on the version, not the app.
@@ -34,14 +37,15 @@ print("copyright set:", COPYRIGHT)
 # Categories.
 call("PATCH", f"/v1/appInfos/{info}", {"data": {"type": "appInfos", "id": info, "relationships": {
     "primaryCategory": {"data": {"type": "appCategories", "id": "UTILITIES"}},
-    "secondaryCategory": {"data": {"type": "appCategories", "id": "DEVELOPER_TOOLS"}}}}})
+    "secondaryCategory": {"data": {"type": "appCategories", "id": "REFERENCE"}}}}})
 print("categories set")
 
 # App-level localisations: name and subtitle. The URLs follow at the end.
 have = {l["attributes"]["locale"]: l["id"]
         for l in call("GET", f"/v1/appInfos/{info}/appInfoLocalizations")["data"]}
 for loc, sub in SUBTITLE.items():
-    attrs = {"name": "AutoMulti", "subtitle": sub}
+    attrs = {"name": NAME[loc], "subtitle": sub}
+    assert len(NAME[loc]) <= 30, (loc, len(NAME[loc]))
     if loc in have:
         call("PATCH", f"/v1/appInfoLocalizations/{have[loc]}",
              {"data": {"type": "appInfoLocalizations", "id": have[loc], "attributes": attrs}})

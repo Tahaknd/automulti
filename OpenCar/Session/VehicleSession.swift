@@ -167,6 +167,8 @@ final class VehicleSession: ObservableObject {
     private var adapter: Elm327Adapter?
     private var loop: Task<Void, Never>?
     private var startedAt = Date()
+    /// Readings written to the store this session. What the review gate judges "it worked" by.
+    private var samplesRead = 0
     private var values: [String: Reading] = [:]
 
     var isLive: Bool { phase == .live }
@@ -237,6 +239,7 @@ final class VehicleSession: ObservableObject {
         midSupport = SupportMap()
         fingerprintPids = []
         startedAt = Date()
+        samplesRead = 0
         phase = .connecting(what)
 
         let a = Elm327Adapter(stream: stream, log: log, minInterval: minInterval)
@@ -283,9 +286,10 @@ final class VehicleSession: ObservableObject {
     /// Taken here and nowhere later: the traffic log and the marks are cleared by the next connection,
     /// and the traffic is the most useful part of a shared session. Safe to call twice; the second call
     /// finds no open session and does nothing.
-    private func finishSession() {
+    private func finishSession(failed: Bool = false) {
         guard let id = store.sessionID else { return }
         store.end()
+        ReviewPrompt.record(span: Date().timeIntervalSince(startedAt), samples: samplesRead, failed: failed)
         DataSharing.shared.sessionEnded(ShareCapture(
             sessionID: id,
             lines: log.archived.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
@@ -331,7 +335,7 @@ final class VehicleSession: ObservableObject {
             if Task.isCancelled { return }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             log.record(.error, message)
-            finishSession()
+            finishSession(failed: true)
             phase = .failed(message)
             await a.disconnect()
             adapter = nil
@@ -578,6 +582,7 @@ final class VehicleSession: ObservableObject {
                             zevValues[item.key] = Reading(key: item.key, name: item.name, value: item.value, unit: item.unit,
                                                           ecu: ecu, at: Date(), label: item.label)
                             store.record(signal: item.key, value: item.value, ecu: ecu)
+                            samplesRead += 1
                         }
                     }
                 }
@@ -650,6 +655,7 @@ final class VehicleSession: ObservableObject {
                             key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date(),
                             label: Signals.label(s, v))
                         store.record(signal: s.key, value: v, ecu: r.source)
+                        samplesRead += 1
                         decoded = true
                     } catch {
                         // A field the ECU did not announce in its support byte is absent, not zero, and

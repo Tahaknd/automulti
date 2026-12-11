@@ -15,10 +15,13 @@ final class VAGKnowledgeTests: XCTestCase {
     let polo = "WVWZZZ6RZEY000815"  // 6R = PQ25
 
     func testFailureTypes() {
-        XCTAssertEqual(FailureType.name(forCode: "P0005-74"), "Actuator slipping")
-        XCTAssertEqual(FailureType.name(0x13), "Circuit open")
-        XCTAssertNil(FailureType.name(0xF7))
-        XCTAssertNil(FailureType.name(forCode: "P0005"))
+        // The names are localized; ask for one language so the test says the same thing on a
+        // Turkish device as on an English one, and check the other language is there too.
+        XCTAssertEqual(FailureType.name(forCode: "P0005-74", turkish: false), "Actuator slipping")
+        XCTAssertEqual(FailureType.name(0x13, turkish: false), "Circuit open")
+        XCTAssertEqual(FailureType.name(0x13, turkish: true), "Açık devre")
+        XCTAssertNil(FailureType.name(0xF7, turkish: false))
+        XCTAssertNil(FailureType.name(forCode: "P0005", turkish: false))
     }
 
     func testEnvironmentBitwerkLayout() {
