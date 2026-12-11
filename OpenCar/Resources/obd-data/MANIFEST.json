@@ -50,16 +50,16 @@
     "elm327/adapters.json": "5728db1c3513dc13e99b8b6174a88b96d9321584f8c914833826ac0741af2c81",
     "elm327/commands.json": "a47fae96f8cb5f723e7e589c79c171a85cf8f901aabdc853c7fc001d2ce33b36",
     "elm327/errors.json": "9807bbc709b3668577c8bb65a59c2843092a4a3cefa73de760bb7ac0c176593c",
-    "pids/j1979_2_dids.json": "7de62bf9f2b0ae23896e5f93640db5c8efb06e367ac27e6810bd57535ea2e707",
-    "pids/j1979_3_zev.json": "158d5c9feed4d8733cd2f738f67a43297e6b49af001be82168ac5151e39b8f48",
-    "pids/j1979_da_tables.json": "ed6997655c2ed2f76f16162920a2c8071e20a8636576e0197115dd10b601dcec",
-    "pids/mode06.json": "815a5b615a8215dca531f10b58658d686005cc56a0ada137c48e3d032cdb1e2b",
-    "pids/mode09.json": "d5ee2c5ead65a755c526622b08d99f40d0ef8df90edd551d43b4b06b967515d2",
-    "pids/sae_j1979_mode01.json": "253e91cbcb705e19072d2b28181da5bb8c0494510c4ff62b6335e3e7312674f8",
+    "pids/j1979_2_dids.json": "80d26dfaf04d8e256b21a28ce54add93611f3d0b6756d751ae04ee40309f4b96",
+    "pids/j1979_3_zev.json": "554191f578901f6a57f95a87d20752a8530962ac825ffdba3e07fe5dbead99c8",
+    "pids/j1979_da_tables.json": "5b5922d2b960b71d28376e6014e8627fc07b2f58d2d8f1606258e32ca17d68ac",
+    "pids/mode06.json": "077920b578a529bbf9a4fe8b48c5ba4421bfe4d07abd5c7ac4c371d5ab642805",
+    "pids/mode09.json": "81a4406bb2551adfdf79c99d4dfce18b31cac0b5cf3a39579d397aa7f7bab890",
+    "pids/sae_j1979_mode01.json": "1ee963cc44acaa61a5d5c6f33b743e5e3225d9a211ad7a19af1187a2dce5700d",
     "uds/dids.json": "80275e589414eb34960dd2b159a41936964856d047fac0e462eb0d56300bc0ba",
     "uds/nrc.json": "17d3da4f6a07b9075fd90a0cf20902aab4647d18fc9f3dcdf61e1a6e08361c8a",
     "uds/services.json": "888086a7d29a5a468a530e5e6814055ca9e2739853a2ca6a593e4e6a7beb2399"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.3"
+  "version": "2026.12.4"
 }

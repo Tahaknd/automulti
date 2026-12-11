@@ -97,7 +97,7 @@ struct ReadinessView: View {
                                 Image(systemName: m.complete ? "checkmark.circle.fill" : "clock")
                                     .font(.text(.body))
                                     .foregroundStyle(m.complete ? Theme.verified : Theme.signal)
-                                Text(LocalizedStringKey(m.key))
+                                Text(m.displayName)
                                     .font(.text(.subheadline))
                                     .foregroundStyle(Theme.ink)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -116,7 +116,7 @@ struct ReadinessView: View {
             }
             // A bit whose meaning changed between revisions of the standard: named, not counted.
             ForEach(r.uncounted) { m in
-                Text(String(format: String(localized: "READINESS_UNCOUNTED"), String(localized: String.LocalizationValue(m.key))))
+                Text(String(format: String(localized: "READINESS_UNCOUNTED"), m.displayName))
                     .font(.text(.footnote))
                     .foregroundStyle(Theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)

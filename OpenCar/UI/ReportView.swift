@@ -406,7 +406,7 @@ struct ReportView: View {
                     }
                     if let std = i.vehicle.obdStandard {
                         Hairline()
-                        DataRow(label: "obd standard", value: std, source: "01 1C")
+                        DataRow(label: "obd standard", value: VehicleID.obdStandardName(std), source: "01 1C")
                     }
                     ForEach(i.ecus, id: \.address) { e in
                         Hairline()

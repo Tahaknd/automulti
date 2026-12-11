@@ -435,7 +435,7 @@ enum Signals {
                         return value
                     },
                     notes: field.notes ?? pid.notes ?? "")
-                def.labels = field.labels
+                def.labels = field.shownLabels
                 out.append(def)
             }
         }

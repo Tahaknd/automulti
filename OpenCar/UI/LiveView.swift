@@ -314,12 +314,12 @@ struct LiveView: View {
                     if let f = session.vehicleFacts.fuelType {
                         Rule()
                         DataRow(label: "fuel type",
-                                value: String(localized: String.LocalizationValue(f.label)),
+                                value: f.displayName,
                                 tone: Theme.verified, source: "01 51")
                     }
                     if let std = session.vehicleFacts.obdStandard {
                         Rule()
-                        DataRow(label: "obd standard", value: std, tone: Theme.ink, source: "01 1C")
+                        DataRow(label: "obd standard", value: VehicleID.obdStandardName(std), tone: Theme.ink, source: "01 1C")
                     }
                     if !session.vehicleFacts.oxygenSensors.isEmpty {
                         Rule()

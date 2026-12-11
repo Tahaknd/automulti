@@ -178,11 +178,14 @@ final class DataPackage: @unchecked Sendable {
         let byID: [UInt8: PIDDef]
         /// Field key or alias → where it is defined.
         let byFieldKey: [String: (pid: PIDDef, field: FieldDef)]
+        var monitors: [String: MonitorNameDef] = [:]
     }
 
     var pidTable: PIDTable {
         table("pids") {
-            let pids = read("pids/sae_j1979_mode01.json", as: PIDFile.self)?.pids.items ?? []
+            let file = read("pids/sae_j1979_mode01.json", as: PIDFile.self)
+            let pids = file?.pids.items ?? []
+            let monitors = Dictionary((file?.monitors.items ?? []).map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
             var byID: [UInt8: PIDDef] = [:]
             var byKey: [String: (pid: PIDDef, field: FieldDef)] = [:]
             for pid in pids {
@@ -197,11 +200,13 @@ final class DataPackage: @unchecked Sendable {
                     for alias in field.aliases where byKey[alias] == nil { byKey[alias] = (pid, field) }
                 }
             }
-            return PIDTable(pids: pids, byID: byID, byFieldKey: byKey)
+            return PIDTable(pids: pids, byID: byID, byFieldKey: byKey, monitors: monitors)
         }
     }
 
     var pids: [PIDDef] { pidTable.pids }
+    /// The readiness monitors of PID 01 / 41 by key (`misfire`, `catalyst` …), with their names.
+    var monitorNames: [String: MonitorNameDef] { pidTable.monitors }
     func pid(_ id: UInt8) -> PIDDef? { pidTable.byID[id] }
     /// A field by its key or by one of its aliases (the keys older recordings were stored under).
     func field(_ key: String) -> (pid: PIDDef, field: FieldDef)? { pidTable.byFieldKey[key] }
@@ -532,7 +537,9 @@ final class DataPackage: @unchecked Sendable {
 /// The app's language, read the way the rest of the app reads it (see `ModuleScanView`): the package's
 /// tables carry `name` and `name_tr` side by side, and this picks one.
 enum AppLanguage {
-    static var isTurkish: Bool { Bundle.main.preferredLocalizations.first == "tr" }
+    /// Set by a test to read the package in one language without changing the process's locale.
+    static var forced: Bool?
+    static var isTurkish: Bool { forced ?? (Bundle.main.preferredLocalizations.first == "tr") }
 
     static func pick(_ english: String, _ turkish: String?) -> String {
         if isTurkish, let turkish, !turkish.isEmpty { return turkish }
@@ -641,6 +648,8 @@ struct FieldDef: Decodable {
     let max: Double?
     /// Formula result (an integer, written in decimal) → label.
     let labels: [String: String]?
+    /// The same in Turkish (`enum_tr`, package 2026.12.4). A value it lacks falls back to `labels`.
+    let labelsTR: [String: String]?
     let flags: [Flag]?
     /// `ascii` or `hex`: the bytes `[offset, offset + length)` shown as text instead of a number.
     let text: String?
@@ -662,6 +671,7 @@ struct FieldDef: Decodable {
         min = c.optionalDouble("min")
         max = c.optionalDouble("max")
         labels = try? c.decodeIfPresent([String: String].self, forKey: AnyKey("enum"))
+        labelsTR = try? c.decodeIfPresent([String: String].self, forKey: AnyKey("enum_tr"))
         flags = (try? c.decodeIfPresent(LossyList<Flag>.self, forKey: AnyKey("flags")))?.items
         text = c.optionalString("text")
         offset = c.optionalInt("offset") ?? 0
@@ -673,6 +683,18 @@ struct FieldDef: Decodable {
             throw DecodingError.dataCorruptedError(
                 forKey: AnyKey("formula"), in: c, debugDescription: "field '\(key)' has neither formula nor text")
         }
+    }
+
+    /// The label of one enumerated value, in the app's language.
+    func label(_ value: String) -> String? {
+        labels?[value].map { AppLanguage.pick($0, labelsTR?[value]) }
+    }
+
+    /// Every label in the app's language: Turkish where the package has it, English for the rest.
+    var shownLabels: [String: String]? {
+        guard let labels else { return nil }
+        guard AppLanguage.isTurkish, let labelsTR else { return labels }
+        return labels.merging(labelsTR.filter { !$0.value.isEmpty }) { _, turkish in turkish }
     }
 
     /// Scaled number, as opposed to a code with labels, a bit set or text. Only these can be plotted.
@@ -717,10 +739,32 @@ struct PIDDef: Decodable {
     }
 }
 
+/// A readiness monitor of PID 01 / 41 (`monitors[]`, package 2026.12.4): its key and its name.
+struct MonitorNameDef: Decodable {
+    let key: String
+    let name: String
+    let nameTR: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+    }
+}
+
 struct PIDFile: Decodable, PackageFile {
     let schema: Int
     let pids: LossyList<PIDDef>
-    var dropped: Int { pids.dropped }
+    let monitors: LossyList<MonitorNameDef>
+    var dropped: Int { pids.dropped + monitors.dropped }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        schema = try c.decode(Int.self, forKey: AnyKey("schema"))
+        pids = try c.decode(LossyList<PIDDef>.self, forKey: AnyKey("pids"))
+        monitors = (try? c.decodeIfPresent(LossyList<MonitorNameDef>.self, forKey: AnyKey("monitors"))) ?? LossyList(items: [], dropped: 0)
+    }
 }
 
 struct NRCDef: Decodable {
@@ -959,6 +1003,7 @@ struct TIDDef: Decodable {
 struct Mode06Unit: Decodable {
     let id: UInt8
     let name: String
+    var nameTR: String? = nil
     let scale: Double
     let offset: Double
     let unit: String
@@ -969,6 +1014,7 @@ struct Mode06Unit: Decodable {
         let c = try decoder.container(keyedBy: AnyKey.self)
         id = try hexValue(c, "id", as: UInt8.self)
         name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
         scale = try c.decode(Double.self, forKey: AnyKey("scale"))
         offset = try c.decode(Double.self, forKey: AnyKey("offset"))
         unit = c.optionalString("unit") ?? ""
@@ -1002,6 +1048,8 @@ struct InfoTypeDef: Decodable {
     let format: String
     let itemBytes: Int?
     let counterNames: [String]
+    /// The same counters named in Turkish (`counter_names_tr`), index for index.
+    let counterNamesTR: [String]
     /// `record` InfoTypes: the bytes of one record (or of each item, `itemBytes`) and their fields.
     let bytes: Int?
     let fields: [FieldDef]
@@ -1015,8 +1063,17 @@ struct InfoTypeDef: Decodable {
         format = try c.string("format")
         itemBytes = c.optionalInt("item_bytes")
         counterNames = (try? c.decodeIfPresent([String].self, forKey: AnyKey("counter_names"))) ?? []
+        counterNamesTR = (try? c.decodeIfPresent([String].self, forKey: AnyKey("counter_names_tr"))) ?? []
         bytes = c.optionalInt("bytes")
         fields = (try? c.decodeIfPresent(LossyList<FieldDef>.self, forKey: AnyKey("fields")))?.items ?? []
+    }
+}
+
+extension InfoTypeDef {
+    /// The counter names in the app's language. The Turkish list is used only when it names every counter:
+    /// the names are matched by position, and a shorter list would put a name on the wrong number.
+    var shownCounterNames: [String] {
+        AppLanguage.isTurkish && counterNamesTR.count == counterNames.count && !counterNames.isEmpty ? counterNamesTR : counterNames
     }
 }
 
@@ -1196,6 +1253,8 @@ struct UdsDIDDef: Decodable {
 struct UdsServiceDef: Decodable {
     let sid: String
     let key: String
+    let name: String?
+    let nameTR: String?
     let access: String?
     let maxIDs: Int?
 
@@ -1203,6 +1262,8 @@ struct UdsServiceDef: Decodable {
         let c = try decoder.container(keyedBy: AnyKey.self)
         sid = try c.string("sid")
         key = try c.string("key")
+        name = c.optionalString("name")
+        nameTR = c.optionalString("name_tr")
         access = c.optionalString("access")
         maxIDs = c.optionalInt("max_ids")
     }
@@ -1244,6 +1305,7 @@ struct ObdTablesFile: Decodable, PackageFile {
         let id: UInt8
         let key: String
         let name: String
+        let nameTR: String?
         let fields: [FieldDef]
 
         init(from decoder: Decoder) throws {
@@ -1251,6 +1313,7 @@ struct ObdTablesFile: Decodable, PackageFile {
             id = try hexValue(c, "id", as: UInt8.self)
             key = try c.string("key")
             name = try c.string("name")
+            nameTR = c.optionalString("name_tr")
             fields = (try? c.decodeIfPresent(LossyList<FieldDef>.self, forKey: AnyKey("fields")))?.items ?? []
         }
     }

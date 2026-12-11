@@ -760,3 +760,9 @@
 "ALL_VALUES_ELSEWHERE" = "Bir kez okunur; Araç bölümünde veya Muayene hazırlığı sekmesinde gösterilir.";
 "ALL_VALUES_NOT_READ" = "Araç bildiriyor; uygulama bunu henüz okumuyor.";
 "ALL_VALUES_NO_DEFINITION" = "Araç bildiriyor; çözecek bir tanım yok.";
+
+/* Mode 06 misfire counts (Live) */
+"Misfire count, cylinder 1 (current/last cycle)" = "Tekleme sayısı, silindir 1 (bu/son çevrim)";
+"Misfire count, cylinder 2 (current/last cycle)" = "Tekleme sayısı, silindir 2 (bu/son çevrim)";
+"Misfire count, cylinder 3 (current/last cycle)" = "Tekleme sayısı, silindir 3 (bu/son çevrim)";
+"Misfire count, cylinder 4 (current/last cycle)" = "Tekleme sayısı, silindir 4 (bu/son çevrim)";

@@ -58,11 +58,11 @@ enum SupportedValues {
             let fields = byPid[pid] ?? []
             let values = fields.map { s -> Value in
                 guard let r = byKey[s.key], r.available else {
-                    return Value(key: s.key, name: s.name, text: absent, unit: s.unit)
+                    return Value(key: s.key, name: s.displayName, text: absent, unit: s.unit)
                 }
-                return Value(key: s.key, name: s.name, text: r.label ?? r.display, unit: r.unit)
+                return Value(key: s.key, name: s.displayName, text: r.label ?? r.display, unit: r.unit)
             }
-            let name = def.map { AppLanguage.pick($0.name, $0.nameTR) } ?? fields.first?.name ?? ""
+            let name = def.map { AppLanguage.pick($0.name, $0.nameTR) } ?? fields.first?.displayName ?? ""
             return Row(pid: pid, name: name, ecus: support.ecus(supporting: pid), values: values,
                        note: !fields.isEmpty ? nil : def == nil ? .unknown : readElsewhere.contains(pid) ? .elsewhere : .notRead,
                        identifier: uds ? String(format: "22 F4%02X", Int(pid)) : String(format: "01 %02X", Int(pid)))

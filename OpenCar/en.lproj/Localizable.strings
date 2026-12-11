@@ -760,3 +760,9 @@
 "ALL_VALUES_ELSEWHERE" = "Read once and shown under Vehicle or Readiness.";
 "ALL_VALUES_NOT_READ" = "Announced by the vehicle; this app does not read it yet.";
 "ALL_VALUES_NO_DEFINITION" = "Announced by the vehicle; no definition to decode it with.";
+
+/* Mode 06 misfire counts (Live) */
+"Misfire count, cylinder 1 (current/last cycle)" = "Misfire count, cylinder 1 (current/last cycle)";
+"Misfire count, cylinder 2 (current/last cycle)" = "Misfire count, cylinder 2 (current/last cycle)";
+"Misfire count, cylinder 3 (current/last cycle)" = "Misfire count, cylinder 3 (current/last cycle)";
+"Misfire count, cylinder 4 (current/last cycle)" = "Misfire count, cylinder 4 (current/last cycle)";

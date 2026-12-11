@@ -471,7 +471,7 @@ final class VehicleSession: ObservableObject {
 
         // In-use performance tracking: asked only of a car that announced it (09 00), spark or compression.
         for type: UInt8 in [0x08, 0x0B] where announced.contains(type) {
-            let names = DataPackage.bundled.infoType(type)?.counterNames ?? []
+            let names = DataPackage.bundled.infoType(type)?.shownCounterNames ?? []
             if let rs = try? await a.exchange([0x09, type]) {
                 for r in rs.sorted(by: { $0.source < $1.source }) {
                     id.inUseCounters += (try? OBD.inUseCounters(r.payload, infoType: type, names: names, ecu: r.source)) ?? []
