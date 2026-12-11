@@ -20,6 +20,9 @@ struct ReadinessView: View {
                     if let cycle = session.readinessThisCycle { thisCycle(cycle) }
                     note
                     MonitorTestsSection()
+                    // The fault-code tab is still behind `Features.faultCodes`; the freeze frame (Mode 02,
+                    // read only on request) is reachable here meanwhile. Once the tab is on it lives there.
+                    if !Features.faultCodes { FreezeFrameSection() }
                 } else {
                     Banner(message: String(localized: session.isLive ? "READINESS_WAITING"
                                                                      : "READINESS_OFFLINE"),
