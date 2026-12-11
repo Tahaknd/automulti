@@ -368,6 +368,43 @@ final class DataPackage: @unchecked Sendable {
         table("obd_on_uds") { read("pids/j1979_2_dids.json", as: ObdOnUdsFile.self) }
     }
 
+    /// ZEVonUDS (SAE J1979-3): battery-electric and fuel-cell vehicles.
+    var zevOnUds: ZevOnUdsFile? {
+        table("zev_on_uds") { read("pids/j1979_3_zev.json", as: ZevOnUdsFile.self, optional: true) }
+    }
+
+    /// SAE J1979-DA lookup tables: extended data records, test routines.
+    var obdTables: ObdTablesFile? {
+        table("obd_tables") { read("pids/j1979_da_tables.json", as: ObdTablesFile.self, optional: true) }
+    }
+
+    /// A UDS DID of either file (J1979-2 first). F4xx/F5xx that stand for a classic PID resolve to it.
+    func udsDID(_ id: UInt16) -> UdsDIDDef? {
+        obdOnUds?.dids.items.first { $0.id == id } ?? zevOnUds?.dids.items.first { $0.id == id }
+    }
+
+    /// The data length of a DID: its own `bytes`, else the classic PID's (F4xx) or InfoType's.
+    func udsDIDLength(_ id: UInt16) -> Int? {
+        if let def = udsDID(id) {
+            if let bytes = def.bytes { return bytes }
+            if let pid = def.pid { return self.pid(pid)?.bytes }
+        }
+        if id >> 8 == 0xF4 { return pid(UInt8(id & 0xFF))?.bytes }
+        return nil
+    }
+
+    /// Every DID length this package knows, for `DataDecode.udsReadDIDs` / `udsSnapshots`.
+    var udsDIDLengths: [UInt16: Int] {
+        table("uds_did_lengths") {
+            var out: [UInt16: Int] = [:]
+            for p in pids { if let b = p.bytes { out[0xF400 | UInt16(p.id)] = b } }
+            for d in (obdOnUds?.dids.items ?? []) + (zevOnUds?.dids.items ?? []) where out[d.id] == nil {
+                if let b = d.bytes ?? d.pid.flatMap({ pid($0)?.bytes }) { out[d.id] = b }
+            }
+            return out
+        }
+    }
+
     // MARK: - Brand modules
 
     /// The brand files of the package (`brands/<brand>/*.json`) in path order, each as one index line:
@@ -955,6 +992,9 @@ struct InfoTypeDef: Decodable {
     let format: String
     let itemBytes: Int?
     let counterNames: [String]
+    /// `record` InfoTypes: the bytes of one record (or of each item, `itemBytes`) and their fields.
+    let bytes: Int?
+    let fields: [FieldDef]
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
@@ -965,6 +1005,8 @@ struct InfoTypeDef: Decodable {
         format = try c.string("format")
         itemBytes = c.optionalInt("item_bytes")
         counterNames = (try? c.decodeIfPresent([String].self, forKey: AnyKey("counter_names"))) ?? []
+        bytes = c.optionalInt("bytes")
+        fields = (try? c.decodeIfPresent(LossyList<FieldDef>.self, forKey: AnyKey("fields")))?.items ?? []
     }
 }
 
@@ -1046,6 +1088,115 @@ struct ElmCommandsFile: Decodable, PackageFile {
 
 // MARK: - OBDonUDS
 
+/// A DID of `j1979_2_dids.json` / `j1979_3_zev.json`. Either its own `fields`, a named `decoder`
+/// (`uds_supported_dids`), or a pointer to the classic definition: `pid` (decode as that Mode 01 PID) or
+/// `infotype` (as that Mode 09 InfoType).
+struct UdsDIDDef: Decodable {
+    let id: UInt16
+    let key: String
+    let name: String
+    let nameTR: String?
+    let bytes: Int?
+    let decoder: String?
+    let fields: [FieldDef]
+    let category: String?
+    let tier: String?
+    let pid: UInt8?
+    let infotype: UInt8?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        id = try hexValue(c, "id", as: UInt16.self)
+        key = try c.string("key")
+        name = try c.string("name")
+        nameTR = c.optionalString("name_tr")
+        bytes = c.optionalInt("bytes")
+        self.decoder = c.optionalString("decoder")
+        fields = (try? c.decodeIfPresent(LossyList<FieldDef>.self, forKey: AnyKey("fields")))?.items ?? []
+        category = c.optionalString("category")
+        tier = c.optionalString("tier")
+        pid = try optionalHex(c, "pid", as: UInt8.self)
+        infotype = try optionalHex(c, "infotype", as: UInt8.self)
+    }
+}
+
+/// A service row of the UDS files: what it is for and how many identifiers one request may carry.
+struct UdsServiceDef: Decodable {
+    let sid: String
+    let key: String
+    let access: String?
+    let maxIDs: Int?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        sid = try c.string("sid")
+        key = try c.string("key")
+        access = c.optionalString("access")
+        maxIDs = c.optionalInt("max_ids")
+    }
+}
+
+/// A rule row (timing, NRC handling…): a key and, for timing, a number.
+struct UdsRuleDef: Decodable {
+    let key: String
+    let value: Double?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        key = try c.string("key")
+        value = c.optionalDouble("value")
+    }
+}
+
+struct ZevOnUdsFile: Decodable, PackageFile {
+    let schema: Int
+    let detection: LossyList<ObdOnUdsFile.DetectionStep>
+    let services: LossyList<UdsServiceDef>
+    let rules: LossyList<UdsRuleDef>
+    let dids: LossyList<UdsDIDDef>
+    var dropped: Int { detection.dropped + services.dropped + rules.dropped + dids.dropped }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        schema = try c.decode(Int.self, forKey: AnyKey("schema"))
+        detection = try c.decode(LossyList<ObdOnUdsFile.DetectionStep>.self, forKey: AnyKey("detection"))
+        services = (try? c.decodeIfPresent(LossyList<UdsServiceDef>.self, forKey: AnyKey("services"))) ?? LossyList(items: [], dropped: 0)
+        rules = (try? c.decodeIfPresent(LossyList<UdsRuleDef>.self, forKey: AnyKey("rules"))) ?? LossyList(items: [], dropped: 0)
+        dids = (try? c.decodeIfPresent(LossyList<UdsDIDDef>.self, forKey: AnyKey("dids"))) ?? LossyList(items: [], dropped: 0)
+    }
+}
+
+/// `pids/j1979_da_tables.json`: the extended data records of `19 06` with their fields.
+struct ObdTablesFile: Decodable, PackageFile {
+    struct Record: Decodable {
+        let id: UInt8
+        let key: String
+        let name: String
+        let fields: [FieldDef]
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: AnyKey.self)
+            id = try hexValue(c, "id", as: UInt8.self)
+            key = try c.string("key")
+            name = try c.string("name")
+            fields = (try? c.decodeIfPresent(LossyList<FieldDef>.self, forKey: AnyKey("fields")))?.items ?? []
+        }
+    }
+
+    let schema: Int
+    let extendedDataRecords: LossyList<Record>
+    var dropped: Int { extendedDataRecords.dropped }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        schema = try c.decode(Int.self, forKey: AnyKey("schema"))
+        extendedDataRecords = (try? c.decodeIfPresent(LossyList<Record>.self, forKey: AnyKey("extended_data_records")))
+            ?? LossyList(items: [], dropped: 0)
+    }
+
+    func record(_ id: UInt8) -> Record? { extendedDataRecords.items.first { $0.id == id } }
+}
+
 struct ObdOnUdsFile: Decodable, PackageFile {
     struct DIDRange: Decodable {
         let first: UInt16
@@ -1074,7 +1225,10 @@ struct ObdOnUdsFile: Decodable, PackageFile {
     let serviceMap: LossyList<ServiceRow>
     let didRanges: LossyList<DIDRange>
     let detection: LossyList<DetectionStep>
-    var dropped: Int { serviceMap.dropped + didRanges.dropped + detection.dropped }
+    let services: LossyList<UdsServiceDef>
+    let rules: LossyList<UdsRuleDef>
+    let dids: LossyList<UdsDIDDef>
+    var dropped: Int { serviceMap.dropped + didRanges.dropped + detection.dropped + services.dropped + rules.dropped + dids.dropped }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
@@ -1082,6 +1236,10 @@ struct ObdOnUdsFile: Decodable, PackageFile {
         serviceMap = try c.decode(LossyList<ServiceRow>.self, forKey: AnyKey("service_map"))
         didRanges = try c.decode(LossyList<DIDRange>.self, forKey: AnyKey("did_ranges"))
         detection = try c.decode(LossyList<DetectionStep>.self, forKey: AnyKey("detection"))
+        // Newer arrays: an older package without them still reads.
+        services = (try? c.decodeIfPresent(LossyList<UdsServiceDef>.self, forKey: AnyKey("services"))) ?? LossyList(items: [], dropped: 0)
+        rules = (try? c.decodeIfPresent(LossyList<UdsRuleDef>.self, forKey: AnyKey("rules"))) ?? LossyList(items: [], dropped: 0)
+        dids = (try? c.decodeIfPresent(LossyList<UdsDIDDef>.self, forKey: AnyKey("dids"))) ?? LossyList(items: [], dropped: 0)
     }
 
     /// The request the package gives for a classic service (`"03"` → `19 42 33 08 1E`), as bytes. Nil for a
