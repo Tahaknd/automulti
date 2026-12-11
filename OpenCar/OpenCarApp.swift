@@ -31,6 +31,9 @@ struct OpenCarApp: App {
                 // Sessions the person chose to share that could not be sent at the time. Does nothing
                 // when sharing is off, because then there is no queue.
                 .task { DataSharing.shared.flush() }
+                // The fault-code titles are a large file: parsed now, in the background, not in the
+                // middle of drawing the first list of codes.
+                .task { DTCTitleStore.shared.warm() }
                 // No preferredColorScheme: the app follows the phone. The instrument's character is
                 // the mono rule and the amber accent, not the darkness, and in daylight a dark-only
                 // app is simply harder to read.

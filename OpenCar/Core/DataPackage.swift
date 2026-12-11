@@ -254,10 +254,31 @@ final class DataPackage: @unchecked Sendable {
     /// not a five-character J2012 code.
     func dtcOwner(_ code: String) -> DataDecode.DTCOwner { DataDecode.dtcOwner(code, ranges: dtcRanges) }
 
+    /// The title files are by far the largest in the package (thousands of entries each). They have their
+    /// own lock and cache so that parsing one — which `prepareDTCTitles` does off the main thread — does
+    /// not hold up every other table behind the package's common lock.
+    private let titleLock = NSLock()
+    private var titleCache: [String: [String: String]] = [:]
+
     private func titles(_ relative: String, optional: Bool) -> [String: String] {
-        table(relative) {
-            (read(relative, as: DTCFile.self, optional: optional)?.codes ?? [:]).mapValues(\.title)
-        }
+        titleLock.lock(); defer { titleLock.unlock() }
+        if let hit = titleCache[relative] { return hit }
+        let made = (read(relative, as: DTCFile.self, optional: optional)?.codes ?? [:]).mapValues(\.title)
+        titleCache[relative] = made
+        return made
+    }
+
+    /// Parses the title files now. Meant to be called from a background task at start-up, so the first
+    /// fault code shown does not pay for the parse on the main thread.
+    func prepareDTCTitles(turkish: Bool) {
+        _ = titles("dtc/generic_dtc.json", optional: false)
+        if turkish { _ = titles("dtc/generic_dtc.tr.json", optional: true) }
+    }
+
+    /// Whether a title lookup would return at once.
+    func dtcTitlesReady(turkish: Bool) -> Bool {
+        titleLock.lock(); defer { titleLock.unlock() }
+        return titleCache["dtc/generic_dtc.json"] != nil && (!turkish || titleCache["dtc/generic_dtc.tr.json"] != nil)
     }
 
     /// The generic (ISO/SAE-controlled) title of a five-character code, e.g. `P0301`. Turkish when asked

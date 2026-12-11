@@ -77,6 +77,11 @@ struct DTCView: View {
                 }
 
                 ForEach(DTCKind.allCases) { kind in
+                    // The freeze frame belongs to the stored codes: it sits right under them, and is read
+                    // only when its button is pressed.
+                    if kind == .pending, session.dtcResults[DTCKind.stored.rawValue] != nil {
+                        FreezeFrameSection()
+                    }
                     if let outcome = session.dtcResults[kind.rawValue] {
                         VStack(alignment: .leading, spacing: Theme.row) {
                             SectionHeader(title: kind.title, note: count(outcome))

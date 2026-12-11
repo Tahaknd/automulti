@@ -19,6 +19,7 @@ struct ReadinessView: View {
                     monitors(r)
                     if let cycle = session.readinessThisCycle { thisCycle(cycle) }
                     note
+                    MonitorTestsSection()
                 } else {
                     Banner(message: String(localized: session.isLive ? "READINESS_WAITING"
                                                                      : "READINESS_OFFLINE"),
