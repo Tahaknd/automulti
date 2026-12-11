@@ -117,6 +117,15 @@ final class SessionTests: XCTestCase {
             "1942330402": [0x59, 0x42, 0x33, 0xFF, 0x02, 0x02, 0x02, 0x9A, 0x0C, 0x04, 0x04],
             // Permanent: four-byte records, no severity.
             "195533": [0x59, 0x55, 0x33, 0xFF, 0x04, 0x01, 0x42, 0x11, 0xAF],
+            // Readiness group 01 (catalyst): P0420 has run, P0430 has not (status bit 4), nor on this drive (bit 6).
+            "19563301": [0x59, 0x56, 0x33, 0xFF, 0x04, 0x01, 0x04, 0x20, 0x00, 0x00, 0x04, 0x30, 0x00, 0x50],
+            // Group 03 (misfire): a positive answer with no codes.
+            "19563303": [0x59, 0x56, 0x33, 0xFF, 0x04, 0x03],
+            // Extended data of P0142-11: record 91 (in-use ratio 12 / 40), record 92 (one test result,
+            // UASID 0A = 0.122 mV per bit), record 93 (monitor activity). Record 90 is refused.
+            "190601421191": [0x59, 0x06, 0x01, 0x42, 0x11, 0xAF, 0x91, 0x00, 0x0C, 0x00, 0x28],
+            "190601421192": [0x59, 0x06, 0x01, 0x42, 0x11, 0xAF, 0x92, 0x01, 0x00, 0x0A, 0x10, 0x00, 0x08, 0x00, 0x20, 0x00],
+            "190601421193": [0x59, 0x06, 0x01, 0x42, 0x11, 0xAF, 0x93, 0x05, 0xFF],
         ])
 
         let session = VehicleSession()
@@ -131,7 +140,54 @@ final class SessionTests: XCTestCase {
 
         session.readDTCs()
         await wait(20, "the fault-code read") { !session.readingDtcs && session.dtcResults["permanent"] != nil }
+
+        // Readiness group detail (19 56), on demand, from the ECU the summary is from.
+        XCTAssertTrue(session.udsDetailAvailable)
+        XCTAssertTrue(session.readinessGroupAvailable("MON_CATALYST"))
+        XCTAssertFalse(session.readinessGroupAvailable("MON_GPF"), "not a group the standard numbers")
+        XCTAssertFalse(stream.requests.contains { $0.hasPrefix("1956") || $0.hasPrefix("1906") }, "never asked on its own")
+        session.readReadinessGroup("MON_CATALYST")
+        await wait(10, "the catalyst group") { session.readingReadinessGroup == nil && session.readinessGroups["MON_CATALYST"] != nil }
+        let catalyst = try XCTUnwrap(session.readinessGroups["MON_CATALYST"])
+        XCTAssertEqual(catalyst.codes.map(\.code), ["P0420-00", "P0430-00"])
+        XCTAssertEqual(catalyst.waiting.map(\.code), ["P0430-00"])
+        XCTAssertEqual(catalyst.complete, false)
+        XCTAssertEqual(catalyst.codes.map(\.completedThisCycle), [true, false])
+        XCTAssertEqual(catalyst.ecu, "7E8")
+        session.readReadinessGroup("MON_MISFIRE")
+        await wait(10, "the misfire group") { session.readingReadinessGroup == nil && session.readinessGroups["MON_MISFIRE"] != nil }
+        XCTAssertEqual(session.readinessGroups["MON_MISFIRE"]?.codes, [])
+        XCTAssertNil(session.readinessGroups["MON_MISFIRE"]?.complete, "nothing listed: nothing to be complete")
+        // A group the ECU refuses: the reason, no detail.
+        session.readReadinessGroup("MON_EVAP")
+        await wait(10, "the refused group") { session.readingReadinessGroup == nil && session.readinessGroupNotes["MON_EVAP"] != nil }
+        XCTAssertNil(session.readinessGroups["MON_EVAP"])
+        XCTAssertEqual(session.readinessGroupNotes["MON_EVAP"], OBD.nrcLabel(0x31))
+
+        // Extended data of one fault code (19 06), on demand, from the ECU that reported it.
+        let p0142 = try XCTUnwrap(session.dtcReads["stored"]?.fault("P0142-11"))
+        XCTAssertTrue(session.extendedDataAvailable(p0142))
+        XCTAssertFalse(session.extendedDataAvailable(OBDFault(code: "P0301", ecu: "7E8")), "a classic two-byte code has none")
+        session.readExtendedData(p0142)
+        let key = VehicleSession.extendedDataKey(p0142)
+        await wait(10, "the extended data") { session.readingExtendedData == nil && session.extendedData[key] != nil }
+        let records = try XCTUnwrap(session.extendedData[key])
+        XCTAssertEqual(records.map(\.record), [0x91, 0x92, 0x93], "record 90 was refused and is left out")
+        XCTAssertEqual(records[0].name, pack.obdTables?.record(0x91)?.name)
+        XCTAssertEqual(records[0].lines.map(\.value), ["12 counts", "40 counts"])
+        XCTAssertEqual(records[0].lines.first?.name, pack.obdTables?.record(0x91)?.fields.first?.name)
+        let unit = try XCTUnwrap(pack.mode06Unit(0x0A))
+        func scaled(_ raw: Int) -> String { "\(DecodedText.number(DataDecode.mode06Value(raw, unit: unit))) \(unit.unit)" }
+        XCTAssertEqual(records[1].lines.map(\.value), ["\(scaled(0x1000))  [\(scaled(0x0800)) … \(scaled(0x2000))]"])
+        XCTAssertEqual(records[2].lines.count, 2)
         session.disconnect()
+
+        // Each went to the ECU on its own id, as a read.
+        for request in ["19563301", "190601421190", "190601421192"] {
+            let at = try XCTUnwrap(stream.sent.lastIndex(of: request), request)
+            XCTAssertEqual(stream.sent[..<at].last { $0.hasPrefix("ATSH") }, "ATSH7E0", request)
+        }
+        XCTAssertFalse(stream.requests.contains { $0.hasPrefix("190601421394") }, "only the regulated records")
 
         XCTAssertEqual(session.dtcResults["stored"], .answered(["P0142-11", "P0142-13"]))
         XCTAssertEqual(session.dtcResults["pending"], .answered(["SPN 3226 FMI 4"]))

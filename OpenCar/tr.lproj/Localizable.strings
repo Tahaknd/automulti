@@ -773,3 +773,12 @@
 "READINESS_OTHER_UNITS" = "Diğer kontrol üniteleri";
 "READINESS_OTHER_UNIT_LINE" = "%1$@ · kayıtlı arıza: %2$d · tamamlanan test: %3$d / %4$d";
 "ECU_TOO_SLOW" = "Kontrol ünitesi bu adaptör için fazla yavaş: %@ ünitesi \"cevap bekleniyor\" dedi ve asıl cevabı, adaptörün en uzun beklemesiyle bile gelmedi. Değer bilinmiyor; reddedilmedi. Bekleme cevabından sonra dinlemeyi sürdüren bir adaptör (STN tabanlı ya da ELM327 v2.1 ve sonrası) bunu okuyabilir.";
+
+/* UDS üzerinden OBD: hazırlık grubu ayrıntısı (19 56) ve arıza kodunun genişletilmiş verisi (19 06) */
+"READINESS_GROUP_READ" = "Bu testin arkasındaki arıza kodlarını göster";
+"READINESS_GROUP_SUMMARY" = "Bu gruptaki %2$d koddan %1$d tanesi kodlar silindiğinden beri test edildi";
+"READINESS_GROUP_EMPTY" = "Kontrol ünitesi bu grup için arıza kodu listelemiyor.";
+"READINESS_GROUP_NOT_THIS_DRIVE" = "bu sürüşte değil";
+"READINESS_GROUP_NO_ANSWER" = "Kontrol ünitesi bu grup için cevap vermedi.";
+"EXTENDED_DATA_READ" = "Genişletilmiş veriyi oku";
+"EXTENDED_DATA_NONE" = "Kontrol ünitesi bu kod için genişletilmiş veri tutmuyor.";

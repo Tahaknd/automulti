@@ -126,6 +126,11 @@ struct DTCView: View {
                                                     if let ecus = session.dtcReads[kind.rawValue]?.ecus(reporting: code), !ecus.isEmpty {
                                                         Text("ECU \(ecus.joined(separator: ", "))").provenance()
                                                     }
+                                                    // OBD on UDS: the regulated extended data records of
+                                                    // this code (19 06), read when asked for.
+                                                    ForEach((session.dtcReads[kind.rawValue]?.faults ?? []).filter { $0.fullCode == code && session.extendedDataAvailable($0) }, id: \.self) { fault in
+                                                        ExtendedDataRows(fault: fault)
+                                                    }
                                                 }
                                                 .padding(.horizontal, Theme.page)
                                                 .padding(.vertical, 12)

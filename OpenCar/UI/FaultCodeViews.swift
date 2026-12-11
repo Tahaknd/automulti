@@ -102,3 +102,51 @@ struct FreezeFrameSection: View {
         }
     }
 }
+
+/// The extended data records of one fault code on an OBD-on-UDS vehicle (`19 06`, records 90–93): counters
+/// and test results the ECU keeps per code. Asked for by the person looking at the code, never on its own.
+struct ExtendedDataRows: View {
+    @EnvironmentObject var session: VehicleSession
+    let fault: OBDFault
+
+    var body: some View {
+        let key = VehicleSession.extendedDataKey(fault)
+        VStack(alignment: .leading, spacing: 6) {
+            if let records = session.extendedData[key] {
+                if records.isEmpty {
+                    Text("EXTENDED_DATA_NONE")
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                }
+                ForEach(records) { record in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(record.name)
+                            .font(.text(.footnote, .semibold))
+                            .foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        ForEach(Array(record.lines.enumerated()), id: \.offset) { _, line in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(line.name)
+                                    .font(.text(.footnote))
+                                    .foregroundStyle(Theme.inkSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                Text(line.value)
+                                    .font(.data(.footnote, .medium))
+                                    .foregroundStyle(Theme.ink)
+                            }
+                        }
+                        Text("19 06 \(fault.raw ?? "") \(Bytes.hx(Int(record.record))) · ECU \(fault.ecu)").provenance()
+                    }
+                }
+            } else {
+                Button(session.readingExtendedData == key ? String(localized: "Reading…") : String(localized: "EXTENDED_DATA_READ")) {
+                    session.readExtendedData(fault)
+                }
+                .font(.text(.footnote, .semibold))
+                .foregroundStyle(Theme.signal)
+                .disabled(session.readingExtendedData != nil || session.readingDtcs || !session.isLive)
+            }
+        }
+    }
+}

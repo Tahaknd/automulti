@@ -110,6 +110,7 @@ struct ReadinessView: View {
                             .padding(.horizontal, Theme.page)
                             .padding(.vertical, 12)
                             .accessibilityElement(children: .combine)
+                            if session.readinessGroupAvailable(m.key) { groupDetail(m) }
                             if n != r.supported.count - 1 { Hairline() }
                         }
                     }
@@ -124,6 +125,61 @@ struct ReadinessView: View {
                     .inset()
             }
         }
+    }
+
+    /// OBD on UDS only: the fault codes behind one readiness group (`19 56`), read when asked for. On
+    /// these cars readiness is per code, so this is the list of what the group is still waiting for.
+    @ViewBuilder
+    private func groupDetail(_ m: MonitorStatus.Monitor) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let group = session.readinessGroups[m.key] {
+                if group.codes.isEmpty {
+                    Text("READINESS_GROUP_EMPTY")
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                } else {
+                    Text(String(format: String(localized: "READINESS_GROUP_SUMMARY"),
+                                group.codes.count - group.waiting.count, group.codes.count))
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                    ForEach(group.codes) { code in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: code.completedSinceClear ? "checkmark" : "clock")
+                                .font(.text(.caption))
+                                .foregroundStyle(code.completedSinceClear ? Theme.verified : Theme.signal)
+                            Text(code.code)
+                                .font(.data(.footnote, .medium))
+                                .foregroundStyle(Theme.ink)
+                            DTCMeaning(code: code.code, titleOnly: true)
+                            Spacer(minLength: 4)
+                            if !code.completedThisCycle {
+                                Text("READINESS_GROUP_NOT_THIS_DRIVE")
+                                    .font(.text(.caption))
+                                    .foregroundStyle(Theme.inkTertiary)
+                            }
+                        }
+                    }
+                }
+                Text("19 56 33 \(Bytes.hx(Int(group.rgid))) · ECU \(group.ecu)").provenance()
+            } else {
+                if let note = session.readinessGroupNotes[m.key] {
+                    Text(note)
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button(session.readingReadinessGroup == m.key ? String(localized: "Reading…") : String(localized: "READINESS_GROUP_READ")) {
+                    session.readReadinessGroup(m.key)
+                }
+                .font(.text(.footnote, .semibold))
+                .foregroundStyle(Theme.signal)
+                .disabled(session.readingReadinessGroup != nil || !session.isLive)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.page)
+        .padding(.leading, 30)
+        .padding(.bottom, 10)
     }
 
     /// Secondary, because it answers a different question: not "is the car ready" but "has anything run

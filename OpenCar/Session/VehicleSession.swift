@@ -215,6 +215,11 @@ final class VehicleSession: ObservableObject {
         readinessThisCycle = nil
         readinessECU = nil
         readinessOthers = []
+        readinessGroups = [:]
+        readinessGroupNotes = [:]
+        readingReadinessGroup = nil
+        extendedData = [:]
+        readingExtendedData = nil
         zev = false
         freezeFrame = nil
         monitorTests = nil
@@ -746,6 +751,87 @@ final class VehicleSession: ObservableObject {
         }
     }
 
+
+    // MARK: - OBD on UDS: readiness group detail and extended data (on demand)
+
+    /// The fault codes behind a readiness group, by monitor key (`MON_CATALYST`), as last read.
+    @Published private(set) var readinessGroups: [String: ObdOnUds.ReadinessGroup] = [:]
+    /// Why a group has no detail (the ECU refused, or did not answer), by monitor key.
+    @Published private(set) var readinessGroupNotes: [String: String] = [:]
+    @Published private(set) var readingReadinessGroup: String?
+    /// The extended data records of a fault code, by `extendedDataKey`, as last read. Empty = none held.
+    @Published private(set) var extendedData: [String: [ObdOnUds.ExtendedRecord]] = [:]
+    @Published private(set) var readingExtendedData: String?
+
+    /// `19 56` and `19 06` exist on SAE J1979-2 vehicles only; a ZEV (J1979-3) has no readiness groups.
+    var udsDetailAvailable: Bool { identity["obd_dialect"] == "obd_on_uds" && !zev }
+
+    /// Whether the monitor's row can be opened: an OBD-on-UDS car, and a group the standard numbers.
+    func readinessGroupAvailable(_ key: String) -> Bool {
+        udsDetailAvailable && readinessECU != nil && ObdOnUds.readinessGroups[key] != nil
+    }
+
+    /// `19 56 33 <RGID>` to the ECU the readiness summary is from: which fault codes make up the group
+    /// and which of them have not run yet. A read; asked only when the row is opened.
+    func readReadinessGroup(_ key: String) {
+        guard let a = adapter, isLive, readingReadinessGroup == nil, readinessGroupAvailable(key),
+              let rgid = ObdOnUds.readinessGroups[key], let ecu = readinessECU else { return }
+        readingReadinessGroup = key
+        pollPaused = true
+        Task {
+            let request = ObdOnUds.readinessGroupRequest(rgid)
+            do {
+                let answers = try await a.readUDS(request, ecu: ecu)
+                if let group = answers.lazy.compactMap({ ObdOnUds.readinessGroup($0.payload, key: key, rgid: rgid, ecu: ecu) }).first {
+                    readinessGroups[key] = group
+                    readinessGroupNotes[key] = nil
+                    log.record(.info, "readiness group \(Bytes.hx(Int(rgid))) from \(ecu): \(group.codes.count) code(s), \(group.waiting.count) not run yet")
+                } else if let refusal = answers.first(where: { $0.payload.count >= 3 && $0.payload[0] == 0x7F }) {
+                    readinessGroupNotes[key] = OBD.nrcLabel(refusal.payload[2])
+                } else {
+                    readinessGroupNotes[key] = String(localized: "READINESS_GROUP_NO_ANSWER")
+                }
+            } catch {
+                readinessGroupNotes[key] = (error as? LocalizedError)?.errorDescription ?? String(localized: "READINESS_GROUP_NO_ANSWER")
+            }
+            pollPaused = false
+            readingReadinessGroup = nil
+        }
+    }
+
+    static func extendedDataKey(_ fault: OBDFault) -> String { "\(fault.ecu) \(fault.raw ?? fault.code)" }
+
+    /// Whether a fault's extended data can be asked for: an OBD-on-UDS car and a code read with its three bytes.
+    func extendedDataAvailable(_ fault: OBDFault) -> Bool {
+        udsDetailAvailable && fault.raw.flatMap(Bytes.fromHex)?.count == 3
+    }
+
+    /// `19 06 <DTC> <record>` for the regulated records 90–93 of one fault code, from the ECU that reported
+    /// it. A record the ECU does not hold is refused (NRC 31) and simply left out.
+    func readExtendedData(_ fault: OBDFault) {
+        guard let a = adapter, isLive, readingExtendedData == nil, extendedDataAvailable(fault),
+              let dtc = fault.raw.flatMap(Bytes.fromHex) else { return }
+        let key = Self.extendedDataKey(fault)
+        readingExtendedData = key
+        pollPaused = true
+        Task {
+            var records: [ObdOnUds.ExtendedRecord] = []
+            for number in ObdOnUds.extendedRecords {
+                if Task.isCancelled || !isLive { break }
+                guard let request = ObdOnUds.extendedDataRequest(dtc, record: number),
+                      let answers = try? await a.readUDS(request, ecu: fault.ecu) else { continue }
+                if let record = answers.lazy.compactMap({
+                    ObdOnUds.extendedRecord($0.payload, record: number, format: fault.format ?? DataDecode.dtcFormatJ2012)
+                }).first {
+                    records.append(record)
+                }
+            }
+            extendedData[key] = records
+            log.record(.info, "extended data of \(fault.fullCode) from \(fault.ecu): \(records.count) record(s)")
+            pollPaused = false
+            readingExtendedData = nil
+        }
+    }
 
     // MARK: - Freeze frame and monitor tests (on demand)
 

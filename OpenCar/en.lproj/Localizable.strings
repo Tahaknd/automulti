@@ -773,3 +773,12 @@
 "READINESS_OTHER_UNITS" = "Other control units";
 "READINESS_OTHER_UNIT_LINE" = "%1$@ · stored faults: %2$d · self-tests done: %3$d of %4$d";
 "ECU_TOO_SLOW" = "ECU too slow for this adapter: control unit %@ answered \"response pending\" and its final answer did not arrive, even with the adapter's longest wait. The value is unknown, not refused. An adapter that keeps listening after a pending answer (STN-based, or ELM327 v2.1 and later) can read it.";
+
+/* OBD on UDS: readiness group detail (19 56) and extended data of a fault code (19 06) */
+"READINESS_GROUP_READ" = "Show the fault codes behind this test";
+"READINESS_GROUP_SUMMARY" = "%1$d of %2$d codes in this group have been tested since the codes were cleared";
+"READINESS_GROUP_EMPTY" = "The control unit lists no fault code for this group.";
+"READINESS_GROUP_NOT_THIS_DRIVE" = "not on this drive";
+"READINESS_GROUP_NO_ANSWER" = "The control unit did not answer for this group.";
+"EXTENDED_DATA_READ" = "Read extended data";
+"EXTENDED_DATA_NONE" = "The control unit holds no extended data for this code.";
