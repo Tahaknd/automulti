@@ -1,6 +1,6 @@
 {
   "files": {
-    "brands/NOTICE.md": "fa234b04b2bcf6f5dd8cdee929f62852e553113f48ffe0adf8d0ed477548fb81",
+    "brands/NOTICE.md": "5a2607a96ff675b5fe02a37a46e8b6cfb5fa2a984759b7cafb97b95897b0f612",
     "brands/bmw/i3.json": "58bf481e724202b86356ce7a6df3552dbf81b86e2fcd61019d5b54841e23f9dd",
     "brands/bmw/identification.json": "a9f5cad206aae7be6af5574f16b473d4257ac7967c65f7597f89160e0e2031bd",
     "brands/bmw/obdb_bmw.json": "b7d079383af2d910a5c6f28cfae8da88c695d388cdb1083a0c74b22f0f787fb2",
@@ -38,6 +38,7 @@
     "brands/toyota/bz4x_etnga.json": "bf5882f5a19cb1e2788ec22ab94cce5c40ecb4739cf08b56b402ef4f5958ab44",
     "brands/toyota/obdb_toyota.json": "3eece4f6a763fa5cc58e21e0bfc33150e74415c95a63e84cf3c97510771c1e58",
     "brands/vag/eup_ev.json": "27aabb33ab6d52149c8e2f5a6a61bf5ea618a2695c665ae01f0843fcafb649d6",
+    "brands/vag/features.json": "76ad7355677c049ad59ebc15c4458e851a888ebf47fcebe23cfb6374e296d923",
     "brands/vag/identification.json": "f14af2f9be0f5958fa0f1c6940e13883fbcbdd81dc7edf514e73d535b70d9a3c",
     "brands/vag/meb_id.json": "304a6ed82b3cb17e81e16fecd5c1610c7b3c7becfc27257447b24b6cb7feacef",
     "brands/vag/obdb_vag_engine.json": "867faf135eed31cc2aecf36b4eaf2d051b45d1fb01337bd90f82132f6814a13f",
@@ -61,5 +62,5 @@
     "uds/services.json": "888086a7d29a5a468a530e5e6814055ca9e2739853a2ca6a593e4e6a7beb2399"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.4"
+  "version": "2026.12.5"
 }

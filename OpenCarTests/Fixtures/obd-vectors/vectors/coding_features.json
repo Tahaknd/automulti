@@ -1,0 +1,2680 @@
+{
+ "schema": 1,
+ "kind": "vectors",
+ "title": "Coding features: state, apply and variant selection vectors",
+ "target": "brands/vag/features.json",
+ "require_full_coverage": true,
+ "notes": "Every implementation of the coding features (tools/obd_features.py, the desktop engine, the iOS port) must pass these. `op: state` -> `expect` is a state name, \"mixed\" or \"unknown\"; `op: apply` with `target` -> `expect` is the plan, one entry per step ({module, did, old, new, changed}; a later step on the same value starts from the earlier step's new value); `op: select` with `car` -> `expect` is {availability, variant index or null}. `error` instead of `expect` names the error class: length_mismatch, unreadable, unknown_state, incomplete, invalid. The variant is inline (`variant`, for select `variants`) or taken from the target file (`feature` + `variant_index`). `modules` is keyed by VAG address; `values` maps a DID to the hex that was read, null = the read failed. Inline variants are test shapes, not real layouts; the `catalog:` vectors use the real file and the coding read from our Audi A3 8Y.",
+ "sources": {
+  "automulti_features": {
+   "name": "AutoMulti coding features contract (README.md 'Coding features', docs/knowledge/72_coding_features.md) and the reference implementation tools/obd_features.py",
+   "url": "https://automulti.com/obd-data/",
+   "license": "own work",
+   "use": "own",
+   "retrieved": "2026-12-11"
+  },
+  "own_a3_8y": {
+   "name": "AutoMulti on-car observation: Audi A3 8Y (2024), instrument cluster coding read on 2026-12-08 (docs/captures-audi-a3-8y/scan2.out)",
+   "url": "https://github.com/shibby/automulti.com",
+   "license": "own work",
+   "use": "own",
+   "retrieved": "2026-12-11"
+  }
+ },
+ "vectors": [
+  {
+   "note": "single bit set",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA500CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": "on"
+  },
+  {
+   "note": "single bit clear; the other bits of the byte do not matter",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": "off"
+  },
+  {
+   "note": "two modules agree: on",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "A5",
+       "name": "Front camera"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 16,
+      "mask": "0x10",
+      "states": {
+       "on": "0x10",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 5,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "A5": {
+     "values": {
+      "0600": "0003070000000401002223548150A90098000E300040"
+     }
+    },
+    "17": {
+     "values": {
+      "0600": "0000000000040000000000000000000000000000"
+     }
+    }
+   },
+   "expect": "on"
+  },
+  {
+   "note": "two modules agree: off",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "A5",
+       "name": "Front camera"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 16,
+      "mask": "0x10",
+      "states": {
+       "on": "0x10",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 5,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "A5": {
+     "values": {
+      "0600": "0003070000000401002223548150A90088000E300040"
+     }
+    },
+    "17": {
+     "values": {
+      "0600": "0000000000900000000000000000000000000000"
+     }
+    }
+   },
+   "expect": "off"
+  },
+  {
+   "note": "two modules disagree: mixed",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "A5",
+       "name": "Front camera"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 16,
+      "mask": "0x10",
+      "states": {
+       "on": "0x10",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 5,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "A5": {
+     "values": {
+      "0600": "0003070000000401002223548150A90098000E300040"
+     }
+    },
+    "17": {
+     "values": {
+      "0600": "0000000000900000000000000000000000000000"
+     }
+    }
+   },
+   "expect": "mixed"
+  },
+  {
+   "note": "a value that matches no state: unknown",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "5F",
+       "name": "Infotainment"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 3,
+      "mask": "0x03",
+      "states": {
+       "standard": "0x00",
+       "s_line": "0x01",
+       "s": "0x02"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "5F": {
+     "values": {
+      "0600": "00000003"
+     }
+    }
+   },
+   "expect": "unknown"
+  },
+  {
+   "note": "multi-bit field",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "5F",
+       "name": "Infotainment"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 3,
+      "mask": "0x03",
+      "states": {
+       "standard": "0x00",
+       "s_line": "0x01",
+       "s": "0x02"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "5F": {
+     "values": {
+      "0600": "000000FE"
+     }
+    }
+   },
+   "expect": "s"
+  },
+  {
+   "note": "value not readable (null): unknown",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": null
+     }
+    }
+   },
+   "expect": "unknown"
+  },
+  {
+   "note": "module not in the scan: unknown",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {},
+   "expect": "unknown"
+  },
+  {
+   "note": "one step unknown beats a mixed result",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "A5",
+       "name": "Front camera"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 16,
+      "mask": "0x10",
+      "states": {
+       "on": "0x10",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 5,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "A5": {
+     "values": {
+      "0600": "0003070000000401002223548150A90098000E300040"
+     }
+    }
+   },
+   "expect": "unknown"
+  },
+  {
+   "note": "coding shorter than match.coding_length: error",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA400CA76080000001A6A0004000000000000"
+     }
+    }
+   },
+   "error": "length_mismatch"
+  },
+  {
+   "note": "byte index outside the coding: error",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "A5",
+       "name": "Front camera"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 16,
+      "mask": "0x10",
+      "states": {
+       "on": "0x10",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 5,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "A5": {
+     "values": {
+      "0600": "0003"
+     }
+    },
+    "17": {
+     "values": {
+      "0600": "0000000000040000000000000000000000000000"
+     }
+    }
+   },
+   "error": "length_mismatch"
+  },
+  {
+   "note": "value is not hex: error",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "XYZ"
+     }
+    }
+   },
+   "error": "invalid"
+  },
+  {
+   "note": "adaptation, whole value",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "09",
+       "name": "Central electrics"
+      },
+      "kind": "adaptation",
+      "did": "0A3C",
+      "length": 2,
+      "states": {
+       "on": "0001",
+       "off": "0000"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "09": {
+     "values": {
+      "0A3C": "0001"
+     }
+    }
+   },
+   "expect": "on"
+  },
+  {
+   "note": "adaptation, value matches no state",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "09",
+       "name": "Central electrics"
+      },
+      "kind": "adaptation",
+      "did": "0A3C",
+      "length": 2,
+      "states": {
+       "on": "0001",
+       "off": "0000"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "09": {
+     "values": {
+      "0A3C": "0002"
+     }
+    }
+   },
+   "expect": "unknown"
+  },
+  {
+   "note": "adaptation, wrong length: error",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "09",
+       "name": "Central electrics"
+      },
+      "kind": "adaptation",
+      "did": "0A3C",
+      "length": 2,
+      "states": {
+       "on": "0001",
+       "off": "0000"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "09": {
+     "values": {
+      "0A3C": "01"
+     }
+    }
+   },
+   "error": "length_mismatch"
+  },
+  {
+   "note": "adaptation, field inside the value",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "09",
+       "name": "Central electrics"
+      },
+      "kind": "adaptation",
+      "did": "0A3C",
+      "length": 2,
+      "byte": 1,
+      "mask": "0x0C",
+      "states": {
+       "off": "0x00",
+       "low": "0x04",
+       "high": "0x08"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "09": {
+     "values": {
+      "0A3C": "FFF8"
+     }
+    }
+   },
+   "expect": "high"
+  },
+  {
+   "note": "coding bit and adaptation of one module: mixed",
+   "op": "state",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x08",
+      "states": {
+       "on": "0x08",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "adaptation",
+      "did": "0B10",
+      "length": 1,
+      "states": {
+       "on": "01",
+       "off": "00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0008",
+      "0B10": "00"
+     }
+    }
+   },
+   "expect": "mixed"
+  },
+  {
+   "note": "set one bit; every other bit is kept",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "target": "on",
+   "expect": [
+    {
+     "module": "17",
+     "did": "0600",
+     "old": "0CA400CA76080000001A6A000400000000000000",
+     "new": "0CA500CA76080000001A6A000400000000000000",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "clear one bit",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA500CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "target": "off",
+   "expect": [
+    {
+     "module": "17",
+     "did": "0600",
+     "old": "0CA500CA76080000001A6A000400000000000000",
+     "new": "0CA400CA76080000001A6A000400000000000000",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "already in the target state: nothing changes",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "target": "off",
+   "expect": [
+    {
+     "module": "17",
+     "did": "0600",
+     "old": "0CA400CA76080000001A6A000400000000000000",
+     "new": "0CA400CA76080000001A6A000400000000000000",
+     "changed": false
+    }
+   ]
+  },
+  {
+   "note": "two modules, one already on",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "A5",
+       "name": "Front camera"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 16,
+      "mask": "0x10",
+      "states": {
+       "on": "0x10",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 5,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "A5": {
+     "values": {
+      "0600": "0003070000000401002223548150A90088000E300040"
+     }
+    },
+    "17": {
+     "values": {
+      "0600": "0000000000940000000000000000000000000000"
+     }
+    }
+   },
+   "target": "on",
+   "expect": [
+    {
+     "module": "A5",
+     "did": "0600",
+     "old": "0003070000000401002223548150A90088000E300040",
+     "new": "0003070000000401002223548150A90098000E300040",
+     "changed": true
+    },
+    {
+     "module": "17",
+     "did": "0600",
+     "old": "0000000000940000000000000000000000000000",
+     "new": "0000000000940000000000000000000000000000",
+     "changed": false
+    }
+   ]
+  },
+  {
+   "note": "two steps on the same coding build on each other",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "09",
+       "name": "Central electrics"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 0,
+      "mask": "0x10",
+      "states": {
+       "on": "0x10",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "09",
+       "name": "Central electrics"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 2,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "09": {
+     "values": {
+      "0600": "00FF00"
+     }
+    }
+   },
+   "target": "on",
+   "expect": [
+    {
+     "module": "09",
+     "did": "0600",
+     "old": "00FF00",
+     "new": "10FF00",
+     "changed": true
+    },
+    {
+     "module": "09",
+     "did": "0600",
+     "old": "10FF00",
+     "new": "10FF04",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "multi-bit field: only the masked bits change",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "5F",
+       "name": "Infotainment"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 3,
+      "mask": "0x03",
+      "states": {
+       "standard": "0x00",
+       "s_line": "0x01",
+       "s": "0x02"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "5F": {
+     "values": {
+      "0600": "000000FD"
+     }
+    }
+   },
+   "target": "s",
+   "expect": [
+    {
+     "module": "5F",
+     "did": "0600",
+     "old": "000000FD",
+     "new": "000000FE",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "adaptation, whole value replaced",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "09",
+       "name": "Central electrics"
+      },
+      "kind": "adaptation",
+      "did": "0A3C",
+      "length": 2,
+      "states": {
+       "on": "0001",
+       "off": "0000"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "09": {
+     "values": {
+      "0A3C": "0000"
+     }
+    }
+   },
+   "target": "on",
+   "expect": [
+    {
+     "module": "09",
+     "did": "0A3C",
+     "old": "0000",
+     "new": "0001",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "adaptation, field inside the value",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "09",
+       "name": "Central electrics"
+      },
+      "kind": "adaptation",
+      "did": "0A3C",
+      "length": 2,
+      "byte": 1,
+      "mask": "0x0C",
+      "states": {
+       "off": "0x00",
+       "low": "0x04",
+       "high": "0x08"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "09": {
+     "values": {
+      "0A3C": "FFF3"
+     }
+    }
+   },
+   "target": "high",
+   "expect": [
+    {
+     "module": "09",
+     "did": "0A3C",
+     "old": "FFF3",
+     "new": "FFFB",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "coding bit and adaptation of one module",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x08",
+      "states": {
+       "on": "0x08",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "adaptation",
+      "did": "0B10",
+      "length": 1,
+      "states": {
+       "on": "01",
+       "off": "00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0000",
+      "0B10": "00"
+     }
+    }
+   },
+   "target": "on",
+   "expect": [
+    {
+     "module": "17",
+     "did": "0600",
+     "old": "0000",
+     "new": "0008",
+     "changed": true
+    },
+    {
+     "module": "17",
+     "did": "0B10",
+     "old": "00",
+     "new": "01",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "target is not a state: error",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "target": "auto",
+   "error": "unknown_state"
+  },
+  {
+   "note": "value not readable: error, nothing is planned",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "A5",
+       "name": "Front camera"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 16,
+      "mask": "0x10",
+      "states": {
+       "on": "0x10",
+       "off": "0x00"
+      }
+     },
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 5,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "A5": {
+     "values": {
+      "0600": "0003070000000401002223548150A90088000E300040"
+     }
+    },
+    "17": {
+     "values": {
+      "0600": null
+     }
+    }
+   },
+   "target": "on",
+   "error": "unreadable"
+  },
+  {
+   "note": "length mismatch: error",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "match": {
+       "coding_length": 20
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 1,
+      "mask": "0x01",
+      "states": {
+       "on": "0x01",
+       "off": "0x00"
+      }
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA400CA76080000001A6A00040000000000000000"
+     }
+    }
+   },
+   "target": "on",
+   "error": "length_mismatch"
+  },
+  {
+   "note": "variant with unresolved parts is never applied",
+   "op": "apply",
+   "variant": {
+    "applies_to": {
+     "platform": [
+      "MQB"
+     ]
+    },
+    "sfd": "not_required",
+    "steps": [
+     {
+      "module": {
+       "vag_address": "17",
+       "name": "Instrument cluster"
+      },
+      "kind": "coding_bits",
+      "did": "0600",
+      "byte": 5,
+      "mask": "0x04",
+      "states": {
+       "on": "0x04",
+       "off": "0x00"
+      }
+     }
+    ],
+    "unresolved": [
+     {
+      "module": {
+       "vag_address": "5F",
+       "name": "Infotainment"
+      },
+      "what": "adaptation known by name only",
+      "what_tr": "yalnızca adıyla bilinen adaptasyon"
+     }
+    ]
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "target": "on",
+   "error": "incomplete"
+  },
+  {
+   "note": "first variant has another coding length, the second fits",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "vin_chassis": [
+       "5G",
+       "AU"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 3
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    },
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "available",
+    "variant": 1
+   }
+  },
+  {
+   "note": "no variant applies to the platform",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "PQ35",
+    "vin_chassis": "1K"
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "not_applicable",
+    "variant": null
+   }
+  },
+  {
+   "note": "the app does not know the chassis code: a variant that asks for one does not apply",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "vin_chassis": [
+       "5G",
+       "AU"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 3
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB"
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "not_applicable",
+    "variant": null
+   }
+  },
+  {
+   "note": "model year outside the range",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ],
+      "model_years": [
+       2013,
+       2016
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "not_applicable",
+    "variant": null
+   }
+  },
+  {
+   "note": "module did not answer the scan",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {},
+   "expect": {
+    "availability": "module_missing",
+    "variant": 0
+   }
+  },
+  {
+   "note": "SFD-protected variant: locked",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "locked",
+    "variant": 0
+   }
+  },
+  {
+   "note": "coding unreadable: locked",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1920741B",
+     "values": {
+      "0600": null
+     }
+    }
+   },
+   "expect": {
+    "availability": "locked",
+    "variant": 0
+   }
+  },
+  {
+   "note": "other part number: unknown layout",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "3G0920790",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "unknown_layout",
+    "variant": 0
+   }
+  },
+  {
+   "note": "part number unknown: unknown layout",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "unknown_layout",
+    "variant": 0
+   }
+  },
+  {
+   "note": "system name must contain one of the texts",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "A5",
+        "name": "Front camera"
+       },
+       "match": {
+        "system_name_contains": [
+         "MFK"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 16,
+       "mask": "0x10",
+       "states": {
+        "on": "0x10",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "A5": {
+     "system_name": "MQB_B_mfk ",
+     "values": {
+      "0600": "00000000000000000000000000000000000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "available",
+    "variant": 0
+   }
+  },
+  {
+   "note": "unresolved parts: unknown layout",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 5,
+       "mask": "0x04",
+       "states": {
+        "on": "0x04",
+        "off": "0x00"
+       }
+      }
+     ],
+     "unresolved": [
+      {
+       "module": {
+        "vag_address": "5F",
+        "name": "Infotainment"
+       },
+       "what": "adaptation known by name only",
+       "what_tr": "yalnızca adıyla bilinen adaptasyon"
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "unknown_layout",
+    "variant": 0
+   }
+  },
+  {
+   "note": "a variant whose layout fits but is SFD-protected gives the reason, not the one that does not fit",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "vin_chassis": [
+       "5G",
+       "AU"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 3
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    },
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "locked",
+    "variant": 1
+   }
+  },
+  {
+   "note": "no variant fits: locked is a stronger reason than unknown layout",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 20,
+        "part_number_prefix": [
+         "5G0920",
+         "5G1920"
+        ]
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    },
+    {
+     "applies_to": {
+      "vin_chassis": [
+       "5G",
+       "AU"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 3
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1920741B",
+     "values": {
+      "0600": null
+     }
+    },
+    "A5": {
+     "values": {}
+    }
+   },
+   "expect": {
+    "availability": "locked",
+    "variant": 0
+   }
+  },
+  {
+   "note": "no variant fits: unknown layout is a stronger reason than a missing module",
+   "op": "select",
+   "variants": [
+    {
+     "applies_to": {
+      "platform": [
+       "MQB"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "A5",
+        "name": "Front camera"
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 16,
+       "mask": "0x10",
+       "states": {
+        "on": "0x10",
+        "off": "0x00"
+       }
+      }
+     ]
+    },
+    {
+     "applies_to": {
+      "vin_chassis": [
+       "5G",
+       "AU"
+      ]
+     },
+     "sfd": "not_required",
+     "steps": [
+      {
+       "module": {
+        "vag_address": "17",
+        "name": "Instrument cluster"
+       },
+       "match": {
+        "coding_length": 3
+       },
+       "kind": "coding_bits",
+       "did": "0600",
+       "byte": 1,
+       "mask": "0x01",
+       "states": {
+        "on": "0x01",
+        "off": "0x00"
+       }
+      }
+     ]
+    }
+   ],
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    }
+   },
+   "expect": {
+    "availability": "unknown_layout",
+    "variant": 1
+   }
+  },
+  {
+   "note": "catalog: our A3 8Y, fuel-to-fill display is available",
+   "op": "select",
+   "feature": "vag.refuel_quantity_display",
+   "car": {
+    "platform": "MQB_EVO",
+    "vin_chassis": "8Y",
+    "model_year": 2024
+   },
+   "modules": {
+    "17": {
+     "part_number": "8Y0920790D",
+     "system_name": "FBenRDW------",
+     "values": {
+      "0600": "8CA418406F9000081680A2402000000808000400"
+     }
+    },
+    "09": {
+     "part_number": "5WA937086BR",
+     "system_name": "BCM37w_M",
+     "values": {
+      "0600": null
+     }
+    },
+    "A5": {
+     "system_name": "MQB MFK 3.0",
+     "values": {}
+    }
+   },
+   "expect": {
+    "availability": "available",
+    "variant": 2
+   }
+  },
+  {
+   "note": "catalog: our A3 8Y cluster coding, fuel-to-fill display is off",
+   "op": "state",
+   "feature": "vag.refuel_quantity_display",
+   "variant_index": 2,
+   "modules": {
+    "17": {
+     "part_number": "8Y0920790D",
+     "system_name": "FBenRDW------",
+     "values": {
+      "0600": "8CA418406F9000081680A2402000000808000400"
+     }
+    },
+    "09": {
+     "part_number": "5WA937086BR",
+     "system_name": "BCM37w_M",
+     "values": {
+      "0600": null
+     }
+    },
+    "A5": {
+     "system_name": "MQB MFK 3.0",
+     "values": {}
+    }
+   },
+   "expect": "off"
+  },
+  {
+   "note": "catalog: our A3 8Y, switching the fuel-to-fill display on changes byte 10 only",
+   "op": "apply",
+   "feature": "vag.refuel_quantity_display",
+   "variant_index": 2,
+   "modules": {
+    "17": {
+     "part_number": "8Y0920790D",
+     "system_name": "FBenRDW------",
+     "values": {
+      "0600": "8CA418406F9000081680A2402000000808000400"
+     }
+    },
+    "09": {
+     "part_number": "5WA937086BR",
+     "system_name": "BCM37w_M",
+     "values": {
+      "0600": null
+     }
+    },
+    "A5": {
+     "system_name": "MQB MFK 3.0",
+     "values": {}
+    }
+   },
+   "target": "on",
+   "expect": [
+    {
+     "module": "17",
+     "did": "0600",
+     "old": "8CA418406F9000081680A2402000000808000400",
+     "new": "8CA418406F9000081680B2402000000808000400",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "catalog: our A3 8Y, lap timer is SFD-protected",
+   "op": "select",
+   "feature": "vag.lap_timer",
+   "car": {
+    "platform": "MQB_EVO",
+    "vin_chassis": "8Y",
+    "model_year": 2024
+   },
+   "modules": {
+    "17": {
+     "part_number": "8Y0920790D",
+     "system_name": "FBenRDW------",
+     "values": {
+      "0600": "8CA418406F9000081680A2402000000808000400"
+     }
+    },
+    "09": {
+     "part_number": "5WA937086BR",
+     "system_name": "BCM37w_M",
+     "values": {
+      "0600": null
+     }
+    },
+    "A5": {
+     "system_name": "MQB MFK 3.0",
+     "values": {}
+    }
+   },
+   "expect": {
+    "availability": "locked",
+    "variant": 2
+   }
+  },
+  {
+   "note": "catalog: our A3 8Y, no traffic sign recognition variant for MQB evo",
+   "op": "select",
+   "feature": "vag.traffic_sign_recognition",
+   "car": {
+    "platform": "MQB_EVO",
+    "vin_chassis": "8Y",
+    "model_year": 2024
+   },
+   "modules": {
+    "17": {
+     "part_number": "8Y0920790D",
+     "system_name": "FBenRDW------",
+     "values": {
+      "0600": "8CA418406F9000081680A2402000000808000400"
+     }
+    },
+    "09": {
+     "part_number": "5WA937086BR",
+     "system_name": "BCM37w_M",
+     "values": {
+      "0600": null
+     }
+    },
+    "A5": {
+     "system_name": "MQB MFK 3.0",
+     "values": {}
+    }
+   },
+   "expect": {
+    "availability": "not_applicable",
+    "variant": null
+   }
+  },
+  {
+   "note": "catalog: our A3 8Y, comfort windows have no MQB evo variant",
+   "op": "select",
+   "feature": "vag.comfort_windows_remote",
+   "car": {
+    "platform": "MQB_EVO",
+    "vin_chassis": "8Y",
+    "model_year": 2024
+   },
+   "modules": {
+    "17": {
+     "part_number": "8Y0920790D",
+     "system_name": "FBenRDW------",
+     "values": {
+      "0600": "8CA418406F9000081680A2402000000808000400"
+     }
+    },
+    "09": {
+     "part_number": "5WA937086BR",
+     "system_name": "BCM37w_M",
+     "values": {
+      "0600": null
+     }
+    },
+    "A5": {
+     "system_name": "MQB MFK 3.0",
+     "values": {}
+    }
+   },
+   "expect": {
+    "availability": "not_applicable",
+    "variant": null
+   }
+  },
+  {
+   "note": "catalog: Golf 7 with camera 3Q0 980 654, traffic sign recognition is incomplete, not a switch",
+   "op": "select",
+   "feature": "vag.traffic_sign_recognition",
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    },
+    "A5": {
+     "part_number": "3Q0980654H",
+     "system_name": "MQB_B_MFK",
+     "values": {
+      "0600": "0003070000000401002223548150A90098000E300040"
+     }
+    }
+   },
+   "expect": {
+    "availability": "unknown_layout",
+    "variant": 0
+   }
+  },
+  {
+   "note": "catalog: Golf 7, camera bit set and cluster bit clear: mixed",
+   "op": "state",
+   "feature": "vag.traffic_sign_recognition",
+   "variant_index": 0,
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    },
+    "A5": {
+     "part_number": "3Q0980654H",
+     "system_name": "MQB_B_MFK",
+     "values": {
+      "0600": "0003070000000401002223548150A90098000E300040"
+     }
+    }
+   },
+   "expect": "mixed"
+  },
+  {
+   "note": "catalog: Golf 7, traffic sign recognition cannot be applied",
+   "op": "apply",
+   "feature": "vag.traffic_sign_recognition",
+   "variant_index": 0,
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    },
+    "A5": {
+     "part_number": "3Q0980654H",
+     "system_name": "MQB_B_MFK",
+     "values": {
+      "0600": "0003070000000401002223548150A90098000E300040"
+     }
+    }
+   },
+   "target": "on",
+   "error": "incomplete"
+  },
+  {
+   "note": "catalog: Golf 7, needle sweep uses the 20-byte variant",
+   "op": "select",
+   "feature": "vag.needle_sweep",
+   "car": {
+    "platform": "MQB",
+    "vin_chassis": "AU",
+    "model_year": 2017
+   },
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    },
+    "A5": {
+     "part_number": "3Q0980654H",
+     "system_name": "MQB_B_MFK",
+     "values": {
+      "0600": "0003070000000401002223548150A90098000E300040"
+     }
+    }
+   },
+   "expect": {
+    "availability": "available",
+    "variant": 0
+   }
+  },
+  {
+   "note": "catalog: Golf 7, needle sweep on",
+   "op": "apply",
+   "feature": "vag.needle_sweep",
+   "variant_index": 0,
+   "modules": {
+    "17": {
+     "part_number": "5G1 920 741 B",
+     "system_name": "KOMBI",
+     "values": {
+      "0600": "0CA400CA76080000001A6A000400000000000000"
+     }
+    },
+    "A5": {
+     "part_number": "3Q0980654H",
+     "system_name": "MQB_B_MFK",
+     "values": {
+      "0600": "0003070000000401002223548150A90098000E300040"
+     }
+    }
+   },
+   "target": "on",
+   "expect": [
+    {
+     "module": "17",
+     "did": "0600",
+     "old": "0CA400CA76080000001A6A000400000000000000",
+     "new": "0CA500CA76080000001A6A000400000000000000",
+     "changed": true
+    }
+   ]
+  },
+  {
+   "note": "catalog: Golf 6 (PQ35), needle sweep from the 3-byte pack",
+   "op": "select",
+   "feature": "vag.needle_sweep",
+   "car": {
+    "platform": "PQ35",
+    "vin_chassis": "5K"
+   },
+   "modules": {
+    "17": {
+     "part_number": "5K0920870",
+     "values": {
+      "0600": "270F00"
+     }
+    }
+   },
+   "expect": {
+    "availability": "available",
+    "variant": 3
+   }
+  }
+ ]
+}
