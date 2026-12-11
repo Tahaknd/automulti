@@ -163,6 +163,12 @@ struct UDSFaultRow: View {
     var environment: FaultEnvironment? = nil
     /// What the module froze with the fault (19 04, other makes), when it was read.
     var snapshot: FaultSnapshot? = nil
+    /// False for a module of a manufacturer scan that did not state a J2012 format: its number is the
+    /// manufacturer's own, so no J2012 title and no J2012 area is put beside it (`ModuleFaultStyle`).
+    var generic = true
+
+    /// A manufacturer's own number: by the module's format, or by how the code is written (`0x16A500`).
+    private var manufacturerCode: Bool { !generic || fault.code.hasPrefix("0x") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -179,11 +185,18 @@ struct UDSFaultRow: View {
             }
             // The standard title, for a code ISO/SAE controls. A manufacturer's code gets no title here:
             // the area line below already says it is manufacturer-defined.
-            DTCMeaning(code: fault.code, titleOnly: true)
-            Text(LocalizedStringKey(fault.area))
-                .font(.text(.subheadline))
-                .foregroundStyle(Theme.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if manufacturerCode {
+                Text("DTC_MODULE_MANUFACTURER")
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                DTCMeaning(code: fault.code, titleOnly: true)
+                Text(LocalizedStringKey(fault.area))
+                    .font(.text(.subheadline))
+                    .foregroundStyle(Theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             // The failure-type byte is SAE J2012 standard text, not manufacturer data, so it can be named.
             if let ftb = FailureType.name(forCode: fault.code) {
                 Text(ftb)

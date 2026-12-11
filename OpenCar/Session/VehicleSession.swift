@@ -129,7 +129,11 @@ final class VehicleSession: ObservableObject {
     /// The manufacturer (VAG) module scan: a read-only pass over the control modules at their own CAN
     /// addresses, reading each one's declared identity, part/software/hardware numbers, coding and fault
     /// memory. Results stream in as each module completes, because the scan is slow.
-    @Published var vagModules: [VAGModuleResult] = []
+    /// One car reads the same in every module: whenever the list changes, the codes of a module that did
+    /// not state its DTC format are rendered like the other modules' (`ModuleFaultStyle`).
+    @Published var vagModules: [VAGModuleResult] = [] {
+        didSet { if let unified = ModuleFaultStyle.unified(vagModules) { vagModules = unified } }
+    }
     @Published var vagScanning = false
     @Published var vagProgress: (done: Int, total: Int)?
     @Published var vagNote: String?
@@ -1781,7 +1785,7 @@ final class VehicleSession: ObservableObject {
                 let plan = VAGGateway.scanPlan(listed: listed, catalog: known)
                 total = plan.catalogue.count + plan.listedOnly.count
                 if let raw, let listed {
-                    log.record(.info, "gateway list (reading not verified): \(Bytes.hex(raw)); as request ids: "
+                    log.record(.info, "gateway list (bit n read as request id 710 + n; supported by one car): \(Bytes.hex(raw)); as request ids: "
                         + listed.map { String(format: "%03X", $0) }.joined(separator: " ")
                         + "; \(plan.listedOnly.count) of them are not in the catalogue and are asked last")
                 }

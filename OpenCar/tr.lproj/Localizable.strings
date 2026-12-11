@@ -661,6 +661,7 @@
 
 /* Fault code meaning (data package titles; manufacturer-controlled ranges have none) */
 "DTC_OWNER_MANUFACTURER" = "Üreticiye özel kod: anlamı aracın markasına göre değişir.";
+"DTC_MODULE_MANUFACTURER" = "Bu kontrol ünitesinin üreticiye özel kodu: numara markanın kendi numarasıdır, SAE kodu değildir.";
 "DTC_OWNER_RESERVED" = "ISO/SAE tarafından ayrılmış aralıkta bir kod.";
 "DTC_OWNER_GENERIC_UNTITLED" = "Standart ISO/SAE kodu; uygulamada bu kodun başlığı yok.";
 "REPORT_COL_MEANING" = "Anlamı";

@@ -661,6 +661,7 @@
 
 /* Fault code meaning (data package titles; manufacturer-controlled ranges have none) */
 "DTC_OWNER_MANUFACTURER" = "Manufacturer-specific code: what it means depends on the make.";
+"DTC_MODULE_MANUFACTURER" = "Manufacturer-specific code of this control unit: the number is the make's own, not an SAE code.";
 "DTC_OWNER_RESERVED" = "Code in a range reserved by ISO/SAE.";
 "DTC_OWNER_GENERIC_UNTITLED" = "Standard ISO/SAE code; this app has no title for it.";
 "REPORT_COL_MEANING" = "Meaning";

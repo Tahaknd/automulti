@@ -64,6 +64,8 @@ final class AudiLikeCar {
     var lambdaRaw: [UInt8] = [0x80, 0x00]
     /// Fuel type (PID 51): 01 gasoline, 04 diesel.
     var fuelType: UInt8 = 0x01
+    /// The list this car's gateway sends.
+    var list = AudiLikeCar.installationList
     /// The gateway refuses both installation-list identifiers.
     var noList = false
     /// Catalogue addresses with nothing behind them on this car.
@@ -155,18 +157,19 @@ final class AudiLikeCar {
         case [0x22, 0xF1, 0x90]: return positive([0x62, 0xF1, 0x90] + [UInt8](repeating: 0x30, count: 17))   // not stored
         case [0x22, 0x06, 0x00]: return request == "713" ? "\(reply) 03 7F 22 31" : positive([0x62, 0x06, 0x00, 0x01, 0x02, 0x03])
         case [0x22, 0x2A, 0x26] where noList, [0x22, 0x04, 0xA3] where noList: return "\(reply) 03 7F 22 31"
-        case [0x22, 0x2A, 0x26] where request == "710": return positive([0x62, 0x2A, 0x26] + Self.installationList)
-        case [0x22, 0x04, 0xA3] where request == "710": return positive([0x62, 0x04, 0xA3] + Self.installationList)
+        case [0x22, 0x2A, 0x26] where request == "710": return positive([0x62, 0x2A, 0x26] + list)
+        case [0x22, 0x04, 0xA3] where request == "710": return positive([0x62, 0x04, 0xA3] + list)
         case [0x19, 0x01, 0xFF]:
             // The rear-left door did not state a format (sub-function not supported); the others said 01.
-            return request == "73F" ? "\(reply) 03 7F 19 12" : positive([0x59, 0x01, 0xFF, 0x01, 0x00, 0x00])
+            // (The gearbox is made to keep quiet about it too, to have an OBD ECU without a stated format.)
+            return ["73F", "7E1"].contains(request) ? "\(reply) 03 7F 19 12" : positive([0x59, 0x01, 0xFF, 0x01, 0x00, 0x00])
         case [0x19, 0x02, 0x2D]:
             switch request {
             case "73F": return positive([0x59, 0x02, 0x19, 0x03, 0x00, 0x39, 0x08])
             case "757": return positive([0x59, 0x02, 0xFF, 0x00, 0x05, 0x74, 0x28])
             case "73B": return positive([0x59, 0x02, 0xFF, 0x01, 0xA2, 0x00, 0x20])
             case "715": return positive([0x59, 0x02, 0x99, 0x81, 0x31, 0x01, 0x09])
-            case "7E1": return "\(reply) 03 7F 19 78\r" + positive([0x59, 0x02, 0xFF])
+            case "7E1": return "\(reply) 03 7F 19 78\r" + positive([0x59, 0x02, 0xFF, 0x07, 0x00, 0x00, 0x08])
             default: return positive([0x59, 0x02, 0xFF])
             }
         default:

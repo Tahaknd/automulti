@@ -277,7 +277,7 @@ struct VAGModuleCard: View {
                     VStack(spacing: 0) {
                         ForEach(Array(module.faults.enumerated()), id: \.element.id) { n, f in
                             UDSFaultRow(fault: f, environment: module.environments[f.raw],
-                                        snapshot: module.snapshots[f.raw])
+                                        snapshot: module.snapshots[f.raw], generic: module.faultTitlesApply)
                             if n != module.faults.count - 1 { Hairline() }
                         }
                     }
@@ -347,7 +347,7 @@ struct BMWModuleCard: View {
                         Panel(inset: false) {
                             VStack(spacing: 0) {
                                 ForEach(Array(module.faults.enumerated()), id: \.element.id) { n, f in
-                                    UDSFaultRow(fault: f, snapshot: module.snapshots[f.raw])
+                                    UDSFaultRow(fault: f, snapshot: module.snapshots[f.raw], generic: module.faultTitlesApply)
                                     if n != module.faults.count - 1 { Hairline() }
                                 }
                             }
