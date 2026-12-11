@@ -21,9 +21,12 @@ ver = call("GET", f"/v1/apps/{aid}/appStoreVersions?limit=1")["data"][0]
 vid = ver["id"]
 print("app", aid, "info", info, "version", vid, ver["attributes"]["versionString"])
 
-# Content rights: no third-party content in the app.
+# Content rights. From 1.3 the app shows data it did not write: generic fault-code titles (OBDex, CC0-1.0),
+# manufacturer parameter definitions (OBDb, CC-BY-SA-4.0) and failure-type / NRC wording (Bitwerk VAGKit and
+# udsoncan, MIT). Every one is open-licensed and named in the app's own Data sources screen and in
+# Resources/THIRD_PARTY_NOTICES.txt, so the rights are held; the declaration has to say so.
 call("PATCH", f"/v1/apps/{aid}", {"data": {"type": "apps", "id": aid,
-     "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}})
+     "attributes": {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"}}})
 print("content rights set")
 
 # Copyright lives on the version, not the app.
