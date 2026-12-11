@@ -27,6 +27,11 @@ final class ScriptedStream: ByteStream {
     /// a late answer, a second prompt). Used once.
     var unsolicitedAfter: [String: String] = [:]
 
+    /// Answers a request the script has no entry for (nil = `NO DATA`). For walking thousands of rows.
+    var responder: ((String) -> String?)?
+    /// The CAN id the adapter was last told to listen to (`ATCRA`).
+    var listeningTo: String? { sent.last { $0.hasPrefix("ATCRA") }.map { String($0.dropFirst(5)) } }
+
     /// Requests to the vehicle: everything that is not an adapter command.
     var requests: [String] { sent.filter { !$0.hasPrefix("AT") && !$0.hasPrefix("ST") && !$0.isEmpty } }
 
@@ -39,7 +44,8 @@ final class ScriptedStream: ByteStream {
         partial = ""
         // A bare CR makes an idle ELM327 repeat its last command. Nothing may ever send one.
         if command.isEmpty { sent[sent.count - 1] = "<bare CR>"; pendingRead = ["STOPPED\r>"]; return }
-        let fallback = command == "ATRV" ? "12.6V\r\r>" : command.hasPrefix("AT") || command.hasPrefix("ST") ? "OK\r\r>" : "NO DATA\r\r>"
+        let fallback = command == "ATRV" ? "12.6V\r\r>" : command.hasPrefix("AT") || command.hasPrefix("ST") ? "OK\r\r>"
+            : (responder?(command)).map { $0 + "\r\r>" } ?? "NO DATA\r\r>"
         let replies = script[command] ?? [.text(fallback)]
         let index = min(used[command, default: 0], replies.count - 1)
         used[command, default: 0] += 1
@@ -69,9 +75,9 @@ final class ScriptedStream: ByteStream {
 /// What actually leaves the phone, through the real `Elm327Adapter`.
 final class AdapterTests: XCTestCase {
     @MainActor
-    private func adapter(_ stream: ScriptedStream) -> Elm327Adapter {
+    private func adapter(_ stream: ScriptedStream, paced: Bool = true) -> Elm327Adapter {
         _ = TestData.package
-        return Elm327Adapter(stream: stream, log: TrafficLog())
+        return Elm327Adapter(stream: stream, log: TrafficLog(), minInterval: paced ? Elm327Adapter.defaultMinInterval : 0)
     }
 
     func ok(_ lines: String...) -> [ScriptedStream.Reply] { [.text(lines.joined(separator: "\r") + "\r\r>")] }
@@ -426,49 +432,142 @@ final class AdapterTests: XCTestCase {
 
     /// Every brand file of the package through the real adapter, on an 11-bit and on a 29-bit connection:
     /// what reaches the wire is the four read services, and the read session around the rows that ask for it.
+    ///
+    /// Twice. With a vehicle that answers nothing, each ECU is given up after three silent rows. With one
+    /// that answers every row, all of them are sent — the 7,092 rows of the share-alike packs included —
+    /// and what was sent is held against the files byte for byte: nothing but the planned requests, each
+    /// exactly as its file writes it, plus `10 03` / `10 01` around the rows that ask for the session
+    /// and the speed checks.
     @MainActor
     func testEveryPackageBrandModuleSendsOnlyReads() async throws {
-        let modules = TestData.package.brandModules
-        XCTAssertEqual(modules.count, 27)
+        let modules = TestData.brandModules
+        XCTAssertEqual(modules.count, 42)
+        let started = Date()
         var sentRequests = 0
-        var planned = 0, skipped = 0
-        for wide in [false, true] {
-            let stream = ScriptedStream()
-            stream.script["1003"] = ok(wide ? "18DAF110 02 50 03" : "7E8 02 50 03")
-            stream.script["010D"] = ok(wide ? "18DAF110 03 41 0D 00" : "7E8 03 41 0D 00")
-            let a = adapter(stream)
-            if wide {
-                stream.script["0100"] = ok("18 DA F1 10 06 41 00 BE 1F A8 13")
-                stream.script["ATDPN"] = ok("A7")
-                try await a.detectVehicle()
-            }
-            for module in modules {
-                let plan = BrandRead.plan(module, headerLen: wide ? 8 : 3, extendedSessionPermitted: true)
-                XCTAssertEqual(plan.ecus.map { $0.steps.count + $0.extendedSteps.count }.reduce(0, +) + plan.skipped.count, module.parameters.count, module.id)
-                planned += plan.ecus.map { $0.steps.count + $0.extendedSteps.count }.reduce(0, +)
-                skipped += plan.skipped.count
-                for step in plan.ecus.flatMap({ $0.steps + $0.extendedSteps }) {
-                    // Byte for byte what the file says, and one of the four read services.
-                    XCTAssertEqual(Bytes.hex(step.request), module.parameter(step.parameter)?.request, "\(module.id) \(step.parameter)")
-                    XCTAssertTrue(BrandRead.isPermitted(step.request), "\(module.id) \(step.parameter)")
+        var planned = 0, skipped = 0, walked = 0
+        for answering in [false, true] {
+            for wide in [false, true] {
+                let stream = ScriptedStream()
+                stream.script["1003"] = ok(wide ? "18DAF110 02 50 03" : "7E8 02 50 03")
+                stream.script["010D"] = ok(wide ? "18DAF110 03 41 0D 00" : "7E8 03 41 0D 00")
+                // Unpaced: sixteen thousand scripted requests at the app's 10 per second would take half
+                // an hour. The pacing itself is the app's default, checked below.
+                let a = adapter(stream, paced: false)
+                if wide {
+                    stream.script["0100"] = ok("18 DA F1 10 06 41 00 BE 1F A8 13")
+                    stream.script["ATDPN"] = ok("A7")
+                    try await a.detectVehicle()
                 }
-                for ecu in plan.ecus {
-                    // The scripted ECU answers 10 03 only on its own id; give every ECU that answer.
-                    stream.script["1003"] = ok("\(ecu.rx) 02 50 03")
-                    _ = try await a.readBrand(ecu, timeout: 0.1)
+                if answering {
+                    // The ECU the adapter listens to gives a positive answer with one data byte.
+                    stream.responder = { [unowned stream] request in
+                        guard let rx = stream.listeningTo, let bytes = Bytes.fromHex(request), bytes.count <= 6 else { return nil }
+                        let answer = [bytes[0] &+ 0x40] + bytes.dropFirst() + [0x00]
+                        return "\(rx) \(Bytes.hx(answer.count)) " + answer.map { Bytes.hx(Int($0)) }.joined(separator: " ")
+                    }
                 }
-            }
-            let requests = stream.requests.filter { $0 != "0100" && $0 != "010D" }
-            sentRequests += requests.count
-            for request in requests {
-                let bytes = TestData.bytes(request)
-                XCTAssertTrue(BrandRead.allowedServices.contains(bytes[0]) || bytes == BrandRead.extendedSession || bytes == BrandRead.defaultSession, request)
-                XCTAssertTrue(WritePolicy.isAllowedWithoutApproval(bytes), request)
+                var expected: [String] = []
+                for module in modules {
+                    let plan = BrandRead.plan(module, headerLen: wide ? 8 : 3, extendedSessionPermitted: true)
+                    let steps = plan.ecus.flatMap { $0.steps + $0.extendedSteps }
+                    XCTAssertEqual(steps.count + plan.skipped.count, module.parameters.count, module.id)
+                    planned += steps.count
+                    skipped += plan.skipped.count
+                    for step in steps {
+                        // Byte for byte what the file says, and one of the four read services.
+                        XCTAssertEqual(Bytes.hex(step.request), module.parameter(step.parameter)?.request, "\(module.id) \(step.parameter)")
+                        XCTAssertTrue(BrandRead.isPermitted(step.request), "\(module.id) \(step.parameter)")
+                    }
+                    for ecu in plan.ecus {
+                        // The scripted ECU answers 10 03 only on its own id; give every ECU that answer.
+                        stream.script["1003"] = ok("\(ecu.rx) 02 50 03")
+                        // A long recheck interval: the speed is still asked before every session, and this
+                        // walk is about the rows (the recheck has its own test).
+                        let answers = try await a.readBrand(ecu, timeout: 0.1, recheckEvery: 3600)
+                        guard answering else { continue }
+                        for step in ecu.steps + ecu.extendedSteps {
+                            expected.append(Bytes.hex(step.request))
+                            // Six request bytes and the data byte make a single frame; a seventh does not fit one.
+                            guard step.request.count <= 6 else { continue }
+                            XCTAssertEqual(answers.answers[step.parameter] ?? nil,
+                                           [step.request[0] &+ 0x40] + step.request.dropFirst() + [0x00], "\(module.id) \(step.parameter)")
+                        }
+                    }
+                }
+                let requests = stream.requests.filter { $0 != "0100" && $0 != "010D" }
+                sentRequests += requests.count
+                for request in requests {
+                    let bytes = TestData.bytes(request)
+                    XCTAssertTrue(BrandRead.allowedServices.contains(bytes[0]) || bytes == BrandRead.extendedSession || bytes == BrandRead.defaultSession, request)
+                    XCTAssertTrue(WritePolicy.isAllowedWithoutApproval(bytes), request)
+                }
+                if answering {
+                    // Everything that went out besides the session and the speed is a planned row, as written.
+                    let rows = requests.filter { $0 != "1003" && $0 != "1001" }
+                    walked += rows.count
+                    XCTAssertEqual(Set(rows).subtracting(expected), [], "sent without being a row of a file")
+                    XCTAssertEqual(rows.sorted(), expected.sorted(), "every planned row once, and nothing else")
+                }
             }
         }
-        // Nothing answers in this script, so each ECU is given up after three silent rows.
+        // Silent pass: three rows per ECU. Answering pass: every planned row.
         XCTAssertGreaterThan(sentRequests, 100)
-        XCTAssertEqual(planned + skipped, 2 * modules.map(\.parameters.count).reduce(0, +))
-        XCTAssertEqual(modules.map(\.parameters.count).reduce(0, +), 839)
+        XCTAssertEqual(planned + skipped, 4 * modules.map(\.parameters.count).reduce(0, +))
+        XCTAssertEqual(modules.map(\.parameters.count).reduce(0, +), 7931)
+        XCTAssertEqual(modules.filter { $0.file.license == "CC-BY-SA-4.0" }.map(\.parameters.count).reduce(0, +), 7092)
+        XCTAssertGreaterThan(walked, 7000, "the rows of the large files reached the wire")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 120, "the walk stays quick enough to run every time")
+        XCTAssertEqual(Elm327Adapter.defaultMinInterval, 0.1, "the app still asks at most ten requests a second")
+    }
+
+    /// A run over a large module is cut to the cap before it reaches the adapter: forty rows of a
+    /// thousand go out, and the rest only with the next run.
+    @MainActor
+    func testARunOverALargeModuleSendsNoMoreThanTheCap() async throws {
+        let module = try XCTUnwrap(TestData.brandModules.first { $0.id == "vag/obdb_vag_engine" })
+        XCTAssertGreaterThan(module.parameters.count, 1000)
+        let stream = ScriptedStream()
+        stream.script["010D"] = ok("7E8 03 41 0D 00")
+        stream.script["1003"] = ok("7E8 02 50 03")
+        stream.responder = { request in
+            guard let bytes = Bytes.fromHex(request), bytes.count == 3 else { return nil }
+            // Every fourth identifier is one this ECU does not have.
+            if bytes[2] % 4 == 0 { return "7E8 03 7F \(Bytes.hx(Int(bytes[0]))) 31" }
+            return "7E8 04 \(Bytes.hx(Int(bytes[0] &+ 0x40))) \(Bytes.hx(Int(bytes[1]))) \(Bytes.hx(Int(bytes[2]))) 00"
+        }
+        let a = adapter(stream)
+        let full = BrandRead.plan(module, headerLen: 3, extendedSessionPermitted: true)
+        var memory = BrandRun.Memory()
+        var result = BrandRun.Result()
+        var wanted = full.ecus.flatMap { $0.steps + $0.extendedSteps }.map(\.parameter)
+        var runs = 0
+        var refused: Set<String> = []
+        while !wanted.isEmpty && runs < 3 {
+            runs += 1
+            let before = stream.requests.count
+            let (now, later) = BrandRun.take(BrandRead.plan(module, headerLen: 3, extendedSessionPermitted: true, only: Set(wanted)),
+                                             module: module.id, memory: memory)
+            XCTAssertEqual(now.ecus.map { $0.steps.count + $0.extendedSteps.count }.reduce(0, +), BrandRun.cap)
+            var left: [String] = []
+            for ecu in now.ecus {
+                let answers = try await a.readBrand(ecu, timeout: 0.1)
+                left += BrandRun.fold(ecu, answers: answers.answers, sessionRefused: answers.sessionRefused,
+                                      blocked: answers.sessionBlocked, cancelled: false, module: module, result: &result, memory: &memory)
+            }
+            XCTAssertEqual(left, [])
+            let rows = stream.requests[before...].filter { !["010D", "1003", "1001"].contains($0) }
+            XCTAssertEqual(rows.count, BrandRun.cap, "run \(runs)")
+            wanted = later
+            refused = memory.notOnVehicle[module.id] ?? []
+        }
+        XCTAssertEqual(runs, 3)
+        XCTAssertEqual(result.outcomes.count, 3 * BrandRun.cap)
+        XCTAssertFalse(refused.isEmpty)
+        // Asked for again, the rows the vehicle refused with 7F 22 31 are not sent a second time.
+        let again = BrandRun.take(BrandRead.plan(module, headerLen: 3, extendedSessionPermitted: true, only: Set(result.outcomes.keys)),
+                                  module: module.id, memory: memory)
+        let asked = Set(again.now.ecus.flatMap { $0.steps + $0.extendedSteps }.map(\.parameter))
+        XCTAssertTrue(asked.isDisjoint(with: refused))
+        XCTAssertEqual(Set(again.now.skipped.filter { $0.value == .notOnThisVehicle }.keys), refused)
     }
 }

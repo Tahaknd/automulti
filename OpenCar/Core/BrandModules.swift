@@ -55,6 +55,10 @@ struct BrandParameter: Decodable {
     let category: String?
     let confidence: String?
     let notes: String?
+    /// The models the source found the row in (`Audi A3`). Empty = the whole make.
+    let models: [String]
+    /// The model years the row is for (`2019-`, `-2018`, `2015-2017`, a list of those). Nil = all.
+    let years: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyKey.self)
@@ -62,6 +66,8 @@ struct BrandParameter: Decodable {
         name = try c.string("name")
         nameTR = c.optionalString("name_tr")
         ecu = try c.string("ecu")
+        models = (try? c.decodeIfPresent([String].self, forKey: AnyKey("models"))) ?? []
+        years = c.optionalString("years")
         service = try c.string("service").uppercased()
         request = try c.string("request").uppercased()
         skip = c.optionalInt("skip")
@@ -87,6 +93,8 @@ struct BrandFile: Decodable, PackageFile {
     /// VIN prefixes (2 or 3 characters) that select the module automatically.
     let wmi: [String]
     let appliesTo: String?
+    /// The licence of the file itself, where it is not the package's own (`CC-BY-SA-4.0` on an `obdb_*` file).
+    let license: String?
     let ecus: LossyList<BrandECU>
     let parameters: LossyList<BrandParameter>
     var dropped: Int { ecus.dropped + parameters.dropped }
@@ -101,6 +109,7 @@ struct BrandFile: Decodable, PackageFile {
         makes = (try? c.decodeIfPresent([String].self, forKey: AnyKey("makes"))) ?? []
         wmi = ((try? c.decodeIfPresent([String].self, forKey: AnyKey("wmi"))) ?? []).map { $0.uppercased() }
         appliesTo = c.optionalString("applies_to")
+        license = c.optionalString("license")
         ecus = try c.decode(LossyList<BrandECU>.self, forKey: AnyKey("ecus"))
         parameters = try c.decode(LossyList<BrandParameter>.self, forKey: AnyKey("parameters"))
     }
@@ -112,36 +121,60 @@ struct BrandModule: Identifiable {
     /// Path inside the package, e.g. `brands/vag/meb_id.json`.
     let path: String
     let file: BrandFile
+    /// Parameter key → position. A share-alike pack has a thousand rows, and they are looked up by key.
+    private let positions: [String: Int]
+
+    init(path: String, file: BrandFile) {
+        self.path = path
+        self.file = file
+        var positions: [String: Int] = [:]
+        for (n, parameter) in file.parameters.items.enumerated() where positions[parameter.key] == nil { positions[parameter.key] = n }
+        self.positions = positions
+    }
 
     /// `vag/meb_id`: stable, and what a manual choice is stored under.
-    var id: String { String(path.dropFirst("brands/".count).dropLast(".json".count)) }
+    var id: String { BrandModule.id(path: path) }
+    static func id(path: String) -> String { String(path.dropFirst("brands/".count).dropLast(".json".count)) }
     var brand: String { file.brand }
     var title: String { file.title ?? id }
     var ecus: [BrandECU] { file.ecus.items }
     var parameters: [BrandParameter] { file.parameters.items }
     /// Transcribed from an open-source project and not confirmed on a car. The UI must say so.
     var isCommunity: Bool { file.status != "verified" }
+    /// A file with control units and no parameters (`renault/can_ecus`): an address table for a module
+    /// scan. There is nothing in it to read, so it is not offered as a module.
+    var isAddressingTable: Bool { parameters.isEmpty }
 
     func ecu(_ key: String) -> BrandECU? { ecus.first { $0.key == key } }
-    func parameter(_ key: String) -> BrandParameter? { parameters.first { $0.key == key } }
+    func parameter(_ key: String) -> BrandParameter? { positions[key].map { file.parameters.items[$0] } }
 
     /// The VIN starts with one of the module's prefixes.
-    func matches(vin: String?) -> Bool {
-        guard let vin = vin?.uppercased(), vin.count >= 3 else { return false }
-        return file.wmi.contains { !$0.isEmpty && vin.hasPrefix($0) }
-    }
+    func matches(vin: String?) -> Bool { BrandSelection.matches(vin: vin, wmi: file.wmi) }
 }
+
+/// What selection needs of a module: the whole file, or its entry in the index.
+protocol BrandSelectable {
+    var id: String { get }
+    func matches(vin: String?) -> Bool
+}
+
+extension BrandModule: BrandSelectable {}
 
 enum BrandSelection {
     /// The modules for one vehicle: those its VIN selects, then those chosen by hand (`chosen` holds module
     /// ids), each once, in package order. A hand choice always works — most EV modules have no VIN prefix
     /// on purpose, because a platform shares its prefixes with other cars.
-    static func modules(vin: String?, chosen: Set<String>, in all: [BrandModule]) -> [BrandModule] {
+    static func modules<M: BrandSelectable>(vin: String?, chosen: Set<String>, in all: [M]) -> [M] {
         all.filter { $0.matches(vin: vin) || chosen.contains($0.id) }
     }
 
     /// Whether the VIN (and not a hand choice) selected the module.
-    static func isAutomatic(_ module: BrandModule, vin: String?) -> Bool { module.matches(vin: vin) }
+    static func isAutomatic<M: BrandSelectable>(_ module: M, vin: String?) -> Bool { module.matches(vin: vin) }
+
+    static func matches(vin: String?, wmi: [String]) -> Bool {
+        guard let vin = vin?.uppercased(), vin.count >= 3 else { return false }
+        return wmi.contains { !$0.isEmpty && vin.hasPrefix($0) }
+    }
 }
 
 enum BrandRead {
@@ -174,6 +207,10 @@ enum BrandRead {
         case vehicleMoving
         /// The row needs `10 03` and the vehicle did not give its speed.
         case speedUnknown
+        /// The control unit answered none of the rows it was asked on this connection, so it is not asked again.
+        case ecuSilent
+        /// This vehicle already said, on this connection, that it does not have the row (`7F .. 31`, or no data).
+        case notOnThisVehicle
 
         /// Stable key for the strings files.
         var stringKey: String {
@@ -189,6 +226,8 @@ enum BrandRead {
             case .restraintECU: return "BRAND_SKIP_RESTRAINT"
             case .vehicleMoving: return "BRAND_SKIP_MOVING"
             case .speedUnknown: return "BRAND_SKIP_SPEED_UNKNOWN"
+            case .ecuSilent: return "BRAND_SKIP_ECU_SILENT"
+            case .notOnThisVehicle: return "BRAND_SKIP_NOT_ON_VEHICLE"
             }
         }
     }
@@ -277,11 +316,16 @@ enum BrandRead {
     /// the policy's answer for `10 03` (`WritePolicy.isAllowedWithoutApproval`), asked by the caller so this stays pure.
     /// `pro` is the Pro-mode switch: without it no session change is sent to the airbag control unit, so
     /// its extended-session rows are left out with that reason (its default-session rows are still read).
-    static func plan(_ module: BrandModule, headerLen: Int, extendedSessionPermitted: Bool, pro: Bool = false) -> Plan {
+    /// `only`, when given, limits the plan to those parameter keys: the others are neither asked nor
+    /// listed as skipped. A module of a thousand rows is never read whole (`BrandRun`).
+    static func plan(_ module: BrandModule, headerLen: Int, extendedSessionPermitted: Bool, pro: Bool = false,
+                     only: Set<String>? = nil) -> Plan {
         var plan = Plan()
         var index: [String: Int] = [:]
+        let ecus = Dictionary(module.ecus.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         for parameter in module.parameters {
-            guard let ecu = module.ecu(parameter.ecu) else {
+            if let only, !only.contains(parameter.key) { continue }
+            guard let ecu = ecus[parameter.ecu] else {
                 plan.skipped[parameter.key] = .unknownECU(parameter.ecu)
                 continue
             }

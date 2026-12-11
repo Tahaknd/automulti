@@ -68,10 +68,14 @@ actor Elm327Adapter {
     private let errors: [ElmErrorDef]
     private let protocols: [ElmProtocolDef]
     /// Cheap clones overrun their own buffers if hammered; the desktop allows 10 requests/s.
-    private let minInterval: TimeInterval = 0.1
+    static let defaultMinInterval: TimeInterval = 0.1
+    private let minInterval: TimeInterval
     private var lastRequest = Date.distantPast
 
-    init(stream: ByteStream, log: TrafficLog) {
+    /// `minInterval` is the pacing between requests. The app always uses the default; a test that walks
+    /// thousands of scripted rows may pass less, because a scripted stream has no buffer to overrun.
+    init(stream: ByteStream, log: TrafficLog, minInterval: TimeInterval = Elm327Adapter.defaultMinInterval) {
+        self.minInterval = minInterval
         self.stream = stream
         self.log = log
         self.identity = ["transport": stream.streamDescription]

@@ -28,12 +28,20 @@ final class DataPackage: @unchecked Sendable {
     /// Nil when the package could not be found at all; every table is then empty.
     let root: URL?
 
+    /// Where the brand index may be kept between starts (the app's Caches folder). Nil = not kept.
+    let cacheDirectory: URL?
+
     private let lock = NSRecursiveLock()
     private var cache: [String: AnyObject] = [:]
     private var problems: [String] = []
+    /// The one brand module that is kept decoded: the last one opened.
+    private var openBrand: BrandModule?
+    private let brandIndexLock = NSLock()
+    private var builtBrandIndex: [BrandIndexEntry]?
 
-    init(root: URL?) {
+    init(root: URL?, cacheDirectory: URL? = nil) {
         self.root = root
+        self.cacheDirectory = cacheDirectory
         if root == nil { problems.append("data package not found: every table is empty") }
     }
 
@@ -75,7 +83,8 @@ final class DataPackage: @unchecked Sendable {
             ]
             for case let url? in candidates
             where FileManager.default.fileExists(atPath: url.appendingPathComponent("MANIFEST.json").path) {
-                return DataPackage(root: url)
+                let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+                return DataPackage(root: url, cacheDirectory: caches?.appendingPathComponent("obd-data-index", isDirectory: true))
             }
         }
         return DataPackage(root: nil)
@@ -356,24 +365,114 @@ final class DataPackage: @unchecked Sendable {
 
     // MARK: - Brand modules
 
-    /// Every brand module of the package (`brands/<brand>/*.json`), in path order. The files are found
-    /// through the manifest, so a file that was not vendored by the sync is not read. A file that does not
-    /// decode, or does not state `verified` or `community`, is left out with a diagnostic: a module whose
-    /// standing is unknown must not be shown as if it were known.
-    var brandModules: [BrandModule] {
-        table("brands") {
-            manifestFiles.keys.filter { $0.hasPrefix("brands/") && $0.hasSuffix(".json") }.sorted().compactMap { relative in
-                guard let file = read(relative, as: BrandFile.self) else { return nil }
-                guard BrandModule.statuses.contains(file.status) else {
-                    note("\(relative): status '\(file.status)' is neither verified nor community; module not loaded")
-                    return nil
-                }
-                return BrandModule(path: relative, file: file)
+    /// The brand files of the package (`brands/<brand>/*.json`) in path order, each as one index line:
+    /// title, VIN prefixes, standing, licence, how many rows. The files are found through the manifest,
+    /// so a file that was not vendored by the sync is not read. A file that does not decode, or does not
+    /// state `verified` or `community`, is left out with a diagnostic: a module whose standing is unknown
+    /// must not be shown as if it were known.
+    ///
+    /// Building it reads every brand file (about 7.5 MB) once without decoding the rows; the result is
+    /// kept in `cacheDirectory` under the package version, and a later start reads that small file
+    /// instead. Ask for it off the main thread (`BrandIndexStore`).
+    var brandIndex: [BrandIndexEntry] {
+        // Its own lock, not the tables' one: building takes a moment, and the main thread must be able
+        // to look up a PID or a fault title meanwhile. Order is always this lock, then the tables' lock.
+        brandIndexLock.lock(); defer { brandIndexLock.unlock() }
+        if let builtBrandIndex { return builtBrandIndex }
+        let made = { () -> [BrandIndexEntry] in
+            let files = manifestFiles.filter { $0.key.hasPrefix("brands/") && $0.key.hasSuffix(".json") }
+            if let cached = storedBrandIndex(files: files) {
+                cached.notes.forEach(note)
+                return cached.entries
             }
-        }
+            var entries: [BrandIndexEntry] = []
+            var notes: [String] = []
+            for relative in files.keys.sorted() {
+                let before = diagnostics.count
+                guard let header = read(relative, as: BrandHeader.self) else {
+                    notes += diagnostics.dropFirst(before)
+                    continue
+                }
+                guard BrandModule.statuses.contains(header.status) else {
+                    let message = "\(relative): status '\(header.status)' is neither verified nor community; module not loaded"
+                    note(message)
+                    notes.append(message)
+                    continue
+                }
+                entries.append(header.entry(path: relative, sha: files[relative] ?? ""))
+            }
+            storeBrandIndex(BrandIndexCache(version: version ?? "", files: files, entries: entries, notes: notes))
+            return entries
+        }()
+        builtBrandIndex = made
+        return made
     }
 
-    func brandModule(id: String) -> BrandModule? { brandModules.first { $0.id == id } }
+    /// Whether the index is already in memory, so that asking for it costs nothing.
+    var brandIndexReady: Bool {
+        brandIndexLock.lock(); defer { brandIndexLock.unlock() }
+        return builtBrandIndex != nil
+    }
+
+    private func brandIndexURL() -> URL? {
+        guard let cacheDirectory, let version, !version.isEmpty else { return nil }
+        return cacheDirectory.appendingPathComponent(BrandIndexCache.fileName(version: version))
+    }
+
+    /// The index kept from an earlier start, if it was made from exactly these files.
+    private func storedBrandIndex(files: [String: String]) -> BrandIndexCache? {
+        guard let url = brandIndexURL(), let data = try? Data(contentsOf: url),
+              let cached = try? JSONDecoder().decode(BrandIndexCache.self, from: data),
+              cached.version == version, cached.files == files
+        else { return nil }
+        return cached
+    }
+
+    /// Best effort: an index that cannot be written is simply built again next time.
+    private func storeBrandIndex(_ index: BrandIndexCache) {
+        guard let url = brandIndexURL(), let data = try? JSONEncoder().encode(index) else { return }
+        let folder = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Indexes of other package versions are of no use to anybody.
+        for old in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        where old.hasPrefix("brand-index-") && old != url.lastPathComponent {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(old))
+        }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// One brand module, decoded from its file. A share-alike pack is up to 850 kB of JSON and a
+    /// thousand rows, so: call this off the main thread, and only for a module somebody opened. The
+    /// last module decoded is kept (one, not all of them); `releaseBrandModule` lets go of it.
+    func brandModule(id: String) -> BrandModule? {
+        lock.lock()
+        let kept = openBrand
+        lock.unlock()
+        if let kept, kept.id == id { return kept }
+        guard let entry = brandIndex.first(where: { $0.id == id }),
+              let file = read(entry.path, as: BrandFile.self)
+        else { return nil }
+        let module = BrandModule(path: entry.path, file: file)
+        lock.lock()
+        openBrand = module
+        lock.unlock()
+        return module
+    }
+
+    /// A notice file of the package (`brands/NOTICE.md`, `dtc/NOTICE.md`), paragraph by paragraph, for
+    /// the licences screen. Only a file the manifest lists; empty when it is not there.
+    func noticeParagraphs(_ relative: String) -> [String] {
+        guard let root, relative.hasSuffix("NOTICE.md"), manifestFiles[relative] != nil,
+              let data = try? Data(contentsOf: root.appendingPathComponent(relative)),
+              let text = String(data: data, encoding: .utf8)
+        else { return [] }
+        return text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .newlines) }.filter { !$0.isEmpty }
+    }
+
+    func releaseBrandModule() {
+        lock.lock(); defer { lock.unlock() }
+        openBrand = nil
+    }
 }
 
 // MARK: - Language
@@ -393,6 +492,10 @@ enum AppLanguage {
 //
 // Decodable only, and only the keys this app reads: a key the package adds later is ignored, and one bad
 // entry in a list is skipped (and counted) instead of losing the whole file.
+
+extension BrandHeader: PackageFile {
+    var dropped: Int { 0 }
+}
 
 protocol PackageFile {
     var schema: Int { get }

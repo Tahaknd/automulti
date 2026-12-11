@@ -31,6 +31,13 @@ enum TestData {
         return package
     }()
 
+    /// Every brand file decoded, in path order: the app never holds them all (it opens one at a time,
+    /// `DataPackage.brandModule(id:)`), a test that walks the whole package may.
+    static let brandModules: [BrandModule] = package.brandIndex.compactMap { entry in
+        defer { package.releaseBrandModule() }
+        return package.brandModule(id: entry.id)
+    }
+
     static func vectors(_ name: String, list: String = "vectors") throws -> [[String: Any]] {
         let data = try Data(contentsOf: vectorRoot.appendingPathComponent("vectors/\(name).json"))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -61,7 +68,7 @@ final class DataPackageTests: XCTestCase {
     #endif
 
     func testTablesLoad() {
-        XCTAssertEqual(pack.version, "2026.12.1")
+        XCTAssertEqual(pack.version, "2026.12.2")
         XCTAssertEqual(pack.pids.count, 174)
         XCTAssertEqual(pack.nrcs.count, 70)
         XCTAssertEqual(pack.dids.count, 58)
@@ -72,8 +79,8 @@ final class DataPackageTests: XCTestCase {
         XCTAssertEqual(pack.infoTypes.count, 20)
         XCTAssertEqual(pack.elmErrors.count, 28)
         XCTAssertEqual(pack.elmProtocols.map(\.id), ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C"])
-        XCTAssertEqual(pack.brandModules.count, 27)
-        XCTAssertEqual(pack.brandModules.filter { !$0.isCommunity }.count, 3)
+        XCTAssertEqual(pack.brandIndex.count, 42)
+        XCTAssertEqual(pack.brandIndex.filter { !$0.isCommunity }.count, 3)
         XCTAssertNotNil(pack.obdOnUds)
         XCTAssertEqual(pack.diagnostics, [])
     }
@@ -332,13 +339,13 @@ final class DataPackageTests: XCTestCase {
     func testBrandVectors() throws {
         let names = try FileManager.default.contentsOfDirectory(atPath: TestData.vectorRoot.appendingPathComponent("vectors").path)
             .filter { $0.hasPrefix("brands_") && $0.hasSuffix(".json") }.sorted()
-        XCTAssertEqual(names.count, 25)
+        XCTAssertEqual(names.count, 39)
         var count = 0
         for name in names {
             let data = try Data(contentsOf: TestData.vectorRoot.appendingPathComponent("vectors/\(name)"))
             let doc = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             let target = try XCTUnwrap(doc["target"] as? String, name)
-            let module = try XCTUnwrap(pack.brandModules.first { $0.path == target }, "\(name): no module \(target)")
+            let module = try XCTUnwrap(pack.brandModule(id: BrandModule.id(path: target)), "\(name): no module \(target)")
             for v in try XCTUnwrap(doc["vectors"] as? [[String: Any]]) {
                 count += 1
                 let key = try XCTUnwrap(v["parameter"] as? String)
@@ -362,7 +369,9 @@ final class DataPackageTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(count, 167)
+        // 167 for the hand-made files, 2,349 recorded by OBDb contributors for the share-alike packs.
+        XCTAssertEqual(count, 2516)
+        pack.releaseBrandModule()
     }
 
     /// How a negative response is classified with the NRC table. The `sequences` list of the same file

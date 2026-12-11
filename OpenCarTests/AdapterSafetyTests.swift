@@ -453,7 +453,7 @@ final class AdapterSafetyTests: XCTestCase {
         XCTAssertEqual(pro.ecus.first { $0.ecu == "srs_784" }?.extendedSteps.count, 1)
 
         var restraintUnits = 0
-        for module in TestData.package.brandModules {
+        for module in TestData.brandModules {
             let restraint = Set(module.ecus.filter(BrandRead.isRestraint).map(\.key))
             restraintUnits += restraint.count
             for headerLen in [3, 8] {

@@ -77,6 +77,20 @@ final class VehicleSession: ObservableObject {
     @Published private(set) var brandResults: [String: BrandModuleResult] = [:]
     @Published private(set) var readingBrand: String?
     @Published private(set) var brandChosen: Set<String> = []
+    /// One line per brand file, loaded in the background (`loadBrandIndex`). Empty until then.
+    @Published private(set) var brandIndex: [BrandIndexEntry] = []
+    private var brandIndexLoading = false
+    /// The one module whose rows are decoded: the one whose screen is open.
+    @Published private(set) var brandOpen: BrandModule?
+    @Published private(set) var brandOpening: String?
+    /// Module id → rows that were asked for and are waiting for the next run.
+    @Published private(set) var brandRemaining: [String: [String]] = [:]
+    @Published private(set) var brandProgress: BrandProgress?
+    /// Silent control units and rows this vehicle does not have, for as long as the connection lasts.
+    private var brandMemory = BrandRun.Memory()
+    private var brandTask: Task<Void, Never>?
+    /// Counts connections, so that a run cut off by a disconnect writes nothing into the next one.
+    private var brandConnection = 0
     /// What the adapter between the phone and the car can actually do.
     @Published var adapterCheck: AdapterCheck?
     @Published var checkingAdapter = false
@@ -181,8 +195,18 @@ final class VehicleSession: ObservableObject {
         readinessThisCycle = nil
         freezeFrame = nil
         monitorTests = nil
+        brandTask?.cancel()
+        brandTask = nil
+        brandConnection += 1
         brandResults = [:]
         brandChosen = []
+        brandRemaining = [:]
+        brandProgress = nil
+        readingBrand = nil
+        brandMemory = BrandRun.Memory()
+        brandOpen = nil
+        brandOpening = nil
+        DataPackage.bundled.releaseBrandModule()
         adapterCheck = nil
         vehicle = nil
         supportedPids = []
@@ -273,6 +297,7 @@ final class VehicleSession: ObservableObject {
             await discover(a)
             registerVehicle()
             loadBrandChoice()
+            loadBrandIndex()
             phase = .live
             await poll(a)
             // The poll gives up when the link is gone. It used to leave the session open, so a recording
@@ -599,31 +624,56 @@ final class VehicleSession: ObservableObject {
 
     // MARK: - Brand modules (data package)
 
-    struct BrandModuleResult: Equatable {
-        /// Parameter key → what came back.
-        var outcomes: [String: BrandRead.Outcome] = [:]
-        /// Parameter key → why it was not asked.
-        var skipped: [String: BrandRead.Skip] = [:]
-        /// ECUs that refused the extended session their rows need.
-        var sessionRefused: Set<String> = []
-        var at = Date()
+    typealias BrandModuleResult = BrandRun.Result
+
+    struct BrandProgress: Equatable {
+        let module: String
+        var asked: Int
+        let total: Int
     }
 
     /// The package's brand modules. Read through the adapter's CAN addressing, so only on a CAN vehicle.
-    var brandModulesAvailable: Bool { vagApplicable && !DataPackage.bundled.brandModules.isEmpty }
+    /// An address table (`renault/can_ecus`: control units, no rows) is not a module to read.
+    var brandModulesAvailable: Bool { vagApplicable && brandIndex.contains { !$0.isAddressingTable } }
 
-    /// The modules for the connected vehicle: those its VIN selects and those chosen by hand.
-    var brandModules: [BrandModule] {
-        BrandSelection.modules(vin: vin, chosen: brandChosen, in: DataPackage.bundled.brandModules)
+    /// Gets the index of the brand files into memory, off the main actor: the first start after an
+    /// update reads every brand file once to make it, later starts read one small cached file.
+    func loadBrandIndex() {
+        guard brandIndex.isEmpty, !brandIndexLoading else { return }
+        if DataPackage.bundled.brandIndexReady {
+            brandIndex = DataPackage.bundled.brandIndex
+            return
+        }
+        brandIndexLoading = true
+        Task.detached(priority: .utility) { [weak self] in
+            let index = DataPackage.bundled.brandIndex
+            await MainActor.run { [weak self] in
+                self?.brandIndex = index
+                self?.brandIndexLoading = false
+            }
+        }
+    }
+
+    /// The modules for the connected vehicle: those its VIN selects and those chosen by hand. Several
+    /// can match one vehicle (a hand-made file and three share-alike packs for a Volkswagen).
+    var brandModules: [BrandIndexEntry] {
+        BrandSelection.modules(vin: vin, chosen: brandChosen, in: brandIndex.filter { !$0.isAddressingTable })
     }
 
     /// Every module that is not already selected, for the "add by hand" list.
-    var otherBrandModules: [BrandModule] {
+    var otherBrandModules: [BrandIndexEntry] {
         let selected = Set(brandModules.map(\.id))
-        return DataPackage.bundled.brandModules.filter { !selected.contains($0.id) }
+        return brandIndex.filter { !$0.isAddressingTable && !selected.contains($0.id) }
     }
 
-    func brandIsAutomatic(_ module: BrandModule) -> Bool { BrandSelection.isAutomatic(module, vin: vin) }
+    func brandIsAutomatic(_ module: BrandIndexEntry) -> Bool { BrandSelection.isAutomatic(module, vin: vin) }
+
+    /// What is known of the vehicle that a row's `models` / `years` can be held against. The model year
+    /// only where the VIN states it as a fact.
+    var brandVehicle: BrandApplies.Vehicle {
+        BrandApplies.Vehicle(make: vehicle?.manufacturer, model: vehicle?.model,
+                             year: vehicle?.modelYear ?? VehicleID.statedModelYear(vin))
+    }
 
     /// Where the hand choice is kept: per vehicle when it gave a VIN, otherwise for vehicles without one.
     private var brandChoiceKey: String { "brandModules.\(vin ?? "no-vin")" }
@@ -634,55 +684,135 @@ final class VehicleSession: ObservableObject {
 
     /// Adds or removes a module by hand. The choice is remembered for this vehicle.
     func chooseBrandModule(_ id: String, _ on: Bool) {
-        if on { brandChosen.insert(id) } else { brandChosen.remove(id); brandResults[id] = nil }
+        if on {
+            brandChosen.insert(id)
+        } else {
+            brandChosen.remove(id)
+            brandResults[id] = nil
+            brandRemaining[id] = nil
+        }
         UserDefaults.standard.set(brandChosen.sorted(), forKey: brandChoiceKey)
     }
 
-    /// Reads one brand module: every row the planner lets through, ECU by ECU. Read-only — the requests
-    /// are the file's own bytes and only services 01, 21, 22 and 1A (`BrandRead`, checked again in the
-    /// adapter). Rows that need the extended session are asked inside `10 03` only because the policy
-    /// lets a read session go without approval; otherwise they are skipped with that reason.
-    func readBrandModule(_ module: BrandModule) {
-        guard let a = adapter, isLive, readingBrand == nil, !vagScanning else { return }
-        readingBrand = module.id
-        pollPaused = true
-        let plan = BrandRead.plan(module, headerLen: is29Bit ? 8 : 3,
-                                  extendedSessionPermitted: WritePolicy.isAllowedWithoutApproval(BrandRead.extendedSession),
-                                  pro: proMode)
-        Task {
-            var result = BrandModuleResult(skipped: plan.skipped)
-            for ecu in plan.ecus {
-                if Task.isCancelled || !isLive { break }
-                do {
-                    let answers = try await a.readBrand(ecu)
-                    if answers.sessionRefused { result.sessionRefused.insert(ecu.ecu) }
-                    for step in ecu.steps + ecu.extendedSteps {
-                        guard let parameter = module.parameter(step.parameter) else { continue }
-                        // An extended-session row that was not asked because the vehicle was moving, or
-                        // would not say, is "not asked" with that reason, not an ECU that stayed silent.
-                        if let blocked = answers.sessionBlocked, answers.answers[step.parameter] == nil,
-                           ecu.extendedSteps.contains(step) {
-                            result.skipped[step.parameter] = blocked == .unknown ? .speedUnknown : .vehicleMoving
-                            continue
-                        }
-                        // A row that was not reached (the ECU stayed silent, or refused the session) is silent.
-                        let response = answers.answers[step.parameter] ?? nil
-                        result.outcomes[step.parameter] = BrandRead.decode(parameter, request: step.request, response: response)
-                    }
-                } catch {
-                    let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-                    log.record(.error, "\(module.id) \(ecu.ecu): \(message)")
-                    for step in ecu.steps + ecu.extendedSteps { result.outcomes[step.parameter] = .unreadable(message) }
-                }
-                brandResults[module.id] = result
+    /// Decodes one module for its screen, off the main actor, and keeps only that one: opening another
+    /// lets go of the rows of the first. What was read from a module stays (`brandResults`).
+    func openBrandModule(_ id: String) {
+        if brandOpen?.id == id { return }
+        brandOpen = nil
+        brandOpening = id
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let module = DataPackage.bundled.brandModule(id: id)
+            await MainActor.run { [weak self] in
+                guard let self, self.brandOpening == id else { return }
+                self.brandOpen = module
+                self.brandOpening = nil
+                if module == nil { self.log.record(.error, "\(id): the module could not be read from the data package") }
             }
-            brandResults[module.id] = result
-            let read = result.outcomes.values.filter { if case .values = $0 { return true }; return false }.count
-            log.record(.info, "\(module.id): \(read) of \(module.parameters.count) row(s) read, \(result.skipped.count) not asked")
-            pollPaused = false
-            readingBrand = nil
         }
     }
+
+    /// Lets go of the decoded module when its screen closes. A run that is under way keeps its own copy.
+    func closeBrandModule(_ id: String) {
+        guard brandOpen?.id == id || brandOpening == id else { return }
+        brandOpen = nil
+        brandOpening = nil
+        DataPackage.bundled.releaseBrandModule()
+    }
+
+    /// Reads rows of a brand module: the rows named, never the whole of a large module. Read-only — the
+    /// requests are the file's own bytes and only services 01, 21, 22 and 1A (`BrandRead`, checked again
+    /// in the adapter). Rows that need the extended session are asked inside `10 03` only because the
+    /// policy lets a read session go without approval, after a fresh speed check, and never in the
+    /// airbag unit without Pro mode; otherwise they are skipped with that reason.
+    ///
+    /// One run asks at most `BrandRun.cap` rows. What is left is kept in `brandRemaining` and is asked
+    /// only when the person continues. A control unit that answers nothing is given up after three rows
+    /// and not asked again on this connection; a row the vehicle says it does not have (`7F 22 31`, or
+    /// no data from a unit that answers) is not asked again either.
+    func readBrandRows(_ module: BrandModule, keys: [String]) {
+        guard let a = adapter, isLive, readingBrand == nil, !vagScanning, !keys.isEmpty else { return }
+        let full = BrandRead.plan(module, headerLen: is29Bit ? 8 : 3,
+                                  extendedSessionPermitted: WritePolicy.isAllowedWithoutApproval(BrandRead.extendedSession),
+                                  pro: proMode, only: Set(keys))
+        let (plan, later) = BrandRun.take(full, module: module.id, memory: brandMemory)
+        var result = brandResults[module.id] ?? BrandModuleResult()
+        result.at = Date()
+        // A reason for not asking does not replace what the vehicle already answered for the row.
+        for (key, reason) in plan.skipped where result.outcomes[key] == nil { result.skipped[key] = reason }
+        brandResults[module.id] = result
+        let total = plan.ecus.map { $0.steps.count + $0.extendedSteps.count }.reduce(0, +)
+        guard total > 0 else {
+            brandRemaining[module.id] = later.isEmpty ? nil : later
+            return
+        }
+        readingBrand = module.id
+        brandProgress = BrandProgress(module: module.id, asked: 0, total: total)
+        pollPaused = true
+        let connection = brandConnection
+        brandTask = Task {
+            var left: [String] = []
+            var asked = 0
+            for ecu in plan.ecus {
+                guard connection == brandConnection else { return }
+                let steps = ecu.steps + ecu.extendedSteps
+                if Task.isCancelled || !isLive {
+                    left += steps.map(\.parameter)
+                    continue
+                }
+                do {
+                    let answers = try await a.readBrand(ecu)
+                    guard connection == brandConnection else { return }
+                    left += BrandRun.fold(ecu, answers: answers.answers, sessionRefused: answers.sessionRefused,
+                                          blocked: answers.sessionBlocked, cancelled: Task.isCancelled,
+                                          module: module, result: &result, memory: &brandMemory)
+                    asked += answers.answers.count
+                } catch {
+                    guard connection == brandConnection else { return }
+                    let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    log.record(.error, "\(module.id) \(ecu.ecu): \(message)")
+                    for step in steps { result.outcomes[step.parameter] = .unreadable(message) }
+                    asked += steps.count
+                }
+                brandResults[module.id] = result
+                brandProgress?.asked = asked
+            }
+            brandResults[module.id] = result
+            // What is still to be asked, in the order it was asked for.
+            let waiting = Set(left).union(later)
+            let remaining = keys.filter(waiting.contains)
+            brandRemaining[module.id] = remaining.isEmpty ? nil : remaining
+            let read = plan.ecus.flatMap { $0.steps + $0.extendedSteps }.filter {
+                if case .values? = result.outcomes[$0.parameter] { return true }
+                return false
+            }.count
+            log.record(.info, "\(module.id): \(read) of \(asked) row(s) asked gave a value; \(remaining.count) left for the next run")
+            pollPaused = false
+            readingBrand = nil
+            brandProgress = nil
+            brandTask = nil
+        }
+    }
+
+    /// The next run of what the last one left.
+    func continueBrandRead(_ module: BrandModule) {
+        guard let keys = brandRemaining[module.id], !keys.isEmpty else { return }
+        readBrandRows(module, keys: keys)
+    }
+
+    /// Stops the run after the row that is on the wire. What was not asked stays in `brandRemaining`.
+    func cancelBrandRead() { brandTask?.cancel() }
+
+    /// Drops what is left of a selection without asking it.
+    func dropBrandRemaining(_ id: String) { brandRemaining[id] = nil }
+
+    /// Whether anything is remembered that keeps rows of this module from being asked.
+    func brandRemembers(_ module: BrandModule) -> Bool {
+        !(brandMemory.notOnVehicle[module.id] ?? []).isEmpty || !brandMemory.silences.isEmpty
+    }
+
+    /// Forgets the silent control units and the rows this vehicle said it does not have, so that they
+    /// are asked again (the ignition may have been off the first time).
+    func forgetBrandMemory(_ id: String) { brandMemory.forget(module: id) }
 
     /// Asks every ECU in the standard OBD address range for its fault memory.
     ///

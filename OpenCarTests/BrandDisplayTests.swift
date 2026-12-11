@@ -20,7 +20,7 @@ final class BrandDisplayTests: XCTestCase {
 
     /// Selection: the VIN prefix selects a module, a hand choice always works, and each appears once.
     func testSelectionByVINAndByHand() throws {
-        let all = pack.brandModules
+        let all = TestData.brandModules
         let withPrefix = try XCTUnwrap(all.first { !$0.file.wmi.isEmpty })
         let prefix = try XCTUnwrap(withPrefix.file.wmi.first)
         let vin = prefix + String(repeating: "Z", count: 17 - prefix.count)
@@ -36,7 +36,7 @@ final class BrandDisplayTests: XCTestCase {
         XCTAssertFalse(BrandSelection.isAutomatic(manual, vin: vin))
         XCTAssertTrue(BrandSelection.isAutomatic(withPrefix, vin: vin))
         // Every module says whether it is verified, and the label follows the file.
-        XCTAssertEqual(all.filter(\.isCommunity).count, 24)
+        XCTAssertEqual(all.filter(\.isCommunity).count, 39)
         XCTAssertTrue(all.allSatisfy { BrandModule.statuses.contains($0.file.status) })
     }
 
@@ -44,7 +44,7 @@ final class BrandDisplayTests: XCTestCase {
     func testEveryPackageRowIsPlannedOrExplained() {
         var reasons: [String: Int] = [:]
         var extended = 0
-        for module in pack.brandModules {
+        for module in TestData.brandModules {
             for headerLen in [3, 8] {
                 let plan = BrandRead.plan(module, headerLen: headerLen, extendedSessionPermitted: true, pro: true)
                 let asked = plan.ecus.flatMap { $0.steps + $0.extendedSteps }.map(\.parameter)
@@ -72,7 +72,7 @@ final class BrandDisplayTests: XCTestCase {
         // A module with a vector: decode the vector's response and look at the row it makes.
         let data = try Data(contentsOf: TestData.vectorRoot.appendingPathComponent("vectors/brands_toyota_bz4x_etnga.json"))
         let doc = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let module = try XCTUnwrap(pack.brandModules.first { $0.path == doc["target"] as? String })
+        let module = try XCTUnwrap(TestData.brandModules.first { $0.path == doc["target"] as? String })
         let vector = try XCTUnwrap((doc["vectors"] as? [[String: Any]])?.first)
         let parameter = try XCTUnwrap(module.parameter(try XCTUnwrap(vector["parameter"] as? String)))
         let request = try BrandRead.requestBytes(parameter)
