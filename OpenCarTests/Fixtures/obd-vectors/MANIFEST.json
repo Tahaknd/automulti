@@ -40,6 +40,7 @@
     "vectors/brands_vag_obdb_vag_engine.json": "4fd5e7698644d376b2c73449cb290a7a2c36b0b6f0d31abab93d601fda0e44b2",
     "vectors/brands_vag_obdb_vag_other.json": "d59fecedce8627fbe271eb6d9b873e71c05921ef20a61020df7fc40fea1e447f",
     "vectors/brands_vag_obdb_vag_transmission.json": "ba6df2ccc4198d626416038c6b249dfc7450be76ee1f4b636030e4c268cd2bbc",
+    "vectors/coding_features.json": "2fd28b594279158691e4eec6e9ede7f85c918f7c7afed27f1572c4c37ed05f43",
     "vectors/dtc.json": "821b0063e82b411cfebd8eae267b27b06c6c85d90fa3bde67e5a19de5acf6cf0",
     "vectors/elm_responses.json": "670fd39be4d721cd658ca4edd6b4e46578d302392f5da9ac98aadb5c5132e3a5",
     "vectors/formula_conformance.json": "5f6b15512ff67ff01a5f38477f4db6ad6a54628b98f07cc4b4eac03206d72eb7",
@@ -52,5 +53,5 @@
     "vectors/zev_on_uds.json": "2b853c352d30b6f6843dfbdccbc507b89e2c39dfae50e4fd01d69e2bb1ca6ab5"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.3"
+  "version": "2026.12.6"
 }

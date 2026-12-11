@@ -17,6 +17,7 @@ struct ReadinessView: View {
                 if let r = session.readiness {
                     lamp(r)
                     monitors(r)
+                    if !session.readinessOthers.isEmpty { otherUnits }
                     if let cycle = session.readinessThisCycle { thisCycle(cycle) }
                     note
                     MonitorTestsSection()
@@ -62,7 +63,7 @@ struct ReadinessView: View {
                             .font(.text(.headline))
                             .foregroundStyle(r.milOn == true ? Theme.alert : Theme.ink)
                         Spacer(minLength: 8)
-                        Text("01 01").provenance()
+                        Text(session.readinessECU.map { "01 01 · ECU \($0)" } ?? "01 01").provenance()
                     }
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
@@ -97,7 +98,7 @@ struct ReadinessView: View {
                                 Image(systemName: m.complete ? "checkmark.circle.fill" : "clock")
                                     .font(.text(.body))
                                     .foregroundStyle(m.complete ? Theme.verified : Theme.signal)
-                                Text(LocalizedStringKey(m.key))
+                                Text(m.displayName)
                                     .font(.text(.subheadline))
                                     .foregroundStyle(Theme.ink)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -109,6 +110,7 @@ struct ReadinessView: View {
                             .padding(.horizontal, Theme.page)
                             .padding(.vertical, 12)
                             .accessibilityElement(children: .combine)
+                            if session.readinessGroupAvailable(m.key) { groupDetail(m) }
                             if n != r.supported.count - 1 { Hairline() }
                         }
                     }
@@ -116,7 +118,7 @@ struct ReadinessView: View {
             }
             // A bit whose meaning changed between revisions of the standard: named, not counted.
             ForEach(r.uncounted) { m in
-                Text(String(format: String(localized: "READINESS_UNCOUNTED"), String(localized: String.LocalizationValue(m.key))))
+                Text(String(format: String(localized: "READINESS_UNCOUNTED"), m.displayName))
                     .font(.text(.footnote))
                     .foregroundStyle(Theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -125,15 +127,106 @@ struct ReadinessView: View {
         }
     }
 
+    /// OBD on UDS only: the fault codes behind one readiness group (`19 56`), read when asked for. On
+    /// these cars readiness is per code, so this is the list of what the group is still waiting for.
+    @ViewBuilder
+    private func groupDetail(_ m: MonitorStatus.Monitor) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let group = session.readinessGroups[m.key] {
+                if group.codes.isEmpty {
+                    Text("READINESS_GROUP_EMPTY")
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                } else {
+                    Text(String(format: String(localized: "READINESS_GROUP_SUMMARY"),
+                                group.codes.count - group.waiting.count, group.codes.count))
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                    ForEach(group.codes) { code in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: code.completedSinceClear ? "checkmark" : "clock")
+                                .font(.text(.caption))
+                                .foregroundStyle(code.completedSinceClear ? Theme.verified : Theme.signal)
+                            Text(code.code)
+                                .font(.data(.footnote, .medium))
+                                .foregroundStyle(Theme.ink)
+                            DTCMeaning(code: code.code, titleOnly: true)
+                            Spacer(minLength: 4)
+                            if !code.completedThisCycle {
+                                Text("READINESS_GROUP_NOT_THIS_DRIVE")
+                                    .font(.text(.caption))
+                                    .foregroundStyle(Theme.inkTertiary)
+                            }
+                        }
+                    }
+                }
+                Text("19 56 33 \(Bytes.hx(Int(group.rgid))) · ECU \(group.ecu)").provenance()
+            } else {
+                if let note = session.readinessGroupNotes[m.key] {
+                    Text(note)
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button(session.readingReadinessGroup == m.key ? String(localized: "Reading…") : String(localized: "READINESS_GROUP_READ")) {
+                    session.readReadinessGroup(m.key)
+                }
+                .font(.text(.footnote, .semibold))
+                .foregroundStyle(Theme.signal)
+                .disabled(session.readingReadinessGroup != nil || !session.isLive)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.page)
+        .padding(.leading, 30)
+        .padding(.bottom, 10)
+    }
+
     /// Secondary, because it answers a different question: not "is the car ready" but "has anything run
     /// since I started driving". Useful while completing a drive cycle, confusing if it leads.
     private func thisCycle(_ r: MonitorStatus) -> some View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "READINESS_THIS_CYCLE")
             Panel {
-                DataRow(label: "READINESS_MONITORS",
+                // PID 41's "supported" bit means "enabled for this drive cycle", so this is not the count
+                // above: it is how many of the tests that can run on this drive have run (AUD-30).
+                DataRow(label: "READINESS_CYCLE_DONE",
                         value: "\(r.supported.count - r.incomplete.count) / \(r.supported.count)",
                         source: "01 41")
+            }
+        }
+    }
+
+    /// The other ECUs that answered the readiness request. The summary above is one ECU's; a second
+    /// one with its warning-light bit set or a code stored must not be invisible.
+    private var otherUnits: some View {
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "READINESS_OTHER_UNITS", count: session.readinessOthers.count)
+            Panel(inset: false) {
+                VStack(spacing: 0) {
+                    ForEach(Array(session.readinessOthers.enumerated()), id: \.element.id) { n, entry in
+                        let alert = entry.status.milOn == true || (entry.status.storedFaultCount ?? 0) > 0
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            StatusLED(color: alert ? Theme.alert : Theme.verified, lit: alert)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("ECU \(entry.ecu)")
+                                    .font(.data(.callout, .medium))
+                                    .foregroundStyle(Theme.ink)
+                                Text(String(format: String(localized: "READINESS_OTHER_UNIT_LINE"),
+                                            String(localized: entry.status.milOn == true ? "LAMP_ON" : "LAMP_OFF"),
+                                            entry.status.storedFaultCount ?? 0, entry.done, entry.total))
+                                    .font(.text(.footnote))
+                                    .foregroundStyle(alert ? Theme.alert : Theme.inkSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 8)
+                        }
+                        .padding(.horizontal, Theme.page)
+                        .padding(.vertical, 11)
+                        .accessibilityElement(children: .combine)
+                        if n != session.readinessOthers.count - 1 { Hairline() }
+                    }
+                }
             }
         }
     }

@@ -11,6 +11,8 @@ struct LiveView: View {
     @ObservedObject private var sharing = DataSharing.shared
     @Environment(\.horizontalSizeClass) private var width
     @State private var now = Date()
+    /// The full list is long (a modern car announces 60 to 100 PIDs), so it opens on request.
+    @State private var showAllValues = false
 
     /// Big enough to read from the passenger seat, and still tied to the system text-size setting.
     @ScaledMetric(relativeTo: .largeTitle) private var hugeSize: CGFloat = 56
@@ -20,12 +22,17 @@ struct LiveView: View {
     /// The one reading that gets the large face. Engine speed if the car reports it; otherwise whatever
     /// came back first, because an empty hero block on a car that answers is worse than a different number.
     private var primary: Reading? {
-        session.readings.first { $0.key == "rpm" } ?? session.readings.first
+        // An electric vehicle has no engine speed: its state of charge takes the large face.
+        session.readings.first { $0.key == "rpm" } ?? session.battery.first ?? session.readings.first
     }
 
     private var secondary: [Reading] {
-        guard let primary else { return session.readings }
-        return session.readings.filter { $0.id != primary.id }
+        // What the battery section shows is not repeated in the grid.
+        let battery = Set(session.battery.map(\.key))
+        // Nor is a value of another kind of engine than this car's (it stays under "all announced values").
+        let cards = session.cardReadings
+        guard let primary else { return cards.filter { !battery.contains($0.key) } }
+        return cards.filter { $0.id != primary.id && !battery.contains($0.key) }
     }
 
     var body: some View {
@@ -34,7 +41,9 @@ struct LiveView: View {
             ScreenScroll(limit: Theme.gridMeasure) {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     if let primary { hero(primary) }
+                    if session.battery.count > 1 { batterySection }
                     grid
+                    if !session.supportedPids.isEmpty { allValuesSection }
                     if !session.marks.isEmpty { marksSection }
                     identitySection
                     if session.shareOffered { shareOffer }
@@ -135,7 +144,7 @@ struct LiveView: View {
     /// because the rules between cells are the whole point and a grid gives you no place to draw them.
     private var grid: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "readings", count: session.readings.count)
+            SectionHeader(title: "readings", count: session.cardReadings.count)
             if session.readings.isEmpty {
                 Text("Waiting for the first answer from the vehicle…")
                     .font(.text(.subheadline))
@@ -163,7 +172,55 @@ struct LiveView: View {
                     if n != rows.count - 1 { Rule() }
                 }
                 Rule()
+                let hidden = session.readings.count - session.cardReadings.count
+                if hidden > 0 {
+                    Text(String(format: String(localized: "LIVE_OTHER_ENGINE_HIDDEN"), hidden))
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .inset()
+                        .padding(.top, 8)
+                }
             }
+        }
+    }
+
+    /// ZEV only: the traction battery in a fixed order (charge, health, pack voltage / current / power,
+    /// weakest and strongest cell, temperatures), refreshed about once a second. Same ruled table as the
+    /// readings below; the one computed value, power, says that it is.
+    private var batterySection: some View {
+        let list = session.battery.filter { $0.id != primary?.id }
+        let n = columns
+        let rows: [[Reading?]] = stride(from: 0, to: list.count, by: n).map { i in
+            (0..<n).map { j in i + j < list.count ? list[i + j] : nil }
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "ZEV_BATTERY", count: list.count)
+            Rule()
+            ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
+                HStack(spacing: 0) {
+                    ForEach(Array(row.enumerated()), id: \.offset) { i, reading in
+                        if i > 0 { Rectangle().fill(Theme.hairline).frame(width: 1) }
+                        if let reading {
+                            if reading.key == ZEVBattery.powerKey {
+                                Tile(label: reading.name, value: reading.display, unit: reading.unit,
+                                     source: String(localized: "ZEV_PACK_POWER_SOURCE"))
+                                    .padding(.horizontal, Theme.page)
+                                    .padding(.vertical, 13)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                cell(reading)
+                            }
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .background(Theme.surface)
+                if r != rows.count - 1 { Rule() }
+            }
+            Rule()
         }
     }
 
@@ -183,6 +240,87 @@ struct LiveView: View {
              source: Signals.byKey[r.key]?.identifier)
             .padding(.horizontal, Theme.page)
             .padding(.vertical, 13)
+    }
+
+    // MARK: - Everything the vehicle announced
+
+    /// One row per PID in the vehicle's own support bitmaps, whether or not it has answered: the grid above
+    /// is what arrived, this is what was promised. A value that is not there reads "–", never zero.
+    private var allValuesSection: some View {
+        let rows = SupportedValues.rows(support: session.pidSupport, readings: session.readings, uds: session.identity["obd_dialect"] == "obd_on_uds")
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "ALL_VALUES", count: rows.count)
+            Panel(inset: false) {
+                VStack(spacing: 0) {
+                    Button {
+                        showAllValues.toggle()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text(String(format: String(localized: "ALL_VALUES_SUMMARY"), SupportedValues.reporting(rows), rows.count))
+                                .font(.text(.subheadline))
+                                .foregroundStyle(Theme.ink)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 8)
+                            Image(systemName: showAllValues ? "chevron.up" : "chevron.down")
+                                .font(.text(.footnote, .semibold))
+                                .foregroundStyle(Theme.inkSecondary)
+                        }
+                        .padding(.horizontal, Theme.page)
+                        .padding(.vertical, 12)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if showAllValues {
+                        ForEach(rows) { row in
+                            Rule()
+                            allValuesRow(row)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func allValuesRow(_ row: SupportedValues.Row) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(row.name.isEmpty ? String(localized: "ALL_VALUES_UNKNOWN") : row.name)
+                    .font(.text(.subheadline))
+                    .foregroundStyle(row.note == .unknown ? Theme.inkSecondary : Theme.ink)
+                Spacer(minLength: 8)
+                Text("\(row.identifier) · \(row.ecus.joined(separator: " "))")
+                    .provenance()
+            }
+            if let note = row.note {
+                Text(LocalizedStringKey(note == .elsewhere ? "ALL_VALUES_ELSEWHERE" : note == .notRead ? "ALL_VALUES_NOT_READ" : "ALL_VALUES_NO_DEFINITION"))
+                    .font(.text(.footnote))
+                    .foregroundStyle(Theme.inkTertiary)
+            }
+            ForEach(row.values, id: \.key) { v in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    // With one value the row's name already says what it is.
+                    if row.values.count > 1 {
+                        Text(v.name)
+                            .font(.text(.footnote))
+                            .foregroundStyle(Theme.inkSecondary)
+                    }
+                    Spacer(minLength: 8)
+                    Text(v.text)
+                        .font(.data(.callout, .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(v.available ? Theme.signal : Theme.inkTertiary)
+                    if v.available, !v.unit.isEmpty {
+                        Text(v.unit)
+                            .font(.data(.footnote))
+                            .foregroundStyle(Theme.inkSecondary)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Theme.page)
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Marks
@@ -226,16 +364,25 @@ struct LiveView: View {
                     } else {
                         DataRow(label: "vin", value: "—", tone: Theme.inkTertiary, note: session.vinNote)
                     }
+                    // The protocol was found by trying the last vehicle's first: say when this is another car.
+                    if session.rememberedForOtherVehicle {
+                        Text("PROTOCOL_MEMORY_OTHER_VEHICLE")
+                            .font(.text(.footnote))
+                            .foregroundStyle(Theme.signal)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 8)
+                    }
                     // Everything below came from the vehicle's own answers, not from a model database.
                     if let f = session.vehicleFacts.fuelType {
                         Rule()
                         DataRow(label: "fuel type",
-                                value: String(localized: String.LocalizationValue(f.label)),
+                                value: f.displayName,
                                 tone: Theme.verified, source: "01 51")
                     }
                     if let std = session.vehicleFacts.obdStandard {
                         Rule()
-                        DataRow(label: "obd standard", value: std, tone: Theme.ink, source: "01 1C")
+                        DataRow(label: "obd standard", value: VehicleID.obdStandardName(std), tone: Theme.ink, source: "01 1C")
                     }
                     if !session.vehicleFacts.oxygenSensors.isEmpty {
                         Rule()

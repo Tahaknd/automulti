@@ -11,6 +11,8 @@ struct OpenCarApp: App {
     }
 
     @Environment(\.scenePhase) private var scenePhase
+    /// Keep the screen on while a session records. On unless the person switched it off (Profile).
+    @AppStorage(SessionResume.keepAwakeKey) private var keepAwake = true
 
     var body: some Scene {
         WindowGroup {
@@ -20,13 +22,20 @@ struct OpenCarApp: App {
                 // the recording stopped mid-drive and the adapter had to be pulled out of the socket to
                 // come back. While the app is reading a vehicle it is an instrument being watched, not a
                 // phone being idle, so the auto-lock is held off — and released the moment it stops, so
-                // the app never keeps a screen awake it is not using.
-                .onChange(of: session.isLive) { _, live in
-                    UIApplication.shared.isIdleTimerDisabled = live
+                // the app never keeps a screen awake it is not using. A setting, on by default: someone
+                // recording a long drive over Bluetooth may rather let the screen go dark.
+                .onChange(of: session.isRecording) { _, recording in
+                    UIApplication.shared.isIdleTimerDisabled = recording && keepAwake
                 }
-                // The screen can still be locked by hand, and then iOS suspends us whatever we asked for.
+                .onChange(of: keepAwake) { _, keep in
+                    UIApplication.shared.isIdleTimerDisabled = session.isRecording && keep
+                }
+                // The screen can still be locked by hand. Over Bluetooth LE the recording goes on in the
+                // background; a Wi-Fi link is closed by iOS, so that session is paused and carried on
+                // when the app is back (`VehicleSession.enteredBackground`).
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .background { session.suspend() }
+                    if phase == .background { session.enteredBackground() }
+                    if phase == .active { session.becameActive() }
                 }
                 // Sessions the person chose to share that could not be sent at the time. Does nothing
                 // when sharing is off, because then there is no queue.

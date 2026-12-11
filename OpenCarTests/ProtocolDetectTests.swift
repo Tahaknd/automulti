@@ -160,6 +160,58 @@ final class ProtocolDetectTests: XCTestCase {
         XCTAssertTrue(search.atLog.contains("ATTP8"))
     }
 
+    /// A clone that prints NO DATA where a real chip prints CAN ERROR: at 500 kbit/s nobody acknowledged,
+    /// but the walk believes the bus runs there and skips 250 kbit/s, where the car is. When everything
+    /// else has been tried the skipped rate is asked once — on an adapter that is not an STN.
+    func testTheSkippedBitRateIsTriedOnceAtTheEndOnAClone() async throws {
+        let car = Car(pack)
+        car.answers["auto 0100"] = "SEARCHING...\rUNABLE TO CONNECT\r\r>"
+        car.answers["6 0100"] = "NO DATA\r\r>"      // the clone's word for a frame nobody acknowledged
+        car.answers["7 0100"] = "NO DATA\r\r>"
+        car.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, retrySkippedRate: true)
+        XCTAssertEqual(found, .init(protocolID: "8", dialect: .classic, automatic: false))
+        // The whole ladder first (250 kbit/s skipped), then protocol 8 — after J1850, not before.
+        XCTAssertEqual(car.atLog.filter { $0.hasPrefix("ATTP") },
+                       ["ATTP6", "ATTP7", "ATTP3", "ATTP4", "ATTP5", "ATTP1", "ATTP2", "ATTP8"])
+        XCTAssertEqual(car.asked.filter { $0 == "8 0100" }.count, 1)
+    }
+
+    /// The same car through an STN (or with the hatch closed): the skipped rate stays skipped.
+    func testTheSkippedBitRateStaysSkippedOnAnSTN() async {
+        let car = Car(pack)
+        car.answers["6 0100"] = "NO DATA\r\r>"
+        car.answers["7 0100"] = "NO DATA\r\r>"
+        car.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        do {
+            _ = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, retrySkippedRate: false)
+            XCTFail("expected a failure")
+        } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) {
+            XCTAssertTrue(sawBus)
+        } catch { XCTFail("\(error)") }
+        XCTAssertFalse(car.atLog.contains("ATTP8"))
+        XCTAssertFalse(car.atLog.contains("ATTP9"))
+    }
+
+    /// The retry is one pass: a car that is not there at the other rate either ends the search, with
+    /// each skipped protocol asked once and the OBD-on-UDS probes sent only where the bus acknowledged.
+    func testTheSkippedBitRateIsNotTriedTwice() async {
+        let car = Car(pack)
+        car.answers["6 0100"] = "NO DATA\r\r>"
+        car.answers["7 0100"] = "NO DATA\r\r>"
+        car.answers["8 0100"] = "CAN ERROR\r\r>"
+        car.answers["9 0100"] = "CAN ERROR\r\r>"
+        do {
+            _ = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, retrySkippedRate: true)
+            XCTFail("expected a failure")
+        } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) {
+            XCTAssertTrue(sawBus)
+        } catch { XCTFail("\(error)") }
+        XCTAssertEqual(car.atLog.filter { $0 == "ATTP8" || $0 == "ATTP9" }, ["ATTP8", "ATTP9"])
+        XCTAssertEqual(car.asked.filter { $0.hasPrefix("8 ") || $0.hasPrefix("9 ") }, ["8 0100", "9 0100"])
+        XCTAssertEqual(car.atLog.last, "ATSP0")
+    }
+
     func testSweepReachesJ1850Last() async throws {
         let car = Car(pack)
         car.answers["2 0100"] = "48 6B 10 41 00 BE 1F B8 11 AA\r\r>"
@@ -284,6 +336,143 @@ final class ProtocolDetectTests: XCTestCase {
         } catch ProtocolDetect.Failure.nothingAnswered {}
         XCTAssertEqual(quiet.asked, ["3 0100"])
         XCTAssertEqual(quiet.atLog, ["ATTP3", "ATSP0"])
+    }
+
+    // MARK: - Remembered protocol, search retries
+
+    /// The remembered protocol is tried first, with one request, and taken when it answers: no search.
+    func testTheRememberedProtocolIsTriedFirst() async throws {
+        let car = Car(pack)
+        car.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, remembered: "8")
+        XCTAssertEqual(found, ProtocolDetect.Result(protocolID: "8", dialect: .classic, automatic: false))
+        XCTAssertTrue(found.remembered)
+        XCTAssertEqual(car.asked, ["8 0100"])
+        XCTAssertEqual(car.atLog, ["ATTP8"])
+
+        // An OBD-on-UDS car is recognised on it too.
+        let uds = Car(pack)
+        uds.answers["6 0100"] = "NO DATA\r\r>"
+        uds.answers["6 22F810"] = "7E8 04 62 F8 10 01\r\r>"
+        let onUds = try await ProtocolDetect.run(uds.link, protocols: pack.elmProtocols, remembered: "6")
+        XCTAssertEqual(onUds.dialect, .obdOnUds)
+        XCTAssertEqual(onUds.responders, ["7E8"])
+        XCTAssertTrue(onUds.remembered)
+    }
+
+    /// Another car on the same adapter: the remembered protocol is silent, the adapter goes back to
+    /// automatic and the search runs as if nothing had been remembered.
+    func testARememberedProtocolThatDoesNotAnswerFallsBackToTheFullSearch() async throws {
+        let car = Car(pack)
+        car.answers["auto 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        car.dpn = "A6"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, remembered: "3")
+        XCTAssertEqual(found, ProtocolDetect.Result(protocolID: "6", dialect: .classic, automatic: true))
+        XCTAssertFalse(found.remembered)
+        XCTAssertEqual(car.asked, ["3 0100", "auto 0100"])
+        XCTAssertEqual(Array(car.atLog.prefix(2)), ["ATTP3", "ATSP0"])
+
+        // The person's choice wins over the memory; a number that is not on the ladder is no memory.
+        let chosen = Car(pack)
+        chosen.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        _ = try await ProtocolDetect.run(chosen.link, protocols: pack.elmProtocols, chosen: "8", remembered: "3")
+        XCTAssertEqual(chosen.asked, ["8 0100"])
+        let junk = Car(pack)
+        junk.answers["auto 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        junk.dpn = "A6"
+        _ = try await ProtocolDetect.run(junk.link, protocols: pack.elmProtocols, remembered: "C")
+        XCTAssertEqual(junk.asked, ["auto 0100"])
+    }
+
+    /// UNABLE TO CONNECT with no bus anywhere (the ignition still coming on): after the sweep the automatic
+    /// search is run once more, after a pause. Bounded, and any other outcome is not searched again.
+    func testTheAutomaticSearchIsRepeatedOnceAfterASweepThatSawNoBus() async throws {
+        let car = Car(pack)
+        car.turns["auto 0100"] = ["UNABLE TO CONNECT\r\r>", "7E8 06 41 00 BE 1F A8 13\r\r>"]
+        car.dpn = "0"
+        var pauses: [TimeInterval] = []
+        var link = car.link
+        link.pause = { pauses.append($0); car.dpn = "A6" }   // the ignition comes on during the pause
+        let found = try await ProtocolDetect.run(link, protocols: pack.elmProtocols, searchAttempts: ProtocolDetect.searchAttempts)
+        XCTAssertEqual(found, ProtocolDetect.Result(protocolID: "6", dialect: .classic, automatic: true))
+        XCTAssertEqual(car.asked.filter { $0 == "auto 0100" }.count, 2)
+        XCTAssertEqual(car.asked.first, "auto 0100")
+        XCTAssertEqual(car.asked.last, "auto 0100", "the second search comes after the sweep")
+        XCTAssertEqual(car.asked.count, 2 + ProtocolDetect.ladder.count, "one sweep between the two searches")
+        XCTAssertEqual(pauses, [ProtocolDetect.searchRetryPause])
+
+        // Never more than the bound, whatever is asked for: two searches, one sweep, an honest failure.
+        XCTAssertEqual(ProtocolDetect.searchAttempts, 2)
+        let dead = Car(pack)
+        var deadLink = dead.link
+        var deadPauses = 0
+        deadLink.pause = { _ in deadPauses += 1 }
+        do {
+            _ = try await ProtocolDetect.run(deadLink, protocols: pack.elmProtocols, searchAttempts: ProtocolDetect.searchAttempts)
+            XCTFail("nothing answered")
+        } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) { XCTAssertFalse(sawBus) }
+        XCTAssertEqual(dead.asked.filter { $0 == "auto 0100" }.count, 2)
+        XCTAssertEqual(dead.atLog.filter { $0.hasPrefix("ATTP") }.count, ProtocolDetect.ladder.count, "one sweep, not two")
+        XCTAssertEqual(deadPauses, 1)
+        XCTAssertEqual(dead.atLog.last, "ATSP0", "the adapter is left searching by itself")
+
+        // NO DATA is an answer about the bus, not "try again".
+        let quiet = Car(pack)
+        quiet.answers["auto 0100"] = "NO DATA\r\r>"
+        var quietLink = quiet.link
+        quietLink.pause = { _ in XCTFail("no pause without UNABLE TO CONNECT") }
+        _ = try? await ProtocolDetect.run(quietLink, protocols: pack.elmProtocols, searchAttempts: 3)
+        XCTAssertEqual(quiet.asked.filter { $0 == "auto 0100" }.count, 1)
+    }
+
+    /// A car that speaks only OBD on UDS ends the adapter's search in UNABLE TO CONNECT every time. The
+    /// sweep finds it; its first connect pays for one search, with no pause and no repeat.
+    func testAnObdOnUdsCarIsNotSearchedTwice() async throws {
+        let car = Car(pack)
+        car.answers["6 0100"] = "NO DATA\r\r>"
+        car.answers["6 22F810"] = "7E8 04 62 F8 10 01\r\r>"
+        var link = car.link
+        link.pause = { _ in XCTFail("no pause on the way to an OBD-on-UDS car") }
+        let found = try await ProtocolDetect.run(link, protocols: pack.elmProtocols, searchAttempts: ProtocolDetect.searchAttempts)
+        XCTAssertEqual(found, .init(protocolID: "6", dialect: .obdOnUds, automatic: false))
+        XCTAssertEqual(car.asked, ["auto 0100", "6 0100", "6 22F810"])
+
+        // A live bus with no OBD ECU on it: the search said UNABLE TO CONNECT, the sweep saw the bus —
+        // the ignition is on, so waiting and searching again would only make the failure slower.
+        let quiet = Car(pack)
+        quiet.answers["6 0100"] = "NO DATA\r\r>"
+        var quietLink = quiet.link
+        quietLink.pause = { _ in XCTFail("no pause when the sweep saw a bus") }
+        do {
+            _ = try await ProtocolDetect.run(quietLink, protocols: pack.elmProtocols, searchAttempts: ProtocolDetect.searchAttempts)
+            XCTFail("nothing answered")
+        } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) { XCTAssertTrue(sawBus) }
+        XCTAssertEqual(quiet.asked.filter { $0 == "auto 0100" }.count, 1)
+    }
+
+    func testProtocolMemoryPicksTheLastSessionOfThisAdapter() {
+        func identity(_ ble: String, _ proto: String?) -> String {
+            var d = ["ble_id": ble, "transport": "BLE"]
+            if let proto { d["protocol_id"] = proto }
+            return String(data: try! JSONSerialization.data(withJSONObject: d), encoding: .utf8)!
+        }
+        let sessions: [(vehicleID: String, identity: String?)] = [
+            ("car-b", identity("OTHER", "3")), ("car-a", identity("MINE", "6")), ("car-c", identity("MINE", "8")), ("car-d", nil),
+        ]
+        XCTAssertEqual(ProtocolMemory.pick(sessions: sessions, adapter: ["ble_id": "MINE"]),
+                       ProtocolMemory.Remembered(vehicleID: "car-a", protocolID: "6"), "the newest session of this adapter")
+        XCTAssertEqual(ProtocolMemory.pick(sessions: sessions, adapter: ["ble_id": "OTHER"])?.protocolID, "3")
+        XCTAssertNil(ProtocolMemory.pick(sessions: sessions, adapter: ["ble_id": "NEW"]))
+        XCTAssertNil(ProtocolMemory.pick(sessions: sessions, adapter: ["transport": "scripted"]), "an adapter with no identity has no memory")
+        XCTAssertNil(ProtocolMemory.pick(sessions: [("car-a", identity("MINE", nil))] + sessions, adapter: ["ble_id": "MINE"]),
+                     "the newest session decides, and it found no protocol")
+        XCTAssertEqual(ProtocolMemory.adapterKey(["host": "192.168.0.10", "port": "35000"]), "tcp:192.168.0.10:35000")
+
+        let remembered = ProtocolMemory.Remembered(vehicleID: "car-a", protocolID: "6")
+        XCTAssertTrue(ProtocolMemory.otherVehicle(remembered, hit: true, vehicleID: "car-b"))
+        XCTAssertFalse(ProtocolMemory.otherVehicle(remembered, hit: true, vehicleID: "car-a"))
+        XCTAssertFalse(ProtocolMemory.otherVehicle(remembered, hit: false, vehicleID: "car-b"), "found by the search: no shortcut to explain")
+        XCTAssertFalse(ProtocolMemory.otherVehicle(nil, hit: true, vehicleID: "car-b"))
     }
 
     func testOnlyALadderProtocolCanBeChosen() {

@@ -381,10 +381,19 @@ extension ReportBuilder {
 
     /// Removes everything. The rows cascade from vehicles, but app_settings holds the fingerprints that
     /// recognise a car with no VIN, so those go too or a wiped app would still claim to know the car.
-    static func deleteEverything() throws {
-        let db = Database.shared
+    ///
+    /// The backup tables (`vehicle_backups` / `backup_modules` / `backup_values`) cascade from vehicles when
+    /// foreign keys are on, but a backup with no `vehicle_id` would survive that, so they are cleared
+    /// explicitly, children first. The write journal and its batch records are a file outside the database,
+    /// so the file is removed too — otherwise "delete all my data" would leave the coding bytes of every
+    /// write on the phone.
+    static func deleteEverything(db: Database = .shared, journalURL: URL? = WriteJournal.defaultURL) throws {
+        try db.run("DELETE FROM backup_values")
+        try db.run("DELETE FROM backup_modules")
+        try db.run("DELETE FROM vehicle_backups")
         try db.run("DELETE FROM vehicles")
         try db.run("DELETE FROM app_settings")
+        if let journalURL { try? FileManager.default.removeItem(at: journalURL) }
         try db.run("VACUUM")
     }
 }

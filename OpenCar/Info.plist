@@ -31,6 +31,10 @@
 	<string>AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It reads by default; it changes something in the vehicle only in Pro mode, after you approve each change.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It reads by default; it changes something in the vehicle only in Pro mode, after you approve each change.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

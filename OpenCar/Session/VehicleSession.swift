@@ -72,6 +72,9 @@ final class VehicleSession: ObservableObject {
     @Published var zev = false
     /// The same, for the current drive cycle only (mode 01 PID 41). Not every vehicle answers it.
     @Published var readinessThisCycle: MonitorStatus?
+    /// The ECU the readiness summary is from, and what every other ECU that answered reports.
+    @Published private(set) var readinessECU: String?
+    @Published private(set) var readinessOthers: [ReadinessRead.Entry] = []
     @Published var readingReadiness = false
     /// The freeze frame, read only when asked for (`readFreezeFrame`).
     @Published private(set) var freezeFrame: FreezeFrameRead?
@@ -112,6 +115,17 @@ final class VehicleSession: ObservableObject {
         case answered([String])
         /// The request went out and nothing came back.
         case noAnswer
+        /// Nothing came back to Mode 0A while the stored / pending reads were answered: the vehicle does not
+        /// offer permanent codes (SAE J1979: an ECU that does not support a service stays silent). Not an
+        /// error of the read. Seen on the owner's Audi A3 8Y (2026-12-11).
+        case notSupported
+
+        /// What silence to a fault read means, given what the reads before it on this pass came to.
+        static func silence(kind: DTCKind, earlier: [String: DTCOutcome]) -> DTCOutcome {
+            guard kind == .permanent else { return .noAnswer }
+            let heard = earlier.values.contains { if case .answered = $0 { return true } else { return false } }
+            return heard ? .notSupported : .noAnswer
+        }
         case failed(String)
     }
 
@@ -126,7 +140,11 @@ final class VehicleSession: ObservableObject {
     /// The manufacturer (VAG) module scan: a read-only pass over the control modules at their own CAN
     /// addresses, reading each one's declared identity, part/software/hardware numbers, coding and fault
     /// memory. Results stream in as each module completes, because the scan is slow.
-    @Published var vagModules: [VAGModuleResult] = []
+    /// One car reads the same in every module: whenever the list changes, the codes of a module that did
+    /// not state its DTC format are rendered like the other modules' (`ModuleFaultStyle`).
+    @Published var vagModules: [VAGModuleResult] = [] {
+        didSet { if let unified = ModuleFaultStyle.unified(vagModules) { vagModules = unified } }
+    }
     @Published var vagScanning = false
     @Published var vagProgress: (done: Int, total: Int)?
     @Published var vagNote: String?
@@ -135,7 +153,9 @@ final class VehicleSession: ObservableObject {
     /// whether the shared payload carries a (possibly empty) `modules` array.
     private var vagScanRan = false
     private var vagScanTask: Task<Void, Never>?
-    private let vagCatalog = VAGCatalog.bundled()
+    /// Read from the bundle when the first scan needs it, not when the session is created.
+    /// Not private: a test hands in the catalogue it read from the source tree.
+    lazy var vagCatalog = VAGCatalog.bundled()
     /// Reply headers that answered anything during discovery.
     private var respondingECUs: Set<String> = []
     /// Which ECU announced which Mode 01 PID / Mode 06 monitor. `supportedPids` and `supportedMids` are
@@ -154,10 +174,37 @@ final class VehicleSession: ObservableObject {
 
     let log = TrafficLog()
     let store = SessionStore()
+    /// False only in tests: the vehicle is not entered in the garage and no session is stored, so a
+    /// scripted car leaves nothing behind in the database of whoever runs the suite.
+    var persists = true
     /// The vehicle this connection belongs to, recognised from what it reported.
     @Published var vehicle: VehicleRecord?
 
-    private var adapter: Elm327Adapter?
+    private var adapter: Elm327Adapter? {
+        // Backups taken, values read, refusals and approvals belong to one connection.
+        didSet {
+            guard adapter !== oldValue else { return }
+            if let adapter { ops.attach(adapter) } else { ops.detach() }
+        }
+    }
+    /// Backup mode, the named features and every write to a module (`CarOps`).
+    private(set) lazy var ops: CarOps = {
+        let ops = CarOps(log: log)
+        ops.context = { [weak self] in
+            guard let self else { return CarOps.Context() }
+            return CarOps.Context(vin: self.vin, modelYear: self.vehicle?.modelYear ?? VehicleID.statedModelYear(self.vin),
+                                  vehicleID: self.store.vehicleID, sessionID: self.store.sessionID,
+                                  adapterName: self.identity["elm_version"], proMode: self.proMode,
+                                  isVAG: self.vagApplicable && ScanFamily.of(vin: self.vin) == .vag,
+                                  scan: self.vagScanning ? [] : self.vagModules, busyElsewhere: self.vagScanning || !self.clearingModules.isEmpty)
+        }
+        ops.setBusy = { [weak self] busy in self?.pollPaused = busy }
+        ops.codingChanged = { [weak self] req, coding in
+            guard let self, let i = self.vagModules.firstIndex(where: { $0.req.uppercased() == req }) else { return }
+            self.vagModules[i].coding = .bytes(VAGTools.spaced(coding))
+        }
+        return ops
+    }()
     private var loop: Task<Void, Never>?
     private var startedAt = Date()
     /// Readings written to the store this session. What the review gate judges "it worked" by.
@@ -166,18 +213,54 @@ final class VehicleSession: ObservableObject {
 
     var isLive: Bool { phase == .live }
 
+    /// The values the live cards show by default: everything read, less what belongs to another kind of
+    /// engine than this car's (`LiveCards`). All of it stays under "all announced values" and is recorded.
+    var cardReadings: [Reading] {
+        let hidden = LiveCards.hidden(keys: readings.map(\.key), fuel: vehicleFacts.fuelType)
+        return hidden.isEmpty ? readings : readings.filter { !hidden.contains($0.key) }
+    }
+
     // MARK: - Connect
 
     func connect(ble device: BLEDevice) {
-        start(stream: BLEStream(deviceID: device.id, label: device.name), what: device.name)
+        start(stream: BLEStream(deviceID: device.id, label: device.name), what: device.name,
+              again: { BLEStream(deviceID: device.id, label: device.name) })
     }
 
     func connect(host: String, port: UInt16) {
-        start(stream: TCPStream(host: host, port: port), what: "\(host):\(port)")
+        start(stream: TCPStream(host: host, port: port), what: "\(host):\(port)",
+              again: { TCPStream(host: host, port: port) })
     }
 
-    private func start(stream: ByteStream, what: String) {
+    /// A fresh link to the same adapter, for carrying a session on after the link dropped. Nil: a lost
+    /// link ends the session (a test that does not script a second link).
+    private var reopen: (() -> ByteStream)?
+    private var minInterval = Elm327Adapter.defaultMinInterval
+    /// How long and how often a lost link is tried again (`SessionResume`). A test shortens it.
+    var resumePolicy = SessionResume.Policy()
+    /// How many times this session went on after a lost link or a pause.
+    @Published private(set) var resumes = 0
+    /// The link is down and being tried again; the session is open.
+    @Published private(set) var resuming = false
+    /// When the lock screen paused the session (a link that does not work in the background).
+    private var pausedAt: Date?
+    /// A session is open: live, or between two links. While this holds the screen is kept on (if the
+    /// person left that setting on).
+    var isRecording: Bool { isLive || resuming }
+
+    /// Starts a session on any byte stream. The two `connect` functions are the app's way in; a test
+    /// hands over a scripted stream (and may shorten the pacing a scripted stream does not need).
+    /// `again`: makes a new link to the same adapter (see `reopen`).
+    func start(stream: ByteStream, what: String, minInterval: TimeInterval = Elm327Adapter.defaultMinInterval,
+               again: (() -> ByteStream)? = nil) {
         guard phase == .idle || isFailed else { return }
+        // A session paused by the lock screen and not continued ends here, before its log is cleared.
+        finishSession()
+        pausedAt = nil
+        resuming = false
+        resumes = 0
+        reopen = again
+        self.minInterval = minInterval
         log.clear()
         values = [:]
         readings = []
@@ -204,7 +287,16 @@ final class VehicleSession: ObservableObject {
         // beside a different one is worse than no result at all.
         readiness = nil
         readinessThisCycle = nil
+        readinessECU = nil
+        readinessOthers = []
+        readinessGroups = [:]
+        readinessGroupNotes = [:]
+        readingReadinessGroup = nil
+        extendedData = [:]
+        readingExtendedData = nil
         zev = false
+        remembered = nil
+        rememberedForOtherVehicle = false
         freezeFrame = nil
         monitorTests = nil
         brandTask?.cancel()
@@ -231,7 +323,7 @@ final class VehicleSession: ObservableObject {
         samplesRead = 0
         phase = .connecting(what)
 
-        let a = Elm327Adapter(stream: stream, log: log)
+        let a = Elm327Adapter(stream: stream, log: log, minInterval: minInterval)
         adapter = a
         loop = Task { await self.run(a) }
     }
@@ -255,6 +347,59 @@ final class VehicleSession: ObservableObject {
         phase = .failed(String(localized: "SUSPENDED_NOTE"))
     }
 
+    /// The app left the screen (the phone locked, or another app came to the front).
+    ///
+    /// - A live session on a link that works in the background (Bluetooth LE): nothing is stopped. What
+    ///   is buffered is written and the session gets a provisional end time, in case iOS ends the app.
+    /// - A live session on a link iOS closes (Wi-Fi): the link is hung up properly, so the adapter is not
+    ///   left with a half-open connection, and the session is kept open: `becameActive` carries it on.
+    /// - Still connecting: as before, the attempt is given up (`suspend`).
+    func enteredBackground() {
+        guard isLive || isConnecting || resuming else { return }
+        guard isLive, let a = adapter else {
+            if resuming, reopen != nil {
+                // Between two links already: keep the session, try again when the app is back.
+                pause(note: String(localized: "PAUSED_NOTE"))
+                return
+            }
+            suspend()
+            return
+        }
+        switch SessionResume.onLock(linkRunsInBackground: a.linkRunsInBackground) {
+        case .continues:
+            log.record(.info, "the app left the screen: recording goes on over Bluetooth LE")
+            store.checkpoint()
+        case .pauses:
+            guard reopen != nil else { suspend(); return }
+            pause(note: String(localized: "PAUSED_NOTE"))
+        }
+    }
+
+    private func pause(note: String) {
+        log.record(.info, "the app left the screen: this link does not work in the background; the session is paused")
+        store.checkpoint()
+        pausedAt = Date()
+        resuming = false
+        loop?.cancel()
+        loop = nil
+        let a = adapter
+        adapter = nil
+        phase = .failed(note)
+        Task { await a?.disconnect() }
+    }
+
+    /// The app is on screen again: a session the lock screen paused goes on, if that was not long ago.
+    func becameActive() {
+        guard let at = pausedAt, isFailed else { return }
+        pausedAt = nil
+        guard resumePolicy.continues(pausedFor: Date().timeIntervalSince(at)), reopen != nil else {
+            log.record(.info, "paused for longer than \(Int(resumePolicy.pauseWindow)) s: the session is ended")
+            finishSession()
+            return
+        }
+        loop = Task { await self.pollAndResume(nil) }
+    }
+
     var isConnecting: Bool {
         if case .connecting = phase { return true }
         return false
@@ -262,6 +407,8 @@ final class VehicleSession: ObservableObject {
 
     func disconnect() {
         finishSession()
+        pausedAt = nil
+        resuming = false
         loop?.cancel()
         loop = nil
         let a = adapter
@@ -300,26 +447,33 @@ final class VehicleSession: ObservableObject {
     // MARK: - Run
 
     private func run(_ a: Elm327Adapter) async {
+        if Task.isCancelled { return }
         do {
             phase = .connecting(String(localized: "PHASE_WAKING"))
             try await a.openAdapter()
+            // Given up meanwhile (the person disconnected, or the app left the screen): the phase is
+            // theirs now, and this attempt must not write over it.
+            if Task.isCancelled { return }
             identity = await a.currentIdentity()
             phase = .connecting(String(localized: "PHASE_LOOKING"))
-            try await a.detectVehicle(chosen: ProtocolDetect.chosen(UserDefaults.standard.string(forKey: ProtocolDetect.choiceKey)))
+            // The protocol this adapter's last vehicle used is tried first, unless the person chose one.
+            let chosen = ProtocolDetect.chosen(UserDefaults.standard.string(forKey: ProtocolDetect.choiceKey))
+            remembered = chosen == nil ? rememberedProtocol() : nil
+            if let remembered { log.record(.info, "trying protocol \(remembered.protocolID) first: this adapter's last vehicle used it") }
+            try await a.detectVehicle(chosen: chosen, remembered: remembered?.protocolID)
+            if Task.isCancelled { return }
             identity = await a.currentIdentity()
             zev = await a.isZEV
             if zev { log.record(.info, "ZEVonUDS vehicle (SAE J1979-3): battery and drive values from the ZEV data identifiers") }
 
             phase = .connecting(String(localized: "PHASE_ASKING"))
             await discover(a)
+            if Task.isCancelled { return }
             registerVehicle()
             loadBrandChoice()
             loadBrandIndex()
             phase = .live
-            await poll(a)
-            // The poll gives up when the link is gone. It used to leave the session open, so a recording
-            // cut off this way had no end time; it ends here like any other.
-            if !Task.isCancelled { finishSession() }
+            ops.surfaceInterruptedWrites()
         } catch {
             if Task.isCancelled { return }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -328,7 +482,88 @@ final class VehicleSession: ObservableObject {
             phase = .failed(message)
             await a.disconnect()
             adapter = nil
+            return
         }
+        await pollAndResume(a)
+    }
+
+    /// Polls; when the link is lost, tries to get it back and goes on in the same session; ends the
+    /// session when that fails. `first` nil: begin with the reconnect (after a pause).
+    private func pollAndResume(_ first: Elm327Adapter?) async {
+        var current = first
+        while !Task.isCancelled {
+            if let a = current {
+                await poll(a)
+                if Task.isCancelled { return }
+            }
+            // The poll gives up when the link is gone (and has said why in `phase`).
+            guard let next = await resume(lost: current) else {
+                // It used to leave the session open, so a recording cut off this way had no end time; it
+                // ends here like any other.
+                if !Task.isCancelled { finishSession() }
+                return
+            }
+            current = next
+        }
+    }
+
+    /// A new link to the same adapter, and the same vehicle on it: the adapter to go on with, or nil when
+    /// there is none within `resumePolicy.window` (the session is then ended by the caller).
+    private func resume(lost old: Elm327Adapter?) async -> Elm327Adapter? {
+        guard let reopen else { return nil }
+        let message: String
+        if case .failed(let m) = phase { message = m } else { message = String(localized: "LINK_LOST_NOTE") }
+        await old?.disconnect()
+        adapter = nil
+        store.checkpoint()
+        let lostAt = Date()
+        resuming = true
+        defer { resuming = false }
+        log.record(.info, "the link is gone (\(message)); trying again for up to \(Int(resumePolicy.window)) s, the session stays open")
+        var attempt = 0
+        while let delay = resumePolicy.delay(attempt: attempt, elapsed: Date().timeIntervalSince(lostAt)) {
+            phase = .connecting(String(localized: "PHASE_RESUMING"))
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            if Task.isCancelled { return nil }
+            attempt += 1
+            let a = Elm327Adapter(stream: reopen(), log: log, minInterval: minInterval)
+            do {
+                try await a.openAdapter()
+                // The protocol the session runs on, and no other: no search.
+                try await a.detectVehicle(chosen: ProtocolDetect.chosen(identity["protocol_id"]), remembered: nil)
+                if Task.isCancelled { await a.disconnect(); return nil }
+                let support = await Discovery.walk(service: 0x01) { try await a.exchange($0) }.support
+                let vinNow = (try? await a.exchangeFirst([0x09, 0x02]))
+                    .flatMap { try? OBD.vehicleInfoText($0.payload, infoType: 0x02) }
+                    .flatMap { OBD.isPlausibleVin($0) ? $0 : nil }
+                switch SessionResume.match(vinBefore: vin, vinNow: vinNow, supportBefore: pidSupport, supportNow: support) {
+                case .same:
+                    if Task.isCancelled { await a.disconnect(); return nil }
+                    adapter = a
+                    resumes += 1
+                    log.record(.info, "the link is back after \(Int(Date().timeIntervalSince(lostAt).rounded())) s: the same session goes on")
+                    phase = .live
+                    ops.surfaceInterruptedWrites()
+            ops.surfaceInterruptedWrites()
+                    return a
+                case .other:
+                    log.record(.error, "another vehicle answers on this adapter: the session is ended")
+                    await a.disconnect()
+                    phase = .failed(message)
+                    return nil
+                case .unknown:
+                    log.record(.info, "reconnect attempt \(attempt): the adapter answers, the vehicle does not yet")
+                    await a.disconnect()
+                }
+            } catch {
+                if Task.isCancelled { return nil }
+                let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                log.record(.info, "reconnect attempt \(attempt): \(m)")
+                await a.disconnect()
+            }
+        }
+        if !Task.isCancelled { phase = .failed(message) }
+        return nil
     }
 
     /// Reads the Mode 01 and Mode 06 support bitmaps, the VIN and the ECU names — i.e. asks the car what it has.
@@ -469,7 +704,7 @@ final class VehicleSession: ObservableObject {
 
         // In-use performance tracking: asked only of a car that announced it (09 00), spark or compression.
         for type: UInt8 in [0x08, 0x0B] where announced.contains(type) {
-            let names = DataPackage.bundled.infoType(type)?.counterNames ?? []
+            let names = DataPackage.bundled.infoType(type)?.shownCounterNames ?? []
             if let rs = try? await a.exchange([0x09, type]) {
                 for r in rs.sorted(by: { $0.source < $1.source }) {
                     id.inUseCounters += (try? OBD.inUseCounters(r.payload, infoType: type, names: names, ecu: r.source)) ?? []
@@ -483,12 +718,28 @@ final class VehicleSession: ObservableObject {
 
     /// Recognises the car from what it just told us and opens a session against it. A failure here must
     /// never stop the diagnosis: the readings are the point, storing them is a convenience.
+    /// The protocol to try first (`ProtocolMemory`): read from the sessions already recorded.
+    private func rememberedProtocol() -> ProtocolMemory.Remembered? {
+        guard persists, (try? Database.shared.open()) != nil else { return nil }
+        return ProtocolMemory.pick(sessions: store.recentIdentities(), adapter: identity)
+    }
+
+    /// The protocol tried first was remembered for one vehicle and another one answered on it.
+    @Published private(set) var rememberedForOtherVehicle = false
+    private var remembered: ProtocolMemory.Remembered?
+
     private func registerVehicle() {
+        guard persists else { return }
         do {
             try Database.shared.open()
             let (record, isNew) = try Garage.recognise(
                 vin: vin, facts: vehicleFacts, ecus: Array(ecuNames.keys).sorted(), pids: fingerprintPids)
             vehicle = record
+            if ProtocolMemory.otherVehicle(remembered, hit: identity["protocol_memory"] == "hit", vehicleID: record.id) {
+                rememberedForOtherVehicle = true
+                identity["protocol_memory_vehicle"] = "other"
+                log.record(.info, "the vehicle connected is not the one the remembered protocol belongs to")
+            }
             log.record(.info, isNew ? "new vehicle recorded: \(record.title)" : "known vehicle: \(record.title)")
             try store.begin(
                 vehicleID: record.id, dataSource: "vehicle",
@@ -530,11 +781,21 @@ final class VehicleSession: ObservableObject {
             if groups[request] == nil { order.append(request) }
             groups[request, default: []].append(s)
         }
-        // The hand-picked signals keep their cadence; the PIDs the data package adds share a small budget
-        // per pass, and a PID that stays silent is asked less often (`PollScheduler`).
+        // Classic OBD: tiers, the reading due longest first, and on CAN several PIDs per request.
+        if !udsDialect {
+            await pollClassic(a, order: order, groups: groups)
+            return
+        }
+        // OBD on UDS: the hand-picked signals keep their cadence; the PIDs the data package adds share a
+        // small budget per pass, and a PID that stays silent is asked less often (`PollScheduler`).
         let longTailKeys = Set(Signals.packOnly.map(\.key))
         var scheduler = PollScheduler(entries: order.map { request in
             let fields = groups[request] ?? []
+            // On a ZEV the traction battery is the instrument: its PIDs are read about once a second
+            // (`ZEVBattery`), not in the long tail where the package's other additions wait their turn.
+            if zev, request[0] == 0x01, let pace = ZEVBattery.interval(pid: request[1]) {
+                return PollScheduler.Entry(request: request, interval: pace, longTail: false)
+            }
             return PollScheduler.Entry(
                 request: request,
                 // The request goes out when the soonest of its fields is due.
@@ -569,7 +830,7 @@ final class VehicleSession: ObservableObject {
                         for item in ZEVLive.items(d, data) {
                             zevValues[item.key] = Reading(key: item.key, name: item.name, value: item.value, unit: item.unit,
                                                           ecu: ecu, at: Date(), label: item.label)
-                            store.record(signal: item.key, value: item.value)
+                            store.record(signal: item.key, value: item.value, ecu: ecu)
                             samplesRead += 1
                         }
                     }
@@ -582,6 +843,11 @@ final class VehicleSession: ObservableObject {
             // OBD on UDS: the pass's PIDs asked of each ECU up to six DIDs per physical request
             // (J1979-2), not one request per PID; each answer is then handled as the classic one.
             var prefetched: [[UInt8]: EcuResponse] = [:]
+            // What counts against a PID here: the ECU said it does not have it (`DIDRead.refused`). Silence
+            // (the ignition off) and a refusal about the moment make it asked less often, as on a classic
+            // car, and never dropped; a busy ECU and a pass that was interrupted count as nothing at all.
+            var refused = Set<[UInt8]>()
+            var unanswered = Set<[UInt8]>()
             if udsDialect, !pollPaused {
                 var byECU: [String: [UInt8]] = [:]
                 for request in pass where request[0] == 0x01 {
@@ -589,10 +855,23 @@ final class VehicleSession: ObservableObject {
                     byECU[ecu, default: []].append(request[1])
                 }
                 for (ecu, pids) in byECU.sorted(by: { $0.key < $1.key }) {
-                    guard let got = try? await a.readDIDs(pids.map { ObdOnUds.pidBase | UInt16($0) }, ecu: ecu) else { continue }
+                    let got = await a.readDIDsDetailed(pids.map { ObdOnUds.pidBase | UInt16($0) }, ecu: ecu)
+                    if let lost = got.linkLost {
+                        // As on a classic car: a link that is gone ends the session, it is not polled.
+                        log.record(.error, lost)
+                        phase = .failed(lost)
+                        return
+                    }
                     for pid in pids {
-                        if let data = got[ObdOnUds.pidBase | UInt16(pid)] {
+                        let did = ObdOnUds.pidBase | UInt16(pid)
+                        if let data = got.data[did] {
                             prefetched[[0x01, pid]] = EcuResponse(source: ecu, payload: [0x41, pid] + data)
+                        } else if got.busy {
+                            continue
+                        } else if got.refused.contains(did) {
+                            refused.insert([0x01, pid])
+                        } else {
+                            unanswered.insert([0x01, pid])
                         }
                     }
                 }
@@ -627,6 +906,20 @@ final class VehicleSession: ObservableObject {
                     continue
                 } }
                 guard let r = answer else {
+                    if udsDialect, request[0] == 0x01 {
+                        if refused.contains(request) {
+                            // Three times "I do not have it" from the ECU: the car does not have it after all.
+                            if scheduler.refused(request) {
+                                log.record(.info, "\(Bytes.hex(ObdOnUds.request(request) ?? request)): refused \(scheduler.missLimit) times by an ECU that answers; not asked again on this connection")
+                            }
+                        } else if unanswered.contains(request) {
+                            scheduler.missed(request)
+                            if scheduler.misses(request) == scheduler.missLimit {
+                                log.record(.info, "\(Bytes.hex(ObdOnUds.request(request) ?? request)): announced but not answered; asking less often")
+                            }
+                        }
+                        continue
+                    }
                     scheduler.missed(request)
                     continue
                 }
@@ -639,10 +932,10 @@ final class VehicleSession: ObservableObject {
                            let scaled = o.value(pid: pid, key: s.key, data) {
                             v = scaled
                         }
-                        values[s.key] = Reading(
+                        values[s.key] = Self.noted(Reading(
                             key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date(),
-                            label: Signals.label(s, v))
-                        store.record(signal: s.key, value: v)
+                            label: Signals.label(s, v)), s, r.payload)
+                        store.record(signal: s.key, value: v, ecu: r.source)
                         samplesRead += 1
                         decoded = true
                     } catch {
@@ -666,6 +959,225 @@ final class VehicleSession: ObservableObject {
         }
     }
 
+    /// A number that is the end of its PID's range gets a word beside it (`2 · fuel cut`,
+    /// `Signals.rangeNote`). The stored sample is the number as read.
+    nonisolated static func noted(_ reading: Reading, _ s: SignalDef, _ payload: [UInt8]) -> Reading {
+        guard reading.label == nil, let pid = s.pid, let data = try? OBD.pidData(payload, pid: pid),
+              let note = Signals.rangeNote(s, data: data) else { return reading }
+        var out = reading
+        out.label = "\(reading.display) · \(note)"
+        return out
+    }
+
+    // MARK: - Classic live poll
+
+    /// The live plan of a classic OBD car: each request with its interval and, for a Mode 01 PID, the
+    /// ECU whose answer is shown (`SupportMap.choose`).
+    nonisolated static func liveEntries(order: [[UInt8]], groups: [[UInt8]: [SignalDef]], support: SupportMap,
+                            package: DataPackage = .bundled) -> [LiveScheduler.Entry] {
+        order.map { request in
+            if request[0] == 0x01 {
+                let announced = support.ecus(supporting: request[1])
+                let ecu = support.primary.flatMap { announced.contains($0) ? $0 : nil } ?? announced.first
+                return LiveScheduler.Entry(request: request, interval: LiveTier.of(pid: request[1], package: package).interval, ecu: ecu)
+            }
+            // Mode 06 misfire counters: every few seconds, one monitor per request.
+            return LiveScheduler.Entry(request: request, interval: (groups[request] ?? []).map(\.defaultInterval).min() ?? 5)
+        }
+    }
+
+    /// Whether multi-PID requests were found to work on this connection (nil: not tried, or not CAN).
+    @Published private(set) var multiPID: Bool?
+
+    /// The poll of a classic OBD car (`LiveScheduler`): one request at a time, the reading that has been
+    /// due longest first; on CAN up to six PIDs of one ECU in a request, after a probe with two has shown
+    /// that the car and the adapter both handle it, and back to one PID per request when they do not.
+    /// Every value is stored with the time its answer arrived.
+    private func pollClassic(_ a: Elm327Adapter, order: [[UInt8]], groups: [[UInt8]: [SignalDef]]) async {
+        let entries = Self.liveEntries(order: order, groups: groups, support: pidSupport)
+        let ecuOf = Dictionary(entries.compactMap { e in e.ecu.map { (e.request, $0) } }, uniquingKeysWith: { first, _ in first })
+        var scheduler = LiveScheduler(entries: entries, multiPID: await a.multiPIDPossible)
+        // Data bytes of each PID as each ECU sends it, learnt from single answers: what a multi-PID answer
+        // is walked with. The data package's length stands in for an ECU that was never heard alone.
+        var lengths: [String: [UInt8: Int]] = [:]
+        func length(_ ecu: String, _ pid: UInt8) -> Int? {
+            lengths[ecu]?[pid] ?? DataPackage.bundled.pid(pid)?.bytes
+        }
+        multiPID = nil
+        log.record(.info, "live plan: \(entries.count) requests; "
+            + LiveTier.allCases.map { tier in "\(entries.filter { $0.request[0] == 0x01 && $0.interval == tier.interval }.count) PID(s) every \(tier.interval) s" }.joined(separator: ", "))
+
+        enum Outcome { case answered, missed, linkLost }
+
+        /// Decodes one request's answer into readings and samples stamped `at`. False when nothing decoded.
+        func take(_ request: [UInt8], _ r: EcuResponse, at: Date) -> Bool {
+            var decoded = false
+            for s in groups[request] ?? [] {
+                do {
+                    var v = try Signals.decode(s, r.payload)
+                    if let pid = s.pid, let o = scaling[r.source], let data = try? OBD.pidData(r.payload, pid: pid),
+                       let scaled = o.value(pid: pid, key: s.key, data) {
+                        v = scaled
+                    }
+                    values[s.key] = Self.noted(Reading(key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: at,
+                                                       label: Signals.label(s, v)), s, r.payload)
+                    store.record(signal: s.key, value: v, ecu: r.source, at: at)
+                    samplesRead += 1
+                    decoded = true
+                } catch {
+                    // A field the ECU did not announce in its support byte is absent, not zero: nothing is
+                    // recorded. One that was shown before now reads "–", never its last number and never 0.
+                    if let old = values[s.key], old.ecu == r.source {
+                        values[s.key] = Reading(key: s.key, name: s.name, value: .nan, unit: s.unit, ecu: r.source, at: at)
+                    }
+                }
+            }
+            return decoded
+        }
+
+        func noteMiss(_ request: [UInt8]) {
+            scheduler.missed(request)
+            if scheduler.misses(request) == scheduler.missLimit {
+                log.record(.info, "\(Bytes.hex(request)): announced but not answered; asking less often until it answers again")
+            }
+        }
+
+        /// One request alone.
+        func single(_ request: [UInt8]) async -> Outcome {
+            let answer: Elm327Adapter.LiveAnswer
+            do {
+                answer = try await a.readLive(request)
+            } catch let e as ElmError {
+                noteMiss(request)
+                // An adapter error is about one request; a lost link arrives as TransportError below.
+                if let m = e.adapterMessage { log.record(.error, "\(Bytes.hex(request)): \(m)") }
+                return .missed
+            } catch let e as TransportError {
+                let m = e.errorDescription ?? "link failure"
+                log.record(.error, m)
+                phase = .failed(m)
+                return .linkLost
+            } catch {
+                noteMiss(request)
+                log.record(.error, "\(Bytes.hex(request)): \(error.localizedDescription)")
+                return .missed
+            }
+            if request[0] == 0x01 {
+                for r in answer.responses where r.payload.count > 2 && r.payload[0] == 0x41 && r.payload[1] == request[1] {
+                    lengths[r.source, default: [:]][request[1]] = r.payload.count - 2
+                }
+            }
+            // Several ECUs may answer one request. The value shown is from an ECU that announced this
+            // identifier, not from whichever frame happened to arrive first.
+            let support = request[0] == 0x06 ? midSupport : pidSupport
+            guard let r = support.choose(answer.responses, for: request[1]), take(request, r, at: answer.at) else {
+                // An answer nothing could be read from (a refusal, another PID) is a miss too.
+                noteMiss(request)
+                return .missed
+            }
+            // Only an answer from the ECU the entry belongs to teaches the length a group is walked with.
+            let own = request[0] == 0x01 && r.source == ecuOf[request]
+            scheduler.answered(request, length: own ? r.payload.count - 2 : nil)
+            return .answered
+        }
+
+        /// Several Mode 01 PIDs of one ECU in one request.
+        func group(_ batch: [[UInt8]]) async -> Outcome {
+            let pids = batch.map { $0[1] }
+            let probing = scheduler.capability == .unknown
+            var responses: [EcuResponse] = []
+            var at = Date()
+            do {
+                let answer = try await a.readLive(MultiPID.request(pids))
+                responses = answer.responses
+                at = answer.at
+            } catch let e as TransportError {
+                let m = e.errorDescription ?? "link failure"
+                log.record(.error, m)
+                phase = .failed(m)
+                return .linkLost
+            } catch {
+                // Silence or an adapter error: nothing usable, judged below like an answer without PIDs.
+                if let m = (error as? ElmError)?.adapterMessage { log.record(.error, "\(Bytes.hex(MultiPID.request(pids))): \(m)") }
+            }
+            let split = MultiPID.singles(responses, requested: pids, length: length)
+            var missing: [[UInt8]] = []
+            for request in batch {
+                if let r = pidSupport.choose(split.byPID[request[1]] ?? [], for: request[1]), r.source == ecuOf[request],
+                   take(request, r, at: at) {
+                    scheduler.answeredInGroup(request)
+                } else {
+                    missing.append(request)
+                }
+            }
+            readings = Signals.pollable.compactMap { values[$0.key] }
+            if probing {
+                let works = missing.isEmpty && split.complete
+                scheduler.probed(works: works)
+                multiPID = works
+                identity["multi_pid"] = works ? "yes" : "no"
+                log.record(.info, works
+                    ? "several PIDs per request: the car and the adapter answer them (\(Bytes.hex(MultiPID.request(pids)))); up to \(MultiPID.maxPerRequest) per request from here on"
+                    : "several PIDs per request: \(Bytes.hex(MultiPID.request(pids))) was not answered as asked; one PID per request on this connection")
+            }
+            if missing.isEmpty {
+                scheduler.groupWorked()
+                return .answered
+            }
+            if missing.count == batch.count {
+                // Nothing from the ECU that was asked. One PID alone tells a silent car from a request the
+                // car or the adapter cannot take.
+                switch await single(batch[0]) {
+                case .linkLost: return .linkLost
+                case .missed:
+                    for request in batch.dropFirst() { noteMiss(request) }
+                    return .missed
+                case .answered:
+                    if scheduler.groupFailedButSingleAnswers() {
+                        multiPID = false
+                        identity["multi_pid"] = "no"
+                        log.record(.info, "several PIDs per request stopped working while single PIDs answer; one PID per request from here on")
+                    }
+                    for request in batch.dropFirst() {
+                        if await single(request) == .linkLost { return .linkLost }
+                    }
+                    return .answered
+                }
+            }
+            // Some PIDs were left out of the answer: each is asked alone now, so no reading is lost, and
+            // one that keeps being left out while it answers alone is asked alone from then on.
+            scheduler.groupWorked()
+            for request in missing {
+                switch await single(request) {
+                case .linkLost: return .linkLost
+                case .answered:
+                    if scheduler.leftOutButAnswersAlone(request) {
+                        log.record(.info, "\(Bytes.hex(request)): left out of multi-PID answers; asked alone from here on")
+                    }
+                case .missed: break
+                }
+            }
+            return .answered
+        }
+
+        while !Task.isCancelled {
+            if pollPaused {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                continue
+            }
+            let batch = scheduler.next(at: Date())
+            if batch.isEmpty {
+                // Nothing is due: wait for the next reading, in short steps so a pause or a stop is seen.
+                let wait = min(0.05, max(0.005, scheduler.nextDue()?.timeIntervalSinceNow ?? 0.05))
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                continue
+            }
+            let outcome = batch.count == 1 ? await single(batch[0]) : await group(batch)
+            if outcome == .linkLost || Task.isCancelled { return }
+            readings = Signals.pollable.compactMap { values[$0.key] }
+        }
+    }
+
     // MARK: - On demand
 
     /// Reads the emissions self-test status: PID 01 since codes were cleared, PID 41 for this drive
@@ -685,15 +1197,20 @@ final class VehicleSession: ObservableObject {
                     byECU[ecu] = status
                 }
             }
-            if let best = byECU.sorted(by: { ($1.value.supported.count, $0.key) < ($0.value.supported.count, $1.key) }).first {
-                shown = best.key
-                readiness = best.value
+            let read = ReadinessRead(byECU: byECU)
+            if let best = read.primaryECU {
+                shown = best
+                readiness = read.primary
+                readinessECU = best
+                readinessOthers = read.others
             }
         }
         if shown == nil, supportedPids.contains(0x01), let responses = try? await a.exchange([0x01, 0x01]) {
             let read = ReadinessRead(responses, pid: 0x01)
             shown = read.primaryECU
             readiness = read.primary?.adjusted(modelYear: modelYear)
+            readinessECU = shown
+            readinessOthers = read.others.map { .init(ecu: $0.ecu, status: $0.status.adjusted(modelYear: modelYear)) }
             if !read.othersWithFaults.isEmpty {
                 log.record(.info, "monitor status: shown from ECU \(shown ?? "?"); \(read.othersWithFaults.joined(separator: ", ")) also report(s) the warning light or stored codes")
             }
@@ -729,6 +1246,112 @@ final class VehicleSession: ObservableObject {
         }
     }
 
+
+    // MARK: - ZEV battery
+
+    /// The traction battery as the Live tab shows it on a ZEV (`ZEVBattery`): the vehicle's own readings in
+    /// a fixed order, plus pack power worked out from voltage × current. Empty on any other vehicle.
+    var battery: [Reading] {
+        guard zev else { return [] }
+        let byKey = Dictionary(readings.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let socKey = Signals.pollable.first { $0.pid == 0x5B }?.key ?? "hybrid_battery_life"
+        let present = Set(byKey.filter { !$0.value.value.isNaN }.keys)
+        let source = ZEVBattery.powerSource(present: present, socKey: socKey)
+        return ZEVBattery.layout(present: present, socKey: socKey).compactMap { slot, key in
+            if slot == .power {
+                guard let source, let v = byKey[source.voltage], let i = byKey[source.current] else { return nil }
+                return Reading(key: key, name: String(localized: "ZEV_PACK_POWER"),
+                               value: ZEVBattery.powerKW(voltage: v.value, current: i.value), unit: "kW",
+                               ecu: v.ecu, at: max(v.at, i.at))
+            }
+            guard let r = byKey[key] else { return nil }
+            // PID 5B is named for hybrids; on an electric vehicle it is the state of charge.
+            return slot == .stateOfCharge
+                ? Reading(key: r.key, name: String(localized: "ZEV_STATE_OF_CHARGE"), value: r.value, unit: r.unit, ecu: r.ecu, at: r.at)
+                : r
+        }
+    }
+
+    // MARK: - OBD on UDS: readiness group detail and extended data (on demand)
+
+    /// The fault codes behind a readiness group, by monitor key (`MON_CATALYST`), as last read.
+    @Published private(set) var readinessGroups: [String: ObdOnUds.ReadinessGroup] = [:]
+    /// Why a group has no detail (the ECU refused, or did not answer), by monitor key.
+    @Published private(set) var readinessGroupNotes: [String: String] = [:]
+    @Published private(set) var readingReadinessGroup: String?
+    /// The extended data records of a fault code, by `extendedDataKey`, as last read. Empty = none held.
+    @Published private(set) var extendedData: [String: [ObdOnUds.ExtendedRecord]] = [:]
+    @Published private(set) var readingExtendedData: String?
+
+    /// `19 56` and `19 06` exist on SAE J1979-2 vehicles only; a ZEV (J1979-3) has no readiness groups.
+    var udsDetailAvailable: Bool { identity["obd_dialect"] == "obd_on_uds" && !zev }
+
+    /// Whether the monitor's row can be opened: an OBD-on-UDS car, and a group the standard numbers.
+    func readinessGroupAvailable(_ key: String) -> Bool {
+        udsDetailAvailable && readinessECU != nil && ObdOnUds.readinessGroups[key] != nil
+    }
+
+    /// `19 56 33 <RGID>` to the ECU the readiness summary is from: which fault codes make up the group
+    /// and which of them have not run yet. A read; asked only when the row is opened.
+    func readReadinessGroup(_ key: String) {
+        guard let a = adapter, isLive, readingReadinessGroup == nil, readinessGroupAvailable(key),
+              let rgid = ObdOnUds.readinessGroups[key], let ecu = readinessECU else { return }
+        readingReadinessGroup = key
+        pollPaused = true
+        Task {
+            let request = ObdOnUds.readinessGroupRequest(rgid)
+            do {
+                let answers = try await a.readUDS(request, ecu: ecu)
+                if let group = answers.lazy.compactMap({ ObdOnUds.readinessGroup($0.payload, key: key, rgid: rgid, ecu: ecu) }).first {
+                    readinessGroups[key] = group
+                    readinessGroupNotes[key] = nil
+                    log.record(.info, "readiness group \(Bytes.hx(Int(rgid))) from \(ecu): \(group.codes.count) code(s), \(group.waiting.count) not run yet")
+                } else if let refusal = answers.first(where: { $0.payload.count >= 3 && $0.payload[0] == 0x7F }) {
+                    readinessGroupNotes[key] = OBD.nrcLabel(refusal.payload[2])
+                } else {
+                    readinessGroupNotes[key] = String(localized: "READINESS_GROUP_NO_ANSWER")
+                }
+            } catch {
+                readinessGroupNotes[key] = (error as? LocalizedError)?.errorDescription ?? String(localized: "READINESS_GROUP_NO_ANSWER")
+            }
+            pollPaused = false
+            readingReadinessGroup = nil
+        }
+    }
+
+    static func extendedDataKey(_ fault: OBDFault) -> String { "\(fault.ecu) \(fault.raw ?? fault.code)" }
+
+    /// Whether a fault's extended data can be asked for: an OBD-on-UDS car and a code read with its three bytes.
+    func extendedDataAvailable(_ fault: OBDFault) -> Bool {
+        udsDetailAvailable && fault.raw.flatMap(Bytes.fromHex)?.count == 3
+    }
+
+    /// `19 06 <DTC> <record>` for the regulated records 90–93 of one fault code, from the ECU that reported
+    /// it. A record the ECU does not hold is refused (NRC 31) and simply left out.
+    func readExtendedData(_ fault: OBDFault) {
+        guard let a = adapter, isLive, readingExtendedData == nil, extendedDataAvailable(fault),
+              let dtc = fault.raw.flatMap(Bytes.fromHex) else { return }
+        let key = Self.extendedDataKey(fault)
+        readingExtendedData = key
+        pollPaused = true
+        Task {
+            var records: [ObdOnUds.ExtendedRecord] = []
+            for number in ObdOnUds.extendedRecords {
+                if Task.isCancelled || !isLive { break }
+                guard let request = ObdOnUds.extendedDataRequest(dtc, record: number),
+                      let answers = try? await a.readUDS(request, ecu: fault.ecu) else { continue }
+                if let record = answers.lazy.compactMap({
+                    ObdOnUds.extendedRecord($0.payload, record: number, format: fault.format ?? DataDecode.dtcFormatJ2012)
+                }).first {
+                    records.append(record)
+                }
+            }
+            extendedData[key] = records
+            log.record(.info, "extended data of \(fault.fullCode) from \(fault.ecu): \(records.count) record(s)")
+            pollPaused = false
+            readingExtendedData = nil
+        }
+    }
 
     // MARK: - Freeze frame and monitor tests (on demand)
 
@@ -1019,9 +1642,6 @@ final class VehicleSession: ObservableObject {
         }
     }
 
-    /// The scan is offered only on ISO 15765-4 CAN 11-bit, which is what VAG uses. On 29-bit or non-CAN the
-    /// fixed request IDs and the `req + 0x6A` addressing do not apply, so the screen is hidden rather than
-    /// shown and failing.
     /// The module scan runs on ISO 15765-4 CAN. A 29-bit car gets the generic 18DAxxF1 scan; the VW-group
     /// catalogue and BMW D-CAN are 11-bit.
     var vagApplicable: Bool { Self.canIDBits(identity) != nil }
@@ -1066,8 +1686,12 @@ final class VehicleSession: ObservableObject {
         // Identity (F187/F189/F191/F190/F197) and 19 02 are ISO 14229 standard: any make can be read. A VW-group car
         // also gets its catalogue, the gateway list, coding and the fault environment.
         let vw = !vagOtherMake && !is29Bit
-        let catalogue = !vw ? VAGCatalog.generic(headerLen: is29Bit ? 8 : 3)
+        // A Renault or Dacia: after the generic addresses, the package's id pairs that scan walks past.
+        let renault = !vw && RenaultECUs.applies(vin: vin) ? RenaultECUs.extra(headerLen: is29Bit ? 8 : 3) : []
+        let renaultPairs = Set(renault.map { "\($0.req)>\($0.resp)" })
+        let catalogue = !vw ? VAGCatalog.generic(headerLen: is29Bit ? 8 : 3) + renault
                             : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
+        if !renault.isEmpty { log.record(.info, "Renault / Dacia: \(renault.count) more request / reply pairs from the data package") }
         let wide = sweep || !vw
         let known = vagCatalog.modules
         // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.
@@ -1079,86 +1703,98 @@ final class VehicleSession: ObservableObject {
         vagProgress = (0, catalogue.count)
 
         vagScanTask = Task { @MainActor in
-            var modules = catalogue
-            // Ask the gateway which control units the car was built with (read-only 22 2A26 / 04A3) and scan
-            // exactly those. No list, or an empty one, keeps the catalogue; the full sweep never uses the list.
-            if vw, !sweep,
-               let answers = try? await a.scanModule(request: VAGGateway.request, reply: VAGGateway.reply,
-                                                     reads: VAGGateway.listDIDs.map(\.request), timeout: 1.5),
-               let ids = VAGGateway.listed(from: answers) {
-                modules = VAGGateway.plan(listed: ids, catalog: known)
-                vagProgress = (0, modules.count)
-                log.record(.info, "gateway lists \(ids.count) control units")
-            }
             var present = 0
             var failures = 0
-            for (i, module) in modules.enumerated() {
-                if Task.isCancelled { break }
-                vagProgress = (i, modules.count)
-                do {
-                    // A cheap one-request probe. A sweep across empty addresses gets a short timeout; the
-                    // catalogue's known modules are given longer, because a present module may be slow.
-                    let probe = try await a.scanModule(
-                        request: module.req, reply: module.resp,
-                        reads: [VAGScan.DID.systemName.request],
-                        timeout: wide ? 0.6 : 1.5)
-                    let systemName = VAGScan.classify(probe[0], did: .systemName)
-                    guard VAGScan.isPresent(systemName) else { continue }
+            var stopped = false
+            var answered: [String] = []
+            var silent: [String] = []
 
-                    let answers = try await a.scanModule(
-                        request: module.req, reply: module.resp, reads: reads, timeout: 2.0)
-                    func outcome(_ did: VAGScan.DID) -> VAGScan.DIDOutcome {
-                        guard let idx = bodyDIDs.firstIndex(of: did) else { return .silent }
-                        return VAGScan.classify(answers[idx], did: did)
-                    }
-                    let dtcFormat = UDS.dtcFormat(answers[bodyDIDs.count])
-                    var dtcAnswer = answers[bodyDIDs.count + 1]
-                    var dtcMask = "2D"
-                    if VAGScan.refused(dtcAnswer), let all = try? await a.scanModule(
-                        request: module.req, reply: module.resp, reads: [VAGScan.dtcRequestAll], timeout: 2.0) {
-                        dtcAnswer = all[0]
-                        dtcMask = "FF"
-                    }
-                    let dtc = VAGScan.faultsCounted(dtcAnswer, format: dtcFormat)
-                    let moduleVIN = VAGScan.text(outcome(.vin))
-                    // Fault environment (read-only 19 06 per fault): one probe first, so a module that does not
-                    // offer it costs one timeout rather than one per fault; the rest in a single exchange.
-                    var environments: [String: FaultEnvironment] = [:]
-                    let withBytes: [(String, [UInt8])] = !vw ? [] :
-                        dtc.faults.prefix(16).compactMap { f in VAGTools.hexBytes(f.raw).map { (f.raw, $0) } }
-                    if let first = withBytes.first,
-                       let probeEnv = try? await a.scanModule(request: module.req, reply: module.resp,
-                                                              reads: [FaultEnvironment.request(dtc: first.1)], timeout: 1.5),
-                       let env = FaultEnvironment.from(probeEnv[0], dtc: first.1) {
-                        environments[first.0] = env
-                        let rest = Array(withBytes.dropFirst())
-                        if !rest.isEmpty, let more = try? await a.scanModule(
-                            request: module.req, reply: module.resp,
-                            reads: rest.map { FaultEnvironment.request(dtc: $0.1) }, timeout: 1.5) {
-                            for (i, f) in rest.enumerated() where i < more.count {
-                                if let e = FaultEnvironment.from(more[i], dtc: f.1) { environments[f.0] = e }
-                            }
+            /// Everything after the probe: the module's answers into a result, and the fault detail reads.
+            @MainActor func record(_ module: VAGModule, systemName: VAGScan.DIDOutcome, answers: [[EcuResponse]]) async {
+                func outcome(_ did: VAGScan.DID) -> VAGScan.DIDOutcome {
+                    guard let idx = bodyDIDs.firstIndex(of: did) else { return .silent }
+                    return VAGScan.classify(answers[idx], did: did)
+                }
+                let dtcFormat = UDS.dtcFormat(answers[bodyDIDs.count])
+                var dtcAnswer = answers[bodyDIDs.count + 1]
+                var dtcMask = "2D"
+                if VAGScan.refused(dtcAnswer), let all = try? await a.scanModule(
+                    request: module.req, reply: module.resp, reads: [VAGScan.dtcRequestAll], timeout: 2.0) {
+                    dtcAnswer = all[0]
+                    dtcMask = "FF"
+                }
+                let dtc = VAGScan.faultsCounted(dtcAnswer, format: dtcFormat)
+                let moduleVIN = VAGScan.text(outcome(.vin))
+                // Fault environment (read-only 19 06 per fault): one probe first, so a module that does not
+                // offer it costs one timeout rather than one per fault; the rest in a single exchange.
+                var environments: [String: FaultEnvironment] = [:]
+                let withBytes: [(String, [UInt8])] = !vw ? [] :
+                    dtc.faults.prefix(16).compactMap { f in VAGTools.hexBytes(f.raw).map { (f.raw, $0) } }
+                if let first = withBytes.first,
+                   let probeEnv = try? await a.scanModule(request: module.req, reply: module.resp,
+                                                          reads: [FaultEnvironment.request(dtc: first.1)], timeout: 1.5),
+                   let env = FaultEnvironment.from(probeEnv[0], dtc: first.1) {
+                    environments[first.0] = env
+                    let rest = Array(withBytes.dropFirst())
+                    if !rest.isEmpty, let more = try? await a.scanModule(
+                        request: module.req, reply: module.resp,
+                        reads: rest.map { FaultEnvironment.request(dtc: $0.1) }, timeout: 1.5) {
+                        for (i, f) in rest.enumerated() where i < more.count {
+                            if let e = FaultEnvironment.from(more[i], dtc: f.1) { environments[f.0] = e }
                         }
                     }
-                    let snapshots = vw ? [:] : await Self.readSnapshots(a, request: module.req, reply: module.resp,
-                                                                         faults: dtc.faults, timeout: 1.5)
-                    vagModules.append(VAGModuleResult(
-                        req: module.req, resp: module.resp, vagAddress: module.vagAddress,
-                        friendlyName: module.name, friendlyNameTR: module.nameTR,
-                        systemName: VAGScan.text(systemName),
-                        partNumber: VAGScan.text(outcome(.partNumber)),
-                        software: VAGScan.text(outcome(.software)),
-                        hardware: VAGScan.text(outcome(.hardware)),
-                        vin: VAGScan.isZeroVIN(moduleVIN) ? nil : moduleVIN,
-                        coding: VAGScan.coding(outcome(.coding)),
-                        faults: dtc.faults, faultsRead: dtc.read, environments: environments,
-                        snapshots: snapshots, vw: vw,
-                        dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil, dtcFormat: dtcFormat,
-                        vinStored: moduleVIN.map { !VAGScan.isZeroVIN($0) },
-                        supplier: Self.supplierText(outcome(.supplier)), serial: VAGScan.text(outcome(.serial))))
-                    present += 1
+                }
+                let snapshots = vw ? [:] : await Self.readSnapshots(a, request: module.req, reply: module.resp,
+                                                                     faults: dtc.faults, timeout: 1.5)
+                vagModules.append(VAGModuleResult(
+                    req: module.req, resp: module.resp, vagAddress: module.vagAddress,
+                    friendlyName: module.name, friendlyNameTR: module.nameTR,
+                    systemName: VAGScan.text(systemName),
+                    partNumber: VAGScan.text(outcome(.partNumber)),
+                    software: VAGScan.text(outcome(.software)),
+                    hardware: VAGScan.text(outcome(.hardware)),
+                    vin: VAGScan.isZeroVIN(moduleVIN) ? nil : moduleVIN,
+                    coding: VAGScan.coding(outcome(.coding)),
+                    faults: dtc.faults, faultsRead: dtc.read, environments: environments,
+                    snapshots: snapshots, vw: vw,
+                    dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil, dtcFormat: dtcFormat,
+                    vinStored: moduleVIN.map { !VAGScan.isZeroVIN($0) },
+                    supplier: Self.supplierText(outcome(.supplier)), serial: VAGScan.text(outcome(.serial))))
+                present += 1
+                answered.append(module.req)
+            }
+
+            /// One address. `quick`: the probe and the reads in one set-up, under the adapter's default
+            /// wait (`VAGScan.quickWait`). Otherwise a probe with `probeTimeout`, then the reads under the
+            /// long wait, as before. False when the module did not answer; nil when the scan must stop.
+            @MainActor func scan(_ module: VAGModule, quick: Bool, probeTimeout: TimeInterval) async -> Bool? {
+                do {
+                    if quick {
+                        let got = try await a.scanModule(
+                            request: module.req, reply: module.resp, probe: VAGScan.DID.systemName.request,
+                            isPresent: { VAGScan.isPresent(VAGScan.classify($0, did: .systemName)) },
+                            reads: reads, timeout: VAGScan.quickWait, restore: false)
+                        // An answer that is not a module's (the engine's "service not supported" on the
+                        // OBD port) is an answer: only silence is asked again under the long wait.
+                        guard let answers = got.reads else { failures = 0; return !got.probe.isEmpty }
+                        await record(module, systemName: VAGScan.classify(got.probe, did: .systemName), answers: answers)
+                    } else {
+                        // A cheap one-request probe. A sweep across empty addresses gets a short timeout; the
+                        // catalogue's known modules are given longer, because a present module may be slow.
+                        let probe = try await a.scanModule(
+                            request: module.req, reply: module.resp,
+                            reads: [VAGScan.DID.systemName.request], timeout: probeTimeout)
+                        let systemName = VAGScan.classify(probe[0], did: .systemName)
+                        guard renaultPairs.contains("\(module.req)>\(module.resp)")
+                                ? RenaultECUs.isPresent(probe[0]) : VAGScan.isPresent(systemName) else { failures = 0; return false }
+                        let answers = try await a.scanModule(
+                            request: module.req, reply: module.resp, reads: reads, timeout: 2.0)
+                        await record(module, systemName: systemName, answers: answers)
+                    }
+                    failures = 0
+                    return true
                 } catch is CancellationError {
-                    break
+                    return nil
                 } catch {
                     // One late or garbled module is skipped (the adapter resynchronises itself); a run of
                     // failures means the link is gone, so stop rather than grind through the rest.
@@ -1168,19 +1804,69 @@ final class VehicleSession: ObservableObject {
                     if failures >= 5 {
                         log.record(.error, "module scan stopped: \(m)")
                         vagNote = m
-                        break
+                        return nil
                     }
-                    continue
+                    return false
                 }
-                failures = 0
+            }
+
+            var total = catalogue.count
+            var done = 0
+            /// Walks `list`; returns the addresses that stayed silent.
+            @MainActor func walk(_ list: [VAGModule], quick: Bool, probeTimeout: TimeInterval) async -> [VAGModule] {
+                var quiet: [VAGModule] = []
+                for module in list {
+                    if Task.isCancelled || stopped { break }
+                    vagProgress = (done, total)
+                    switch await scan(module, quick: quick, probeTimeout: probeTimeout) {
+                    case .some(true): break
+                    case .some(false): quiet.append(module)
+                    case .none: stopped = true
+                    }
+                    done += 1
+                }
+                return quiet
+            }
+
+            if vw, !sweep {
+                // The catalogue's addresses are always asked: the gateway's list is added to them, it never
+                // takes their place (its reading is not verified, see `VAGGateway`). Order: every catalogue
+                // address under the short wait; those that stayed silent once more under the long one; the
+                // ids only the list names last, under the short wait.
+                let raw = (try? await a.scanModule(request: VAGGateway.request, reply: VAGGateway.reply,
+                                                   reads: VAGGateway.listDIDs.map(\.request),
+                                                   timeout: VAGScan.quickWait)).flatMap(VAGGateway.rawList)
+                let listed = raw.map(VAGGateway.decode)
+                let plan = VAGGateway.scanPlan(listed: listed, catalog: known)
+                total = plan.catalogue.count + plan.listedOnly.count
+                if let raw, let listed {
+                    log.record(.info, "gateway list (bit n read as request id 710 + n; supported by one car): \(Bytes.hex(raw)); as request ids: "
+                        + listed.map { String(format: "%03X", $0) }.joined(separator: " ")
+                        + "; \(plan.listedOnly.count) of them are not in the catalogue and are asked last")
+                }
+                let quiet = await walk(plan.catalogue, quick: true, probeTimeout: VAGScan.quickWait)
+                total += quiet.count
+                let stillQuiet = await walk(quiet, quick: false, probeTimeout: 1.5)
+                let unlisted = await walk(plan.listedOnly, quick: true, probeTimeout: VAGScan.quickWait)
+                silent = (stillQuiet + unlisted).map(\.req)
+                await a.endModuleScan()
+                if let listed {
+                    let names = Set(listed.map { String(format: "%03X", $0) })
+                    log.record(.info, "gateway list against the scan: \(answered.filter { names.contains($0) }.count) of the "
+                        + "\(answered.count) modules that answered are listed; \(silent.filter { names.contains($0) }.count) listed ids are silent")
+                }
+            } else {
+                silent = await walk(catalogue, quick: false, probeTimeout: wide ? 0.6 : 1.5).map(\.req)
             }
             if !Task.isCancelled {
-                vagProgress = (modules.count, modules.count)
+                vagProgress = (total, total)
                 if vagNote == nil {
-                    vagNote = String(format: String(localized: "VAG_SCAN_SUMMARY"), modules.count, present)
+                    vagNote = String(format: String(localized: "VAG_SCAN_SUMMARY"), total, present)
                 }
             }
-            log.record(.info, "VAG module scan: \(present) module(s) answered of \(modules.count) addresses")
+            log.record(.info, "VAG module scan: \(present) module(s) answered of \(done) addresses"
+                + (answered.count <= 40 ? " (\(answered.joined(separator: " ")))" : ""))
+            if vw, !silent.isEmpty { log.record(.info, "silent addresses: \(silent.joined(separator: " "))") }
             pollPaused = false
             vagScanning = false
         }
@@ -1327,20 +2013,35 @@ final class VehicleSession: ObservableObject {
             var results: [String: DTCOutcome] = [:]
             var reads: [String: OBDFaultRead] = [:]
             var problems: [String] = []
+            // K-line and J1850 answers carry no count byte (AUD-37).
+            let can = await a.isCAN
+            let uds = await a.dialect == .obdOnUds
+            let responders = await a.udsResponders
             // ZEVonUDS has no permanent codes (no 19 55): not asked, not shown as "none".
             for kind in DTCKind.allCases where !(zev && kind == .permanent) {
                 do {
                     // Each ECU answers for itself; every answer is kept under its ECU, and one that does
                     // not decode is reported rather than counted as "no codes" (see `OBDFaultRead`).
-                    let read = OBD.faultRead(try await a.exchange([kind.mode]), kind: kind)
+                    let read: OBDFaultRead
+                    if uds, let wire = ObdOnUds.request([kind.mode]) {
+                        // J1979-2 / -3: asked of each ECU on its own id and read as UDS, so the failure
+                        // type, the status and the DTC format are kept (a J1939-format code is not J2012).
+                        var raw: [EcuResponse] = []
+                        for ecu in responders { raw += (try? await a.readUDS(wire, ecu: ecu)) ?? [] }
+                        if raw.isEmpty { throw ElmError.noData("no answer to \(Bytes.hex(wire))") }
+                        read = ObdOnUds.faultRead(raw, kind: kind)
+                    } else {
+                        read = OBD.faultRead(try await a.exchange([kind.mode]), kind: kind, can: can)
+                    }
                     reads[kind.rawValue] = read
                     if read.undecodable {
                         results[kind.rawValue] = .failed(read.problemText)
                         problems.append("\(kind.title): \(read.problemText)")
                         log.record(.error, "\(kind.rawValue): no ECU's answer could be read (\(read.problemText))")
                     } else if read.answered.isEmpty {
-                        results[kind.rawValue] = .noAnswer
-                        log.record(.info, "\(kind.rawValue): no answer from the vehicle")
+                        let outcome = DTCOutcome.silence(kind: kind, earlier: results)
+                        results[kind.rawValue] = outcome
+                        log.record(.info, outcome == .notSupported ? "permanent: no ECU supports Mode 0A" : "\(kind.rawValue): no answer from the vehicle")
                     } else {
                         results[kind.rawValue] = .answered(read.codes)
                         if !read.problems.isEmpty { problems.append("\(kind.title): \(read.problemText)") }
@@ -1349,8 +2050,9 @@ final class VehicleSession: ObservableObject {
                 } catch let e as ElmError {
                     if case .noData = e {
                         // The request went out and nothing came back. Not the same as a zero count.
-                        results[kind.rawValue] = .noAnswer
-                        log.record(.info, "\(kind.rawValue): no answer from the vehicle")
+                        let outcome = DTCOutcome.silence(kind: kind, earlier: results)
+                        results[kind.rawValue] = outcome
+                        log.record(.info, outcome == .notSupported ? "permanent: no ECU supports Mode 0A" : "\(kind.rawValue): no answer from the vehicle")
                     } else {
                         let m = e.errorDescription ?? "failed"
                         results[kind.rawValue] = .failed(m)
@@ -1368,7 +2070,7 @@ final class VehicleSession: ObservableObject {
             let stored = results.flatMap { kind, outcome -> [StoredDTC] in
                 guard case .answered = outcome else { return [] }
                 return (reads[kind]?.faults ?? []).map {
-                    StoredDTC(code: $0.code, raw: $0.code, kind: kind, ecu: $0.ecu, statusByte: nil,
+                    StoredDTC(code: $0.fullCode, raw: $0.raw ?? $0.code, kind: kind, ecu: $0.ecu, statusByte: $0.status,
                               proto: identity["protocol"] ?? "OBD-II")
                 }
             }
@@ -1381,93 +2083,9 @@ final class VehicleSession: ObservableObject {
 
     // MARK: - Pro-mode writes (coding / adaptation / any DID)
 
-    @Published private(set) var writeJournal = WriteJournal()
-    @Published var writingModule: String?
-
-    enum WriteBlock: LocalizedError {
-        case proOff, moving, speedUnknown, safetyAck(String), guardrail([String]), busy
-        var errorDescription: String? {
-            switch self {
-            case .proOff: return String(localized: "WRITE_NEEDS_PRO")
-            case .moving: return String(localized: "WRITE_STATIONARY")
-            case .speedUnknown: return String(localized: "WRITE_SPEED_UNKNOWN")
-            case .safetyAck(let system): return String(format: String(localized: "WRITE_SAFETY_ACK"), system)
-            case .guardrail(let problems): return problems.joined(separator: "\n")
-            case .busy: return String(localized: "WRITE_BUSY")
-            }
-        }
-    }
-
-    /// Writes one data identifier of a scanned module (Pro mode, stationary, confirmed on screen). The value it
-    /// replaces is stored in the write journal before the write is sent, so it can be undone. A safety-relevant
-    /// module (engine, gearbox, steering, brakes, airbag…) also needs the user's explicit acknowledgement; a VW
-    /// coding that breaks a module's known consistency rules (MK60EC1 checksums / VIN bytes) is not sent.
-    func writeModuleDID(_ m: VAGModuleResult, did: UInt16, value: [UInt8], expectOld: [UInt8]?, loginCode: UInt32?,
-                        safetyAcknowledged: Bool, undoOf: UUID? = nil) async throws -> CodingWrite.Result {
-        guard let a = adapter, isLive else { throw TransportError.failed(String(localized: "NOT_CONNECTED")) }
-        guard proMode else { throw WriteBlock.proOff }
-        guard writingModule == nil else { throw WriteBlock.busy }
-        // Claimed before the first await: two taps must not both get past the speed check.
-        writingModule = m.req
-        defer { writingModule = nil }
-        switch await standingStill(a) {
-        case .stationary: break
-        case .moving: throw WriteBlock.moving
-        case .unknown: throw WriteBlock.speedUnknown
-        }
-        if let system = VAGTools.safetyCritical(m.req), !safetyAcknowledged { throw WriteBlock.safetyAck(system) }
-        if did == CodingWrite.codingDID, m.vw, let old = expectOld {
-            let problems = VAGTools.codingWriteGuard(vagAddress: m.vagAddress, oldHex: VAGTools.spaced(old),
-                                                     newHex: VAGTools.spaced(value), vin: vin)
-            if !problems.isEmpty { throw WriteBlock.guardrail(problems) }
-        }
-        let entryID = UUID()
-        let base = WriteJournal.Entry(id: entryID, vin: vin, req: m.req, resp: m.resp, module: m.friendlyName,
-                                      did: String(format: "%04X", Int(did)), oldHex: "", newHex: VAGTools.spaced(value),
-                                      undoOf: undoOf)
-        var begun: Bool { writeJournal.entries.contains { $0.id == entryID } }
-        do {
-            let result = try await a.writeDID(
-                request: m.req, reply: m.resp, did: did, value: value, expectOld: expectOld, loginCode: loginCode,
-                pro: proMode, confirmed: true,
-                onBackup: { @MainActor old in
-                    var e = base
-                    e.oldHex = VAGTools.spaced(old)
-                    try self.writeJournal.begin(e)
-                })
-            if begun { writeJournal.finish(entryID, verified: result.verified, outcome: result.verified ? .verified : .unverified) }
-            log.record(result.verified || result.unchanged ? .info : .error,
-                       String(format: "%@: DID %04X ", m.req, Int(did))
-                       + (result.unchanged ? "already had this value" : result.verified ? "written and verified" : "written, read-back differs"))
-            if result.verified, !result.unchanged, did == CodingWrite.codingDID,
-               let i = vagModules.firstIndex(where: { $0.req == m.req }) {
-                vagModules[i].coding = .bytes(VAGTools.spaced(value))
-            }
-            return result
-        } catch {
-            // What the journal says must be what is known: a module that refused did not change, a module
-            // that never gave a final answer may have. Neither is recorded as the other.
-            if begun {
-                switch error as? CodingWrite.Refusal {
-                case .writeRefused(.some): writeJournal.finish(entryID, verified: false, outcome: .refused)
-                case .outcomeUnknown: writeJournal.finish(entryID, verified: false, outcome: .unknown)
-                default: writeJournal.finish(entryID, verified: false, outcome: .unverified)
-                }
-            }
-            log.record(.error, String(format: "%@: DID %04X not written: ", m.req, Int(did))
-                       + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
-            throw error
-        }
-    }
-
-    /// Writes an entry's old value back (the module must still hold what the entry wrote).
-    func undoWrite(_ entry: WriteJournal.Entry, module m: VAGModuleResult, loginCode: UInt32?,
-                   safetyAcknowledged: Bool) async throws -> CodingWrite.Result {
-        guard let did = UInt16(entry.did, radix: 16), let old = VAGTools.hexBytes(entry.oldHex),
-              let new = VAGTools.hexBytes(entry.newHex) else { throw TransportError.failed("unreadable journal entry") }
-        return try await writeModuleDID(m, did: did, value: old, expectOld: new, loginCode: loginCode,
-                                        safetyAcknowledged: safetyAcknowledged, undoOf: entry.id)
-    }
+    // Every write to a module — a value typed in under "Advanced", a named feature, a restore, an undo — is
+    // prepared and run by `ops` (`CarOps`): one listed, single-use approval, the backup gate, the journal.
+    // There is no other write path to a module's data in this app.
 
     // MARK: - Clearing fault codes
 

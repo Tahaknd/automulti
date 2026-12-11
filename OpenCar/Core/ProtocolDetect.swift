@@ -25,12 +25,16 @@ enum ProtocolDetect {
         let automatic: Bool
         /// OBD on UDS: the ECUs that answered `62 F8 10` (their reply headers). Not part of equality.
         var responders: [String] = []
+        /// Found on the protocol remembered for this adapter's last vehicle, before any search. Not part
+        /// of equality.
+        var remembered = false
 
-        init(protocolID: String, dialect: Dialect, automatic: Bool, responders: [String] = []) {
+        init(protocolID: String, dialect: Dialect, automatic: Bool, responders: [String] = [], remembered: Bool = false) {
             self.protocolID = protocolID
             self.dialect = dialect
             self.automatic = automatic
             self.responders = responders
+            self.remembered = remembered
         }
 
         static func == (a: Result, b: Result) -> Bool {
@@ -53,6 +57,22 @@ enum ProtocolDetect {
         /// Sends a read and parses the answer with the framing of `protocolID` (nil = whatever the
         /// adapter's search settles on, parsed as 11-bit CAN first).
         var ask: (_ payload: [UInt8], _ protocolID: String?, _ timeout: TimeInterval) async throws -> ElmReply.Parsed
+        /// How long the adapter's own search may take to bring the first answer (`AdapterProfile`).
+        var searchTimeout: TimeInterval = 10.0
+        /// Waits between two automatic searches. A test passes one that returns at once.
+        var pause: (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
+    }
+
+    /// Automatic searches in all when the adapter says UNABLE TO CONNECT (often the ignition was still
+    /// coming on; the package's advice for that error is a second try after a pause). The second search
+    /// comes after the sweep, and only when the sweep saw no bus either: a car that speaks only OBD on UDS
+    /// ends every automatic search in UNABLE TO CONNECT and is found by the sweep, so it pays for no
+    /// repeat, and a connection that fails costs one more search, not two.
+    static let searchAttempts = 2
+    static let searchRetryPause: TimeInterval = 2.0
+
+    static func unableToConnect(_ parsed: ElmReply.Parsed) -> Bool {
+        parsed.messages.isEmpty && parsed.error?.key == "unable_to_connect"
     }
 
     /// `ATDPN` answer → protocol number: `6`, or `A6` when found by the automatic search. `0` = none.
@@ -98,7 +118,26 @@ enum ProtocolDetect {
 
     /// `chosen` (one of `ladder`) tries that protocol only, as the person set it: no search, no sweep, so
     /// a car the automatic search gets wrong is not second-guessed. Nil is the automatic search.
-    static func run(_ link: Link, protocols: [ElmProtocolDef], chosen: String? = nil) async throws -> Result {
+    ///
+    /// `retrySkippedRate`: the escape hatch for an adapter whose "no answer" cannot be trusted. The walk
+    /// skips the other CAN bit rate once one rate acknowledged a frame (ISO 15765-4), and it takes NO DATA
+    /// for that acknowledgement — which is what a real ELM327 prints only when the frame was acknowledged.
+    /// A clone may print NO DATA where the real chip prints CAN ERROR, at the wrong rate; the car at the
+    /// other rate is then never asked. So when the whole walk found nothing, the CAN protocols that were
+    /// skipped are tried once, at the very end. Not on an STN, whose report of the bus is its own
+    /// measurement: there the skipped rate stays skipped.
+    ///
+    /// `remembered` (one of `ladder`): the protocol this adapter's last vehicle used. It is tried first,
+    /// with one `01 00` (and on CAN the OBD-on-UDS probes); when nothing answers there the adapter goes
+    /// back to automatic and the search runs as if nothing had been remembered. Ignored with `chosen`.
+    ///
+    /// `searchAttempts`: how many times the automatic search runs in all. The first is followed by the
+    /// sweep; a further one is made only when the first ended in UNABLE TO CONNECT and the sweep found no
+    /// bus (the ignition may have come on meanwhile), `searchRetryPause` after the sweep. Bounded, and no
+    /// second sweep follows.
+    static func run(_ link: Link, protocols: [ElmProtocolDef], chosen: String? = nil,
+                    retrySkippedRate: Bool = false, remembered: String? = nil,
+                    searchAttempts: Int = 1) async throws -> Result {
         func def(_ id: String) -> ElmProtocolDef? { protocols.first { $0.id == id } }
         func isCAN(_ id: String) -> Bool { def(id).map { $0.bus == "can" } ?? ["6", "7", "8", "9"].contains(id) }
         func check(_ parsed: ElmReply.Parsed) throws {
@@ -162,49 +201,111 @@ enum ProtocolDetect {
         // Only a CAN or bus error (no acknowledgement) leaves the other rate open.
         var ackedRate: Int?
 
+        // 0b. The protocol this adapter's last vehicle used.
+        if let id = Self.chosen(remembered) {
+            if let reply = try? await link.at("ATTP\(id)"), ElmReply.normalized(reply).contains("OK") {
+                var parsed: ElmReply.Parsed?
+                do {
+                    parsed = try await askOBD(id, firstAnswerTimeout(def(id)))
+                } catch let failure as Failure {
+                    throw failure
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    parsed = nil   // silence on the remembered protocol is not a failed connection
+                }
+                if let parsed {
+                    if isPositive(parsed, to: [0x01, 0x00]) {
+                        return Result(protocolID: id, dialect: .classic, automatic: false, remembered: true)
+                    }
+                    if isCAN(id), busAcknowledged(parsed), let who = try await udsResponders(id) {
+                        return Result(protocolID: id, dialect: .obdOnUds, automatic: false, responders: who, remembered: true)
+                    }
+                }
+            }
+            // Not there (another vehicle, or the ignition is off): back to automatic, then the full search.
+            _ = try? await link.at("ATSP0")
+        }
+
         // 1. The adapter's own search.
-        let first = try await askOBD(nil, 10.0)
-        let found = protocolNumber((try? await link.at("ATDPN")) ?? "")
-        if let found, found.id != "0", ladder.contains(found.id) {
+        /// One automatic search and what it settled on. `unable`: it ended in UNABLE TO CONNECT.
+        func automatic() async throws -> (found: Result?, unable: Bool) {
+            let first = try await askOBD(nil, link.searchTimeout)
+            let found = protocolNumber((try? await link.at("ATDPN")) ?? "")
+            guard let found, found.id != "0", ladder.contains(found.id) else { return (nil, unableToConnect(first)) }
             if isPositive(first, to: [0x01, 0x00]) {
-                return Result(protocolID: found.id, dialect: .classic, automatic: true)
+                return (Result(protocolID: found.id, dialect: .classic, automatic: true), false)
             }
             // The first answer was read before the protocol was known. If the search settled on K-line
             // or J1850, the same lines mean something else: ask once more and read them that way.
             if !isCAN(found.id) {
                 let again = try await askOBD(found.id, firstAnswerTimeout(def(found.id)))
                 if isPositive(again, to: [0x01, 0x00]) {
-                    return Result(protocolID: found.id, dialect: .classic, automatic: true)
+                    return (Result(protocolID: found.id, dialect: .classic, automatic: true), false)
                 }
             }
             // The search settled on a CAN protocol and nobody answered the classic request.
-            if isCAN(found.id), busAcknowledged(first) { ackedRate = canBitRate[found.id] }
-            if isCAN(found.id), busAcknowledged(first), let who = try await udsResponders(found.id) {
-                return Result(protocolID: found.id, dialect: .obdOnUds, automatic: true, responders: who)
+            if isCAN(found.id), busAcknowledged(first) {
+                if ackedRate == nil { ackedRate = canBitRate[found.id] }
+                if let who = try await udsResponders(found.id) {
+                    return (Result(protocolID: found.id, dialect: .obdOnUds, automatic: true, responders: who), false)
+                }
             }
+            return (nil, unableToConnect(first))
         }
+        let search = try await automatic()
+        if let found = search.found { return found }
 
         // 2. Every protocol by hand.
         var sawBus = false
-        for id in ladder {
-            try Task.checkCancellation()
-            if let acked = ackedRate, let rate = canBitRate[id], rate != acked { continue }
+        var skipped: [String] = []
+        /// One rung: the classic request, and on a CAN protocol that acknowledged it the OBD-on-UDS probes.
+        func tryProtocol(_ id: String) async throws -> Result? {
             // `ATTP` tries the protocol without storing it in the adapter. An adapter that does not know
             // the number answers `?`.
-            guard let reply = try? await link.at("ATTP\(id)"), ElmReply.normalized(reply).contains("OK") else { continue }
+            guard let reply = try? await link.at("ATTP\(id)"), ElmReply.normalized(reply).contains("OK") else { return nil }
             let parsed = try await askOBD(id, firstAnswerTimeout(def(id)))
             if isPositive(parsed, to: [0x01, 0x00]) {
                 return Result(protocolID: id, dialect: .classic, automatic: false)
             }
-            guard isCAN(id), busAcknowledged(parsed) else { continue }
+            guard isCAN(id), busAcknowledged(parsed) else { return nil }
             sawBus = true
-            ackedRate = canBitRate[id]
+            if ackedRate == nil { ackedRate = canBitRate[id] }
             if let who = try await udsResponders(id) {
                 return Result(protocolID: id, dialect: .obdOnUds, automatic: false, responders: who)
+            }
+            return nil
+        }
+        for id in ladder {
+            try Task.checkCancellation()
+            if let acked = ackedRate, let rate = canBitRate[id], rate != acked {
+                skipped.append(id)
+                continue
+            }
+            if let found = try await tryProtocol(id) { return found }
+        }
+        // 3. Nothing anywhere: the rate that was skipped, once, when the adapter's NO DATA may not have
+        // been an acknowledgement at all.
+        if retrySkippedRate {
+            for id in skipped {
+                try Task.checkCancellation()
+                if let found = try await tryProtocol(id) { return found }
             }
         }
         // Leave the adapter searching by itself again, as it was found.
         _ = try? await link.at("ATSP0")
+        // 4. No bus anywhere and the search had said UNABLE TO CONNECT: the ignition may have been off or
+        // still coming on. The search once more after a pause (`searchAttempts` in all), and no sweep after it.
+        var searches = 1
+        while search.unable, !sawBus, searches < max(1, searchAttempts) {
+            try Task.checkCancellation()
+            try await link.pause(searchRetryPause)
+            let again = try await automatic()
+            if let found = again.found { return found }
+            searches += 1
+            _ = try? await link.at("ATSP0")
+            if !again.unable { break }
+        }
         throw Failure.nothingAnswered(sawBus: sawBus)
     }
 

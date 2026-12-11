@@ -61,6 +61,13 @@ enum VAGScan {
     static let dtcRequest: [UInt8] = [0x19, 0x02, 0x2D]
     static let dtcRequestAll: [UInt8] = UDS.readByStatusMask
 
+    /// The adapter's own wait for a module's probe and reads in the VW-group scan: the ELM327 default
+    /// (`ATST32`, 0.2 s), so no timing command is needed per module. Enough for a module that is there —
+    /// on the reference car every one answered `22 F197` within about 0.1 s, the slow ones with "response
+    /// pending" first — and a catalogue address that stays silent under it is asked once more under the
+    /// long wait before it is called absent.
+    static let quickWait: TimeInterval = 0.2
+
     /// True when the module refused a 19 request outright (`7F 19 <nrc>`, not "response pending").
     static func refused(_ responses: [EcuResponse]) -> Bool {
         responses.contains { $0.payload.count >= 3 && $0.payload[0] == 0x7F && $0.payload[1] == 0x19 && $0.payload[2] != 0x78 }

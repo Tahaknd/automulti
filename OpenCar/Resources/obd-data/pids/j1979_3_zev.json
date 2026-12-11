@@ -82,6 +82,7 @@
       "sid": "22",
       "key": "read_current_data",
       "name": "Current ZEV data by DID",
+      "name_tr": "DID ile anlık ZEV verileri",
       "request": "22 <DID F4xx/F5xx/F7xx>{1-6}",
       "response": "62 {<DID> <data>}*",
       "layout": "read_dids",
@@ -101,6 +102,7 @@
       "sid": "22",
       "key": "read_vehicle_info",
       "name": "Vehicle information (InfoType DIDs)",
+      "name_tr": "Araç bilgileri (bilgi türü DID'leri)",
       "request": "22 F8 <ITID>",
       "response": "62 F8 <ITID> <data>",
       "layout": "read_dids",
@@ -123,6 +125,7 @@
       "sub": "42",
       "key": "read_zev_dtcs",
       "name": "Regulated ZEV propulsion DTCs",
+      "name_tr": "Mevzuat kapsamındaki ZEV tahrik arıza kodları",
       "request": "19 42 33 <08|04> 02",
       "response": "59 42 33 <status avail> <severity avail> <format> {<severity> <DTC> <status>}*",
       "layout": "dtc_by_severity",
@@ -142,6 +145,7 @@
       "sid": "14",
       "key": "clear_zev_dtcs",
       "name": "Clear regulated diagnostic information",
+      "name_tr": "Mevzuat kapsamındaki arıza kayıtlarını silme",
       "request": "14 FF FF 33",
       "response": "54",
       "layout": "clear",
@@ -164,6 +168,7 @@
       "sub": "01",
       "key": "start_routine",
       "name": "Regulation-required routines",
+      "name_tr": "Mevzuatın gerektirdiği rutinler",
       "request": "31 01 <RID> [<options>]",
       "response": "71 01 <RID> <info> [<status>]",
       "layout": "routine_start",
@@ -463,6 +468,7 @@
       "bit": 0,
       "key": "test_failed",
       "name": "Test failed now",
+      "name_tr": "Test şu anda başarısız",
       "use": "mandatory",
       "source": "sae_j1979_3#6.1",
       "confidence": "standard"
@@ -471,6 +477,7 @@
       "bit": 1,
       "key": "failed_this_cycle",
       "name": "Failed this operation cycle",
+      "name_tr": "Bu çalışma çevriminde başarısız",
       "use": "mandatory",
       "source": "sae_j1979_3#6.1",
       "confidence": "standard"
@@ -479,6 +486,7 @@
       "bit": 2,
       "key": "pending",
       "name": "Pending",
+      "name_tr": "Bekleyen",
       "use": "mandatory",
       "source": "sae_j1979_3#6.1",
       "confidence": "standard"
@@ -487,6 +495,7 @@
       "bit": 3,
       "key": "confirmed",
       "name": "Confirmed",
+      "name_tr": "Onaylanmış",
       "use": "mandatory",
       "source": "sae_j1979_3#6.1",
       "confidence": "standard"
@@ -495,6 +504,7 @@
       "bit": 4,
       "key": "not_completed_since_clear",
       "name": "Not completed since clear",
+      "name_tr": "Silmeden beri tamamlanmadı",
       "use": "mandatory",
       "source": "sae_j1979_3#6.1",
       "confidence": "standard"
@@ -503,6 +513,7 @@
       "bit": 5,
       "key": "failed_since_clear",
       "name": "Failed since clear",
+      "name_tr": "Silmeden beri başarısız",
       "use": "optional",
       "source": "sae_j1979_3#6.1",
       "confidence": "standard"
@@ -511,6 +522,7 @@
       "bit": 6,
       "key": "not_completed_this_cycle",
       "name": "Not completed this cycle",
+      "name_tr": "Bu çevrimde tamamlanmadı",
       "use": "mandatory",
       "source": "sae_j1979_3#6.1",
       "confidence": "standard"
@@ -519,6 +531,7 @@
       "bit": 7,
       "key": "warning_indicator",
       "name": "Warning indicator requested",
+      "name_tr": "Uyarı lambası isteniyor",
       "use": "optional",
       "source": "sae_j1979_3#6.1",
       "confidence": "standard"
@@ -529,6 +542,7 @@
       "id": "F400",
       "key": "supported_f400",
       "name": "Supported DIDs F401-F420",
+      "name_tr": "Desteklenen DID'ler F401-F420",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -540,6 +554,7 @@
       "id": "F420",
       "key": "supported_f420",
       "name": "Supported DIDs F421-F440",
+      "name_tr": "Desteklenen DID'ler F421-F440",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -551,6 +566,7 @@
       "id": "F440",
       "key": "supported_f440",
       "name": "Supported DIDs F441-F460",
+      "name_tr": "Desteklenen DID'ler F441-F460",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -562,6 +578,7 @@
       "id": "F460",
       "key": "supported_f460",
       "name": "Supported DIDs F461-F480",
+      "name_tr": "Desteklenen DID'ler F461-F480",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -573,6 +590,7 @@
       "id": "F480",
       "key": "supported_f480",
       "name": "Supported DIDs F481-F4A0",
+      "name_tr": "Desteklenen DID'ler F481-F4A0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -584,6 +602,7 @@
       "id": "F4A0",
       "key": "supported_f4a0",
       "name": "Supported DIDs F4A1-F4C0",
+      "name_tr": "Desteklenen DID'ler F4A1-F4C0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -595,6 +614,7 @@
       "id": "F4C0",
       "key": "supported_f4c0",
       "name": "Supported DIDs F4C1-F4E0",
+      "name_tr": "Desteklenen DID'ler F4C1-F4E0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -606,6 +626,7 @@
       "id": "F4E0",
       "key": "supported_f4e0",
       "name": "Supported DIDs F4E1-F500",
+      "name_tr": "Desteklenen DID'ler F4E1-F500",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -617,6 +638,7 @@
       "id": "F800",
       "key": "supported_f800",
       "name": "Supported DIDs F801-F820",
+      "name_tr": "Desteklenen DID'ler F801-F820",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -628,6 +650,7 @@
       "id": "F880",
       "key": "supported_f880",
       "name": "Supported DIDs F881-F8A0",
+      "name_tr": "Desteklenen DID'ler F881-F8A0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -639,6 +662,7 @@
       "id": "F8A0",
       "key": "supported_f8a0",
       "name": "Supported DIDs F8A1-F8C0",
+      "name_tr": "Desteklenen DID'ler F8A1-F8C0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -650,6 +674,7 @@
       "id": "F40D",
       "key": "vehicle_speed",
       "name": "Vehicle speed",
+      "name_tr": "Araç hızı",
       "pid": "0D",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F40D",
@@ -660,6 +685,7 @@
       "id": "F41C",
       "key": "obd_requirement",
       "name": "OBD requirement the vehicle is certified to",
+      "name_tr": "Aracın uyduğu OBD standardı",
       "pid": "1C",
       "regulation": "all OBDonUDS / ZEVonUDS ECUs",
       "source": "sae_j1979_da#Annex B F41C",
@@ -670,6 +696,7 @@
       "id": "F41F",
       "key": "run_time",
       "name": "Time since start (propulsion system active)",
+      "name_tr": "Çalıştırmadan beri geçen süre (tahrik sistemi etkin)",
       "pid": "1F",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F41F",
@@ -680,6 +707,7 @@
       "id": "F421",
       "key": "distance_mil_on",
       "name": "Distance with MIL on",
+      "name_tr": "Arıza lambası (MIL) yanarken gidilen mesafe",
       "pid": "21",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F421",
@@ -690,6 +718,7 @@
       "id": "F430",
       "key": "warmups_since_clear",
       "name": "Warm-ups / cycles since clear",
+      "name_tr": "Silmeden beri ısınma / çevrim sayısı",
       "pid": "30",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F430",
@@ -700,6 +729,7 @@
       "id": "F431",
       "key": "distance_since_clear",
       "name": "Distance since clear",
+      "name_tr": "Silmeden beri gidilen mesafe",
       "pid": "31",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F431",
@@ -710,6 +740,7 @@
       "id": "F449",
       "key": "accelerator_d",
       "name": "Accelerator pedal position D",
+      "name_tr": "Gaz pedalı konumu D",
       "pid": "49",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F449",
@@ -720,6 +751,7 @@
       "id": "F44A",
       "key": "accelerator_e",
       "name": "Accelerator pedal position E",
+      "name_tr": "Gaz pedalı konumu E",
       "pid": "4A",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F44A",
@@ -730,6 +762,7 @@
       "id": "F44B",
       "key": "accelerator_f",
       "name": "Accelerator pedal position F",
+      "name_tr": "Gaz pedalı konumu F",
       "pid": "4B",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F44B",
@@ -740,6 +773,7 @@
       "id": "F44D",
       "key": "time_mil_on",
       "name": "Time with MIL on",
+      "name_tr": "Arıza lambası (MIL) yanarken geçen süre",
       "pid": "4D",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F44D",
@@ -750,6 +784,7 @@
       "id": "F44E",
       "key": "time_since_clear",
       "name": "Time since clear",
+      "name_tr": "Silmeden beri geçen süre",
       "pid": "4E",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
       "source": "sae_j1979_da#Annex B F44E",
@@ -760,11 +795,13 @@
       "id": "F45B",
       "key": "hv_soc",
       "name": "Traction battery state of charge (usable energy left)",
+      "name_tr": "Çekiş bataryası şarj durumu (SoC, kalan kullanılabilir enerji)",
       "bytes": 1,
       "fields": [
         {
           "key": "hv_soc",
           "name": "State of charge",
+          "name_tr": "Şarj durumu (SoC)",
           "formula": "A*100/255",
           "unit": "%",
           "min": 0,
@@ -782,48 +819,60 @@
       "id": "F49A",
       "key": "hybrid_ev_system",
       "name": "Hybrid / EV system: charging mode, battery voltage and current",
+      "name_tr": "Hibrit / EV sistemi: şarj modu, batarya voltajı ve akımı",
       "bytes": 6,
       "fields": [
         {
           "key": "hev_data_supported",
           "name": "Values reported",
+          "name_tr": "Bildirilen değerler",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "charging_state",
-              "name": "Charging state"
+              "name": "Charging state",
+              "name_tr": "Şarj durumu (mod)"
             },
             {
               "bit": 1,
               "key": "battery_voltage",
-              "name": "Battery voltage"
+              "name": "Battery voltage",
+              "name_tr": "Batarya voltajı"
             },
             {
               "bit": 2,
               "key": "battery_current",
-              "name": "Battery current"
+              "name": "Battery current",
+              "name_tr": "Batarya akımı"
             },
             {
               "bit": 3,
               "key": "enhanced_charging_state",
-              "name": "Enhanced charging state"
+              "name": "Enhanced charging state",
+              "name_tr": "Genişletilmiş şarj durumu (mod)"
             }
           ]
         },
         {
           "key": "hev_charge_mode",
           "name": "Charge mode",
+          "name_tr": "Şarj modu",
           "formula": "bit(B,0)",
           "enum": {
             "0": "charge sustaining / not a PHEV",
             "1": "charge depleting"
+          },
+          "enum_tr": {
+            "0": "şarj koruyan mod / şarj edilebilir hibrit (PHEV) değil",
+            "1": "şarj tüketen mod"
           },
           "valid_if": "bit(A,0)"
         },
         {
           "key": "hev_charge_mode_enhanced",
           "name": "Charge mode (enhanced)",
+          "name_tr": "Şarj modu (genişletilmiş)",
           "formula": "bits(B,1,2)",
           "enum": {
             "0": "charge sustaining (propulsion active) / not a PHEV",
@@ -831,11 +880,18 @@
             "2": "charge increasing (propulsion active)",
             "3": "propulsion not active"
           },
+          "enum_tr": {
+            "0": "şarj koruyan mod (tahrik etkin) / şarj edilebilir hibrit (PHEV) değil",
+            "1": "şarj tüketen mod (tahrik etkin)",
+            "2": "şarj artıran mod (tahrik etkin)",
+            "3": "tahrik etkin değil"
+          },
           "valid_if": "bit(A,3)"
         },
         {
           "key": "hev_battery_voltage",
           "name": "Battery system voltage",
+          "name_tr": "Batarya sistemi voltajı",
           "formula": "u16(C,D)*0.015625",
           "unit": "V",
           "min": 0,
@@ -845,6 +901,7 @@
         {
           "key": "hev_battery_current",
           "name": "Battery system current (negative = charging)",
+          "name_tr": "Batarya sistemi akımı (negatif = şarj)",
           "formula": "s16(E,F)/10",
           "unit": "A",
           "min": -3276.8,
@@ -862,11 +919,13 @@
       "id": "F4A6",
       "key": "odometer",
       "name": "Odometer",
+      "name_tr": "Kilometre sayacı",
       "bytes": 4,
       "fields": [
         {
           "key": "odometer",
           "name": "Odometer",
+          "name_tr": "Kilometre sayacı",
           "formula": "u32(A,B,C,D)/10",
           "unit": "km",
           "min": 0,
@@ -884,11 +943,13 @@
       "id": "F4B2",
       "key": "hv_soh",
       "name": "Traction battery state of health",
+      "name_tr": "Çekiş bataryası sağlık durumu (SoH)",
       "bytes": 1,
       "fields": [
         {
           "key": "hv_soh",
           "name": "State of health (usable energy vs. new)",
+          "name_tr": "Sağlık durumu (SoH; kullanılabilir enerjinin yeni bataryaya oranı)",
           "formula": "A*100/255",
           "unit": "%",
           "min": 0,
@@ -906,58 +967,69 @@
       "id": "F4B3",
       "key": "hvesp_charge_rate",
       "name": "Charge rate per battery pack",
+      "name_tr": "Batarya paketi başına şarj gücü",
       "bytes": 19,
       "fields": [
         {
           "key": "charge_rate_supported",
           "name": "charge rate reported for pack / unit A-H",
+          "name_tr": "Şarj gücü: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "pack_a",
-              "name": "Pack A"
+              "name": "Pack A",
+              "name_tr": "Paket A"
             },
             {
               "bit": 1,
               "key": "pack_b",
-              "name": "Pack B"
+              "name": "Pack B",
+              "name_tr": "Paket B"
             },
             {
               "bit": 2,
               "key": "pack_c",
-              "name": "Pack C"
+              "name": "Pack C",
+              "name_tr": "Paket C"
             },
             {
               "bit": 3,
               "key": "pack_d",
-              "name": "Pack D"
+              "name": "Pack D",
+              "name_tr": "Paket D"
             },
             {
               "bit": 4,
               "key": "pack_e",
-              "name": "Pack E"
+              "name": "Pack E",
+              "name_tr": "Paket E"
             },
             {
               "bit": 5,
               "key": "pack_f",
-              "name": "Pack F"
+              "name": "Pack F",
+              "name_tr": "Paket F"
             },
             {
               "bit": 6,
               "key": "pack_g",
-              "name": "Pack G"
+              "name": "Pack G",
+              "name_tr": "Paket G"
             },
             {
               "bit": 7,
               "key": "pack_h",
-              "name": "Pack H"
+              "name": "Pack H",
+              "name_tr": "Paket H"
             }
           ]
         },
         {
           "key": "charge_rate_system",
           "name": "Actual charge rate, whole storage system",
+          "name_tr": "Güncel şarj gücü, tüm enerji depolama sistemi",
           "formula": "u16(B,C)*0.05",
           "unit": "kW",
           "min": 0,
@@ -966,6 +1038,7 @@
         {
           "key": "charge_rate_a",
           "name": "Actual charge rate, pack A",
+          "name_tr": "Güncel şarj gücü, paket A",
           "formula": "u16(D,E)*0.05",
           "unit": "kW",
           "min": 0,
@@ -975,6 +1048,7 @@
         {
           "key": "charge_rate_b",
           "name": "Actual charge rate, pack B",
+          "name_tr": "Güncel şarj gücü, paket B",
           "formula": "u16(F,G)*0.05",
           "unit": "kW",
           "min": 0,
@@ -984,6 +1058,7 @@
         {
           "key": "charge_rate_c",
           "name": "Actual charge rate, pack C",
+          "name_tr": "Güncel şarj gücü, paket C",
           "formula": "u16(H,I)*0.05",
           "unit": "kW",
           "min": 0,
@@ -993,6 +1068,7 @@
         {
           "key": "charge_rate_d",
           "name": "Actual charge rate, pack D",
+          "name_tr": "Güncel şarj gücü, paket D",
           "formula": "u16(J,K)*0.05",
           "unit": "kW",
           "min": 0,
@@ -1002,6 +1078,7 @@
         {
           "key": "charge_rate_e",
           "name": "Actual charge rate, pack E",
+          "name_tr": "Güncel şarj gücü, paket E",
           "formula": "u16(L,M)*0.05",
           "unit": "kW",
           "min": 0,
@@ -1011,6 +1088,7 @@
         {
           "key": "charge_rate_f",
           "name": "Actual charge rate, pack F",
+          "name_tr": "Güncel şarj gücü, paket F",
           "formula": "u16(N,O)*0.05",
           "unit": "kW",
           "min": 0,
@@ -1020,6 +1098,7 @@
         {
           "key": "charge_rate_g",
           "name": "Actual charge rate, pack G",
+          "name_tr": "Güncel şarj gücü, paket G",
           "formula": "u16(P,Q)*0.05",
           "unit": "kW",
           "min": 0,
@@ -1029,6 +1108,7 @@
         {
           "key": "charge_rate_h",
           "name": "Actual charge rate, pack H",
+          "name_tr": "Güncel şarj gücü, paket H",
           "formula": "u16(R,S)*0.05",
           "unit": "kW",
           "min": 0,
@@ -1045,58 +1125,69 @@
       "id": "F4B5",
       "key": "hvesp_current",
       "name": "Current per battery pack",
+      "name_tr": "Batarya paketi başına akım",
       "bytes": 19,
       "fields": [
         {
           "key": "hv_current_supported",
           "name": "hv current reported for pack / unit A-H",
+          "name_tr": "Akım: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "pack_a",
-              "name": "Pack A"
+              "name": "Pack A",
+              "name_tr": "Paket A"
             },
             {
               "bit": 1,
               "key": "pack_b",
-              "name": "Pack B"
+              "name": "Pack B",
+              "name_tr": "Paket B"
             },
             {
               "bit": 2,
               "key": "pack_c",
-              "name": "Pack C"
+              "name": "Pack C",
+              "name_tr": "Paket C"
             },
             {
               "bit": 3,
               "key": "pack_d",
-              "name": "Pack D"
+              "name": "Pack D",
+              "name_tr": "Paket D"
             },
             {
               "bit": 4,
               "key": "pack_e",
-              "name": "Pack E"
+              "name": "Pack E",
+              "name_tr": "Paket E"
             },
             {
               "bit": 5,
               "key": "pack_f",
-              "name": "Pack F"
+              "name": "Pack F",
+              "name_tr": "Paket F"
             },
             {
               "bit": 6,
               "key": "pack_g",
-              "name": "Pack G"
+              "name": "Pack G",
+              "name_tr": "Paket G"
             },
             {
               "bit": 7,
               "key": "pack_h",
-              "name": "Pack H"
+              "name": "Pack H",
+              "name_tr": "Paket H"
             }
           ]
         },
         {
           "key": "hv_current_system",
           "name": "Current, whole storage system",
+          "name_tr": "Akım, tüm enerji depolama sistemi",
           "formula": "u16(B,C)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1105,6 +1196,7 @@
         {
           "key": "hv_current_a",
           "name": "Current, pack A",
+          "name_tr": "Akım, paket A",
           "formula": "u16(D,E)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1114,6 +1206,7 @@
         {
           "key": "hv_current_b",
           "name": "Current, pack B",
+          "name_tr": "Akım, paket B",
           "formula": "u16(F,G)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1123,6 +1216,7 @@
         {
           "key": "hv_current_c",
           "name": "Current, pack C",
+          "name_tr": "Akım, paket C",
           "formula": "u16(H,I)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1132,6 +1226,7 @@
         {
           "key": "hv_current_d",
           "name": "Current, pack D",
+          "name_tr": "Akım, paket D",
           "formula": "u16(J,K)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1141,6 +1236,7 @@
         {
           "key": "hv_current_e",
           "name": "Current, pack E",
+          "name_tr": "Akım, paket E",
           "formula": "u16(L,M)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1150,6 +1246,7 @@
         {
           "key": "hv_current_f",
           "name": "Current, pack F",
+          "name_tr": "Akım, paket F",
           "formula": "u16(N,O)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1159,6 +1256,7 @@
         {
           "key": "hv_current_g",
           "name": "Current, pack G",
+          "name_tr": "Akım, paket G",
           "formula": "u16(P,Q)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1168,6 +1266,7 @@
         {
           "key": "hv_current_h",
           "name": "Current, pack H",
+          "name_tr": "Akım, paket H",
           "formula": "u16(R,S)*0.05-1600",
           "unit": "A",
           "min": -1600,
@@ -1186,58 +1285,69 @@
       "id": "F4B6",
       "key": "hvesp_voltage",
       "name": "Voltage per battery pack",
+      "name_tr": "Batarya paketi başına voltaj",
       "bytes": 19,
       "fields": [
         {
           "key": "hv_voltage_supported",
           "name": "hv voltage reported for pack / unit A-H",
+          "name_tr": "Voltaj: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "pack_a",
-              "name": "Pack A"
+              "name": "Pack A",
+              "name_tr": "Paket A"
             },
             {
               "bit": 1,
               "key": "pack_b",
-              "name": "Pack B"
+              "name": "Pack B",
+              "name_tr": "Paket B"
             },
             {
               "bit": 2,
               "key": "pack_c",
-              "name": "Pack C"
+              "name": "Pack C",
+              "name_tr": "Paket C"
             },
             {
               "bit": 3,
               "key": "pack_d",
-              "name": "Pack D"
+              "name": "Pack D",
+              "name_tr": "Paket D"
             },
             {
               "bit": 4,
               "key": "pack_e",
-              "name": "Pack E"
+              "name": "Pack E",
+              "name_tr": "Paket E"
             },
             {
               "bit": 5,
               "key": "pack_f",
-              "name": "Pack F"
+              "name": "Pack F",
+              "name_tr": "Paket F"
             },
             {
               "bit": 6,
               "key": "pack_g",
-              "name": "Pack G"
+              "name": "Pack G",
+              "name_tr": "Paket G"
             },
             {
               "bit": 7,
               "key": "pack_h",
-              "name": "Pack H"
+              "name": "Pack H",
+              "name_tr": "Paket H"
             }
           ]
         },
         {
           "key": "hv_voltage_system",
           "name": "Voltage, whole storage system",
+          "name_tr": "Voltaj, tüm enerji depolama sistemi",
           "formula": "u16(B,C)*0.05",
           "unit": "V",
           "min": 0,
@@ -1246,6 +1356,7 @@
         {
           "key": "hv_voltage_a",
           "name": "Voltage, pack A",
+          "name_tr": "Voltaj, paket A",
           "formula": "u16(D,E)*0.05",
           "unit": "V",
           "min": 0,
@@ -1255,6 +1366,7 @@
         {
           "key": "hv_voltage_b",
           "name": "Voltage, pack B",
+          "name_tr": "Voltaj, paket B",
           "formula": "u16(F,G)*0.05",
           "unit": "V",
           "min": 0,
@@ -1264,6 +1376,7 @@
         {
           "key": "hv_voltage_c",
           "name": "Voltage, pack C",
+          "name_tr": "Voltaj, paket C",
           "formula": "u16(H,I)*0.05",
           "unit": "V",
           "min": 0,
@@ -1273,6 +1386,7 @@
         {
           "key": "hv_voltage_d",
           "name": "Voltage, pack D",
+          "name_tr": "Voltaj, paket D",
           "formula": "u16(J,K)*0.05",
           "unit": "V",
           "min": 0,
@@ -1282,6 +1396,7 @@
         {
           "key": "hv_voltage_e",
           "name": "Voltage, pack E",
+          "name_tr": "Voltaj, paket E",
           "formula": "u16(L,M)*0.05",
           "unit": "V",
           "min": 0,
@@ -1291,6 +1406,7 @@
         {
           "key": "hv_voltage_f",
           "name": "Voltage, pack F",
+          "name_tr": "Voltaj, paket F",
           "formula": "u16(N,O)*0.05",
           "unit": "V",
           "min": 0,
@@ -1300,6 +1416,7 @@
         {
           "key": "hv_voltage_g",
           "name": "Voltage, pack G",
+          "name_tr": "Voltaj, paket G",
           "formula": "u16(P,Q)*0.05",
           "unit": "V",
           "min": 0,
@@ -1309,6 +1426,7 @@
         {
           "key": "hv_voltage_h",
           "name": "Voltage, pack H",
+          "name_tr": "Voltaj, paket H",
           "formula": "u16(R,S)*0.05",
           "unit": "V",
           "min": 0,
@@ -1326,48 +1444,57 @@
       "id": "F4B7",
       "key": "hv_battery_temps",
       "name": "Battery temperatures and thermal state",
+      "name_tr": "Batarya sıcaklıkları ve ısıl durum",
       "bytes": 7,
       "fields": [
         {
           "key": "hv_temps_supported",
           "name": "Values reported",
+          "name_tr": "Bildirilen değerler",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "min_cell",
-              "name": "Min cell temperature"
+              "name": "Min cell temperature",
+              "name_tr": "En düşük hücre sıcaklığı"
             },
             {
               "bit": 1,
               "key": "max_cell",
-              "name": "Max cell temperature"
+              "name": "Max cell temperature",
+              "name_tr": "En yüksek hücre sıcaklığı"
             },
             {
               "bit": 2,
               "key": "avg_cell",
-              "name": "Average cell temperature"
+              "name": "Average cell temperature",
+              "name_tr": "Ortalama hücre sıcaklığı"
             },
             {
               "bit": 3,
               "key": "bus_bar",
-              "name": "Bus bar temperature"
+              "name": "Bus bar temperature",
+              "name_tr": "Bara sıcaklığı"
             },
             {
               "bit": 4,
               "key": "coolant",
-              "name": "Coolant temperature"
+              "name": "Coolant temperature",
+              "name_tr": "Soğutma sıvısı sıcaklığı"
             },
             {
               "bit": 5,
               "key": "thermal_state",
-              "name": "Thermal state"
+              "name": "Thermal state",
+              "name_tr": "Isıl durum"
             }
           ]
         },
         {
           "key": "hv_cell_temp_min",
           "name": "Minimum cell temperature",
+          "name_tr": "En düşük hücre sıcaklığı",
           "formula": "B-40",
           "unit": "°C",
           "min": -40,
@@ -1377,6 +1504,7 @@
         {
           "key": "hv_cell_temp_max",
           "name": "Maximum cell temperature",
+          "name_tr": "En yüksek hücre sıcaklığı",
           "formula": "C-40",
           "unit": "°C",
           "min": -40,
@@ -1386,6 +1514,7 @@
         {
           "key": "hv_cell_temp_avg",
           "name": "Average cell temperature",
+          "name_tr": "Ortalama hücre sıcaklığı",
           "formula": "D-40",
           "unit": "°C",
           "min": -40,
@@ -1395,6 +1524,7 @@
         {
           "key": "hv_busbar_temp",
           "name": "Bus bar temperature",
+          "name_tr": "Bara sıcaklığı",
           "formula": "E-40",
           "unit": "°C",
           "min": -40,
@@ -1404,6 +1534,7 @@
         {
           "key": "hv_coolant_temp",
           "name": "Battery coolant temperature",
+          "name_tr": "Batarya soğutma sıvısı sıcaklığı",
           "formula": "F-40",
           "unit": "°C",
           "min": -40,
@@ -1413,6 +1544,7 @@
         {
           "key": "hv_thermal_state",
           "name": "Thermal management state",
+          "name_tr": "Isıl yönetim durumu",
           "formula": "G",
           "enum": {
             "0": "off",
@@ -1420,6 +1552,13 @@
             "2": "passive cooling",
             "3": "active heating",
             "4": "passive heating"
+          },
+          "enum_tr": {
+            "0": "kapalı",
+            "1": "aktif soğutma",
+            "2": "pasif soğutma",
+            "3": "aktif ısıtma",
+            "4": "pasif ısıtma"
           },
           "valid_if": "bit(A,5)"
         }
@@ -1433,11 +1572,13 @@
       "id": "F4B8",
       "key": "hv_time_since_balance",
       "name": "High-voltage active time since the last completed cell balancing",
+      "name_tr": "Son tamamlanan hücre dengelemesinden beri yüksek voltaj etkin süresi",
       "bytes": 2,
       "fields": [
         {
           "key": "hv_time_since_balance",
           "name": "Time since cell balancing completed",
+          "name_tr": "Hücre dengelemesi tamamlandığından beri geçen süre",
           "formula": "u16(A,B)",
           "unit": "min",
           "min": 0,
@@ -1453,11 +1594,13 @@
       "id": "F4B9",
       "key": "hv_cell_voltage_min_max",
       "name": "Minimum and maximum cell voltage",
+      "name_tr": "En düşük ve en yüksek hücre voltajı",
       "bytes": 4,
       "fields": [
         {
           "key": "hv_cell_voltage_min",
           "name": "Lowest cell voltage",
+          "name_tr": "En düşük hücre voltajı",
           "formula": "u16(A,B)/1000",
           "unit": "V",
           "min": 0,
@@ -1466,6 +1609,7 @@
         {
           "key": "hv_cell_voltage_max",
           "name": "Highest cell voltage",
+          "name_tr": "En yüksek hücre voltajı",
           "formula": "u16(C,D)/1000",
           "unit": "V",
           "min": 0,
@@ -1482,11 +1626,13 @@
       "id": "F4BA",
       "key": "hv_continuous_power",
       "name": "Battery continuous power and current limits",
+      "name_tr": "Batarya sürekli güç ve akım sınırları",
       "bytes": 5,
       "fields": [
         {
           "key": "hv_power_available",
           "name": "Continuous rated power available",
+          "name_tr": "Kullanılabilir sürekli anma gücü",
           "formula": "A*100/255",
           "unit": "%",
           "min": 0,
@@ -1495,6 +1641,7 @@
         {
           "key": "hv_charge_current_limit",
           "name": "Continuous charge current limit",
+          "name_tr": "Sürekli şarj akımı sınırı",
           "formula": "s16(B,C)/10",
           "unit": "A",
           "min": -3276.8,
@@ -1503,6 +1650,7 @@
         {
           "key": "hv_discharge_current_limit",
           "name": "Continuous discharge current limit",
+          "name_tr": "Sürekli deşarj akımı sınırı",
           "formula": "s16(D,E)/10",
           "unit": "A",
           "min": -3276.8,
@@ -1518,58 +1666,69 @@
       "id": "F4BD",
       "key": "hvess_energy_throughput",
       "name": "Battery total energy throughput",
+      "name_tr": "Batarya toplam enerji geçişi",
       "bytes": 37,
       "fields": [
         {
           "key": "energy_throughput_supported",
           "name": "energy throughput reported for pack / unit A-H",
+          "name_tr": "Enerji geçişi: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "pack_a",
-              "name": "Pack A"
+              "name": "Pack A",
+              "name_tr": "Paket A"
             },
             {
               "bit": 1,
               "key": "pack_b",
-              "name": "Pack B"
+              "name": "Pack B",
+              "name_tr": "Paket B"
             },
             {
               "bit": 2,
               "key": "pack_c",
-              "name": "Pack C"
+              "name": "Pack C",
+              "name_tr": "Paket C"
             },
             {
               "bit": 3,
               "key": "pack_d",
-              "name": "Pack D"
+              "name": "Pack D",
+              "name_tr": "Paket D"
             },
             {
               "bit": 4,
               "key": "pack_e",
-              "name": "Pack E"
+              "name": "Pack E",
+              "name_tr": "Paket E"
             },
             {
               "bit": 5,
               "key": "pack_f",
-              "name": "Pack F"
+              "name": "Pack F",
+              "name_tr": "Paket F"
             },
             {
               "bit": 6,
               "key": "pack_g",
-              "name": "Pack G"
+              "name": "Pack G",
+              "name_tr": "Paket G"
             },
             {
               "bit": 7,
               "key": "pack_h",
-              "name": "Pack H"
+              "name": "Pack H",
+              "name_tr": "Paket H"
             }
           ]
         },
         {
           "key": "energy_throughput_system",
           "name": "Total energy throughput, whole storage system",
+          "name_tr": "Toplam enerji geçişi, tüm enerji depolama sistemi",
           "formula": "u32(B,C,D,E)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1578,6 +1737,7 @@
         {
           "key": "energy_throughput_a",
           "name": "Total energy throughput, pack A",
+          "name_tr": "Toplam enerji geçişi, paket A",
           "formula": "u32(F,G,H,I)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1587,6 +1747,7 @@
         {
           "key": "energy_throughput_b",
           "name": "Total energy throughput, pack B",
+          "name_tr": "Toplam enerji geçişi, paket B",
           "formula": "u32(J,K,L,M)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1596,6 +1757,7 @@
         {
           "key": "energy_throughput_c",
           "name": "Total energy throughput, pack C",
+          "name_tr": "Toplam enerji geçişi, paket C",
           "formula": "u32(N,O,P,Q)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1605,6 +1767,7 @@
         {
           "key": "energy_throughput_d",
           "name": "Total energy throughput, pack D",
+          "name_tr": "Toplam enerji geçişi, paket D",
           "formula": "u32(R,S,T,U)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1614,6 +1777,7 @@
         {
           "key": "energy_throughput_e",
           "name": "Total energy throughput, pack E",
+          "name_tr": "Toplam enerji geçişi, paket E",
           "formula": "u32(V,W,X,Y)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1623,6 +1787,7 @@
         {
           "key": "energy_throughput_f",
           "name": "Total energy throughput, pack F",
+          "name_tr": "Toplam enerji geçişi, paket F",
           "formula": "u32(Z,AA,AB,AC)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1632,6 +1797,7 @@
         {
           "key": "energy_throughput_g",
           "name": "Total energy throughput, pack G",
+          "name_tr": "Toplam enerji geçişi, paket G",
           "formula": "u32(AD,AE,AF,AG)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1641,6 +1807,7 @@
         {
           "key": "energy_throughput_h",
           "name": "Total energy throughput, pack H",
+          "name_tr": "Toplam enerji geçişi, paket H",
           "formula": "u32(AH,AI,AJ,AK)*0.1",
           "unit": "kWh",
           "min": 0,
@@ -1658,58 +1825,69 @@
       "id": "F4BE",
       "key": "hvess_soh",
       "name": "Battery state of health per pack",
+      "name_tr": "Paket başına batarya sağlık durumu (SoH)",
       "bytes": 10,
       "fields": [
         {
           "key": "pack_soh_supported",
           "name": "pack soh reported for pack / unit A-H",
+          "name_tr": "Sağlık durumu (SoH): değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "pack_a",
-              "name": "Pack A"
+              "name": "Pack A",
+              "name_tr": "Paket A"
             },
             {
               "bit": 1,
               "key": "pack_b",
-              "name": "Pack B"
+              "name": "Pack B",
+              "name_tr": "Paket B"
             },
             {
               "bit": 2,
               "key": "pack_c",
-              "name": "Pack C"
+              "name": "Pack C",
+              "name_tr": "Paket C"
             },
             {
               "bit": 3,
               "key": "pack_d",
-              "name": "Pack D"
+              "name": "Pack D",
+              "name_tr": "Paket D"
             },
             {
               "bit": 4,
               "key": "pack_e",
-              "name": "Pack E"
+              "name": "Pack E",
+              "name_tr": "Paket E"
             },
             {
               "bit": 5,
               "key": "pack_f",
-              "name": "Pack F"
+              "name": "Pack F",
+              "name_tr": "Paket F"
             },
             {
               "bit": 6,
               "key": "pack_g",
-              "name": "Pack G"
+              "name": "Pack G",
+              "name_tr": "Paket G"
             },
             {
               "bit": 7,
               "key": "pack_h",
-              "name": "Pack H"
+              "name": "Pack H",
+              "name_tr": "Paket H"
             }
           ]
         },
         {
           "key": "pack_soh_system",
           "name": "State of health, whole storage system",
+          "name_tr": "Sağlık durumu, tüm enerji depolama sistemi",
           "formula": "B*0.4",
           "unit": "%",
           "min": 0,
@@ -1718,6 +1896,7 @@
         {
           "key": "pack_soh_a",
           "name": "State of health, pack A",
+          "name_tr": "Sağlık durumu, paket A",
           "formula": "C*0.4",
           "unit": "%",
           "min": 0,
@@ -1727,6 +1906,7 @@
         {
           "key": "pack_soh_b",
           "name": "State of health, pack B",
+          "name_tr": "Sağlık durumu, paket B",
           "formula": "D*0.4",
           "unit": "%",
           "min": 0,
@@ -1736,6 +1916,7 @@
         {
           "key": "pack_soh_c",
           "name": "State of health, pack C",
+          "name_tr": "Sağlık durumu, paket C",
           "formula": "E*0.4",
           "unit": "%",
           "min": 0,
@@ -1745,6 +1926,7 @@
         {
           "key": "pack_soh_d",
           "name": "State of health, pack D",
+          "name_tr": "Sağlık durumu, paket D",
           "formula": "F*0.4",
           "unit": "%",
           "min": 0,
@@ -1754,6 +1936,7 @@
         {
           "key": "pack_soh_e",
           "name": "State of health, pack E",
+          "name_tr": "Sağlık durumu, paket E",
           "formula": "G*0.4",
           "unit": "%",
           "min": 0,
@@ -1763,6 +1946,7 @@
         {
           "key": "pack_soh_f",
           "name": "State of health, pack F",
+          "name_tr": "Sağlık durumu, paket F",
           "formula": "H*0.4",
           "unit": "%",
           "min": 0,
@@ -1772,6 +1956,7 @@
         {
           "key": "pack_soh_g",
           "name": "State of health, pack G",
+          "name_tr": "Sağlık durumu, paket G",
           "formula": "I*0.4",
           "unit": "%",
           "min": 0,
@@ -1781,6 +1966,7 @@
         {
           "key": "pack_soh_h",
           "name": "State of health, pack H",
+          "name_tr": "Sağlık durumu, paket H",
           "formula": "J*0.4",
           "unit": "%",
           "min": 0,
@@ -1797,58 +1983,69 @@
       "id": "F4BF",
       "key": "hvess_soc_min",
       "name": "Recommended minimum state of charge",
+      "name_tr": "Önerilen asgari şarj durumu (SoC)",
       "bytes": 19,
       "fields": [
         {
           "key": "soc_min_recommended_supported",
           "name": "soc min recommended reported for pack / unit A-H",
+          "name_tr": "Önerilen asgari şarj durumu: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "pack_a",
-              "name": "Pack A"
+              "name": "Pack A",
+              "name_tr": "Paket A"
             },
             {
               "bit": 1,
               "key": "pack_b",
-              "name": "Pack B"
+              "name": "Pack B",
+              "name_tr": "Paket B"
             },
             {
               "bit": 2,
               "key": "pack_c",
-              "name": "Pack C"
+              "name": "Pack C",
+              "name_tr": "Paket C"
             },
             {
               "bit": 3,
               "key": "pack_d",
-              "name": "Pack D"
+              "name": "Pack D",
+              "name_tr": "Paket D"
             },
             {
               "bit": 4,
               "key": "pack_e",
-              "name": "Pack E"
+              "name": "Pack E",
+              "name_tr": "Paket E"
             },
             {
               "bit": 5,
               "key": "pack_f",
-              "name": "Pack F"
+              "name": "Pack F",
+              "name_tr": "Paket F"
             },
             {
               "bit": 6,
               "key": "pack_g",
-              "name": "Pack G"
+              "name": "Pack G",
+              "name_tr": "Paket G"
             },
             {
               "bit": 7,
               "key": "pack_h",
-              "name": "Pack H"
+              "name": "Pack H",
+              "name_tr": "Paket H"
             }
           ]
         },
         {
           "key": "soc_min_recommended_system",
           "name": "Recommended minimum state of charge, whole storage system",
+          "name_tr": "Önerilen asgari şarj durumu, tüm enerji depolama sistemi",
           "formula": "u16(B,C)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1857,6 +2054,7 @@
         {
           "key": "soc_min_recommended_a",
           "name": "Recommended minimum state of charge, pack A",
+          "name_tr": "Önerilen asgari şarj durumu, paket A",
           "formula": "u16(D,E)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1866,6 +2064,7 @@
         {
           "key": "soc_min_recommended_b",
           "name": "Recommended minimum state of charge, pack B",
+          "name_tr": "Önerilen asgari şarj durumu, paket B",
           "formula": "u16(F,G)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1875,6 +2074,7 @@
         {
           "key": "soc_min_recommended_c",
           "name": "Recommended minimum state of charge, pack C",
+          "name_tr": "Önerilen asgari şarj durumu, paket C",
           "formula": "u16(H,I)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1884,6 +2084,7 @@
         {
           "key": "soc_min_recommended_d",
           "name": "Recommended minimum state of charge, pack D",
+          "name_tr": "Önerilen asgari şarj durumu, paket D",
           "formula": "u16(J,K)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1893,6 +2094,7 @@
         {
           "key": "soc_min_recommended_e",
           "name": "Recommended minimum state of charge, pack E",
+          "name_tr": "Önerilen asgari şarj durumu, paket E",
           "formula": "u16(L,M)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1902,6 +2104,7 @@
         {
           "key": "soc_min_recommended_f",
           "name": "Recommended minimum state of charge, pack F",
+          "name_tr": "Önerilen asgari şarj durumu, paket F",
           "formula": "u16(N,O)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1911,6 +2114,7 @@
         {
           "key": "soc_min_recommended_g",
           "name": "Recommended minimum state of charge, pack G",
+          "name_tr": "Önerilen asgari şarj durumu, paket G",
           "formula": "u16(P,Q)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1920,6 +2124,7 @@
         {
           "key": "soc_min_recommended_h",
           "name": "Recommended minimum state of charge, pack H",
+          "name_tr": "Önerilen asgari şarj durumu, paket H",
           "formula": "u16(R,S)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1936,58 +2141,69 @@
       "id": "F4C1",
       "key": "hvess_soc_max",
       "name": "Recommended maximum state of charge",
+      "name_tr": "Önerilen azami şarj durumu (SoC)",
       "bytes": 19,
       "fields": [
         {
           "key": "soc_max_recommended_supported",
           "name": "soc max recommended reported for pack / unit A-H",
+          "name_tr": "Önerilen azami şarj durumu: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "pack_a",
-              "name": "Pack A"
+              "name": "Pack A",
+              "name_tr": "Paket A"
             },
             {
               "bit": 1,
               "key": "pack_b",
-              "name": "Pack B"
+              "name": "Pack B",
+              "name_tr": "Paket B"
             },
             {
               "bit": 2,
               "key": "pack_c",
-              "name": "Pack C"
+              "name": "Pack C",
+              "name_tr": "Paket C"
             },
             {
               "bit": 3,
               "key": "pack_d",
-              "name": "Pack D"
+              "name": "Pack D",
+              "name_tr": "Paket D"
             },
             {
               "bit": 4,
               "key": "pack_e",
-              "name": "Pack E"
+              "name": "Pack E",
+              "name_tr": "Paket E"
             },
             {
               "bit": 5,
               "key": "pack_f",
-              "name": "Pack F"
+              "name": "Pack F",
+              "name_tr": "Paket F"
             },
             {
               "bit": 6,
               "key": "pack_g",
-              "name": "Pack G"
+              "name": "Pack G",
+              "name_tr": "Paket G"
             },
             {
               "bit": 7,
               "key": "pack_h",
-              "name": "Pack H"
+              "name": "Pack H",
+              "name_tr": "Paket H"
             }
           ]
         },
         {
           "key": "soc_max_recommended_system",
           "name": "Recommended maximum state of charge, whole storage system",
+          "name_tr": "Önerilen azami şarj durumu, tüm enerji depolama sistemi",
           "formula": "u16(B,C)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -1996,6 +2212,7 @@
         {
           "key": "soc_max_recommended_a",
           "name": "Recommended maximum state of charge, pack A",
+          "name_tr": "Önerilen azami şarj durumu, paket A",
           "formula": "u16(D,E)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -2005,6 +2222,7 @@
         {
           "key": "soc_max_recommended_b",
           "name": "Recommended maximum state of charge, pack B",
+          "name_tr": "Önerilen azami şarj durumu, paket B",
           "formula": "u16(F,G)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -2014,6 +2232,7 @@
         {
           "key": "soc_max_recommended_c",
           "name": "Recommended maximum state of charge, pack C",
+          "name_tr": "Önerilen azami şarj durumu, paket C",
           "formula": "u16(H,I)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -2023,6 +2242,7 @@
         {
           "key": "soc_max_recommended_d",
           "name": "Recommended maximum state of charge, pack D",
+          "name_tr": "Önerilen azami şarj durumu, paket D",
           "formula": "u16(J,K)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -2032,6 +2252,7 @@
         {
           "key": "soc_max_recommended_e",
           "name": "Recommended maximum state of charge, pack E",
+          "name_tr": "Önerilen azami şarj durumu, paket E",
           "formula": "u16(L,M)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -2041,6 +2262,7 @@
         {
           "key": "soc_max_recommended_f",
           "name": "Recommended maximum state of charge, pack F",
+          "name_tr": "Önerilen azami şarj durumu, paket F",
           "formula": "u16(N,O)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -2050,6 +2272,7 @@
         {
           "key": "soc_max_recommended_g",
           "name": "Recommended maximum state of charge, pack G",
+          "name_tr": "Önerilen azami şarj durumu, paket G",
           "formula": "u16(P,Q)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -2059,6 +2282,7 @@
         {
           "key": "soc_max_recommended_h",
           "name": "Recommended maximum state of charge, pack H",
+          "name_tr": "Önerilen azami şarj durumu, paket H",
           "formula": "u16(R,S)*0.0015625",
           "unit": "%",
           "min": 0,
@@ -2075,58 +2299,69 @@
       "id": "F4C2",
       "key": "hvess_discharge_capacity",
       "name": "Battery discharge energy capacity",
+      "name_tr": "Batarya deşarj enerji kapasitesi",
       "bytes": 28,
       "fields": [
         {
           "key": "discharge_capacity_supported",
           "name": "discharge capacity reported for pack / unit A-H",
+          "name_tr": "Deşarj kapasitesi: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "pack_a",
-              "name": "Pack A"
+              "name": "Pack A",
+              "name_tr": "Paket A"
             },
             {
               "bit": 1,
               "key": "pack_b",
-              "name": "Pack B"
+              "name": "Pack B",
+              "name_tr": "Paket B"
             },
             {
               "bit": 2,
               "key": "pack_c",
-              "name": "Pack C"
+              "name": "Pack C",
+              "name_tr": "Paket C"
             },
             {
               "bit": 3,
               "key": "pack_d",
-              "name": "Pack D"
+              "name": "Pack D",
+              "name_tr": "Paket D"
             },
             {
               "bit": 4,
               "key": "pack_e",
-              "name": "Pack E"
+              "name": "Pack E",
+              "name_tr": "Paket E"
             },
             {
               "bit": 5,
               "key": "pack_f",
-              "name": "Pack F"
+              "name": "Pack F",
+              "name_tr": "Paket F"
             },
             {
               "bit": 6,
               "key": "pack_g",
-              "name": "Pack G"
+              "name": "Pack G",
+              "name_tr": "Paket G"
             },
             {
               "bit": 7,
               "key": "pack_h",
-              "name": "Pack H"
+              "name": "Pack H",
+              "name_tr": "Paket H"
             }
           ]
         },
         {
           "key": "discharge_capacity_system",
           "name": "Discharge energy capacity, whole storage system",
+          "name_tr": "Deşarj enerji kapasitesi, tüm enerji depolama sistemi",
           "formula": "u24(B,C,D)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2135,6 +2370,7 @@
         {
           "key": "discharge_capacity_a",
           "name": "Discharge energy capacity, pack A",
+          "name_tr": "Deşarj enerji kapasitesi, paket A",
           "formula": "u24(E,F,G)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2144,6 +2380,7 @@
         {
           "key": "discharge_capacity_b",
           "name": "Discharge energy capacity, pack B",
+          "name_tr": "Deşarj enerji kapasitesi, paket B",
           "formula": "u24(H,I,J)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2153,6 +2390,7 @@
         {
           "key": "discharge_capacity_c",
           "name": "Discharge energy capacity, pack C",
+          "name_tr": "Deşarj enerji kapasitesi, paket C",
           "formula": "u24(K,L,M)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2162,6 +2400,7 @@
         {
           "key": "discharge_capacity_d",
           "name": "Discharge energy capacity, pack D",
+          "name_tr": "Deşarj enerji kapasitesi, paket D",
           "formula": "u24(N,O,P)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2171,6 +2410,7 @@
         {
           "key": "discharge_capacity_e",
           "name": "Discharge energy capacity, pack E",
+          "name_tr": "Deşarj enerji kapasitesi, paket E",
           "formula": "u24(Q,R,S)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2180,6 +2420,7 @@
         {
           "key": "discharge_capacity_f",
           "name": "Discharge energy capacity, pack F",
+          "name_tr": "Deşarj enerji kapasitesi, paket F",
           "formula": "u24(T,U,V)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2189,6 +2430,7 @@
         {
           "key": "discharge_capacity_g",
           "name": "Discharge energy capacity, pack G",
+          "name_tr": "Deşarj enerji kapasitesi, paket G",
           "formula": "u24(W,X,Y)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2198,6 +2440,7 @@
         {
           "key": "discharge_capacity_h",
           "name": "Discharge energy capacity, pack H",
+          "name_tr": "Deşarj enerji kapasitesi, paket H",
           "formula": "u24(Z,AA,AB)*0.001",
           "unit": "kWh",
           "min": 0,
@@ -2214,58 +2457,69 @@
       "id": "F4CC",
       "key": "motor_rpm",
       "name": "Electric motor speed, motors A-H",
+      "name_tr": "Elektrik motoru devri, motor A-H",
       "bytes": 17,
       "fields": [
         {
           "key": "motor_supported",
           "name": "motor reported for pack / unit A-H",
+          "name_tr": "Motor değeri: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "motor_a",
-              "name": "Motor A"
+              "name": "Motor A",
+              "name_tr": "Motor A"
             },
             {
               "bit": 1,
               "key": "motor_b",
-              "name": "Motor B"
+              "name": "Motor B",
+              "name_tr": "Motor B"
             },
             {
               "bit": 2,
               "key": "motor_c",
-              "name": "Motor C"
+              "name": "Motor C",
+              "name_tr": "Motor C"
             },
             {
               "bit": 3,
               "key": "motor_d",
-              "name": "Motor D"
+              "name": "Motor D",
+              "name_tr": "Motor D"
             },
             {
               "bit": 4,
               "key": "motor_e",
-              "name": "Motor E"
+              "name": "Motor E",
+              "name_tr": "Motor E"
             },
             {
               "bit": 5,
               "key": "motor_f",
-              "name": "Motor F"
+              "name": "Motor F",
+              "name_tr": "Motor F"
             },
             {
               "bit": 6,
               "key": "motor_g",
-              "name": "Motor G"
+              "name": "Motor G",
+              "name_tr": "Motor G"
             },
             {
               "bit": 7,
               "key": "motor_h",
-              "name": "Motor H"
+              "name": "Motor H",
+              "name_tr": "Motor H"
             }
           ]
         },
         {
           "key": "motor_rpm_a",
           "name": "Speed, motor A",
+          "name_tr": "Devir, motor A",
           "formula": "s16(B,C)",
           "unit": "rpm",
           "min": -32768,
@@ -2275,6 +2529,7 @@
         {
           "key": "motor_rpm_b",
           "name": "Speed, motor B",
+          "name_tr": "Devir, motor B",
           "formula": "s16(D,E)",
           "unit": "rpm",
           "min": -32768,
@@ -2284,6 +2539,7 @@
         {
           "key": "motor_rpm_c",
           "name": "Speed, motor C",
+          "name_tr": "Devir, motor C",
           "formula": "s16(F,G)",
           "unit": "rpm",
           "min": -32768,
@@ -2293,6 +2549,7 @@
         {
           "key": "motor_rpm_d",
           "name": "Speed, motor D",
+          "name_tr": "Devir, motor D",
           "formula": "s16(H,I)",
           "unit": "rpm",
           "min": -32768,
@@ -2302,6 +2559,7 @@
         {
           "key": "motor_rpm_e",
           "name": "Speed, motor E",
+          "name_tr": "Devir, motor E",
           "formula": "s16(J,K)",
           "unit": "rpm",
           "min": -32768,
@@ -2311,6 +2569,7 @@
         {
           "key": "motor_rpm_f",
           "name": "Speed, motor F",
+          "name_tr": "Devir, motor F",
           "formula": "s16(L,M)",
           "unit": "rpm",
           "min": -32768,
@@ -2320,6 +2579,7 @@
         {
           "key": "motor_rpm_g",
           "name": "Speed, motor G",
+          "name_tr": "Devir, motor G",
           "formula": "s16(N,O)",
           "unit": "rpm",
           "min": -32768,
@@ -2329,6 +2589,7 @@
         {
           "key": "motor_rpm_h",
           "name": "Speed, motor H",
+          "name_tr": "Devir, motor H",
           "formula": "s16(P,Q)",
           "unit": "rpm",
           "min": -32768,
@@ -2345,58 +2606,69 @@
       "id": "F4CD",
       "key": "motor_torque",
       "name": "Electric motor torque, motors A-H",
+      "name_tr": "Elektrik motoru torku, motor A-H",
       "bytes": 17,
       "fields": [
         {
           "key": "motor_supported",
           "name": "motor reported for pack / unit A-H",
+          "name_tr": "Motor değeri: değer bildirilen paket / birim (A-H)",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "motor_a",
-              "name": "Motor A"
+              "name": "Motor A",
+              "name_tr": "Motor A"
             },
             {
               "bit": 1,
               "key": "motor_b",
-              "name": "Motor B"
+              "name": "Motor B",
+              "name_tr": "Motor B"
             },
             {
               "bit": 2,
               "key": "motor_c",
-              "name": "Motor C"
+              "name": "Motor C",
+              "name_tr": "Motor C"
             },
             {
               "bit": 3,
               "key": "motor_d",
-              "name": "Motor D"
+              "name": "Motor D",
+              "name_tr": "Motor D"
             },
             {
               "bit": 4,
               "key": "motor_e",
-              "name": "Motor E"
+              "name": "Motor E",
+              "name_tr": "Motor E"
             },
             {
               "bit": 5,
               "key": "motor_f",
-              "name": "Motor F"
+              "name": "Motor F",
+              "name_tr": "Motor F"
             },
             {
               "bit": 6,
               "key": "motor_g",
-              "name": "Motor G"
+              "name": "Motor G",
+              "name_tr": "Motor G"
             },
             {
               "bit": 7,
               "key": "motor_h",
-              "name": "Motor H"
+              "name": "Motor H",
+              "name_tr": "Motor H"
             }
           ]
         },
         {
           "key": "motor_torque_a",
           "name": "Torque, motor A",
+          "name_tr": "Tork, motor A",
           "formula": "s16(B,C)",
           "unit": "Nm",
           "min": -32768,
@@ -2406,6 +2678,7 @@
         {
           "key": "motor_torque_b",
           "name": "Torque, motor B",
+          "name_tr": "Tork, motor B",
           "formula": "s16(D,E)",
           "unit": "Nm",
           "min": -32768,
@@ -2415,6 +2688,7 @@
         {
           "key": "motor_torque_c",
           "name": "Torque, motor C",
+          "name_tr": "Tork, motor C",
           "formula": "s16(F,G)",
           "unit": "Nm",
           "min": -32768,
@@ -2424,6 +2698,7 @@
         {
           "key": "motor_torque_d",
           "name": "Torque, motor D",
+          "name_tr": "Tork, motor D",
           "formula": "s16(H,I)",
           "unit": "Nm",
           "min": -32768,
@@ -2433,6 +2708,7 @@
         {
           "key": "motor_torque_e",
           "name": "Torque, motor E",
+          "name_tr": "Tork, motor E",
           "formula": "s16(J,K)",
           "unit": "Nm",
           "min": -32768,
@@ -2442,6 +2718,7 @@
         {
           "key": "motor_torque_f",
           "name": "Torque, motor F",
+          "name_tr": "Tork, motor F",
           "formula": "s16(L,M)",
           "unit": "Nm",
           "min": -32768,
@@ -2451,6 +2728,7 @@
         {
           "key": "motor_torque_g",
           "name": "Torque, motor G",
+          "name_tr": "Tork, motor G",
           "formula": "s16(N,O)",
           "unit": "Nm",
           "min": -32768,
@@ -2460,6 +2738,7 @@
         {
           "key": "motor_torque_h",
           "name": "Torque, motor H",
+          "name_tr": "Tork, motor H",
           "formula": "s16(P,Q)",
           "unit": "Nm",
           "min": -32768,
@@ -2477,33 +2756,39 @@
       "id": "F4D0",
       "key": "hv_capacity_health",
       "name": "Battery capacity and health metrics",
+      "name_tr": "Batarya kapasite ve sağlık ölçütleri",
       "bytes": 7,
       "fields": [
         {
           "key": "capacity_metrics_supported",
           "name": "Values reported",
+          "name_tr": "Bildirilen değerler",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "distance_since_soh",
-              "name": "Distance since last SOH update"
+              "name": "Distance since last SOH update",
+              "name_tr": "Son SoH güncellemesinden beri mesafe"
             },
             {
               "bit": 1,
               "key": "reserve_remaining",
-              "name": "Remaining reserve energy"
+              "name": "Remaining reserve energy",
+              "name_tr": "Kalan yedek enerji"
             },
             {
               "bit": 2,
               "key": "reserve_initial",
-              "name": "Initial reserve energy"
+              "name": "Initial reserve energy",
+              "name_tr": "Başlangıç yedek enerjisi"
             }
           ]
         },
         {
           "key": "distance_since_soh_update",
           "name": "Distance since the last SOH calculation",
+          "name_tr": "Son SoH hesabından beri gidilen mesafe",
           "formula": "u16(B,C)",
           "unit": "km",
           "min": 0,
@@ -2513,6 +2798,7 @@
         {
           "key": "reserve_energy_remaining",
           "name": "Reserve energy not yet released",
+          "name_tr": "Henüz kullanıma açılmamış yedek enerji",
           "formula": "u16(D,E)/10",
           "unit": "kWh",
           "min": 0,
@@ -2522,6 +2808,7 @@
         {
           "key": "reserve_energy_initial",
           "name": "Reserve energy at the start of life",
+          "name_tr": "Kullanım ömrü başındaki yedek enerji",
           "formula": "u16(F,G)/10",
           "unit": "kWh",
           "min": 0,
@@ -2539,11 +2826,13 @@
       "id": "F4D1",
       "key": "hv_charging_rate",
       "name": "Battery charging limit and actual charging power",
+      "name_tr": "Batarya şarj sınırı ve güncel şarj gücü",
       "bytes": 4,
       "fields": [
         {
           "key": "charge_power_limit",
           "name": "Charging power the battery accepts now",
+          "name_tr": "Bataryanın şu anda kabul ettiği şarj gücü",
           "formula": "u16(A,B)*0.05",
           "unit": "kW",
           "min": 0,
@@ -2552,6 +2841,7 @@
         {
           "key": "charge_power_actual",
           "name": "Charging power entering the battery",
+          "name_tr": "Bataryaya giren şarj gücü",
           "formula": "u16(C,D)*0.05",
           "unit": "kW",
           "min": 0,
@@ -2568,28 +2858,33 @@
       "id": "F4D2",
       "key": "certified_energy_range",
       "name": "State of certified energy and range",
+      "name_tr": "Sertifikalı enerji ve menzil durumu",
       "bytes": 3,
       "fields": [
         {
           "key": "certified_supported",
           "name": "Values reported",
+          "name_tr": "Bildirilen değerler",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "soce",
-              "name": "State of certified energy"
+              "name": "State of certified energy",
+              "name_tr": "Sertifikalı enerji durumu"
             },
             {
               "bit": 1,
               "key": "socr",
-              "name": "State of certified range"
+              "name": "State of certified range",
+              "name_tr": "Sertifikalı menzil durumu"
             }
           ]
         },
         {
           "key": "soce",
           "name": "Usable energy vs. certified usable energy",
+          "name_tr": "Kullanılabilir enerjinin sertifikalı kullanılabilir enerjiye oranı",
           "formula": "B*100/255",
           "unit": "%",
           "min": 0,
@@ -2599,6 +2894,7 @@
         {
           "key": "socr",
           "name": "Electric range vs. certified range",
+          "name_tr": "Elektrikli menzilin sertifikalı menzile oranı",
           "formula": "C*100/255",
           "unit": "%",
           "min": 0,
@@ -2616,11 +2912,13 @@
       "id": "F4D4",
       "key": "hv_energy_per_second",
       "name": "Battery energy over the last second",
+      "name_tr": "Son bir saniyedeki batarya enerjisi",
       "bytes": 4,
       "fields": [
         {
           "key": "hv_energy_1s",
           "name": "Energy through the battery in the last second (signed)",
+          "name_tr": "Son bir saniyede bataryadan geçen enerji (işaretli)",
           "formula": "s32(A,B,C,D)/1000000",
           "unit": "Wh",
           "min": -2147.483648,
@@ -2638,38 +2936,45 @@
       "id": "F4D5",
       "key": "fuel_cell",
       "name": "Fuel cell system",
+      "name_tr": "Yakıt hücresi sistemi",
       "bytes": 11,
       "fields": [
         {
           "key": "fuel_cell_supported",
           "name": "Values reported",
+          "name_tr": "Bildirilen değerler",
           "formula": "A",
           "flags": [
             {
               "bit": 0,
               "key": "voltage",
-              "name": "System voltage"
+              "name": "System voltage",
+              "name_tr": "Sistem voltajı"
             },
             {
               "bit": 1,
               "key": "fuel_rate",
-              "name": "Fuel used per second"
+              "name": "Fuel used per second",
+              "name_tr": "Saniyede tüketilen yakıt"
             },
             {
               "bit": 2,
               "key": "current",
-              "name": "Charge produced per second"
+              "name": "Charge produced per second",
+              "name_tr": "Saniyede üretilen elektrik yükü"
             },
             {
               "bit": 3,
               "key": "energy",
-              "name": "Energy produced per second"
+              "name": "Energy produced per second",
+              "name_tr": "Saniyede üretilen enerji"
             }
           ]
         },
         {
           "key": "fc_voltage",
           "name": "Fuel cell system output voltage",
+          "name_tr": "Yakıt hücresi sistemi çıkış voltajı",
           "formula": "u16(B,C)*0.05",
           "unit": "V",
           "min": 0,
@@ -2679,6 +2984,7 @@
         {
           "key": "fc_fuel_1s",
           "name": "Fuel used in the last second",
+          "name_tr": "Son bir saniyede tüketilen yakıt",
           "formula": "u16(D,E)*0.0005",
           "unit": "g",
           "min": 0,
@@ -2688,6 +2994,7 @@
         {
           "key": "fc_charge_1s",
           "name": "Charge produced in the last second",
+          "name_tr": "Son bir saniyede üretilen elektrik yükü",
           "formula": "u16(F,G)*0.02",
           "unit": "mAh",
           "min": 0,
@@ -2697,6 +3004,7 @@
         {
           "key": "fc_energy_1s",
           "name": "Energy produced in the last second",
+          "name_tr": "Son bir saniyede üretilen enerji",
           "formula": "u32(H,I,J,K)/10000",
           "unit": "Wh",
           "min": 0,
@@ -2714,11 +3022,13 @@
       "id": "F4D6",
       "key": "psa_trips_since_clear",
       "name": "Propulsion-active trips since fault memory was cleared",
+      "name_tr": "Arıza belleği silindiğinden beri tahrik sistemi etkin sürüş sayısı",
       "bytes": 2,
       "fields": [
         {
           "key": "psa_trips_since_clear",
           "name": "Trips since clear",
+          "name_tr": "Silmeden beri sürüş sayısı",
           "formula": "u16(A,B)",
           "unit": "count",
           "min": 0,
@@ -2735,15 +3045,21 @@
       "id": "F4D8",
       "key": "capacity_calc_ready",
       "name": "Battery capacity calculation ready",
+      "name_tr": "Batarya kapasite hesabı hazır",
       "bytes": 1,
       "fields": [
         {
           "key": "capacity_calc_ready",
           "name": "Capacity / SOH values valid",
+          "name_tr": "Kapasite / SoH değerleri geçerli",
           "formula": "bit(A,0)",
           "enum": {
             "0": "not ready",
             "1": "ready"
+          },
+          "enum_tr": {
+            "0": "hazır değil",
+            "1": "hazır"
           }
         }
       ],
@@ -2756,11 +3072,13 @@
       "id": "F4DA",
       "key": "hv_charge_per_second",
       "name": "Battery charge over the last second",
+      "name_tr": "Son bir saniyedeki batarya elektrik yükü",
       "bytes": 4,
       "fields": [
         {
           "key": "hv_charge_1s",
           "name": "Charge through the battery in the last second (signed)",
+          "name_tr": "Son bir saniyede bataryadan geçen elektrik yükü (işaretli)",
           "formula": "s32(A,B,C,D)/1000000",
           "unit": "Ah",
           "min": -2147.483648,
@@ -2778,6 +3096,7 @@
       "id": "F802",
       "key": "it_vin",
       "name": "Vehicle identification number",
+      "name_tr": "Şasi numarası (VIN)",
       "infotype": "02",
       "category": "identification",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2789,6 +3108,7 @@
       "id": "F804",
       "key": "it_calibration_ids",
       "name": "Calibration IDs",
+      "name_tr": "Kalibrasyon kimlikleri (CALID)",
       "infotype": "04",
       "category": "identification",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2800,6 +3120,7 @@
       "id": "F80A",
       "key": "it_ecu_name",
       "name": "ECU name",
+      "name_tr": "Kontrol ünitesi (ECU) adı",
       "infotype": "0A",
       "category": "identification",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2811,6 +3132,7 @@
       "id": "F810",
       "key": "it_protocol_id",
       "name": "Protocol identification (01 = OBDonUDS / ZEVonUDS)",
+      "name_tr": "Protokol tanımlama (01 = OBDonUDS / ZEVonUDS)",
       "infotype": "10",
       "category": "identification",
       "regulation": "every ZEVonUDS ECU",
@@ -2822,6 +3144,7 @@
       "id": "F813",
       "key": "it_test_group",
       "name": "Certification test group",
+      "name_tr": "Sertifikasyon test grubu",
       "infotype": "13",
       "category": "identification",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2833,6 +3156,7 @@
       "id": "F817",
       "key": "it_operation_distance_energy",
       "name": "Vehicle operation data: distance and energy",
+      "name_tr": "Araç kullanım verisi: mesafe ve enerji",
       "infotype": "17",
       "category": "counters",
       "regulation": "zero-emission powertrain",
@@ -2844,6 +3168,7 @@
       "id": "F818",
       "key": "it_operation_pke",
       "name": "Vehicle operation data: positive kinetic energy",
+      "name_tr": "Araç kullanım verisi: pozitif kinetik enerji",
       "infotype": "18",
       "category": "counters",
       "regulation": "zero-emission powertrain",
@@ -2855,6 +3180,7 @@
       "id": "F819",
       "key": "it_operation_psa",
       "name": "Vehicle operation data: propulsion-active time",
+      "name_tr": "Araç kullanım verisi: tahrik sistemi etkin süresi",
       "infotype": "19",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2866,6 +3192,7 @@
       "id": "F881",
       "key": "it_hv_battery_accumulation",
       "name": "Battery net Ah and net energy",
+      "name_tr": "Batarya net amper-saat (Ah) ve net enerjisi",
       "infotype": "81",
       "category": "counters",
       "regulation": "industry-recommended for ZEV",
@@ -2877,6 +3204,7 @@
       "id": "F882",
       "key": "it_iumpr_general",
       "name": "General denominator and ignition counter",
+      "name_tr": "Genel payda ve kontak çevrimi sayacı",
       "infotype": "82",
       "category": "counters",
       "regulation": "zero-emission powertrain",
@@ -2888,6 +3216,7 @@
       "id": "F885",
       "key": "it_net_current_psa",
       "name": "Net battery Ah during propulsion (recent / lifetime)",
+      "name_tr": "Tahrik sırasında net batarya amper-saat (Ah) (yakın dönem / ömür boyu)",
       "infotype": "85",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2899,6 +3228,7 @@
       "id": "F886",
       "key": "it_net_energy_psa",
       "name": "Net battery energy during propulsion",
+      "name_tr": "Tahrik sırasında net batarya enerjisi",
       "infotype": "86",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2910,6 +3240,7 @@
       "id": "F887",
       "key": "it_energy_in_psa",
       "name": "Energy into the battery during propulsion (regeneration)",
+      "name_tr": "Tahrik sırasında bataryaya giren enerji (rejeneratif geri kazanım)",
       "infotype": "87",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2921,6 +3252,7 @@
       "id": "F888",
       "key": "it_grid_energy",
       "name": "Grid energy into the battery",
+      "name_tr": "Bataryaya giren şebeke enerjisi",
       "infotype": "88",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2932,6 +3264,7 @@
       "id": "F889",
       "key": "it_grid_energy_dc",
       "name": "Grid energy from DC charging",
+      "name_tr": "DC şarjından gelen şebeke enerjisi",
       "infotype": "89",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2943,6 +3276,7 @@
       "id": "F88A",
       "key": "it_grid_energy_ac",
       "name": "Grid energy from AC charging",
+      "name_tr": "AC şarjından gelen şebeke enerjisi",
       "infotype": "8A",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2954,6 +3288,7 @@
       "id": "F88B",
       "key": "it_v2x_energy",
       "name": "Battery energy supplied off-board while parked",
+      "name_tr": "Park halindeyken araç dışına verilen batarya enerjisi",
       "infotype": "8B",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2965,6 +3300,7 @@
       "id": "F88C",
       "key": "it_positive_kinetic_energy",
       "name": "Positive kinetic energy",
+      "name_tr": "Pozitif kinetik enerji",
       "infotype": "8C",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2976,6 +3312,7 @@
       "id": "F88D",
       "key": "it_total_distance",
       "name": "Total distance",
+      "name_tr": "Toplam gidilen mesafe",
       "infotype": "8D",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2987,6 +3324,7 @@
       "id": "F88E",
       "key": "it_avg_temp_psa",
       "name": "Average battery temperature while driving",
+      "name_tr": "Sürüş sırasında ortalama batarya sıcaklığı",
       "infotype": "8E",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -2998,6 +3336,7 @@
       "id": "F88F",
       "key": "it_avg_temp_charging",
       "name": "Average battery temperature while charging",
+      "name_tr": "Şarj sırasında ortalama batarya sıcaklığı",
       "infotype": "8F",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3009,6 +3348,7 @@
       "id": "F890",
       "key": "it_avg_temp_off",
       "name": "Average battery temperature while off",
+      "name_tr": "Araç kapalıyken ortalama batarya sıcaklığı",
       "infotype": "90",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3020,6 +3360,7 @@
       "id": "F891",
       "key": "it_time_at_temp_psa",
       "name": "Battery time at temperature while driving",
+      "name_tr": "Sürüş sırasında bataryanın sıcaklık aralıklarında geçirdiği süre",
       "infotype": "91",
       "category": "counters",
       "regulation": "industry-recommended for ZEV",
@@ -3031,6 +3372,7 @@
       "id": "F892",
       "key": "it_time_at_temp_charging",
       "name": "Battery time at temperature while charging",
+      "name_tr": "Şarj sırasında bataryanın sıcaklık aralıklarında geçirdiği süre",
       "infotype": "92",
       "category": "counters",
       "regulation": "industry-recommended for ZEV",
@@ -3042,6 +3384,7 @@
       "id": "F893",
       "key": "it_time_at_temp_off",
       "name": "Battery time at temperature while off",
+      "name_tr": "Araç kapalıyken bataryanın sıcaklık aralıklarında geçirdiği süre",
       "infotype": "93",
       "category": "counters",
       "regulation": "industry-recommended for ZEV",
@@ -3053,6 +3396,7 @@
       "id": "F894",
       "key": "it_pack_temp_min_max",
       "name": "Lifetime min / max pack temperature",
+      "name_tr": "Ömür boyu en düşük / en yüksek paket sıcaklığı",
       "infotype": "94",
       "category": "counters",
       "regulation": "industry-recommended for ZEV",
@@ -3064,6 +3408,7 @@
       "id": "F895",
       "key": "it_pack_temp_avg",
       "name": "Lifetime average pack temperature",
+      "name_tr": "Ömür boyu ortalama paket sıcaklığı",
       "infotype": "95",
       "category": "counters",
       "regulation": "industry-recommended for ZEV",
@@ -3075,6 +3420,7 @@
       "id": "F896",
       "key": "it_psa_events",
       "name": "Propulsion-active events",
+      "name_tr": "Tahrik sistemi etkinleşme sayısı",
       "infotype": "96",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3086,6 +3432,7 @@
       "id": "F898",
       "key": "it_dod_recent",
       "name": "Depth-of-discharge counters (recent)",
+      "name_tr": "Deşarj derinliği (DoD) sayaçları (yakın dönem)",
       "infotype": "98",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3097,6 +3444,7 @@
       "id": "F899",
       "key": "it_dod_lifetime",
       "name": "Depth-of-discharge counters (lifetime)",
+      "name_tr": "Deşarj derinliği (DoD) sayaçları (ömür boyu)",
       "infotype": "99",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3108,6 +3456,7 @@
       "id": "F89A",
       "key": "it_tracking_axes",
       "name": "Bin bounds of the tracking tables",
+      "name_tr": "İzleme tablolarının dilim sınırları",
       "infotype": "9A",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3119,6 +3468,7 @@
       "id": "F89B",
       "key": "it_fuel_cell_totals",
       "name": "Fuel cell totals",
+      "name_tr": "Yakıt hücresi toplamları",
       "infotype": "9B",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3130,6 +3480,7 @@
       "id": "F89C",
       "key": "it_motor_a_energy",
       "name": "Traction motor A output energy",
+      "name_tr": "Çekiş motoru A çıkış enerjisi",
       "infotype": "9C",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3141,6 +3492,7 @@
       "id": "F89D",
       "key": "it_motor_b_energy",
       "name": "Traction motor B output energy",
+      "name_tr": "Çekiş motoru B çıkış enerjisi",
       "infotype": "9D",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3152,6 +3504,7 @@
       "id": "F89E",
       "key": "it_motor_c_energy",
       "name": "Traction motor C output energy",
+      "name_tr": "Çekiş motoru C çıkış enerjisi",
       "infotype": "9E",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3163,6 +3516,7 @@
       "id": "F89F",
       "key": "it_motor_d_energy",
       "name": "Traction motor D output energy",
+      "name_tr": "Çekiş motoru D çıkış enerjisi",
       "infotype": "9F",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3174,6 +3528,7 @@
       "id": "F8A1",
       "key": "it_motor_e_energy",
       "name": "Traction motor E output energy",
+      "name_tr": "Çekiş motoru E çıkış enerjisi",
       "infotype": "A1",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3185,6 +3540,7 @@
       "id": "F8A8",
       "key": "it_certified_ube",
       "name": "Certified usable battery energy",
+      "name_tr": "Sertifikalı kullanılabilir batarya enerjisi",
       "infotype": "A8",
       "category": "counters",
       "regulation": "industry-recommended for ZEV",
@@ -3196,6 +3552,7 @@
       "id": "F8A9",
       "key": "it_time_at_soc_psa_recent",
       "name": "Time at SOC while driving (recent)",
+      "name_tr": "Sürüş sırasında şarj durumu (SoC) aralıklarında geçen süre (yakın dönem)",
       "infotype": "A9",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3207,6 +3564,7 @@
       "id": "F8AA",
       "key": "it_time_at_soc_psa_lifetime",
       "name": "Time at SOC while driving (lifetime)",
+      "name_tr": "Sürüş sırasında şarj durumu (SoC) aralıklarında geçen süre (ömür boyu)",
       "infotype": "AA",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3218,6 +3576,7 @@
       "id": "F8AB",
       "key": "it_time_at_soc_charging_recent",
       "name": "Time at SOC while charging (recent)",
+      "name_tr": "Şarj sırasında şarj durumu (SoC) aralıklarında geçen süre (yakın dönem)",
       "infotype": "AB",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3229,6 +3588,7 @@
       "id": "F8AC",
       "key": "it_time_at_soc_charging_lifetime",
       "name": "Time at SOC while charging (lifetime)",
+      "name_tr": "Şarj sırasında şarj durumu (SoC) aralıklarında geçen süre (ömür boyu)",
       "infotype": "AC",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3240,6 +3600,7 @@
       "id": "F8AD",
       "key": "it_time_at_soc_off_recent",
       "name": "Time at SOC while off (recent)",
+      "name_tr": "Araç kapalıyken şarj durumu (SoC) aralıklarında geçen süre (yakın dönem)",
       "infotype": "AD",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",
@@ -3251,6 +3612,7 @@
       "id": "F8AE",
       "key": "it_time_at_soc_off_lifetime",
       "name": "Time at SOC while off (lifetime)",
+      "name_tr": "Araç kapalıyken şarj durumu (SoC) aralıklarında geçen süre (ömür boyu)",
       "infotype": "AE",
       "category": "counters",
       "regulation": "CARB ACC II 1962.5 ZEV: mandatory",

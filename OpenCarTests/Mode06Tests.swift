@@ -81,9 +81,15 @@ final class Mode06Tests: XCTestCase {
         XCTAssertEqual(try Mode06.tests([0x46], package: pack).count, 0)
     }
 
-    /// The misfire signals still read their counts through the older unsigned decoder; its shape is unchanged.
-    func testOlderDecoderIsUnchanged() throws {
-        let tests = try OBD.monitorTests(answer([(0xA2, 0x0C, 0x24, 7, 0, 100)]), mid: 0xA2)
-        XCTAssertEqual(tests[0x0C]?.1, 7)
+    /// The live misfire counts go through the same decoder (AUD-38): a record for another monitor in the
+    /// answer is skipped instead of failing the read, and the test is found by its own ID.
+    func testLiveMisfireCountReadsPastAnotherMonitorsRecord() throws {
+        let signal = try XCTUnwrap(Signals.byKey["misfire_cyl1"])
+        XCTAssertEqual(signal.mid, 0xA2)
+        XCTAssertEqual(try Signals.decode(signal, answer([(0xA2, 0x0C, 0x24, 7, 0, 100)])), 7)
+        XCTAssertEqual(try Signals.decode(signal, answer([(0xA1, 0x0C, 0x24, 99, 0, 100), (0xA2, 0x0B, 0x24, 3, 0, 100),
+                                                          (0xA2, 0x0C, 0x24, 7, 0, 100)])), 7)
+        XCTAssertThrowsError(try Signals.decode(signal, answer([(0xA2, 0x0B, 0x24, 3, 0, 100)])), "no such test: absent, not zero")
+        XCTAssertThrowsError(try Signals.decode(signal, [0x7F, 0x06, 0x12]))
     }
 }

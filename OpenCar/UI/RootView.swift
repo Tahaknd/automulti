@@ -100,10 +100,14 @@ struct SessionView: View {
                 DTCView()
                     .tabItem { Label("Codes", systemImage: "exclamationmark.triangle") }
             }
-            // Only on 11-bit CAN, which is what the VAG addressing needs; hidden otherwise.
+            // Only on ISO 15765-4 CAN (11-bit, or 29-bit with the generic 18DAxxF1 scan); hidden otherwise.
             if Features.moduleScan && session.vagApplicable {
                 ModuleScanView()
                     .tabItem { Label("MODULE_SCAN_TAB", systemImage: "cpu") }
+                // The named settings and the backups: same cars as the module scan (it says which control
+                // units there are). Reading is open; changing a setting needs Pro mode.
+                FeaturesView()
+                    .tabItem { Label("FEATURES_TAB", systemImage: "switch.2") }
             }
             // Manufacturer modules from the data package: CAN only, like the module scan.
             if Features.brandModules && session.brandModulesAvailable {

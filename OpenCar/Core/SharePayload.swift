@@ -13,7 +13,13 @@ import Foundation
 
 struct SharePayload: Codable, Equatable {
     var schema = 1
-    /// Set when samples or traffic were cut to fit the server's limits.
+    /// The version of the sharing contract this body follows. v2 (2026-12-11) adds the parts below — backups,
+    /// the write journal, the raw capture blob and the connection log — and the partial-VIN token rule. The
+    /// server stores unknown fields, so a v2 body is accepted unchanged by an API that has not deployed v2:
+    /// nothing in these parts sends a VIN serial in clear, so there is no capability check (see
+    /// `docs/data-sharing.md`, "Paylaşım v2").
+    var shareVersion = 2
+    /// Set when samples, traffic or the capture were cut to fit the server's limits.
     var truncated = false
     var installID: String
     var sessionID: String
@@ -31,11 +37,31 @@ struct SharePayload: Codable, Equatable {
     /// Optional, so a session without a scan omits the key entirely rather than sending `null` or `[]`.
     var modules: [Module]? = nil
 
+    // MARK: - Share v2 parts (all optional: omitted when absent, never `null`)
+
+    /// Every coding/adaptation backup this app read from the car in this session (never imported files, never
+    /// the owner's note). See `docs/data-sharing.md` §3.
+    var backups: [Backup]? = nil
+    /// Every Pro-mode write made in this session: module, DID, old/new/read-back bytes, outcome and NRC. Never
+    /// the user's label.
+    var writes: [Write]? = nil
+    /// One record per confirmed listed batch (a feature change, a restore, an undo) made this session.
+    var writeBatches: [WriteBatch]? = nil
+    /// The raw adapter traffic, every line kind, packed (gzip + base64) and capped. Serial and local
+    /// identifiers already removed per line before packing.
+    var capture: CaptureBlob? = nil
+    /// The session's own notes and connection events (info / error lines), addresses and names scrubbed.
+    var connectionLog: [LogLine]? = nil
+
     enum CodingKeys: String, CodingKey {
         case schema, truncated
+        case shareVersion = "share_version"
         case installID = "install_id"
         case sessionID = "session_id"
         case client, session, adapter, vehicle, ecus, capabilities, dtcs, samples, events, traffic, modules
+        case backups, writes, capture
+        case writeBatches = "write_batches"
+        case connectionLog = "connection_log"
     }
 
     struct Client: Codable, Equatable {
@@ -244,6 +270,215 @@ struct SharePayload: Codable, Equatable {
         /// error that ended a session are as much a part of what happened as the bytes.
         var dir: String
         var text: String
+    }
+
+    // MARK: - Share v2 parts
+
+    /// One backup this app read from the car. The serial is never sent: `vin` is a token (`[vin:<first 11>]`)
+    /// and every text field has the serial masked. Imported files and the owner's note never travel here.
+    struct Backup: Codable, Equatable {
+        var createdAt: String
+        var source: String
+        var status: String?
+        var dataSource: String?
+        var packageVersion: String?
+        /// The car's VIN as a token — never the full VIN.
+        var vin: String?
+        var modules: [BackupModule]
+
+        enum CodingKeys: String, CodingKey {
+            case source, status, vin, modules
+            case createdAt = "created_at"
+            case dataSource = "data_source"
+            case packageVersion = "package_version"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(createdAt, forKey: .createdAt)
+            try c.encode(source, forKey: .source)
+            try c.encode(status, forKey: .status)
+            try c.encode(dataSource, forKey: .dataSource)
+            try c.encode(packageVersion, forKey: .packageVersion)
+            try c.encode(vin, forKey: .vin)
+            try c.encode(modules, forKey: .modules)
+        }
+    }
+
+    struct BackupModule: Codable, Equatable {
+        var module: String
+        var replyFrom: String
+        var vagAddress: String?
+        var name: String?
+        var readAt: String
+        /// system_name / part_number / software / hardware; a VIN here is tokenised, the serial masked.
+        var identification: [String: String]
+        var values: [BackupValue]
+
+        enum CodingKeys: String, CodingKey {
+            case module, name, identification, values
+            case replyFrom = "reply_from"
+            case vagAddress = "vag_address"
+            case readAt = "read_at"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(module, forKey: .module)
+            try c.encode(replyFrom, forKey: .replyFrom)
+            try c.encode(vagAddress, forKey: .vagAddress)
+            try c.encode(name, forKey: .name)
+            try c.encode(readAt, forKey: .readAt)
+            try c.encode(identification, forKey: .identification)
+            try c.encode(values, forKey: .values)
+        }
+    }
+
+    struct BackupValue: Codable, Equatable {
+        var kind: String
+        var did: String
+        /// The bytes read, serial masked and a VIN (DID F190) tokenised; nil when unreadable.
+        var hex: String?
+        var unreadable: String?
+        var readAt: String?
+
+        enum CodingKeys: String, CodingKey {
+            case kind, did, hex, unreadable
+            case readAt = "read_at"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(kind, forKey: .kind)
+            try c.encode(did, forKey: .did)
+            try c.encode(hex, forKey: .hex)
+            try c.encode(unreadable, forKey: .unreadable)
+            try c.encode(readAt, forKey: .readAt)
+        }
+    }
+
+    /// One Pro-mode write. Never the user's label. A write whose VIN is another car's is not sent at all.
+    struct Write: Codable, Equatable {
+        var id: String
+        var createdAt: String
+        var module: String
+        var replyFrom: String
+        var vagAddress: String?
+        var kind: String
+        var did: String
+        var oldHex: String?
+        var newHex: String?
+        var readbackHex: String?
+        /// verified | unverified | rejected | unknown | pending.
+        var state: String
+        /// The module's negative response code, when one is known; else nil.
+        var nrc: String?
+        var undoOf: String?
+        var undoable: Bool
+        var batchID: String?
+        var backupTaken: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case id, module, kind, did, state, nrc
+            case createdAt = "created_at"
+            case replyFrom = "reply_from"
+            case vagAddress = "vag_address"
+            case oldHex = "old_hex"
+            case newHex = "new_hex"
+            case readbackHex = "readback_hex"
+            case undoOf = "undo_of"
+            case undoable
+            case batchID = "batch_id"
+            case backupTaken = "backup_taken"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(id, forKey: .id)
+            try c.encode(createdAt, forKey: .createdAt)
+            try c.encode(module, forKey: .module)
+            try c.encode(replyFrom, forKey: .replyFrom)
+            try c.encode(vagAddress, forKey: .vagAddress)
+            try c.encode(kind, forKey: .kind)
+            try c.encode(did, forKey: .did)
+            try c.encode(oldHex, forKey: .oldHex)
+            try c.encode(newHex, forKey: .newHex)
+            try c.encode(readbackHex, forKey: .readbackHex)
+            try c.encode(state, forKey: .state)
+            try c.encode(nrc, forKey: .nrc)
+            try c.encode(undoOf, forKey: .undoOf)
+            try c.encode(undoable, forKey: .undoable)
+            try c.encode(batchID, forKey: .batchID)
+            try c.encode(backupTaken, forKey: .backupTaken)
+        }
+    }
+
+    /// One confirmed listed batch (feature change, restore or undo) as reconstructed from the journal.
+    struct WriteBatch: Codable, Equatable {
+        var id: String
+        var createdAt: String
+        var kind: String?
+        var featureID: String?
+        var undoOfBatch: String?
+        /// applied | partial | rolled_back | failed | unknown, derived from the batch's writes.
+        var outcome: String
+        /// The ids of the writes listed under this batch.
+        var writes: [String]
+
+        enum CodingKeys: String, CodingKey {
+            case id, kind, outcome, writes
+            case createdAt = "created_at"
+            case featureID = "feature_id"
+            case undoOfBatch = "undo_of_batch"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(id, forKey: .id)
+            try c.encode(createdAt, forKey: .createdAt)
+            try c.encode(kind, forKey: .kind)
+            try c.encode(featureID, forKey: .featureID)
+            try c.encode(undoOfBatch, forKey: .undoOfBatch)
+            try c.encode(outcome, forKey: .outcome)
+            try c.encode(writes, forKey: .writes)
+        }
+    }
+
+    /// One connection-log line: a note the app made or a connection event, addresses and names scrubbed.
+    struct LogLine: Codable, Equatable {
+        var ts: String
+        var level: String
+        var event: String
+        var detail: String?
+    }
+
+    /// The raw adapter traffic, every line kind, as one packed blob (JSON Lines, gzip, base64), capped at
+    /// 1.5 MiB gzipped. Each line is `{"t": seconds since session start, "dir": …, "data": text}`; the serial
+    /// and local identifiers are already removed from every line before packing.
+    struct CaptureBlob: Codable, Equatable {
+        var format = "jsonl+gzip+base64"
+        var linesTotal: Int
+        var linesSent: Int
+        var truncated: Bool
+        var bytesGz: Int
+        var data: String
+
+        enum CodingKeys: String, CodingKey {
+            case format, truncated, data
+            case linesTotal = "lines_total"
+            case linesSent = "lines_sent"
+            case bytesGz = "bytes_gz"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(format, forKey: .format)
+            try c.encode(linesTotal, forKey: .linesTotal)
+            try c.encode(linesSent, forKey: .linesSent)
+            try c.encode(truncated, forKey: .truncated)
+            try c.encode(bytesGz, forKey: .bytesGz)
+            try c.encode(data, forKey: .data)
+        }
     }
 
     /// One control module from a manufacturer (VAG) scan.
@@ -491,6 +726,10 @@ enum ShareEncoding {
             p.samples = keepEnds(p.samples, min(p.samples.count - 1, Int(Double(p.samples.count) * r)))
         } else if !p.traffic.isEmpty {
             p.traffic = keepEnds(p.traffic, min(p.traffic.count - 1, Int(Double(p.traffic.count) * r)))
+        } else if p.capture != nil {
+            // Last to go: the raw capture already fits its own 1.5 MiB budget, so this only happens when
+            // everything else has been cut and the body is still over the server's limit. Drop it whole.
+            p.capture = nil
         } else {
             return nil
         }

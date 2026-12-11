@@ -178,6 +178,45 @@ enum ShareBuilder {
             adapter: adapter, vehicle: vehicle, ecus: ecus, capabilities: capabilities, dtcs: dtcs,
             samples: samples, events: events, traffic: traffic, modules: modules)
         if capture.linesDropped > 0 { payload.truncated = true }
+
+        // MARK: Share v2 parts
+        let startEpoch = head["started_at"]?.doubleValue ?? 0
+        let endEpoch = head["ended_at"]?.doubleValue ?? Date().timeIntervalSince1970
+
+        // Backups read from the car in this session (never imported files, never the note).
+        let backupIDs = (try? db.query(
+            "SELECT id FROM vehicle_backups WHERE session_id = ? AND source IN ('capture','auto') ORDER BY created_at",
+            [.text(capture.sessionID)]))?.compactMap { $0["id"]?.stringValue } ?? []
+        let store = BackupStore(database: db)
+        payload.backups = backupPayload(backupIDs.compactMap { store.document($0) }, carVIN: vin)
+
+        // Every Pro-mode write this car had in the session's window, from the journal (a file).
+        let mine = WriteJournal().entries.filter { e in
+            let t = e.date.timeIntervalSince1970
+            guard t >= startEpoch - 1 && t <= endEpoch + 1 else { return false }
+            if let v = VINRedaction.validVIN(e.vin), let car = VINRedaction.validVIN(vin) { return v == car }
+            return true
+        }
+        if !mine.isEmpty {
+            let w = writePayload(mine, carVIN: vin)
+            payload.writes = w.writes.isEmpty ? nil : w.writes
+            payload.writeBatches = w.batches.isEmpty ? nil : w.batches
+        }
+
+        // The raw capture: the already VIN-sanitised traffic, scrubbed of local identifiers, packed and capped.
+        // Reading the nickname only to blank it keeps it out of the blob; it is never stored in the payload.
+        let scrubNames = [capture.identity["ble_device"], capture.identity["host"], car["nickname"]?.stringValue]
+            .compactMap { $0 }.filter { !$0.isEmpty }
+        payload.connectionLog = connectionLog(traffic, names: scrubNames)
+        if capture.lines.count == traffic.count {
+            let capLines = zip(capture.lines, traffic).map { orig, line in
+                CapturePack.Line(t: orig.at.timeIntervalSince1970 - startEpoch,
+                                 dir: line.dir == "error" ? "err" : line.dir,
+                                 data: CapturePack.scrubIdentifiers(line.text, names: scrubNames))
+            }
+            payload.capture = CapturePack.pack(capLines)
+            if payload.capture?.truncated == true { payload.truncated = true }
+        }
         return payload
     }
 
@@ -252,6 +291,128 @@ enum ShareBuilder {
             }
             return out
         }
+    }
+
+    // MARK: - Share v2 parts (pure — tested on their own)
+
+    /// The contract's `backups` array (v2 §3). Every backup is one this app read from the car (`capture` /
+    /// `auto`); imported files and the owner's note never travel here. The car's VIN becomes a token
+    /// (`[vin:<first 11>]`, serial dropped), and every text field — identification and each value's hex — has
+    /// the serial masked, with a DID F190 value tokenised rather than masked. Nil when there is nothing.
+    static func backupPayload(_ docs: [CarBackup.Document], carVIN: String?) -> [SharePayload.Backup]? {
+        let own = docs.filter { CarBackup.gateSources.contains($0.source) }
+        guard !own.isEmpty else { return nil }
+        func mask(_ s: String?) -> String? { s.map { VINRedaction.maskSerial(in: $0, vin: carVIN) } }
+        func valueHex(did: String, hex: String?) -> String? {
+            guard let hex else { return nil }
+            if did.uppercased() == "F190" { return VINRedaction.vinToken(found: VINRedaction.vinFromBytesText(hex), carVIN: carVIN) }
+            return VINRedaction.maskSerial(in: hex, vin: carVIN)
+        }
+        return own.map { doc in
+            SharePayload.Backup(
+                createdAt: SharePayload.iso(epoch: doc.createdAt),
+                source: doc.source,
+                status: doc.status,
+                dataSource: doc.dataSource,
+                packageVersion: doc.packageVersion,
+                vin: doc.vin.map { VINRedaction.vinToken(found: $0, carVIN: carVIN) },
+                modules: doc.modules.map { m in
+                    var ident: [String: String] = [:]
+                    for (k, v) in m.identification {
+                        guard let v else { continue }
+                        ident[k] = (k.uppercased() == "VIN")
+                            ? VINRedaction.vinToken(found: VINRedaction.vinFromBytesText(v), carVIN: carVIN)
+                            : (mask(v) ?? v)
+                    }
+                    return SharePayload.BackupModule(
+                        module: m.module, replyFrom: m.replyFrom, vagAddress: m.vagAddress, name: mask(m.name),
+                        readAt: SharePayload.iso(epoch: m.readAt), identification: ident,
+                        values: m.values.map { v in
+                            SharePayload.BackupValue(
+                                kind: v.kind, did: v.did, hex: valueHex(did: v.did, hex: v.hex),
+                                unreadable: v.unreadable, readAt: v.readAt.map { SharePayload.iso(epoch: $0) })
+                        })
+                })
+        }
+    }
+
+    /// At most 5000 writes.
+    static let writeLimit = 5000
+
+    /// The contract's `writes` and `write_batches` arrays (v2 §4) from the write journal. The user's `label`
+    /// never travels. An entry whose VIN is another car's is dropped. A DID F190 write has its bytes
+    /// tokenised; otherwise the serial is masked. Batches are reconstructed from the entries' `batch_id`.
+    static func writePayload(_ entries: [WriteJournal.Entry], carVIN: String?)
+        -> (writes: [SharePayload.Write], batches: [SharePayload.WriteBatch]) {
+        func hex(_ did: String, _ value: String?) -> String? {
+            guard let value, !value.isEmpty else { return nil }
+            if did.uppercased() == "F190" { return VINRedaction.vinToken(found: VINRedaction.vinFromBytesText(value), carVIN: carVIN) }
+            return VINRedaction.maskSerial(in: value, vin: carVIN)
+        }
+        func state(_ e: WriteJournal.Entry) -> String {
+            if e.isPending { return "pending" }
+            switch e.outcome {
+            case .verified: return "verified"
+            case .unverified: return "unverified"
+            case .refused: return "rejected"
+            case .unknown, .none: return e.verified == true ? "verified" : "unknown"
+            }
+        }
+        // Another car's VIN: never sent. A nil or unreadable VIN is this car's by default.
+        let mine = entries.filter { e in
+            guard let v = VINRedaction.validVIN(e.vin), let car = VINRedaction.validVIN(carVIN) else { return true }
+            return v == car
+        }.prefix(writeLimit)
+
+        let writes = mine.map { e -> SharePayload.Write in
+            SharePayload.Write(
+                id: e.id.uuidString, createdAt: SharePayload.iso(e.date), module: e.module, replyFrom: e.resp,
+                vagAddress: e.vagAddress, kind: CarBackup.kind(e.did), did: e.did,
+                oldHex: hex(e.did, e.oldHex), newHex: hex(e.did, e.newHex), readbackHex: hex(e.did, e.readbackHex),
+                state: state(e), nrc: e.nrc, undoOf: e.undoOf?.uuidString, undoable: e.canUndo,
+                batchID: e.batchID, backupTaken: e.backupID != nil)
+        }
+
+        // One batch per distinct batch_id, in first-seen order, with an outcome derived from its writes.
+        var order: [String] = []
+        var grouped: [String: [WriteJournal.Entry]] = [:]
+        for e in mine {
+            guard let b = e.batchID else { continue }
+            if grouped[b] == nil { order.append(b) }
+            grouped[b, default: []].append(e)
+        }
+        let batches = order.map { id -> SharePayload.WriteBatch in
+            let es = grouped[id] ?? []
+            let states = Set(es.map(state))
+            let outcome: String
+            if es.allSatisfy({ $0.undone }) { outcome = "rolled_back" }
+            else if states == ["verified"] { outcome = "applied" }
+            else if states == ["rejected"] { outcome = "failed" }
+            else if states.contains("pending") || states.contains("unknown") { outcome = "unknown" }
+            else { outcome = "partial" }
+            let kind = es.allSatisfy { $0.undoOf != nil } ? "undo" : nil
+            return SharePayload.WriteBatch(
+                id: id, createdAt: SharePayload.iso(es.map(\.date).min() ?? Date()),
+                kind: kind, featureID: nil, undoOfBatch: nil, outcome: outcome,
+                writes: es.map { $0.id.uuidString })
+        }
+        return (Array(writes), batches)
+    }
+
+    /// At most 20000 connection-log lines.
+    static let logLimit = 20_000
+
+    /// The `connection_log` array (v2 §6): the app's own info / error lines, kept from the already
+    /// VIN-sanitised traffic and scrubbed of local identifiers. The bytes themselves (tx / rx) stay in the
+    /// capture blob, not here.
+    static func connectionLog(_ traffic: [SharePayload.TrafficLine], names: [String]) -> [SharePayload.LogLine]? {
+        let lines = traffic.filter { $0.dir == "info" || $0.dir == "error" }.map { l in
+            SharePayload.LogLine(
+                ts: l.ts, level: l.dir == "error" ? "error" : "info",
+                event: CapturePack.scrubIdentifiers(l.text, names: names), detail: nil)
+        }
+        guard !lines.isEmpty else { return nil }
+        return Array(ShareEncoding.keepEnds(lines, logLimit))
     }
 
     /// The contract's short status summary beside each module DTC: a stable English token, not a localized

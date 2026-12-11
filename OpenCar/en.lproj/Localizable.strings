@@ -18,7 +18,7 @@
 "SHOW_ALL" = "other devices hidden — show all";
 "show only adapters" = "Show only adapters";
 "NO_EVIDENCE" = "nothing in its advertisement names an OBD adapter";
-"READ_ONLY_NOTE" = "Read-only by default: AutoMulti sends read requests and nothing else. Writes (clearing faults, coding) exist only in Pro mode, and each one is sent only after you approve it.";
+"READ_ONLY_NOTE" = "Read-only by default: on its own AutoMulti sends read requests and nothing else. A write (clearing fault codes, coding, an adaptation) is sent only after you confirm it on screen, with the car standing still; coding and module writes also need Pro mode.";
 "last attempt failed" = "last attempt failed";
 "connecting" = "Connecting";
 
@@ -63,10 +63,9 @@
 "PHASE_LOOKING" = "Looking for the vehicle…";
 "PHASE_ASKING" = "Asking what this vehicle reports…";
 "ADAPTER_SILENT" = "The adapter does not respond. Check that it is plugged into the car and its light is on, that no other app is connected to it (most adapters accept one connection), and that it is within range. Unplugging it for a few seconds resets it.";
-"NO_VEHICLE" = "The vehicle did not answer. Is the ignition on? Is it a CAN vehicle? Some electric vehicles offer their diagnostics only over Ethernet (DoIP), which an ELM327 adapter cannot reach.";
-"READINESS_ZEV" = "This is an electric vehicle (SAE J1979-3). It has no emissions readiness monitors, freeze frames or permanent codes; its fault codes and battery values are on the other tabs.";
+"NO_VEHICLE" = "The vehicle did not answer on any OBD protocol (CAN, K-line, J1850). Is the ignition on? Some electric vehicles offer their diagnostics only over Ethernet (DoIP), which an ELM327 adapter cannot reach.";
+"READINESS_ZEV" = "This is an electric vehicle (SAE J1979-3). It has no emissions readiness monitors, freeze frames or permanent codes. Its battery values are on the Live tab.";
 "NO_BUS" = "The adapter found no vehicle bus. Plugged in? Ignition on? Some electric vehicles offer their diagnostics only over Ethernet (DoIP), which an ELM327 adapter cannot reach.";
-"NOT_CAN" = "This vehicle's bus is not CAN. Only ISO 15765-4 CAN is supported in this release.";
 
 /* Signal names, from the registry. */
 "Engine speed" = "Engine speed";
@@ -182,7 +181,7 @@
 "REPORT_NO_FAULTS" = "No fault codes were held by the ECUs that were asked.";
 "REPORT_LIMITS" = "What this report cannot tell you";
 "REPORT_LIMIT_1" = "Only the control units that answer on the standard OBD address range were asked. ABS, airbag, body and comfort modules live at manufacturer-specific addresses and were not contacted.";
-"REPORT_LIMIT_2" = "Fault codes are named by area, from SAE J2012. The description of a specific code is manufacturer data this app does not have.";
+"REPORT_LIMIT_2" = "Standard (ISO/SAE) fault codes carry their generic title. A manufacturer-specific code is named by area only: its description is manufacturer data this app does not have.";
 "REPORT_LIMIT_3" = "A range is what was seen while connected, not what the car is capable of. A fault that did not occur during a session cannot appear here.";
 "REPORT_LIMIT_4" = "Nothing here establishes a cause. Two readings that move together are not evidence that one caused the other.";
 "REPORT_COL_WHEN" = "When";
@@ -272,6 +271,7 @@
 "Engine reference torque" = "Engine reference torque";
 
 "DTC_NO_ANSWER" = "The vehicle did not answer this request. That is not the same as having no codes — this ECU may not offer this service.";
+"DTC_NOT_SUPPORTED" = "This vehicle does not offer permanent codes (no answer to Mode 0A, while the other fault reads were answered). Nothing is wrong with the read.";
 "DTC_ZERO_REPORTED" = "The vehicle answered: no codes of this kind.";
 
 "Garage" = "Garage";
@@ -292,8 +292,8 @@
 "CAP_2" = "Recognises a car from what it says about itself and keeps its sessions together.";
 "CAP_3" = "Reads fault memory from the control units in the standard OBD address range, and says whether each fault is failing now or only remembered.";
 "CANT_1" = "Promise it found every control unit. The module scan does reach ABS, airbag, body and comfort modules, read-only, but only the ones that answer on an address pairing it tries and then name themselves. Anything else is simply not listed, which is not evidence the car does not have it.";
-"CANT_2" = "Name a specific fault code. The descriptions are licensed manufacturer data; codes are named by area instead.";
-"CANT_3" = "Tell you what is wrong with the car. It reports; it does not diagnose. Clearing codes is the one write it does without Pro mode, and it always asks first.";
+"CANT_2" = "Describe a manufacturer-specific fault code. Standard (ISO/SAE) codes carry their generic title; a manufacturer's own codes are named by area only, because their descriptions are licensed data.";
+"CANT_3" = "Tell you what is wrong with the car. It reports; it does not diagnose. It writes nothing on its own: clearing codes always asks first, and coding or any other module write needs Pro mode and a confirmation each time.";
 "privacy" = "Privacy";
 "PRIVACY_BODY" = "There is no account. Everything the app records stays in its own storage on this phone and is gone when the app is deleted. Nothing leaves on its own: only if you turn on sharing above, or share a report yourself.";
 "getting started" = "Getting started";
@@ -481,14 +481,20 @@
 "REPORT_FIG_FAULTS" = "codes";
 
 /* Session cut short by the phone going to sleep */
-"SUSPENDED_NOTE" = "Recording stopped because the phone went to sleep. iOS suspends an app it has put to sleep, so the connection cannot be held. What was read up to that point is saved — reconnect to carry on.";
+"SUSPENDED_NOTE" = "The connection attempt was stopped because the app left the screen. Reconnect to carry on.";
+"PAUSED_NOTE" = "Recording is paused: the phone was locked, and iOS closes a Wi-Fi adapter's connection when the app is not on screen. What was read is saved. Open the app within 5 minutes and the same recording goes on; after that, reconnect to start a new one.";
+"LINK_LOST_NOTE" = "The connection to the adapter was lost.";
+"PHASE_RESUMING" = "Connection lost. Reconnecting, the recording stays open…";
+"RECORDING_SECTION" = "Recording";
+"KEEP_AWAKE_TOGGLE" = "Keep the screen on while recording";
+"KEEP_AWAKE_EXPLAIN" = "On by default. If you lock the phone anyway: with a Bluetooth LE adapter the recording goes on in the background for as long as iOS keeps the app running (it can end it when memory is short, and it ends when you swipe the app away). With a Wi-Fi adapter iOS closes the connection as soon as the phone locks, so the recording pauses; it goes on in the same session if you open the app again within 5 minutes. If the adapter drops for a moment, the app reconnects by itself for up to 90 seconds and continues the same recording.";
 
 /* Sharing sessions with AutoMulti (opt-in, off by default) */
 "SHARE_SECTION" = "Sharing";
 "SHARE_OFFER" = "Share this session anonymously with AutoMulti";
 "SHARE_OFFER_NOTE" = "Ticking this turns sharing on, for this session and later ones. A session is sent when it ends. You can turn it off, and delete what was sent, in Profile.";
 "SHARE_TOGGLE" = "Share sessions anonymously with AutoMulti";
-"SHARE_EXPLAIN" = "Off unless you turn it on. When it is on, each session is sent to AutoMulti when it ends, to learn which cars, adapters and protocols work and how: the raw adapter traffic, the readings, fault codes and MARK presses, what the car reported about itself (maker, model year, fuel type, calibration IDs, control units) and the app and iOS version. The VIN is sent over an encrypted connection only to be turned into a keyed hash on the server, and is not stored; its serial number is removed from the traffic on this phone. Not sent: your name, an account, your location, the vehicle's nickname, notes or mileage, the Wi-Fi adapter's address, or test sessions. The server does not keep your IP address, only the country. Sessions carry nothing but a random ID made on this phone, which is also how you delete them.";
+"SHARE_EXPLAIN" = "Share sessions anonymously with AutoMulti. After each session with a real car, the app sends what it recorded: control-unit scans (identification, coding, fault memory), backups of coding and adaptation values, the state of named settings, every write you make with its old and new value and outcome, live values, fault codes and the raw adapter traffic (compressed, at most about 1.5 MB). A partial VIN is stored: its first 11 characters (manufacturer, model, chassis code, model year, plant) in clear, to develop the app and our coding maps; the last 6 characters (your car's serial number) only as a one-way hash, so the full VIN is never stored. A VIN can be linked to a car's owner through registration records, which is why the serial is never stored in clear. Never sent: your name or any account, location, the car's nickname, notes, photo or licence plate, adapter names or addresses. The data is linked to a random installation ID, not to you. Turn it off here at any time; \"Delete my shared data\" removes what was sent.";
 "SHARE_DELETE" = "Delete my shared data";
 "SHARE_DELETE_TITLE" = "Delete shared data?";
 "SHARE_DELETE_BODY" = "Every session this phone has sent to AutoMulti is deleted from the server, and anything still waiting to be sent is dropped. The data on this phone is not touched. A new random ID is used from now on.";
@@ -504,7 +510,7 @@
 "VAG_SCANNING" = "Scanning…";
 "VAG_SCAN_PROGRESS" = "address %1$d of %2$d";
 "VAG_SCAN_SUMMARY" = "%1$d addresses scanned, %2$d modules answered";
-"VAG_SCAN_NOTE" = "Reads the manufacturer's control modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses: each one's identity, part and software numbers, coding and fault memory. The scan is read-only (UDS services 22 and 19). With Pro mode on, a module's fault memory can be cleared afterwards, each time after a confirmation. The full sweep tries every address and is much slower.";
+"VAG_SCAN_NOTE" = "Reads the manufacturer's control modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses: each one's identity, part and software numbers, coding and fault memory. The scan itself is read-only (UDS services 22 and 19). With Pro mode on, a module's fault memory can be cleared and its coding or a data identifier written afterwards, each time after a confirmation and only while the car stands still. The full sweep tries every address and is much slower.";
 "VAG_SYSTEM_NAME" = "System name";
 "VAG_SYSTEM_UNREADABLE" = "the module answered but did not give its name";
 "VAG_PART_NUMBER" = "Part number";
@@ -614,7 +620,7 @@
 "CLEAR_MODULES_DONE" = "%d of %d module(s) cleared. Their faults were read again.";
 "PRO_SECTION" = "Pro mode";
 "PRO_TOGGLE" = "Pro mode";
-"PRO_EXPLAIN" = "Off by default. When on, the module scan offers clearing a module's fault memory (UDS 14). Every write still asks you first, and only while the car stands still. Coding and adaptations come later, behind the same switch.";
+"PRO_EXPLAIN" = "Off by default. When on, the module scan offers clearing a module's fault memory (UDS 14) and writing a module's coding or a data identifier (an adaptation), with the old value kept so it can be undone. Every write still asks you first, and only while the car stands still. A module the manufacturer has locked stays locked.";
 
 /* Module reads (ISO 14229 identification, single DID, 19 04 snapshot) */
 "FAULT_SNAPSHOT" = "Snapshot";
@@ -656,6 +662,7 @@
 
 /* Fault code meaning (data package titles; manufacturer-controlled ranges have none) */
 "DTC_OWNER_MANUFACTURER" = "Manufacturer-specific code: what it means depends on the make.";
+"DTC_MODULE_MANUFACTURER" = "Manufacturer-specific code of this control unit: the number is the make's own, not an SAE code.";
 "DTC_OWNER_RESERVED" = "Code in a range reserved by ISO/SAE.";
 "DTC_OWNER_GENERIC_UNTITLED" = "Standard ISO/SAE code; this app has no title for it.";
 "REPORT_COL_MEANING" = "Meaning";
@@ -753,3 +760,247 @@
 "VAG_SCAN_NO_VIN" = "The vehicle did not give its VIN, so its make is not known: every standard address is tried (11-bit 700–7F7 with the reply on +8, or 29-bit 18DAxxF1), and each module's identity and fault memory are read with standard UDS. Make-specific extras are not used.";
 "PROTOCOL_CHOICE" = "Vehicle protocol";
 "PROTOCOL_AUTOMATIC" = "Automatic";
+
+/* Every PID the vehicle announced (Live) */
+"ALL_VALUES" = "All announced values";
+"LIVE_OTHER_ENGINE_HIDDEN" = "%d announced values that belong to another kind of engine (diesel values on a petrol car, or the other way round) have no card here. They are recorded and listed under All announced values.";
+"LAMBDA_FUEL_CUT" = "fuel cut";
+"ALL_VALUES_SUMMARY" = "%1$d of the %2$d values the vehicle announced are reporting. Show every one.";
+"ALL_VALUES_UNKNOWN" = "Not in this app's data";
+"ALL_VALUES_ELSEWHERE" = "Read once and shown under Vehicle or Readiness.";
+"ALL_VALUES_NOT_READ" = "Announced by the vehicle; this app does not read it yet.";
+"ALL_VALUES_NO_DEFINITION" = "Announced by the vehicle; no definition to decode it with.";
+
+/* Mode 06 misfire counts (Live) */
+"Misfire count, cylinder 1 (current/last cycle)" = "Misfire count, cylinder 1 (current/last cycle)";
+"Misfire count, cylinder 2 (current/last cycle)" = "Misfire count, cylinder 2 (current/last cycle)";
+"Misfire count, cylinder 3 (current/last cycle)" = "Misfire count, cylinder 3 (current/last cycle)";
+"Misfire count, cylinder 4 (current/last cycle)" = "Misfire count, cylinder 4 (current/last cycle)";
+"DTC_FAILURE_TYPE" = "Failure type: %@";
+
+/* Readiness: this drive cycle, and the other control units */
+"READINESS_CYCLE_DONE" = "Done, of the self-tests enabled on this drive";
+"READINESS_OTHER_UNITS" = "Other control units";
+"READINESS_OTHER_UNIT_LINE" = "%1$@ · stored faults: %2$d · self-tests done: %3$d of %4$d";
+"ECU_TOO_SLOW" = "ECU too slow for this adapter: control unit %@ answered \"response pending\" and its final answer did not arrive, even with the adapter's longest wait. The value is unknown, not refused. An adapter that keeps listening after a pending answer (STN-based, or ELM327 v2.1 and later) can read it.";
+
+/* OBD on UDS: readiness group detail (19 56) and extended data of a fault code (19 06) */
+"READINESS_GROUP_READ" = "Show the fault codes behind this test";
+"READINESS_GROUP_SUMMARY" = "%1$d of %2$d codes in this group have been tested since the codes were cleared";
+"READINESS_GROUP_EMPTY" = "The control unit lists no fault code for this group.";
+"READINESS_GROUP_NOT_THIS_DRIVE" = "not on this drive";
+"READINESS_GROUP_NO_ANSWER" = "The control unit did not answer for this group.";
+"EXTENDED_DATA_READ" = "Read extended data";
+"EXTENDED_DATA_NONE" = "The control unit holds no extended data for this code.";
+
+/* ZEV battery view (Live tab) */
+"ZEV_BATTERY" = "battery";
+"ZEV_STATE_OF_CHARGE" = "State of charge";
+"ZEV_PACK_POWER" = "Pack power";
+"ZEV_PACK_POWER_SOURCE" = "voltage × current";
+
+/* Connect: reset fallbacks, remembered protocol */
+"ADAPTER_REFUSED_RESET" = "The adapter refused every reset command (ATZ, ATWS, ATD). It does not behave like an ELM327.";
+"PROTOCOL_MEMORY_OTHER_VEHICLE" = "This adapter was last used on another vehicle. The protocol was found by trying that vehicle's first; everything shown here was read from this one.";
+
+/* Session compare */
+"COMPARE_WITH" = "compare with another session";
+"COMPARE_TITLE" = "Compare";
+"COMPARE_PREAMBLE" = "Two recordings of the same vehicle, A and B. Δ is B minus A, of the mean of the stored samples. A difference between two drives is not a fault by itself: the conditions may have been different.";
+"COMPARE_SIGNALS" = "signals in both";
+"COMPARE_STATS" = "mean %1$@ · %2$@ to %3$@ · %4$d samples";
+"COMPARE_NOT_MEASURED" = "not recorded in this session";
+"COMPARE_FAULTS_BOTH" = "In both sessions";
+"COMPARE_FAULTS_ONLY_A" = "Only in A";
+"COMPARE_FAULTS_ONLY_B" = "Only in B";
+
+/* Backup mode, named features, the write confirmation (2026-12-11) */
+"FEATURES_TAB" = "Features";
+"FEATURES_TITLE" = "Features";
+"FEATURES_READ" = "Read current state";
+"FEATURES_READING" = "Reading…";
+"FEATURES_VAG_ONLY" = "Named settings are available for Volkswagen group cars (VW, Audi, Škoda, SEAT, Cupra) on CAN. Nothing in the catalogue applies to this car.";
+"FEATURES_NEED_SCAN" = "Run the module scan first: it tells the app which control units this car has. Until then nothing is offered.";
+"FEATURES_FROM_BACKUP" = "Control units taken from this car's backup of %@. Run the module scan for the current picture.";
+"FEATURES_PRO_NOTE" = "You can read every setting here. Changing one writes to the car and needs Pro mode (Profile).";
+"FEATURES_UNAVAILABLE" = "Not available on this car";
+"FEATURE_CAT_LIGHTING" = "Lighting";
+"FEATURE_CAT_COMFORT" = "Comfort";
+"FEATURE_CAT_LOCKING" = "Locking";
+"FEATURE_CAT_INSTRUMENT" = "Instrument cluster";
+"FEATURE_CAT_INFOTAINMENT" = "Infotainment";
+"FEATURE_CAT_DRIVER_ASSISTANCE" = "Driver assistance";
+"FEATURE_CAT_OTHER" = "Other";
+"FEATURE_STATE_ON" = "On";
+"FEATURE_STATE_OFF" = "Off";
+"FEATURE_STATE_MIXED" = "Partly set";
+"FEATURE_STATE_UNKNOWN" = "Unknown value";
+"FEATURE_STATE_NOT_READ" = "Not read yet";
+"FEATURE_CHIP_RISK" = "high risk";
+"FEATURE_CHIP_LOW" = "unconfirmed";
+"FEATURE_WHY_NOT_APPLICABLE" = "Not for this model or platform.";
+"FEATURE_WHY_NO_SCAN" = "The control units of this car are not known yet. Run the module scan.";
+"FEATURE_WHY_MODULE" = "The control unit it needs did not answer the scan: %@";
+"FEATURE_WHY_REFUSED" = "This control unit refused a write earlier on this connection and is left alone until you reconnect: %@";
+"FEATURE_WHY_SFD" = "Protected by the manufacturer (SFD). The app does not unlock it.";
+"FEATURE_WHY_UNREADABLE" = "The current value could not be read, so it cannot be backed up or changed: %@";
+"FEATURE_WHY_INCOMPLETE" = "The full procedure for this car is not known to the app.";
+"FEATURE_WHY_LAYOUT" = "This car's control unit has another version or layout than the one the setting is documented for.";
+"FEATURE_WHY_BAD_ENTRY" = "The catalogue entry is not one the app accepts. Nothing is offered for it.";
+"FEATURE_CONFIDENCE_COMMUNITY" = "This setting comes from community sources. It was not verified on this exact car by the app's makers.";
+"FEATURE_CONFIDENCE_LOW" = "Low confidence: only one source describes this setting. Check afterwards that the car behaves as expected, and undo it if not.";
+"FEATURE_REQUIRES" = "Needs:";
+"FEATURE_RISK_HIGH" = "High risk: this reaches a control unit that matters for safety. A wrong value changes how the car behaves on the road.";
+"FEATURE_RISK_MEDIUM" = "Medium risk: the car may behave differently in ways you notice while driving.";
+"FEATURE_RISK_LOW" = "Low risk: a comfort setting.";
+"FEATURE_NOT_FOUND" = "This setting is not in the catalogue.";
+"FEATURE_PLAN_NOT_AVAILABLE" = "This setting is not available on this car.";
+"FEATURE_PLAN_NEEDS_READ" = "The current value has not been read yet.";
+"FEATURE_PLAN_UNKNOWN_STATE" = "The setting has no state called %@.";
+"FEATURE_PLAN_UNREADABLE" = "The current value could not be read, so nothing is written.";
+"FEATURE_PLAN_LENGTH" = "The value in the car has another length than the setting is documented for. Nothing is written.";
+"FEATURE_PLAN_INCOMPLETE" = "The full procedure is not known to the app. Nothing is written.";
+"FEATURE_PLAN_FOREIGN_BITS" = "The change would touch bits outside this setting. Nothing is written.";
+"BACKUPS_OPEN" = "Backups";
+"BACKUPS_TITLE" = "Backups";
+"BACKUPS_LIST" = "Stored for this car";
+"BACKUPS_EMPTY" = "No backup of this car yet.";
+"BACKUP_CAPTURE" = "Back up this car";
+"BACKUP_CAPTURE_NOTE" = "Reads the identification, coding and known adaptation values of every control unit the scan found. Nothing is written to the car. The backup stays on this phone.";
+"BACKUP_NEEDS_SCAN" = "Run the module scan first: the backup covers the control units it finds.";
+"BACKUP_PROGRESS" = "Reading control unit %d of %d";
+"BACKUP_DONE" = "Backup complete: %d control units, %d values, %d could not be read.";
+"BACKUP_CANCELLED_NOTE" = "Backup cancelled. What was read is kept and marked as incomplete; you can resume it.";
+"BACKUP_ADAPTER_GONE" = "The connection to the adapter was lost.";
+"BACKUP_COUNTS" = "%d control units · %d values · %d unreadable";
+"BACKUP_PACKAGE" = "data %@";
+"BACKUP_SOURCE_CAPTURE" = "read from car";
+"BACKUP_SOURCE_AUTO" = "before a write";
+"BACKUP_SOURCE_IMPORT" = "imported file";
+"BACKUP_STATUS_PARTIAL" = "incomplete";
+"BACKUP_STATUS_CANCELLED" = "cancelled";
+"BACKUP_STATUS_RUNNING" = "unfinished";
+"BACKUP_RESUME" = "Resume this backup";
+"BACKUP_COMPARE_CAR" = "Compare with the car now";
+"BACKUP_COMPARING" = "Reading the car…";
+"BACKUP_COMPARE_OTHER" = "Compare with another backup";
+"BACKUP_EXPORT" = "Export as a file";
+"BACKUP_SHARE" = "Share the file";
+"BACKUP_IMPORT" = "Import a backup file";
+"BACKUP_IMPORTED" = "Backup imported. It can be compared and restored from; it does not count as a backup taken from the car.";
+"BACKUP_RESTORE_ALL" = "Restore everything that differs";
+"BACKUP_RESTORE_ONE" = "Restore";
+"BACKUP_DELETE" = "Delete this backup";
+"BACKUP_DELETE_TITLE" = "Delete this backup?";
+"BACKUP_DELETE_NOTE" = "The stored values are removed from this phone. This cannot be undone.";
+"BACKUP_IMPORT_NOT_A_BACKUP" = "This file is not an AutoMulti backup.";
+"BACKUP_IMPORT_VERSION" = "This backup has format version %@; this app reads version %d.";
+"BACKUP_IMPORT_TOO_LARGE" = "The file is too large to be a backup.";
+"BACKUP_IMPORT_CHECKSUM" = "The file's checksum does not match its content: it was changed or damaged. Nothing was imported.";
+"BACKUP_IMPORT_MALFORMED" = "The backup file is not valid (%@). Nothing was imported.";
+"BACKUP_IMPORT_OTHER_CAR" = "This backup is from another car (its VIN is not this car's). It was not imported.";
+"BACKUP_NOT_FOUND" = "That backup no longer exists.";
+"BACKUP_NOT_RESUMABLE" = "This backup cannot be resumed.";
+"BACKUP_NO_MODULES" = "No control units are known for this car yet. Run the module scan first.";
+"BACKUP_NO_VEHICLE" = "This car is not in the garage yet, so there is nowhere to file a backup.";
+"BACKUP_OTHER_CAR" = "This backup belongs to another car in the garage.";
+"BACKUP_RUNNING" = "A backup is already running.";
+"BACKUP_STORAGE" = "The backup could not be stored on this phone (%@). Nothing was written to the car.";
+"GATE_NO_BACKUP" = "There is no backup of control unit %@ taken from this car today. Nothing was written.";
+"GATE_CANNOT_BACK_UP" = "Value %@ of control unit %@ could not be read (%@), so it cannot be backed up. Without the old value nothing is written.";
+"GATE_BACKUP_FAILED" = "The car could not be read (%@). Nothing was written.";
+"DIFF_SAME_CAR" = "The car holds exactly what this backup holds.";
+"DIFF_SAME_BACKUP" = "The two backups hold the same values.";
+"DIFF_COUNT_CAR" = "%d values differ between this backup and the car now (backup → car)";
+"DIFF_COUNT_BACKUP" = "%d values differ between the two backups (this → other)";
+"DIFF_BYTES" = "%d bytes differ";
+"DIFF_LENGTH" = "another length; cannot be restored";
+"DIFF_UNREADABLE" = "could not be read on one side";
+"DIFF_ONLY_A" = "only in this backup";
+"DIFF_ONLY_B" = "only on the other side";
+"RESTORE_TITLE" = "Restore from the backup of %@";
+"RESTORE_FEATURE_TITLE" = "Restore: %@";
+"RESTORE_WHAT" = "back to the value in the backup";
+"RESTORE_VIN_DIFFERS" = "This backup was read from another car (its VIN is not this car's). It is not restored here.";
+"RESTORE_WARN_OTHER_UNIT" = "Control unit %@ is not the one the backup was read from (%@).";
+"RESTORE_WARN_UNCOMPARED" = "Control unit %@ could not be compared with the backup (%@ unknown).";
+"RESTORE_WARN_NO_VIN_FILE" = "The file does not say which car it was read from.";
+"RESTORE_WARN_NO_VIN_CAR" = "This car did not give its VIN, so the file cannot be matched to it.";
+"RESTORE_WARN_IMPORTED" = "These values come from an imported file, not from a read of this car by the app.";
+"RESTORE_CONFIRM_MISMATCH" = "Restoring needs your explicit confirmation.";
+"RESTORE_MISMATCH_QUESTION" = "Values from one control unit can make another one malfunction. Continue only if you are sure this backup belongs to this car and these units.";
+"UNDO_TITLE" = "Undo: %@";
+"UNDO_NOTHING" = "There is nothing to undo here.";
+"UNDO_OTHER_CAR" = "This write was made on another car. It is not undone on this one.";
+"WRITE_ADVANCED" = "Advanced: raw coding and adaptation";
+"WRITE_ADVANCED_NOTE" = "Raw bytes, for those who know them. The named settings are under Features. Every write here is backed up first, confirmed on one screen, and read back.";
+"WRITE_REFUSED_ROW" = "Refused by the control unit; nothing changed";
+"WRITE_UNKNOWN_ROW" = "Sent; what the control unit holds now is not known";
+"WRITE_INTERRUPTED" = "A write to %@ (value %@) was interrupted last time, before it finished. What the control unit holds now is not known. The old value was %@; read the value under Advanced in the module scan and undo if needed.";
+"WRITE_MODULE_LOCKED" = "Control unit %@ refused a write on this connection, so nothing more is written to it until you reconnect. %@";
+"WRITE_MODULE_UNKNOWN" = "Control unit %@ cannot be addressed on this car's bus.";
+"WRITE_ADAPTER_CANNOT_SEND" = "This adapter cannot send this write: it needs %d bytes in one request and a plain ELM327 sends at most %d. An adapter with an STN chip (OBDLink) can. Nothing was sent.";
+"WRITE_SAFETY_QUESTION" = "This writes to a control unit that matters for safety (%@). A wrong value changes how the car behaves on the road.";
+"WRITE_ACKNOWLEDGE" = "I understand, continue";
+"WRITE_SHEET_CONFIRM" = "Confirm the write";
+"WRITE_SHEET_RESULT" = "Result";
+"WRITE_SHEET_CHECKING" = "Reading the car and checking…";
+"WRITE_SHEET_WRITING" = "Writing and reading back…";
+"WRITE_SHEET_CHECK_AGAIN" = "Check again";
+"WRITE_SHEET_NOTHING" = "The car already holds this. Nothing to write.";
+"WRITE_SHEET_CHANGES" = "What changes";
+"WRITE_SHEET_CODING" = "coding";
+"WRITE_SHEET_ADAPTATION" = "adaptation";
+"WRITE_SHEET_BYTE" = "byte %d: %02X → %02X";
+"WRITE_SHEET_SAFETY_MODULE" = "Safety-relevant control unit: %@";
+"WRITE_SHEET_BACKUP" = "A backup of the values being replaced exists (taken %@).";
+"WRITE_SHEET_SKIPPED" = "%d values are left as they are:";
+"WRITE_SHEET_NOTE" = "Keep the car parked with the ignition on. Each value is read back after it is written. This confirmation is valid for one minute and for exactly what is listed here.";
+"WRITE_SHEET_NOTE_ROLLBACK" = "Keep the car parked with the ignition on. Each value is read back after it is written; if one step fails, the steps before it are put back. This confirmation is valid for one minute and for exactly what is listed here.";
+"WRITE_SHEET_WRITE" = "Write %d values to the car";
+"WRITE_SHEET_STEPS" = "Per value";
+"WRITE_SHEET_NOT_SENT" = "%d further writes were not sent.";
+"STEP_VERIFIED" = "Written and read back: holds the new value.";
+"STEP_HOLDS_NEW" = "Holds the new value (read from the control unit).";
+"STEP_HOLDS_OLD" = "Holds the old value: not changed.";
+"STEP_UNKNOWN" = "Not known: the control unit could not be read after the write. Read it again before driving.";
+"STEP_PUT_BACK" = "Put back: holds the old value again (read back).";
+"STEP_NOT_PUT_BACK" = "Could not be put back: still holds the new value.";
+"SKIP_NOT_IN_BACKUP" = "not readable in the backup";
+"SKIP_UNREADABLE" = "cannot be read from the car now";
+"SKIP_LENGTH" = "length differs (backup %d bytes, car %d)";
+"SKIP_SAME" = "already the same";
+"SKIP_ALREADY_OLD" = "already holds the old value";
+"SKIP_CHANGED_SINCE" = "changed again since that write";
+"BATCH_APPLIED" = "Done: %d of %d values written and read back.";
+"BATCH_STOPPED" = "Stopped at write %d of %d (control unit %@): %@";
+"BATCH_NOT_CHANGED" = "Not changed. Control unit %@: %@";
+"BATCH_HOLDS_OLD" = "The control unit was read and still holds the old value.";
+"BATCH_PUT_BACK" = "The %d values written before it were put back and read back.";
+"BATCH_EARLIER_KEPT" = "The %d values written before it stay as written; use undo to put them back.";
+"BATCH_LANDED" = "The control unit holds the new value all the same (read back).";
+"BATCH_LANDED_PUT_BACK" = "The write had reached the control unit without an answer; it was read, found changed, and put back.";
+"BATCH_UNKNOWN" = "What this control unit holds now is NOT known: it could not be read after the write. Read it again before driving.";
+"BATCH_STUCK" = "Could not be put back; the car is partly changed. Still holding new values: %@";
+"APPROVAL_MISSING" = "This write was not confirmed.";
+"APPROVAL_USED" = "This confirmation was already used or is no longer valid. Nothing was written. Check again to continue.";
+"APPROVAL_EXPIRED" = "The confirmation is older than a minute. Nothing was written. Check again to continue.";
+"APPROVAL_CONNECTION" = "The connection changed since this was confirmed. Nothing was written.";
+"APPROVAL_FINISHED" = "This confirmation has ended.";
+"APPROVAL_OUT_OF_TIME" = "The writes took too long and the confirmation ran out. The rest was not sent.";
+"APPROVAL_NOT_NEXT" = "That is not the next write of what was confirmed.";
+"APPROVAL_NOT_LISTED" = "That write is not in what was confirmed.";
+"APPROVAL_NO_ROLLBACK" = "Nothing to put back for that write.";
+"REFUSAL_SECURITY" = "The control unit is protected and refused the write.";
+"REFUSAL_OUT_OF_RANGE" = "The control unit does not accept this value or does not let it be written.";
+"REFUSAL_SESSION" = "The control unit did not enter the mode a write needs.";
+"REFUSAL_CONDITIONS" = "The control unit says the conditions are not right (ignition on, engine off, car parked?).";
+"REFUSAL_KEY" = "The control unit rejected the login code.";
+"REFUSAL_ATTEMPTS" = "The control unit rejected the login code and allows no further attempts for now.";
+"REFUSAL_DELAY" = "The control unit asks to wait before another login attempt.";
+"REFUSAL_UNSUPPORTED" = "The control unit does not support this request.";
+"REFUSAL_FORMAT" = "The control unit says the value has the wrong length or format.";
+"REFUSAL_STORAGE" = "The control unit could not store the value.";
+"REFUSAL_OTHER" = "The control unit refused the write.";
+"REFUSAL_LOCK_NOTE" = "It is left alone until you reconnect.";
+"DONE" = "Done";

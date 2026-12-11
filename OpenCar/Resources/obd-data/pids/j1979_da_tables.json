@@ -74,11 +74,13 @@
       "id": "90",
       "key": "failure_b1_counter",
       "name": "Failure-specific B1 counter (Euro VI heavy duty)",
+      "name_tr": "Arızaya özel B1 sayacı (Euro VI ağır vasıta)",
       "bytes": 2,
       "fields": [
         {
           "key": "b1_counter_hours",
           "name": "Hours the B1-class failure has been confirmed and active",
+          "name_tr": "B1 sınıfı arızanın onaylanmış ve etkin kaldığı saat",
           "formula": "u16(A,B)/10",
           "unit": "h",
           "min": 0,
@@ -93,11 +95,13 @@
       "id": "91",
       "key": "dtc_iumpr",
       "name": "In-use monitor performance ratio of one DTC",
+      "name_tr": "Bir arıza kodunun kullanım içi monitör performans oranı",
       "bytes": 4,
       "fields": [
         {
           "key": "iumpr_numerator",
           "name": "Monitor completion count (numerator)",
+          "name_tr": "Monitör tamamlanma sayısı (pay)",
           "formula": "u16(A,B)",
           "unit": "counts",
           "min": 0,
@@ -106,6 +110,7 @@
         {
           "key": "iumpr_denominator",
           "name": "Monitor conditions encountered count (denominator)",
+          "name_tr": "Monitör koşulları sağlanma sayısı (payda)",
           "formula": "u16(C,D)",
           "unit": "counts",
           "min": 0,
@@ -120,11 +125,13 @@
       "id": "92",
       "key": "dtc_test_results",
       "name": "Test results of one DTC (OBDonUDS replacement for service $06)",
+      "name_tr": "Bir arıza kodunun test sonuçları (servis $06'nın OBDonUDS karşılığı)",
       "bytes": 9,
       "fields": [
         {
           "key": "dtr_count",
           "name": "Number of test results that follow",
+          "name_tr": "İzleyen test sonucu sayısı",
           "formula": "A",
           "min": 0,
           "max": 255
@@ -132,6 +139,7 @@
         {
           "key": "dtr1_uasid",
           "name": "Result 1: Unit-and-Scaling ID (pids/mode06.json units)",
+          "name_tr": "Sonuç 1: birim ve ölçekleme kimliği (pids/mode06.json units)",
           "formula": "u16(B,C)",
           "min": 0,
           "max": 65535
@@ -139,6 +147,7 @@
         {
           "key": "dtr1_value_raw",
           "name": "Result 1: test value, raw",
+          "name_tr": "Sonuç 1: test değeri, ham",
           "formula": "u16(D,E)",
           "min": 0,
           "max": 65535
@@ -146,6 +155,7 @@
         {
           "key": "dtr1_min_raw",
           "name": "Result 1: minimum limit, raw",
+          "name_tr": "Sonuç 1: alt sınır, ham",
           "formula": "u16(F,G)",
           "min": 0,
           "max": 65535
@@ -153,6 +163,7 @@
         {
           "key": "dtr1_max_raw",
           "name": "Result 1: maximum limit, raw",
+          "name_tr": "Sonuç 1: üst sınır, ham",
           "formula": "u16(H,I)",
           "min": 0,
           "max": 65535
@@ -166,11 +177,13 @@
       "id": "93",
       "key": "monitor_activity",
       "name": "Supplemental monitor activity data of one DTC (alternative to IUMPR)",
+      "name_tr": "Bir arıza kodunun ek monitör etkinliği verisi (IUMPR alternatifi)",
       "bytes": 2,
       "fields": [
         {
           "key": "activity_numerator",
           "name": "Monitor activity numerator",
+          "name_tr": "Monitör etkinliği payı",
           "formula": "A",
           "unit": "counts",
           "min": 0,
@@ -179,6 +192,7 @@
         {
           "key": "activity_ratio_stored",
           "name": "Stored monitor activity ratio",
+          "name_tr": "Kayıtlı monitör etkinliği oranı",
           "formula": "B/255",
           "min": 0,
           "max": 1
@@ -195,9 +209,14 @@
       "bit": 0,
       "key": "class_0",
       "name": "DTC class 0",
+      "name_tr": "Arıza kodu sınıfı 0",
       "meaning": {
         "r49": "no class",
         "off_road": "no class"
+      },
+      "meaning_tr": {
+        "r49": "sınıf yok",
+        "off_road": "sınıf yok"
       },
       "source": "j1979da_sev#bit 0",
       "confidence": "standard"
@@ -206,11 +225,18 @@
       "bit": 1,
       "key": "class_1",
       "name": "DTC class 1",
+      "name_tr": "Arıza kodu sınıfı 1",
       "meaning": {
         "r49": "class A",
         "ccr_1968_2": "emission related",
         "r83": "emission related",
         "ccr_1962_5": "ZEV propulsion related"
+      },
+      "meaning_tr": {
+        "r49": "a sınıfı",
+        "ccr_1968_2": "emisyonla ilgili",
+        "r83": "emisyonla ilgili",
+        "ccr_1962_5": "ZEV tahrikiyle ilgili"
       },
       "source": "j1979da_sev#bit 1",
       "confidence": "standard"
@@ -219,8 +245,12 @@
       "bit": 2,
       "key": "class_2",
       "name": "DTC class 2",
+      "name_tr": "Arıza kodu sınıfı 2",
       "meaning": {
         "r49": "class B1"
+      },
+      "meaning_tr": {
+        "r49": "b1 sınıfı"
       },
       "source": "j1979da_sev#bit 2",
       "confidence": "standard"
@@ -229,8 +259,12 @@
       "bit": 3,
       "key": "class_3",
       "name": "DTC class 3",
+      "name_tr": "Arıza kodu sınıfı 3",
       "meaning": {
         "r49": "class B2"
+      },
+      "meaning_tr": {
+        "r49": "b2 sınıfı"
       },
       "source": "j1979da_sev#bit 3",
       "confidence": "standard"
@@ -239,8 +273,12 @@
       "bit": 4,
       "key": "class_4",
       "name": "DTC class 4",
+      "name_tr": "Arıza kodu sınıfı 4",
       "meaning": {
         "r49": "class C"
+      },
+      "meaning_tr": {
+        "r49": "c sınıfı"
       },
       "source": "j1979da_sev#bit 4",
       "confidence": "standard"
@@ -249,6 +287,7 @@
       "bit": 5,
       "key": "maintenance_only",
       "name": "Severity: maintenance only (ISO 11992-4)",
+      "name_tr": "Önem derecesi: yalnızca bakım (ISO 11992-4)",
       "source": "j1979da_sev#bit 5",
       "confidence": "standard"
     },
@@ -256,6 +295,7 @@
       "bit": 6,
       "key": "check_at_next_halt",
       "name": "Severity: check at next halt (ISO 11992-4)",
+      "name_tr": "Önem derecesi: ilk durakta kontrol (ISO 11992-4)",
       "source": "j1979da_sev#bit 6",
       "confidence": "standard"
     },
@@ -263,6 +303,7 @@
       "bit": 7,
       "key": "check_immediately",
       "name": "Severity: check immediately (ISO 11992-4)",
+      "name_tr": "Önem derecesi: hemen kontrol (ISO 11992-4)",
       "source": "j1979da_sev#bit 7",
       "confidence": "standard"
     }

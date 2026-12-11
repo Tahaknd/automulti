@@ -16,7 +16,7 @@ enum DecodedText {
     static func value(_ value: DataDecode.Value) -> String {
         if let text = value.text { return text }
         if let label = value.label { return label }
-        if let flags = value.flags { return flags.isEmpty ? "—" : flags.joined(separator: ", ") }
+        if let flags = value.flagNames ?? value.flags { return flags.isEmpty ? "—" : flags.joined(separator: ", ") }
         guard let number = value.number else { return "—" }
         let unit = value.unit ?? ""
         return unit.isEmpty ? self.number(number) : "\(self.number(number)) \(unit)"

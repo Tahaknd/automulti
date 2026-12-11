@@ -1,6 +1,6 @@
 # Third-party data in `brands/` — attribution and licences
 
-Two kinds of files in this directory are not AutoMulti's own work under the package's own licence. This notice
+Three kinds of files in this directory are not AutoMulti's own work under the package's own licence. This notice
 is vendored into the apps together with the data (`tools/sync.py` copies it) and must stay with any copy.
 
 ## 1. OBDb — files named `obdb_*.json` (CC-BY-SA-4.0)
@@ -90,6 +90,52 @@ engine's `knowledge/renault_can_ecus.json` (extracted 2026-11-11); its per-vehic
 included. Use was cleared by the project owner on 2026-12-11 (`docs/knowledge/00_CODEBASE_AUDIT.md`, AUD-47).
 The file is not an `obdb_*` share-alike pack and carries no `license` stamp; its `sources` entry names ddt4all,
 the commit and the licence.
+
+## 3. Coding features — `<brand>/features.json`
+
+`brands/vag/features.json` (kind `coding_features`) maps named features to bits of a module's long coding. It is
+not an `obdb_*` share-alike pack and carries no `license` stamp; every source is named in its `sources` block
+with its licence, and each feature and variant says which sources it rests on.
+
+**vibesODB2 (MIT), data.** 80 single-bit definitions (VAG address, coding length, VIN chassis codes, byte, bit
+and the label name, which is kept as an alias) come from the **vibesODB2** community coding label packs
+(https://github.com/orviwan/vibesODB2) as packaged by **Bitwerk VAGKit** `label-packs.json`
+(https://github.com/K1ngOfPugs/Bitwerk, MIT, © 2026 Bitwerk contributors). They reached this package through
+the desktop engine's `knowledge/vag_label_packs.json`. Changes made: converted to the `coding_features` shape
+(one variant per label, `origin` names the pack and label), labels with the same meaning on different platforms
+grouped under one feature, names and descriptions rewritten in English and Turkish, a confidence level added.
+The upstream calls these definitions community data, unverified; AutoMulti confirmed none of them on a car.
+
+```
+MIT License
+
+Copyright (c) 2026 vibesODB2 Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+**Facts only, no licence stated.** The other sources of the file are a GitHub repository without a licence
+file (`mrfixpl/audi-rmc-coding-adaptation-datasets`), scan pages of vagcode.info, coding guides of
+vag-coding.net and one OBDeleven forum thread. From these only facts were taken — which byte and bit of which
+module's coding stands for which function, the coding length, the part number it was seen on — and written in
+our own words; no text, table or label file was copied. Their bit labels originate in diagnostic tools' label
+files, which are not in this package. `docs/knowledge/SOURCES.md` lists each page with its retrieval date.
 
 ## OBDb repositories and commits
 
