@@ -36,6 +36,9 @@ protocol ByteStream: AnyObject {
     var streamDescription: String { get }
     /// Extra facts worth logging (chosen GATT characteristics, host and port, …).
     var details: [String: String] { get }
+    /// Whether iOS keeps this link working while the app is not on screen (Bluetooth LE with the
+    /// `bluetooth-central` background mode does; a TCP socket does not).
+    var runsInBackground: Bool { get }
 
     func open() async throws
     func close() async
@@ -52,6 +55,7 @@ protocol ByteStream: AnyObject {
 }
 
 extension ByteStream {
+    var runsInBackground: Bool { false }
     func buffered() -> [UInt8] { [] }
     func discardBuffered() -> [UInt8] { [] }
 }

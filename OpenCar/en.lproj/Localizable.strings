@@ -480,7 +480,13 @@
 "REPORT_FIG_FAULTS" = "codes";
 
 /* Session cut short by the phone going to sleep */
-"SUSPENDED_NOTE" = "Recording stopped because the phone went to sleep. iOS suspends an app it has put to sleep, so the connection cannot be held. What was read up to that point is saved — reconnect to carry on.";
+"SUSPENDED_NOTE" = "The connection attempt was stopped because the app left the screen. Reconnect to carry on.";
+"PAUSED_NOTE" = "Recording is paused: the phone was locked, and iOS closes a Wi-Fi adapter's connection when the app is not on screen. What was read is saved. Open the app within 5 minutes and the same recording goes on; after that, reconnect to start a new one.";
+"LINK_LOST_NOTE" = "The connection to the adapter was lost.";
+"PHASE_RESUMING" = "Connection lost. Reconnecting, the recording stays open…";
+"RECORDING_SECTION" = "Recording";
+"KEEP_AWAKE_TOGGLE" = "Keep the screen on while recording";
+"KEEP_AWAKE_EXPLAIN" = "On by default. If you lock the phone anyway: with a Bluetooth LE adapter the recording goes on in the background for as long as iOS keeps the app running (it can end it when memory is short, and it ends when you swipe the app away). With a Wi-Fi adapter iOS closes the connection as soon as the phone locks, so the recording pauses; it goes on in the same session if you open the app again within 5 minutes. If the adapter drops for a moment, the app reconnects by itself for up to 90 seconds and continues the same recording.";
 
 /* Sharing sessions with AutoMulti (opt-in, off by default) */
 "SHARE_SECTION" = "Sharing";

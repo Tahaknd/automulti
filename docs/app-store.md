@@ -170,7 +170,9 @@ This is the text in App Store Connect, word for word:
 > 4. A safety-relevant module (engine, gearbox, steering, brakes, airbag) needs a second, separate acknowledgement.
 > 5. The current value is read and stored on the device before anything is sent, so the user can put it back, and the written value is read back and verified afterwards.
 >
-> Nothing is ever sent on its own or in the background: there is one approved request at a time. All of this is enforced at a single point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. A request that is not a read service and was not individually approved is not sent.
+> No write is ever sent on its own or in the background: there is one approved write at a time. All of this is enforced at a single point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. A request that is not a read service and was not individually approved is not sent.
+>
+> BACKGROUND MODE (bluetooth-central): used only while a session the user started is reading their Bluetooth LE adapter, so a drive recording does not stop when the phone locks. Reads only; nothing scans or connects in the background. See Profile > Recording.
 >
 > Security access (0x27) is seed/key transport only, used solely when the user types in their own access code. The app contains no key solver, and no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
 >
@@ -178,6 +180,11 @@ This is the text in App Store Connect, word for word:
 > There is no account. Everything stays on the device unless the user turns on optional session sharing (off by default), which sends sessions to api.automulti.com with no personal identifier, no location and no stored IP. The VIN becomes a server-side keyed hash and is not stored. Sharing can be switched off and everything sent deleted, from Profile.
 >
 > Fault-code reading in the standard range is built but switched off, because it has not yet been verified against a real vehicle; it is not offered anywhere in the UI and the app does not claim it.
+
+The notes field holds 4,000 characters, so the background mode gets one paragraph there. If review asks
+about `UIBackgroundModes: bluetooth-central` (guideline 2.5.4), this is the longer answer:
+
+> The app records a drive: while a session is live it reads the vehicle's data continuously from the Bluetooth LE adapter the user connected, and stores it on the device. The background mode is declared so that this recording does not stop when the user locks the phone or switches to a navigation app during the drive. It is used only while a session the user started is connected to that adapter; the app does not scan, connect or wake up in the background by itself, and when the user disconnects (or the adapter is unplugged and does not come back within 90 seconds) all Bluetooth activity ends. In the background the app sends read requests only; the write actions above need the app on screen and a confirmation each time. A Wi-Fi adapter is not kept alive in the background: that session is paused when the phone locks and continued when the user returns. Profile > Recording explains this to the user and has the switch that keeps the screen on while recording (on by default). To see it without a car: this needs an adapter; without one, the background mode is never exercised because no session can become live.
 
 If review rejects it under guideline 2.1 for not being exercisable, the fix is a demo mode that
 replays a recorded session — see "Open" below.

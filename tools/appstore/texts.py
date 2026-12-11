@@ -92,7 +92,9 @@ Each one is gated, in this order, every single time:
 4. A safety-relevant module (engine, gearbox, steering, brakes, airbag) needs a second, separate acknowledgement.
 5. The current value is read and stored on the device before anything is sent, so the user can put it back, and the written value is read back and verified afterwards.
 
-Nothing is ever sent on its own or in the background: there is one approved request at a time. All of this is enforced at a single point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. A request that is not a read service and was not individually approved is not sent.
+No write is ever sent on its own or in the background: there is one approved write at a time. All of this is enforced at a single point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. A request that is not a read service and was not individually approved is not sent.
+
+BACKGROUND MODE (bluetooth-central): used only while a session the user started is reading their Bluetooth LE adapter, so a drive recording does not stop when the phone locks. Reads only; nothing scans or connects in the background. See Profile > Recording.
 
 Security access (0x27) is seed/key transport only, used solely when the user types in their own access code. The app contains no key solver, and no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
 

@@ -16,6 +16,7 @@ struct ProfileView: View {
     @State private var confirmingShareDelete = false
     @State private var shareNotice: String?
     @AppStorage(VehicleSession.proModeKey) private var proMode = false
+    @AppStorage(SessionResume.keepAwakeKey) private var keepAwake = true
 
     var body: some View {
         NavigationStack {
@@ -27,6 +28,7 @@ struct ProfileView: View {
                         if let failure { Banner(message: failure).inset() }
                         dataSection
                         sharingSection
+                        recordingSection
                         proSection
                         toolsSection
                         dataSourcesSection
@@ -176,6 +178,28 @@ struct ProfileView: View {
                 .disabled(sharing.deleting)
                 .inset()
                 .padding(.top, 14)
+        }
+    }
+
+    /// Keep the screen on while recording, and what locking the phone does to each kind of adapter.
+    private var recordingSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "RECORDING_SECTION")
+            Panel {
+                Toggle(isOn: $keepAwake) {
+                    Text("KEEP_AWAKE_TOGGLE")
+                        .font(.text(.subheadline, .semibold))
+                        .foregroundStyle(Theme.ink)
+                }
+                .tint(Theme.signal)
+                .frame(minHeight: Theme.tapTarget)
+            }
+            Text("KEEP_AWAKE_EXPLAIN")
+                .font(.text(.footnote))
+                .foregroundStyle(Theme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .inset()
+                .padding(.top, 10)
         }
     }
 

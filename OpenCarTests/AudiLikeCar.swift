@@ -52,6 +52,8 @@ final class AudiLikeCar {
     }
 
     let stream = ScriptedStream()
+    /// The VIN this car reports (another one for "a different car on the same adapter").
+    var vin = AudiLikeCar.vin
     /// The engine is off and the ECUs have stopped answering: every OBD request gets NO DATA.
     var silent = false
     /// The ECUs answer only the first PID of a request with several (some do).
@@ -122,7 +124,7 @@ final class AudiLikeCar {
             guard bytes.count == 2 else { return nil }
             switch bytes[1] {
             case 0x00: return "7E8 06 49 00 54 40 00 00"
-            case 0x02: return SessionTests.isotp("7E8", [0x49, 0x02, 0x01] + Array(Self.vin.utf8))
+            case 0x02: return SessionTests.isotp("7E8", [0x49, 0x02, 0x01] + Array(vin.utf8))
             case 0x04: return SessionTests.isotp("7E8", [0x49, 0x04, 0x01] + Array("TESTCAL000000001".utf8))
             case 0x06: return "7E8 07 49 06 01 01 02 03 04"
             case 0x0A: return SessionTests.isotp("7E8", [0x49, 0x0A, 0x01] + Array("ECM-EngineControl".utf8) + [0, 0, 0])

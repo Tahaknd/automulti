@@ -13,6 +13,9 @@ final class ScriptedStream: ByteStream {
     }
 
     var streamDescription: String { "scripted" }
+    /// Whether this link is one iOS keeps working behind the lock screen (Bluetooth LE) or not (Wi-Fi).
+    var background = false
+    var runsInBackground: Bool { background }
     var details: [String: String] { [:] }
     /// Everything written, without the trailing CR, in order.
     private(set) var sent: [String] = []

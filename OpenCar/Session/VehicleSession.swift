@@ -177,17 +177,44 @@ final class VehicleSession: ObservableObject {
     // MARK: - Connect
 
     func connect(ble device: BLEDevice) {
-        start(stream: BLEStream(deviceID: device.id, label: device.name), what: device.name)
+        start(stream: BLEStream(deviceID: device.id, label: device.name), what: device.name,
+              again: { BLEStream(deviceID: device.id, label: device.name) })
     }
 
     func connect(host: String, port: UInt16) {
-        start(stream: TCPStream(host: host, port: port), what: "\(host):\(port)")
+        start(stream: TCPStream(host: host, port: port), what: "\(host):\(port)",
+              again: { TCPStream(host: host, port: port) })
     }
+
+    /// A fresh link to the same adapter, for carrying a session on after the link dropped. Nil: a lost
+    /// link ends the session (a test that does not script a second link).
+    private var reopen: (() -> ByteStream)?
+    private var minInterval = Elm327Adapter.defaultMinInterval
+    /// How long and how often a lost link is tried again (`SessionResume`). A test shortens it.
+    var resumePolicy = SessionResume.Policy()
+    /// How many times this session went on after a lost link or a pause.
+    @Published private(set) var resumes = 0
+    /// The link is down and being tried again; the session is open.
+    @Published private(set) var resuming = false
+    /// When the lock screen paused the session (a link that does not work in the background).
+    private var pausedAt: Date?
+    /// A session is open: live, or between two links. While this holds the screen is kept on (if the
+    /// person left that setting on).
+    var isRecording: Bool { isLive || resuming }
 
     /// Starts a session on any byte stream. The two `connect` functions are the app's way in; a test
     /// hands over a scripted stream (and may shorten the pacing a scripted stream does not need).
-    func start(stream: ByteStream, what: String, minInterval: TimeInterval = Elm327Adapter.defaultMinInterval) {
+    /// `again`: makes a new link to the same adapter (see `reopen`).
+    func start(stream: ByteStream, what: String, minInterval: TimeInterval = Elm327Adapter.defaultMinInterval,
+               again: (() -> ByteStream)? = nil) {
         guard phase == .idle || isFailed else { return }
+        // A session paused by the lock screen and not continued ends here, before its log is cleared.
+        finishSession()
+        pausedAt = nil
+        resuming = false
+        resumes = 0
+        reopen = again
+        self.minInterval = minInterval
         log.clear()
         values = [:]
         readings = []
@@ -274,6 +301,59 @@ final class VehicleSession: ObservableObject {
         phase = .failed(String(localized: "SUSPENDED_NOTE"))
     }
 
+    /// The app left the screen (the phone locked, or another app came to the front).
+    ///
+    /// - A live session on a link that works in the background (Bluetooth LE): nothing is stopped. What
+    ///   is buffered is written and the session gets a provisional end time, in case iOS ends the app.
+    /// - A live session on a link iOS closes (Wi-Fi): the link is hung up properly, so the adapter is not
+    ///   left with a half-open connection, and the session is kept open: `becameActive` carries it on.
+    /// - Still connecting: as before, the attempt is given up (`suspend`).
+    func enteredBackground() {
+        guard isLive || isConnecting || resuming else { return }
+        guard isLive, let a = adapter else {
+            if resuming, reopen != nil {
+                // Between two links already: keep the session, try again when the app is back.
+                pause(note: String(localized: "PAUSED_NOTE"))
+                return
+            }
+            suspend()
+            return
+        }
+        switch SessionResume.onLock(linkRunsInBackground: a.linkRunsInBackground) {
+        case .continues:
+            log.record(.info, "the app left the screen: recording goes on over Bluetooth LE")
+            store.checkpoint()
+        case .pauses:
+            guard reopen != nil else { suspend(); return }
+            pause(note: String(localized: "PAUSED_NOTE"))
+        }
+    }
+
+    private func pause(note: String) {
+        log.record(.info, "the app left the screen: this link does not work in the background; the session is paused")
+        store.checkpoint()
+        pausedAt = Date()
+        resuming = false
+        loop?.cancel()
+        loop = nil
+        let a = adapter
+        adapter = nil
+        phase = .failed(note)
+        Task { await a?.disconnect() }
+    }
+
+    /// The app is on screen again: a session the lock screen paused goes on, if that was not long ago.
+    func becameActive() {
+        guard let at = pausedAt, isFailed else { return }
+        pausedAt = nil
+        guard resumePolicy.continues(pausedFor: Date().timeIntervalSince(at)), reopen != nil else {
+            log.record(.info, "paused for longer than \(Int(resumePolicy.pauseWindow)) s: the session is ended")
+            finishSession()
+            return
+        }
+        loop = Task { await self.pollAndResume(nil) }
+    }
+
     var isConnecting: Bool {
         if case .connecting = phase { return true }
         return false
@@ -281,6 +361,8 @@ final class VehicleSession: ObservableObject {
 
     func disconnect() {
         finishSession()
+        pausedAt = nil
+        resuming = false
         loop?.cancel()
         loop = nil
         let a = adapter
@@ -319,9 +401,13 @@ final class VehicleSession: ObservableObject {
     // MARK: - Run
 
     private func run(_ a: Elm327Adapter) async {
+        if Task.isCancelled { return }
         do {
             phase = .connecting(String(localized: "PHASE_WAKING"))
             try await a.openAdapter()
+            // Given up meanwhile (the person disconnected, or the app left the screen): the phase is
+            // theirs now, and this attempt must not write over it.
+            if Task.isCancelled { return }
             identity = await a.currentIdentity()
             phase = .connecting(String(localized: "PHASE_LOOKING"))
             // The protocol this adapter's last vehicle used is tried first, unless the person chose one.
@@ -329,20 +415,18 @@ final class VehicleSession: ObservableObject {
             remembered = chosen == nil ? rememberedProtocol() : nil
             if let remembered { log.record(.info, "trying protocol \(remembered.protocolID) first: this adapter's last vehicle used it") }
             try await a.detectVehicle(chosen: chosen, remembered: remembered?.protocolID)
+            if Task.isCancelled { return }
             identity = await a.currentIdentity()
             zev = await a.isZEV
             if zev { log.record(.info, "ZEVonUDS vehicle (SAE J1979-3): battery and drive values from the ZEV data identifiers") }
 
             phase = .connecting(String(localized: "PHASE_ASKING"))
             await discover(a)
+            if Task.isCancelled { return }
             registerVehicle()
             loadBrandChoice()
             loadBrandIndex()
             phase = .live
-            await poll(a)
-            // The poll gives up when the link is gone. It used to leave the session open, so a recording
-            // cut off this way had no end time; it ends here like any other.
-            if !Task.isCancelled { finishSession() }
         } catch {
             if Task.isCancelled { return }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -351,7 +435,86 @@ final class VehicleSession: ObservableObject {
             phase = .failed(message)
             await a.disconnect()
             adapter = nil
+            return
         }
+        await pollAndResume(a)
+    }
+
+    /// Polls; when the link is lost, tries to get it back and goes on in the same session; ends the
+    /// session when that fails. `first` nil: begin with the reconnect (after a pause).
+    private func pollAndResume(_ first: Elm327Adapter?) async {
+        var current = first
+        while !Task.isCancelled {
+            if let a = current {
+                await poll(a)
+                if Task.isCancelled { return }
+            }
+            // The poll gives up when the link is gone (and has said why in `phase`).
+            guard let next = await resume(lost: current) else {
+                // It used to leave the session open, so a recording cut off this way had no end time; it
+                // ends here like any other.
+                if !Task.isCancelled { finishSession() }
+                return
+            }
+            current = next
+        }
+    }
+
+    /// A new link to the same adapter, and the same vehicle on it: the adapter to go on with, or nil when
+    /// there is none within `resumePolicy.window` (the session is then ended by the caller).
+    private func resume(lost old: Elm327Adapter?) async -> Elm327Adapter? {
+        guard let reopen else { return nil }
+        let message: String
+        if case .failed(let m) = phase { message = m } else { message = String(localized: "LINK_LOST_NOTE") }
+        await old?.disconnect()
+        adapter = nil
+        store.checkpoint()
+        let lostAt = Date()
+        resuming = true
+        defer { resuming = false }
+        log.record(.info, "the link is gone (\(message)); trying again for up to \(Int(resumePolicy.window)) s, the session stays open")
+        var attempt = 0
+        while let delay = resumePolicy.delay(attempt: attempt, elapsed: Date().timeIntervalSince(lostAt)) {
+            phase = .connecting(String(localized: "PHASE_RESUMING"))
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            if Task.isCancelled { return nil }
+            attempt += 1
+            let a = Elm327Adapter(stream: reopen(), log: log, minInterval: minInterval)
+            do {
+                try await a.openAdapter()
+                // The protocol the session runs on, and no other: no search.
+                try await a.detectVehicle(chosen: ProtocolDetect.chosen(identity["protocol_id"]), remembered: nil)
+                if Task.isCancelled { await a.disconnect(); return nil }
+                let support = await Discovery.walk(service: 0x01) { try await a.exchange($0) }.support
+                let vinNow = (try? await a.exchangeFirst([0x09, 0x02]))
+                    .flatMap { try? OBD.vehicleInfoText($0.payload, infoType: 0x02) }
+                    .flatMap { OBD.isPlausibleVin($0) ? $0 : nil }
+                switch SessionResume.match(vinBefore: vin, vinNow: vinNow, supportBefore: pidSupport, supportNow: support) {
+                case .same:
+                    if Task.isCancelled { await a.disconnect(); return nil }
+                    adapter = a
+                    resumes += 1
+                    log.record(.info, "the link is back after \(Int(Date().timeIntervalSince(lostAt).rounded())) s: the same session goes on")
+                    phase = .live
+                    return a
+                case .other:
+                    log.record(.error, "another vehicle answers on this adapter: the session is ended")
+                    await a.disconnect()
+                    phase = .failed(message)
+                    return nil
+                case .unknown:
+                    log.record(.info, "reconnect attempt \(attempt): the adapter answers, the vehicle does not yet")
+                    await a.disconnect()
+                }
+            } catch {
+                if Task.isCancelled { return nil }
+                let m = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                log.record(.info, "reconnect attempt \(attempt): \(m)")
+                await a.disconnect()
+            }
+        }
+        if !Task.isCancelled { phase = .failed(message) }
+        return nil
     }
 
     /// Reads the Mode 01 and Mode 06 support bitmaps, the VIN and the ECU names — i.e. asks the car what it has.

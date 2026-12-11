@@ -912,6 +912,9 @@ actor Elm327Adapter {
         var at: Date
     }
 
+    /// Whether the link keeps working while the app is not on screen (`ByteStream.runsInBackground`).
+    nonisolated var linkRunsInBackground: Bool { stream.runsInBackground }
+
     /// Whether several Mode 01 PIDs may be asked in one request here: classic OBD on CAN only. (OBD on
     /// UDS has its own multi-DID read; K-line and J1850 carry one PID per request.)
     var multiPIDPossible: Bool { settings.can && dialect == .classic }

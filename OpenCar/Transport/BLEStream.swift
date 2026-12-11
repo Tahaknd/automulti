@@ -220,6 +220,9 @@ final class BLEStream: NSObject, ByteStream {
     }
 
     var streamDescription: String { "Bluetooth LE \(label)" }
+    /// With `UIBackgroundModes: bluetooth-central` iOS delivers this peripheral's notifications to the app
+    /// while the screen is locked.
+    var runsInBackground: Bool { true }
 
     var details: [String: String] {
         var d = ["ble_device": label, "ble_id": targetID.uuidString, "gatt_layout": chosenLayout]

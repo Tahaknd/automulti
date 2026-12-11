@@ -480,7 +480,13 @@
 "REPORT_FIG_FAULTS" = "kod";
 
 /* Telefon uykuya geçince kesilen oturum */
-"SUSPENDED_NOTE" = "Telefon uykuya geçtiği için kayıt durdu. iOS uykuya aldığı uygulamayı askıya alır, bağlantı tutulamaz. O ana kadar okunanlar kaydedildi — devam etmek için yeniden bağlan.";
+"SUSPENDED_NOTE" = "Uygulama ekrandan çıktığı için bağlantı denemesi durduruldu. Devam etmek için yeniden bağlan.";
+"PAUSED_NOTE" = "Kayıt duraklatıldı: telefon kilitlendi ve iOS, uygulama ekranda değilken Wi-Fi adaptörün bağlantısını kapatır. Okunanlar kaydedildi. 5 dakika içinde uygulamayı açarsan aynı kayıt devam eder; daha sonra yeni bir kayıt için yeniden bağlan.";
+"LINK_LOST_NOTE" = "Adaptörle bağlantı koptu.";
+"PHASE_RESUMING" = "Bağlantı koptu. Yeniden bağlanılıyor, kayıt açık tutuluyor…";
+"RECORDING_SECTION" = "Kayıt";
+"KEEP_AWAKE_TOGGLE" = "Kayıt sırasında ekranı açık tut";
+"KEEP_AWAKE_EXPLAIN" = "Varsayılan olarak açık. Telefonu yine de kilitlersen: Bluetooth LE adaptörle kayıt, iOS uygulamayı çalışır tuttuğu sürece arka planda devam eder (bellek azaldığında iOS uygulamayı sonlandırabilir; uygulamayı yukarı kaydırıp kapatırsan kayıt biter). Wi-Fi adaptörde iOS, telefon kilitlenir kilitlenmez bağlantıyı kapatır; kayıt duraklar ve uygulamayı 5 dakika içinde yeniden açarsan aynı oturumda devam eder. Adaptör bir anlığına koparsa uygulama 90 saniyeye kadar kendiliğinden yeniden bağlanır ve aynı kaydı sürdürür.";
 
 /* Oturumları AutoMulti ile paylaşma (isteğe bağlı, varsayılan kapalı) */
 "SHARE_SECTION" = "Paylaşım";

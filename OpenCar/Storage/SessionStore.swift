@@ -65,10 +65,20 @@ final class SessionStore {
     func end() {
         flush()
         guard let id = sessionID else { return }
+        // Not "AND ended_at IS NULL": a checkpoint may have written a provisional end already.
         try? db.run(
-            "UPDATE diagnostic_sessions SET ended_at = ? WHERE id = ? AND ended_at IS NULL",
+            "UPDATE diagnostic_sessions SET ended_at = ? WHERE id = ?",
             [.real(DB.now()), .text(id)])
         sessionID = nil
+    }
+
+    /// Writes what is buffered and a provisional end time, and leaves the session open: called when the
+    /// link is lost or the phone locks. If the app never gets to end the session (iOS ended it in the
+    /// background), the session still has its samples and a length; if it goes on, `end` moves the time.
+    func checkpoint() {
+        flush()
+        guard let id = sessionID else { return }
+        try? db.run("UPDATE diagnostic_sessions SET ended_at = ? WHERE id = ?", [.real(DB.now()), .text(id)])
     }
 
     // MARK: - Samples
