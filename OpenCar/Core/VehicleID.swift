@@ -24,6 +24,10 @@ struct VehicleIdentity: Equatable {
     /// Every calibration ID and CVN, of every ECU that answered, as "7E8 8AA00540".
     var calibrationIDsAll: [String] = []
     var cvnsAll: [String] = []
+    /// Mode 09 0x00, per ECU: the info types it announced. Empty when no ECU answered 09 00.
+    var infoTypesByECU: [String: Set<UInt8>] = [:]
+    /// Mode 09 0x08 / 0x0B: in-use performance tracking counters, of every ECU that reported them.
+    var inUseCounters: [OBD.InUseCounter] = []
     var vinFacts: VINFacts?
 
     var isEmpty: Bool {

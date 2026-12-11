@@ -256,9 +256,27 @@ struct LiveView: View {
                                     note: String(localized: "MODEL_YEAR_NOTE"))
                         }
                     }
-                    if let cal = session.vehicleFacts.calibrationID {
+                    // Every calibration ID and CVN of every ECU that answered, not only the engine's.
+                    ForEach(session.vehicleFacts.calibrationIDsAll, id: \.self) { cal in
                         Rule()
-                        DataRow(label: "ecu calibration", value: cal, tone: Theme.ink, source: "09 04")
+                        DataRow(label: "calibration id", value: cal, tone: Theme.ink, source: "09 04")
+                    }
+                    ForEach(session.vehicleFacts.cvnsAll, id: \.self) { cvn in
+                        Rule()
+                        DataRow(label: "cvn", value: cvn, tone: Theme.ink, source: "09 06")
+                    }
+                    ForEach(Array(session.vehicleFacts.inUseCounters.enumerated()), id: \.offset) { _, counter in
+                        Rule()
+                        DataRow(label: "\(counter.ecu) \(counter.name)", value: "\(counter.value)", tone: Theme.ink,
+                                source: "09 08 / 09 0B")
+                    }
+                    if !session.vehicleFacts.infoTypesByECU.isEmpty {
+                        Rule()
+                        DataRow(label: "mode 09 info types",
+                                value: session.vehicleFacts.infoTypesByECU.sorted { $0.key < $1.key }
+                                    .map { "\($0.key): \($0.value.sorted().map { Bytes.hx(Int($0)) }.joined(separator: " "))" }
+                                    .joined(separator: "\n"),
+                                tone: Theme.inkSecondary, source: "09 00")
                     }
                     Rule()
                     DataRow(label: "mode 01 pids reported",

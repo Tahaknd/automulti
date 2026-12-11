@@ -208,6 +208,37 @@ enum OBD {
         return stride(from: 0, to: body.count - 3, by: 4).map { Bytes.hex(Array(body[$0..<$0 + 4])) }
     }
 
+    /// Mode 09 0x00: the info types an ECU supports, from `49 00 <4 bitmap bytes>` (a legacy ECU puts a
+    /// message count before them: `49 00 01 <4 bytes>`). Bit 1 of the first byte is info type 01.
+    static func supportedInfoTypes(_ payload: [UInt8]) throws -> Set<UInt8> {
+        try check(payload, 0x09)
+        guard payload.count >= 6, payload[1] == 0x00 else {
+            throw ObdError.unexpected("response \(Bytes.hex(payload).lowercased()) does not answer Mode 09 type 0x00")
+        }
+        return Set(DataDecode.supportedBitmap(Array(payload.suffix(4)), base: 0x00).map { UInt8($0) })
+    }
+
+    /// One in-use performance tracking counter (Mode 09 0x08 / 0x0B), named as SAE J1979 names it.
+    struct InUseCounter: Equatable {
+        let ecu: String
+        let name: String
+        let value: Int
+    }
+
+    /// Mode 09 0x08 (spark ignition) or 0x0B (compression ignition): `49 <type> <count>` then two-byte
+    /// counters in the order `names` gives (the data package's `counter_names`). Counters past the list
+    /// are named by position, never dropped.
+    static func inUseCounters(_ payload: [UInt8], infoType: UInt8, names: [String], ecu: String) throws -> [InUseCounter] {
+        try check(payload, 0x09)
+        guard payload.count >= 3, payload[1] == infoType else {
+            throw ObdError.unexpected("response \(Bytes.hex(payload).lowercased()) does not answer Mode 09 type 0x\(Bytes.hx(Int(infoType)))")
+        }
+        let body = Array(payload.dropFirst(3))
+        return stride(from: 0, to: body.count - 1, by: 2).enumerated().map { n, i in
+            InUseCounter(ecu: ecu, name: n < names.count ? names[n] : "COUNTER\(n + 1)", value: Int(body[i]) << 8 | Int(body[i + 1]))
+        }
+    }
+
     /// ISO 3779 shape check: 17 characters, no I/O/Q. The check digit is not mandatory outside North America.
     static func isPlausibleVin(_ vin: String) -> Bool {
         vin.count == 17

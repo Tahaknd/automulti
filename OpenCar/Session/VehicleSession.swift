@@ -388,18 +388,36 @@ final class VehicleSession: ObservableObject {
             id.oxygenSensors = VehicleID.oxygenSensorsFourBanks(data)
         }
 
+        // Mode 09 00 first: which info types each ECU offers. An ECU that announces nothing (or a car
+        // that does not answer 09 00) is still asked for its calibrations, as before.
+        if let rs = try? await a.exchange([0x09, 0x00]) {
+            for r in rs { if let types = try? OBD.supportedInfoTypes(r.payload) { id.infoTypesByECU[r.source] = types } }
+        }
+        let announced = id.infoTypesByECU.values.reduce(into: Set<UInt8>()) { $0.formUnion($1) }
+        func offered(_ type: UInt8) -> Bool { id.infoTypesByECU.isEmpty || announced.contains(type) }
+
         // Every ECU that answers has its own calibrations; the engine ECU (7E8, else the first) is the headline.
-        if let rs = try? await a.exchange([0x09, 0x04]) {
+        if offered(0x04), let rs = try? await a.exchange([0x09, 0x04]) {
             let sorted = rs.sorted { $0.source < $1.source }
             for r in sorted { for c in (try? OBD.calibrationIDs(r.payload)) ?? [] { id.calibrationIDsAll.append("\(r.source) \(c)") } }
             let engine = sorted.first { $0.source == "7E8" } ?? sorted.first
             id.calibrationID = engine.flatMap { try? OBD.calibrationIDs($0.payload) }?.first
         }
-        if let rs = try? await a.exchange([0x09, 0x06]) {
+        if offered(0x06), let rs = try? await a.exchange([0x09, 0x06]) {
             let sorted = rs.sorted { $0.source < $1.source }
             for r in sorted { for c in (try? OBD.cvns(r.payload)) ?? [] { id.cvnsAll.append("\(r.source) \(c)") } }
             let engine = sorted.first { $0.source == "7E8" } ?? sorted.first
             id.calibrationVerification = engine.flatMap { try? OBD.cvns($0.payload) }?.first
+        }
+
+        // In-use performance tracking: asked only of a car that announced it (09 00), spark or compression.
+        for type: UInt8 in [0x08, 0x0B] where announced.contains(type) {
+            let names = DataPackage.bundled.infoType(type)?.counterNames ?? []
+            if let rs = try? await a.exchange([0x09, type]) {
+                for r in rs.sorted(by: { $0.source < $1.source }) {
+                    id.inUseCounters += (try? OBD.inUseCounters(r.payload, infoType: type, names: names, ecu: r.source)) ?? []
+                }
+            }
         }
 
         vehicleFacts = id
