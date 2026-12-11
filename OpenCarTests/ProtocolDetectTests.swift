@@ -1,0 +1,198 @@
+import XCTest
+@testable import OpenCar
+
+/// Protocol and dialect detection (`ProtocolDetect`, `ObdOnUds`) against the data package.
+final class ProtocolDetectTests: XCTestCase {
+    private var pack: DataPackage { TestData.package }
+
+    /// A scripted vehicle: (protocol being tried or "auto", request hex) → adapter text.
+    private final class Car {
+        var answers: [String: String] = [:]
+        var dpn = "0"
+        var atLog: [String] = []
+        var asked: [String] = []
+        var current: String?
+        let errors: [ElmErrorDef]
+        let protocols: [ElmProtocolDef]
+        init(_ pack: DataPackage) { errors = pack.elmErrors; protocols = pack.elmProtocols }
+
+        var link: ProtocolDetect.Link {
+            ProtocolDetect.Link(
+                at: { command in
+                    self.atLog.append(command)
+                    if command == "ATDPN" { return "\(self.dpn)\r\r>" }
+                    if command.hasPrefix("ATTP") { self.current = String(command.dropFirst(4)) }
+                    return "OK\r\r>"
+                },
+                ask: { payload, id, _ in
+                    let key = "\(id ?? "auto") \(Bytes.hex(payload))"
+                    self.asked.append(key)
+                    let text = self.answers[key] ?? "UNABLE TO CONNECT\r\r>"
+                    return ElmReply.parse(text, request: Bytes.hex(payload),
+                                          settings: ProtocolDetect.settings(id, protocols: self.protocols), errors: self.errors)
+                })
+        }
+    }
+
+    func testTheLadderIsThePackagesProtocols() {
+        let known = Set(pack.elmProtocols.map(\.id))
+        XCTAssertTrue(ProtocolDetect.ladder.allSatisfy(known.contains))
+        XCTAssertEqual(Set(ProtocolDetect.ladder), Set(pack.elmProtocols.filter { ["can", "kline", "j1850"].contains($0.bus) }.map(\.id)))
+        XCTAssertEqual(ProtocolDetect.settings("7", protocols: pack.elmProtocols).idBits, 29)
+        XCTAssertFalse(ProtocolDetect.settings("3", protocols: pack.elmProtocols).can)
+        XCTAssertEqual(ProtocolDetect.settings("9", protocols: []).idBits, 29, "without the package too")
+    }
+
+    func testProtocolNumber() {
+        XCTAssertEqual(ProtocolDetect.protocolNumber("A6\r\r>")?.id, "6")
+        XCTAssertEqual(ProtocolDetect.protocolNumber("A6\r\r>")?.automatic, true)
+        XCTAssertEqual(ProtocolDetect.protocolNumber("3\r>")?.id, "3")
+        XCTAssertEqual(ProtocolDetect.protocolNumber("3\r>")?.automatic, false)
+        XCTAssertEqual(ProtocolDetect.protocolNumber("A0\r>")?.id, "0")
+        XCTAssertNil(ProtocolDetect.protocolNumber("?\r>"))
+        XCTAssertNil(ProtocolDetect.protocolNumber("\r>"))
+    }
+
+    func testAutomaticSearchFindsClassicCAN() async throws {
+        let car = Car(pack)
+        car.answers["auto 0100"] = "SEARCHING...\r7E8 06 41 00 BE 1F A8 13\r\r>"
+        car.dpn = "A6"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols)
+        XCTAssertEqual(found, .init(protocolID: "6", dialect: .classic, automatic: true))
+        XCTAssertEqual(car.asked, ["auto 0100"])
+    }
+
+    func testAutomaticSearchOnKLineIsReadAgainWithItsFraming() async throws {
+        let car = Car(pack)
+        car.answers["auto 0100"] = "BUS INIT: OK\r48 6B 10 41 00 BE 1F B8 11 AA\r\r>"
+        car.answers["5 0100"] = "48 6B 10 41 00 BE 1F B8 11 AA\r\r>"
+        car.dpn = "A5"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols)
+        XCTAssertEqual(found, .init(protocolID: "5", dialect: .classic, automatic: true))
+        XCTAssertEqual(car.atLog.filter { $0.hasPrefix("ATTP") }, [], "no sweep needed")
+    }
+
+    /// OBD on UDS only: the search fails, 500k/11-bit carries the frame but nobody answers `01 00`, and
+    /// the probe from the package's detection step is answered.
+    func testSweepFindsObdOnUds() async throws {
+        let car = Car(pack)
+        car.answers["6 0100"] = "NO DATA\r\r>"
+        car.answers["6 22F810"] = "7E8 04 62 F8 10 01\r\r>"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols)
+        XCTAssertEqual(found, .init(protocolID: "6", dialect: .obdOnUds, automatic: false))
+        XCTAssertEqual(car.asked, ["auto 0100", "6 0100", "6 22F810"])
+    }
+
+    /// F810 missing on an early implementation: the fallbacks are tried, in order.
+    func testFallbackProbesAndRefusals() async throws {
+        let car = Car(pack)
+        car.answers["6 0100"] = "CAN ERROR\r\r>"
+        car.answers["7 0100"] = "18 DA F1 10 03 7F 01 11\r\r>"
+        car.answers["7 22F810"] = "18 DA F1 10 03 7F 22 31\r\r>"
+        car.answers["7 22F400"] = "18 DA F1 10 07 62 F4 00 BE 1F A8 13\r\r>"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols)
+        XCTAssertEqual(found, .init(protocolID: "7", dialect: .obdOnUds, automatic: false))
+        XCTAssertFalse(car.asked.contains("6 22F810"), "a CAN error means nobody is there to probe")
+        XCTAssertEqual(Array(car.asked.suffix(3)), ["7 0100", "7 22F810", "7 22F400"])
+    }
+
+    func testSweepReachesJ1850Last() async throws {
+        let car = Car(pack)
+        car.answers["2 0100"] = "48 6B 10 41 00 BE 1F B8 11 AA\r\r>"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols)
+        XCTAssertEqual(found.protocolID, "2")
+        XCTAssertEqual(car.atLog.filter { $0.hasPrefix("ATTP") }.map { String($0.dropFirst(4)) }, ProtocolDetect.ladder)
+    }
+
+    func testNothingAnswers() async {
+        let silent = Car(pack)
+        do { _ = try await ProtocolDetect.run(silent.link, protocols: pack.elmProtocols); XCTFail("expected a failure") } catch {
+            XCTAssertEqual(error as? ProtocolDetect.Failure, .nothingAnswered(sawBus: false))
+        }
+        XCTAssertEqual(silent.atLog.last, "ATSP0", "the adapter is left searching by itself")
+        // A live CAN bus with no OBD ECU on it.
+        let quiet = Car(pack)
+        quiet.answers["6 0100"] = "NO DATA\r\r>"
+        do { _ = try await ProtocolDetect.run(quiet.link, protocols: pack.elmProtocols); XCTFail("expected a failure") } catch {
+            XCTAssertEqual(error as? ProtocolDetect.Failure, .nothingAnswered(sawBus: true))
+        }
+        XCTAssertEqual(quiet.asked.filter { $0.hasPrefix("6 22") }.count, 3, "all three probes were tried")
+    }
+
+    func testAnAdapterThatRestartsStopsDetection() async {
+        let car = Car(pack)
+        car.answers["auto 0100"] = "LV RESET\r\r>"
+        do { _ = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols); XCTFail("expected a failure") } catch {
+            guard case ProtocolDetect.Failure.adapterReset(let fault) = error else { return XCTFail("\(error)") }
+            XCTAssertEqual(fault.key, "lv_reset")
+        }
+    }
+
+    // MARK: - The mapping
+
+    /// What is compiled in, against `pids/j1979_2_dids.json`.
+    func testMappingAgreesWithThePackage() throws {
+        let file = try XCTUnwrap(pack.obdOnUds)
+        func packageRequest(_ classic: String) -> [UInt8]? { file.request(classic: classic) }
+        XCTAssertEqual(ObdOnUds.request([0x01, 0x0D]), packageRequest("01"))
+        XCTAssertEqual(ObdOnUds.request([0x01, 0x00]), packageRequest("01 00/20/.../E0"))
+        XCTAssertEqual(ObdOnUds.request([0x03]), packageRequest("03"))
+        XCTAssertEqual(ObdOnUds.request([0x07]), packageRequest("07"))
+        XCTAssertEqual(ObdOnUds.request([0x0A]), packageRequest("0A"))
+        let step3 = try XCTUnwrap(file.detection.items.first { $0.step == 3 })
+        XCTAssertEqual(TestData.bytes(step3.request.replacingOccurrences(of: " ", with: "")), ObdOnUds.probes[0])
+        XCTAssertTrue(file.didRanges.items.contains { $0.first == ObdOnUds.pidBase && $0.mapsTo.contains("mode01") })
+        // Every translated request is a read, and nothing maps to a write.
+        for classic: [UInt8] in [[0x01, 0x0C], [0x09, 0x02], [0x03], [0x07], [0x0A]] {
+            XCTAssertTrue(WritePolicy.isAllowedWithoutApproval(try XCTUnwrap(ObdOnUds.request(classic))))
+        }
+        for unmapped: [UInt8] in [[0x04], [0x02, 0x02, 0x00], [0x06, 0x01], [0x08, 0x01], [0x05, 0x01], [0x01], [0x22, 0xF1, 0x90]] {
+            XCTAssertNil(ObdOnUds.request(unmapped), "\(unmapped)")
+        }
+        XCTAssertTrue(ObdOnUds.probes.allSatisfy { $0[0] == 0x22 })
+    }
+
+    func testAnswersComeBackInTheClassicShape() throws {
+        // The package's example: 22 F4 0D -> 62 F4 0D 32.
+        XCTAssertEqual(ObdOnUds.classicResponse([0x62, 0xF4, 0x0D, 0x32], for: [0x01, 0x0D]), [0x41, 0x0D, 0x32])
+        XCTAssertEqual(try OBD.pidData([0x41, 0x0D, 0x32], pid: 0x0D), [0x32])
+        // A bitmap decodes like the classic one.
+        let bitmap = try XCTUnwrap(ObdOnUds.classicResponse([0x62, 0xF4, 0x00, 0xBE, 0x1F, 0xA8, 0x13], for: [0x01, 0x00]))
+        XCTAssertEqual(try OBD.supportedPids(try OBD.pidData(bitmap, pid: 0x00), base: 0x00).contains(0x0C), true)
+        XCTAssertEqual(ObdOnUds.classicResponse([0x62, 0xF8, 0x00, 0x55, 0x40, 0x00, 0x00], for: [0x09, 0x00]), [0x49, 0x00, 0x55, 0x40, 0x00, 0x00])
+        // An answer to another identifier is not this answer.
+        XCTAssertNil(ObdOnUds.classicResponse([0x62, 0xF4, 0x0C, 0x1A, 0xF8], for: [0x01, 0x0D]))
+        XCTAssertNil(ObdOnUds.classicResponse([0x41, 0x0D, 0x32], for: [0x01, 0x0D]))
+        // A refusal keeps its reason.
+        XCTAssertEqual(ObdOnUds.classicResponse([0x7F, 0x22, 0x31], for: [0x01, 0x0D]), [0x7F, 0x01, 0x31])
+        XCTAssertNil(ObdOnUds.classicResponse([0x7F, 0x19, 0x31], for: [0x01, 0x0D]))
+        // Calibration ids get their count back.
+        let calid = [UInt8](repeating: 0x41, count: 32)
+        XCTAssertEqual(try OBD.calibrationIDs(try XCTUnwrap(ObdOnUds.classicResponse([0x62, 0xF8, 0x04] + calid, for: [0x09, 0x04]))).count, 2)
+    }
+
+    /// The trace quoted in the package: 59 42 33 5C 1E 04 | 02 20 3D 00 2F -> P203D-00.
+    func testFaultRecords() throws {
+        let trace: [UInt8] = [0x59, 0x42, 0x33, 0x5C, 0x1E, 0x04, 0x02, 0x20, 0x3D, 0x00, 0x2F]
+        let records = try XCTUnwrap(ObdOnUds.dtcsByStatus(trace))
+        XCTAssertEqual(records.map(\.fullCode), ["P203D-00"])
+        XCTAssertEqual(records.first?.severity, 0x02)
+        XCTAssertEqual(ObdOnUds.classicResponse(trace, for: [0x07]), [0x47, 0x01, 0x20, 0x3D])
+        // Post-filter by the status byte: a record that is pending only is not a confirmed code, whatever
+        // the ECU made of the mask; the same code with two failure types is one code.
+        let mixed: [UInt8] = [0x59, 0x42, 0x33, 0xFF, 0x1E, 0x04,
+                              0x02, 0x01, 0x71, 0x00, 0x04,    // pending only
+                              0x02, 0x03, 0x00, 0x00, 0x08,    // confirmed
+                              0x02, 0x03, 0x00, 0x11, 0x0C]    // confirmed + pending, other failure type
+        XCTAssertEqual(ObdOnUds.classicResponse(mixed, for: [0x03]), [0x43, 0x01, 0x03, 0x00])
+        XCTAssertEqual(ObdOnUds.classicResponse(mixed, for: [0x07]), [0x47, 0x02, 0x01, 0x71, 0x03, 0x00])
+        XCTAssertEqual(try OBD.dtcs([0x43, 0x01, 0x03, 0x00], kind: .stored), ["P0300"])
+        // No codes.
+        XCTAssertEqual(ObdOnUds.classicResponse([0x59, 0x42, 0x33, 0xFF, 0x1E, 0x04], for: [0x03]), [0x43, 0x00])
+        // Permanent: four-byte records, five-byte when only that fits.
+        XCTAssertEqual(ObdOnUds.permanentDTCs([0x59, 0x55, 0x33, 0xFF, 0x04, 0x04, 0x20, 0x00, 0x08, 0x01, 0x71, 0x00, 0x08])?.map(\.code), ["P0420", "P0171"])
+        XCTAssertEqual(ObdOnUds.permanentDTCs([0x59, 0x55, 0x33, 0xFF, 0x04, 0x02, 0x04, 0x20, 0x00, 0x08])?.map(\.code), ["P0420"])
+        XCTAssertEqual(ObdOnUds.classicResponse([0x59, 0x55, 0x33, 0xFF, 0x04], for: [0x0A]), [0x4A, 0x00])
+        XCTAssertNil(ObdOnUds.dtcsByStatus([0x59, 0x02, 0xFF]))
+    }
+}

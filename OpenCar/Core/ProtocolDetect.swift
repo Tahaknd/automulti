@@ -1,0 +1,147 @@
+import Foundation
+
+/// Finds out how to talk to the vehicle: which ELM protocol, and whether it answers the classic OBD
+/// services or only OBD on UDS.
+///
+/// The adapter's automatic search (`ATSP0`) is tried first. It validates a protocol with `01 00`, so on a
+/// car that speaks only OBD on UDS, and on some adapters whose search simply gives up, it ends in
+/// UNABLE TO CONNECT or NO DATA. Then every protocol is tried by hand in the order of the package's
+/// notes (`elm327/commands.json`): `ATTP p`, `01 00`, and on a CAN protocol that acknowledged the frame
+/// the OBD-on-UDS probes. Everything sent is a read or an adapter-local command.
+enum ProtocolDetect {
+    /// The order of the explicit sweep: CAN first (every car since 2008), then K-line, then J1850.
+    static let ladder: [String] = ["6", "7", "8", "9", "3", "4", "5", "1", "2"]
+
+    enum Dialect: String, Equatable {
+        case classic
+        case obdOnUds = "obd_on_uds"
+    }
+
+    struct Result: Equatable {
+        /// ELM protocol number, `1`-`9`.
+        let protocolID: String
+        let dialect: Dialect
+        /// Whether the adapter's own search found it (false: the sweep did).
+        let automatic: Bool
+    }
+
+    enum Failure: Error, Equatable {
+        /// Nothing answered on any protocol. `sawBus` is true when at least one CAN protocol carried
+        /// frames (so the ignition is on and the wiring is fine, but no OBD ECU answered).
+        case nothingAnswered(sawBus: Bool)
+        /// The adapter restarted or went to sleep in the middle; it has to be set up again.
+        case adapterReset(ElmFault)
+    }
+
+    /// The adapter as detection needs it.
+    struct Link {
+        /// Sends an adapter-local command and returns its text.
+        var at: (String) async throws -> String
+        /// Sends a read and parses the answer with the framing of `protocolID` (nil = whatever the
+        /// adapter's search settles on, parsed as 11-bit CAN first).
+        var ask: (_ payload: [UInt8], _ protocolID: String?, _ timeout: TimeInterval) async throws -> ElmReply.Parsed
+    }
+
+    /// `ATDPN` answer → protocol number: `6`, or `A6` when found by the automatic search. `0` = none.
+    static func protocolNumber(_ text: String) -> (id: String, automatic: Bool)? {
+        let line = ElmReply.lines(text).map(ElmReply.normalized).last { !$0.isEmpty && $0 != "OK" } ?? ""
+        guard !line.isEmpty, line.count <= 2, Bytes.isHexDigits(line) else { return nil }
+        if line.count == 2 {
+            guard line.hasPrefix("A") else { return nil }
+            return (String(line.suffix(1)), true)
+        }
+        return (line, false)
+    }
+
+    static func isPositive(_ parsed: ElmReply.Parsed, to request: [UInt8]) -> Bool {
+        guard let service = request.first else { return false }
+        return parsed.messages.contains { $0.payload.first == service &+ 0x40 }
+    }
+
+    /// The bus carried the request: an ECU answered something (a refusal counts) or the adapter reported
+    /// plain silence. A CAN error, a failed bus initialisation or UNABLE TO CONNECT means it did not.
+    static func busAcknowledged(_ parsed: ElmReply.Parsed) -> Bool {
+        if !parsed.messages.isEmpty { return true }
+        guard let error = parsed.error else { return false }
+        return error.action == "no_data"
+    }
+
+    /// How long to wait for the first answer on a protocol: K-line initialisation alone takes seconds.
+    static func firstAnswerTimeout(_ def: ElmProtocolDef?) -> TimeInterval {
+        (def?.bus ?? "can") == "can" ? 6.0 : 12.0
+    }
+
+    static func run(_ link: Link, protocols: [ElmProtocolDef]) async throws -> Result {
+        func def(_ id: String) -> ElmProtocolDef? { protocols.first { $0.id == id } }
+        func isCAN(_ id: String) -> Bool { def(id).map { $0.bus == "can" } ?? ["6", "7", "8", "9"].contains(id) }
+        func check(_ parsed: ElmReply.Parsed) throws {
+            if let error = parsed.error, !error.isStatus, error.action == "reinit" {
+                throw Failure.adapterReset(ElmFault(error))
+            }
+        }
+        /// The OBD-on-UDS probes on a protocol that is already selected.
+        func speaksUDS(_ id: String) async throws -> Bool {
+            for probe in ObdOnUds.probes {
+                let parsed = try await link.ask(probe, id, 3.0)
+                try check(parsed)
+                if parsed.messages.contains(where: { ObdOnUds.confirms($0.payload, probe: probe) }) { return true }
+            }
+            return false
+        }
+
+        // 1. The adapter's own search.
+        let first = try await link.ask([0x01, 0x00], nil, 10.0)
+        try check(first)
+        let found = protocolNumber((try? await link.at("ATDPN")) ?? "")
+        if let found, found.id != "0", ladder.contains(found.id) {
+            if isPositive(first, to: [0x01, 0x00]) {
+                return Result(protocolID: found.id, dialect: .classic, automatic: true)
+            }
+            // The first answer was read before the protocol was known. If the search settled on K-line
+            // or J1850, the same lines mean something else: ask once more and read them that way.
+            if !isCAN(found.id) {
+                let again = try await link.ask([0x01, 0x00], found.id, firstAnswerTimeout(def(found.id)))
+                try check(again)
+                if isPositive(again, to: [0x01, 0x00]) {
+                    return Result(protocolID: found.id, dialect: .classic, automatic: true)
+                }
+            }
+            // The search settled on a CAN protocol and nobody answered the classic request.
+            if isCAN(found.id), busAcknowledged(first), try await speaksUDS(found.id) {
+                return Result(protocolID: found.id, dialect: .obdOnUds, automatic: true)
+            }
+        }
+
+        // 2. Every protocol by hand.
+        var sawBus = false
+        for id in ladder {
+            try Task.checkCancellation()
+            // `ATTP` tries the protocol without storing it in the adapter. An adapter that does not know
+            // the number answers `?`.
+            guard let reply = try? await link.at("ATTP\(id)"), ElmReply.normalized(reply).contains("OK") else { continue }
+            let parsed = try await link.ask([0x01, 0x00], id, firstAnswerTimeout(def(id)))
+            try check(parsed)
+            if isPositive(parsed, to: [0x01, 0x00]) {
+                return Result(protocolID: id, dialect: .classic, automatic: false)
+            }
+            guard isCAN(id), busAcknowledged(parsed) else { continue }
+            sawBus = true
+            if try await speaksUDS(id) {
+                return Result(protocolID: id, dialect: .obdOnUds, automatic: false)
+            }
+        }
+        // Leave the adapter searching by itself again, as it was found.
+        _ = try? await link.at("ATSP0")
+        throw Failure.nothingAnswered(sawBus: sawBus)
+    }
+
+    /// The parser settings of a protocol.
+    static func settings(_ id: String?, protocols: [ElmProtocolDef]) -> ElmReply.Settings {
+        var settings = ElmReply.Settings()
+        guard let id else { return settings }
+        let def = protocols.first { $0.id == id }
+        settings.can = def.map { $0.bus == "can" } ?? ["6", "7", "8", "9"].contains(id)
+        settings.idBits = def?.canIDBits ?? (["7", "9"].contains(id) ? 29 : 11)
+        return settings
+    }
+}
