@@ -290,7 +290,7 @@ final class VehicleSession: ObservableObject {
             try await a.openAdapter()
             identity = await a.currentIdentity()
             phase = .connecting(String(localized: "PHASE_LOOKING"))
-            try await a.detectVehicle()
+            try await a.detectVehicle(chosen: ProtocolDetect.chosen(UserDefaults.standard.string(forKey: ProtocolDetect.choiceKey)))
             identity = await a.currentIdentity()
 
             phase = .connecting(String(localized: "PHASE_ASKING"))

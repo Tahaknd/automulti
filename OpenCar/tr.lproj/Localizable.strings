@@ -733,3 +733,5 @@
 "MODE06_LIMITS" = "sınırlar %@ … %@";
 "ADAPTER_REQUEST_TOO_LONG" = "Bu istek %1$d bayt; bu adaptör tek CAN çerçevesinde en fazla %2$d bayt gönderebilir ve daha uzununu bölemez. Hiçbir şey gönderilmedi. STN çipli bir adaptör (OBDLink ve diğerleri) bunu gönderebilir.";
 "VAG_SCAN_NO_VIN" = "Araç VIN bilgisini vermedi, bu yüzden markası bilinmiyor: tüm standart adresler denenir (11-bit 700–7F7, cevap +8; ya da 29-bit 18DAxxF1), her modülün kimliği ve arıza hafızası standart UDS ile okunur. Markaya özel ekler kullanılmaz.";
+"PROTOCOL_CHOICE" = "Araç protokolü";
+"PROTOCOL_AUTOMATIC" = "Otomatik";

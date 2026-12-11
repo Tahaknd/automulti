@@ -413,7 +413,8 @@ actor Elm327Adapter {
 
     /// Finds the protocol and the dialect (`ProtocolDetect`): the adapter's own search first, then every
     /// protocol by hand, and on a CAN bus that carries frames but no classic answer, the OBD-on-UDS probes.
-    func detectVehicle() async throws {
+    /// `chosen`: a protocol the person picked (`ProtocolDetect.chosen`), tried alone; nil searches.
+    func detectVehicle(chosen: String? = nil) async throws {
         connected = true
         do {
             let link = ProtocolDetect.Link(
@@ -421,7 +422,7 @@ actor Elm327Adapter {
                 ask: { payload, id, timeout in try await self.probe(payload, protocolID: id, timeout: timeout) })
             let found: ProtocolDetect.Result
             do {
-                found = try await ProtocolDetect.run(link, protocols: protocols)
+                found = try await ProtocolDetect.run(link, protocols: protocols, chosen: chosen)
             } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) {
                 // A bus that carries frames with no OBD ECU on it, or no bus at all (ignition off).
                 throw TransportError.failed(String(localized: sawBus ? "NO_VEHICLE" : "NO_BUS"))
@@ -440,7 +441,7 @@ actor Elm327Adapter {
                 ?? "ELM protocol \(found.protocolID)"
             identity["protocol"] = name
             identity["protocol_id"] = found.protocolID
-            identity["protocol_search"] = found.automatic ? "automatic" : "manual sweep"
+            identity["protocol_search"] = found.automatic ? "automatic" : chosen != nil ? "chosen by hand" : "manual sweep"
             identity["obd_dialect"] = found.dialect.rawValue
             log.log(.info, "protocol: \(name) (\(found.automatic ? "found by the adapter" : "found by trying each protocol")), "
                 + (found.dialect == .obdOnUds ? "OBD on UDS" : "classic OBD"))

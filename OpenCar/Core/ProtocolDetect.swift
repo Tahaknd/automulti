@@ -71,7 +71,18 @@ enum ProtocolDetect {
         (def?.bus ?? "can") == "can" ? 6.0 : 12.0
     }
 
-    static func run(_ link: Link, protocols: [ElmProtocolDef]) async throws -> Result {
+    /// The protocol stored as the person's choice (`UserDefaults` key), nil = automatic.
+    static let choiceKey = "obd.protocol"
+
+    /// A stored choice that can be used: one of the ladder's protocols. Anything else means automatic.
+    static func chosen(_ stored: String?) -> String? {
+        guard let id = stored?.uppercased(), ladder.contains(id) else { return nil }
+        return id
+    }
+
+    /// `chosen` (one of `ladder`) tries that protocol only, as the person set it: no search, no sweep, so
+    /// a car the automatic search gets wrong is not second-guessed. Nil is the automatic search.
+    static func run(_ link: Link, protocols: [ElmProtocolDef], chosen: String? = nil) async throws -> Result {
         func def(_ id: String) -> ElmProtocolDef? { protocols.first { $0.id == id } }
         func isCAN(_ id: String) -> Bool { def(id).map { $0.bus == "can" } ?? ["6", "7", "8", "9"].contains(id) }
         func check(_ parsed: ElmReply.Parsed) throws {
@@ -87,6 +98,20 @@ enum ProtocolDetect {
                 if parsed.messages.contains(where: { ObdOnUds.confirms($0.payload, probe: probe) }) { return true }
             }
             return false
+        }
+
+        // 0. A protocol the person chose.
+        if let id = Self.chosen(chosen) {
+            guard let reply = try? await link.at("ATTP\(id)"), ElmReply.normalized(reply).contains("OK") else {
+                throw Failure.nothingAnswered(sawBus: false)
+            }
+            let parsed = try await link.ask([0x01, 0x00], id, firstAnswerTimeout(def(id)))
+            try check(parsed)
+            if isPositive(parsed, to: [0x01, 0x00]) { return Result(protocolID: id, dialect: .classic, automatic: false) }
+            let bus = isCAN(id) && busAcknowledged(parsed)
+            if bus, try await speaksUDS(id) { return Result(protocolID: id, dialect: .obdOnUds, automatic: false) }
+            _ = try? await link.at("ATSP0")
+            throw Failure.nothingAnswered(sawBus: bus)
         }
 
         // 1. The adapter's own search.

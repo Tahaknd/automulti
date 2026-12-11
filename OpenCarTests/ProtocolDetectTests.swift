@@ -195,4 +195,38 @@ final class ProtocolDetectTests: XCTestCase {
         XCTAssertEqual(ObdOnUds.classicResponse([0x59, 0x55, 0x33, 0xFF, 0x04], for: [0x0A]), [0x4A, 0x00])
         XCTAssertNil(ObdOnUds.dtcsByStatus([0x59, 0x02, 0xFF]))
     }
+
+    // MARK: - A protocol chosen by hand
+
+    /// The chosen protocol is tried alone: no automatic search, no sweep over the others.
+    func testAChosenProtocolIsTriedAlone() async throws {
+        let car = Car(pack)
+        car.answers["8 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        car.answers["auto 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        car.dpn = "A6"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols, chosen: "8")
+        XCTAssertEqual(found, ProtocolDetect.Result(protocolID: "8", dialect: .classic, automatic: false))
+        XCTAssertEqual(car.asked, ["8 0100"])
+        XCTAssertEqual(car.atLog, ["ATTP8"])
+
+        // Nothing there: an honest failure, and the other protocols are not tried behind the person's back.
+        let quiet = Car(pack)
+        quiet.answers["6 0100"] = "7E8 06 41 00 BE 1F A8 13\r\r>"
+        do {
+            _ = try await ProtocolDetect.run(quiet.link, protocols: pack.elmProtocols, chosen: "3")
+            XCTFail("a protocol that does not answer was taken")
+        } catch ProtocolDetect.Failure.nothingAnswered {}
+        XCTAssertEqual(quiet.asked, ["3 0100"])
+        XCTAssertEqual(quiet.atLog, ["ATTP3", "ATSP0"])
+    }
+
+    func testOnlyALadderProtocolCanBeChosen() {
+        XCTAssertNil(ProtocolDetect.chosen(nil))
+        XCTAssertNil(ProtocolDetect.chosen("auto"))
+        XCTAssertNil(ProtocolDetect.chosen("0"))
+        XCTAssertNil(ProtocolDetect.chosen("A"), "user CAN protocols are not offered")
+        XCTAssertEqual(ProtocolDetect.chosen("6"), "6")
+        for id in ProtocolDetect.ladder { XCTAssertEqual(ProtocolDetect.chosen(id), id) }
+    }
+
 }

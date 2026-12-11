@@ -12,6 +12,8 @@ struct ConnectView: View {
     // so typing it in again every time the app is opened was work the app could have saved.
     @AppStorage("wifi.host") private var host = "192.168.0.10"
     @AppStorage("wifi.port") private var port = "35000"
+    /// The vehicle protocol: "auto" (the default: the adapter searches) or an ELM protocol number.
+    @AppStorage(ProtocolDetect.choiceKey) private var protocolChoice = "auto"
     @State private var showWiFi = false
 
     var body: some View {
@@ -32,6 +34,7 @@ struct ConnectView: View {
 
                 adapters
                 wifi
+                protocolPicker
                 readOnlyNote
             }
             .padding(.top, 14)
@@ -136,6 +139,26 @@ struct ConnectView: View {
                 .frame(minHeight: Theme.tapTarget, alignment: .leading)
         }
         .tint(Theme.inkSecondary)
+        .inset()
+    }
+
+    /// The vehicle protocol. Automatic unless the person knows better: a car the search gets wrong (a slow
+    /// K-line ECU, a 250 kbit/s CAN bus) can be told which one it is. Applies from the next connection.
+    private var protocolPicker: some View {
+        HStack {
+            Text("PROTOCOL_CHOICE").font(.text(.subheadline)).foregroundStyle(Theme.ink)
+            Spacer(minLength: 8)
+            Picker("PROTOCOL_CHOICE", selection: $protocolChoice) {
+                Text("PROTOCOL_AUTOMATIC").tag("auto")
+                ForEach(ProtocolDetect.ladder.sorted(), id: \.self) { id in
+                    Text(DataPackage.bundled.elmProtocols.first { $0.id == id }.map { "\(id) · \($0.name)" } ?? id).tag(id)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(Theme.signal)
+            .disabled(session.isLive)
+        }
+        .frame(minHeight: Theme.tapTarget)
         .inset()
     }
 
