@@ -38,13 +38,24 @@ final class ScriptedStream: ByteStream {
     func open() async throws {}
     func close() async {}
 
+    /// Whether ATFCSH / ATFCSD have been set since the last reset: a real ELM327 answers `?` to ATFCSM1
+    /// without both, and to ATFCSM2 without the data (data sheet, "Altering Flow Control Messages").
+    private var flowControlHeader = false
+    private var flowControlData = false
+
     func write(_ data: [UInt8]) async throws {
         let command = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         sent.append(command)
         partial = ""
         // A bare CR makes an idle ELM327 repeat its last command. Nothing may ever send one.
         if command.isEmpty { sent[sent.count - 1] = "<bare CR>"; pendingRead = ["STOPPED\r>"]; return }
-        let fallback = command == "ATRV" ? "12.6V\r\r>" : command.hasPrefix("AT") || command.hasPrefix("ST") ? "OK\r\r>"
+        if ["ATZ", "ATD", "ATWS"].contains(command) { flowControlHeader = false; flowControlData = false }
+        if command.hasPrefix("ATFCSH") { flowControlHeader = true }
+        if command.hasPrefix("ATFCSD") { flowControlData = true }
+        let flowControlRefused = (command == "ATFCSM1" && !(flowControlHeader && flowControlData))
+            || (command == "ATFCSM2" && !flowControlData)
+        let fallback = command == "ATRV" ? "12.6V\r\r>" : flowControlRefused ? "?\r\r>"
+            : command.hasPrefix("AT") || command.hasPrefix("ST") ? "OK\r\r>"
             : (responder?(command)).map { $0 + "\r\r>" } ?? "NO DATA\r\r>"
         let replies = script[command] ?? [.text(fallback)]
         let index = min(used[command, default: 0], replies.count - 1)

@@ -627,4 +627,27 @@ final class AdapterSafetyTests: XCTestCase {
         XCTAssertEqual(sessions, ["1003", "1001"])
     }
 
+
+    /// The BMW D-CAN sweep sets the flow-control header and data before switching user flow control on:
+    /// an ELM327 refuses ATFCSM1 until both are set, and the sweep used to stop there after every connect.
+    @MainActor
+    func testTheBMWSweepSetsFlowControlDataBeforeModeOne() async throws {
+        let stream = ScriptedStream()
+        stream.script["22F190"] = ok("612 F1 03 7F 22 31")
+        let a = adapter(stream)
+        let found = try await a.sweepExtended(txID: "6F1", addresses: [0x12, 0x40], probe: [0x22, 0xF1, 0x90])
+        XCTAssertNotNil(found[0x12])
+        let sent = stream.sent
+        let mode = try XCTUnwrap(sent.firstIndex(of: "ATFCSM1"), "\(sent)")
+        XCTAssertNotNil(sent[..<mode].firstIndex(of: "ATFCSH6F1"))
+        XCTAssertNotNil(sent[..<mode].firstIndex(of: "ATFCSD12300000"))
+        XCTAssertEqual(sent.filter { $0 == "ATFCSM1" }.count, 1, "switched on once for the batch")
+        XCTAssertLessThan(mode, try XCTUnwrap(sent.firstIndex(of: "22F190")))
+
+        // The fake refuses the old order, as the ELM does.
+        let bare = ScriptedStream()
+        try await bare.write(Array("ATFCSM1\r".utf8))
+        let refused = try await bare.readUntil(0x3E, timeout: 1)
+        XCTAssertEqual(String(decoding: refused, as: UTF8.self), "?\r\r>")
+    }
 }

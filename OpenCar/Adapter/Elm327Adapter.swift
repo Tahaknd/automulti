@@ -931,7 +931,7 @@ actor Elm327Adapter {
     /// be sent to this module and would leave the adapter filtered to it afterwards.
     ///
     /// Flow control is set per the scan contract: the request header (ATSH), the receive filter (ATCRA),
-    /// and a flow-control frame (ATFCSH + ATFCSD 30 00 00 + ATFCSM1) sent back to the *request* ID so a
+    /// and a flow-control frame (ATFCSH + ATFCSD 30 00 00, then ATFCSM1) sent back to the *request* ID so a
     /// multi-frame reply is not cut off after its first frame. ATST is lengthened because a quiet module can
     /// be slow to answer and a many-module scan should not give up on it too early. The returned array is
     /// parallel to `reads`: one reassembled set of ECU responses per request, empty where the module stayed
@@ -987,11 +987,12 @@ actor Elm327Adapter {
             addressing = .unknown
             try await setHeader(txID)
             _ = try await at("ATST\(Self.elmTimeoutHex(timeout))")
-            for command in ["ATFCSH\(txID)", "ATFCSM1"] {
-                if !(try await at(command)).contains("OK") {
-                    throw TransportError.failed("the adapter does not support \(command.prefix(6))")
-                }
+            if !(try await at("ATFCSH\(txID)")).contains("OK") {
+                throw TransportError.failed("the adapter does not support ATFCSH")
             }
+            // ATFCSM1 is refused (`?`) until both the flow-control header and its data are set, so it can
+            // only follow the first address's ATFCSD (ELM327 data sheet, "Altering Flow Control Messages").
+            var userFlowControl = false
             for a in addresses {
                 if Task.isCancelled { break }
                 let ext = String(format: "%02X", a)
@@ -1002,6 +1003,12 @@ actor Elm327Adapter {
                 addressing = .unknown
                 try await atOK("ATCRA\(module.rx)")
                 try await atOK("ATFCSD\(ext)300000")
+                if !userFlowControl {
+                    if !(try await at("ATFCSM1")).contains("OK") {
+                        throw TransportError.failed("the adapter does not support ATFCSM")
+                    }
+                    userFlowControl = true
+                }
                 addressing = module.addressing
                 let replies = try await scanRead(probe, module: module, timeout: timeout)
                 if !replies.isEmpty { found[a] = replies }
