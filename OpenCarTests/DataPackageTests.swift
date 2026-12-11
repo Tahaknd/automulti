@@ -31,6 +31,37 @@ enum TestData {
         return package
     }()
 
+    /// What the manifests list, so that counts follow a re-sync instead of being written into the tests.
+    static func manifest(_ root: URL) -> (version: String, files: [String]) {
+        let data = (try? Data(contentsOf: root.appendingPathComponent("MANIFEST.json"))) ?? Data()
+        let doc = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        return (doc["version"] as? String ?? "", ((doc["files"] as? [String: Any]) ?? [:]).keys.sorted())
+    }
+
+    /// `brands/<brand>/*.json` as the package manifest lists them.
+    static var manifestBrandFiles: [String] { manifest(packageRoot).files.filter { $0.hasPrefix("brands/") && $0.hasSuffix(".json") } }
+
+    /// `vectors/brands_*.json` as the vector manifest lists them.
+    static var manifestBrandVectorFiles: [String] {
+        manifest(vectorRoot).files.filter { $0.hasPrefix("vectors/brands_") && $0.hasSuffix(".json") }
+    }
+
+    /// A brand file's rows, counted from the raw JSON (not through the app's decoder), with its licence.
+    static func rawBrandFile(_ path: String) -> (rows: Int, license: String?) {
+        let data = (try? Data(contentsOf: packageRoot.appendingPathComponent(path))) ?? Data()
+        let doc = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        return ((doc["parameters"] as? [Any])?.count ?? -1, doc["license"] as? String)
+    }
+
+    /// Vectors in the brand vector files, counted from the raw JSON.
+    static var rawBrandVectorCount: Int {
+        manifestBrandVectorFiles.map { file -> Int in
+            let data = (try? Data(contentsOf: vectorRoot.appendingPathComponent(file))) ?? Data()
+            let doc = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            return (doc["vectors"] as? [Any])?.count ?? 0
+        }.reduce(0, +)
+    }
+
     /// Every brand file decoded, in path order: the app never holds them all (it opens one at a time,
     /// `DataPackage.brandModule(id:)`), a test that walks the whole package may.
     static let brandModules: [BrandModule] = package.brandIndex.compactMap { entry in
@@ -68,7 +99,9 @@ final class DataPackageTests: XCTestCase {
     #endif
 
     func testTablesLoad() {
-        XCTAssertEqual(pack.version, "2026.12.2")
+        // The app's copy and the test vectors come from one sync of one package version.
+        XCTAssertEqual(pack.version, TestData.manifest(TestData.vectorRoot).version)
+        XCTAssertFalse((pack.version ?? "").isEmpty)
         XCTAssertEqual(pack.pids.count, 174)
         XCTAssertEqual(pack.nrcs.count, 70)
         XCTAssertEqual(pack.dids.count, 58)
@@ -79,7 +112,8 @@ final class DataPackageTests: XCTestCase {
         XCTAssertEqual(pack.infoTypes.count, 20)
         XCTAssertEqual(pack.elmErrors.count, 28)
         XCTAssertEqual(pack.elmProtocols.map(\.id), ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C"])
-        XCTAssertEqual(pack.brandIndex.count, 42)
+        XCTAssertEqual(pack.brandIndex.count, TestData.manifestBrandFiles.count)
+        XCTAssertGreaterThanOrEqual(pack.brandIndex.count, 42)
         XCTAssertEqual(pack.brandIndex.filter { !$0.isCommunity }.count, 3)
         XCTAssertNotNil(pack.obdOnUds)
         XCTAssertEqual(pack.diagnostics, [])
@@ -339,7 +373,8 @@ final class DataPackageTests: XCTestCase {
     func testBrandVectors() throws {
         let names = try FileManager.default.contentsOfDirectory(atPath: TestData.vectorRoot.appendingPathComponent("vectors").path)
             .filter { $0.hasPrefix("brands_") && $0.hasSuffix(".json") }.sorted()
-        XCTAssertEqual(names.count, 39)
+        XCTAssertEqual(names.map { "vectors/\($0)" }, TestData.manifestBrandVectorFiles)
+        XCTAssertGreaterThanOrEqual(names.count, 39)
         var count = 0
         for name in names {
             let data = try Data(contentsOf: TestData.vectorRoot.appendingPathComponent("vectors/\(name)"))
@@ -369,8 +404,10 @@ final class DataPackageTests: XCTestCase {
                 }
             }
         }
-        // 167 for the hand-made files, 2,349 recorded by OBDb contributors for the share-alike packs.
-        XCTAssertEqual(count, 2516)
+        // Every vector the files hold was run (2026.12.2: 167 for the hand-made files, 2,349 recorded by
+        // OBDb contributors for the share-alike packs).
+        XCTAssertEqual(count, TestData.rawBrandVectorCount)
+        XCTAssertGreaterThanOrEqual(count, 2516)
         pack.releaseBrandModule()
     }
 

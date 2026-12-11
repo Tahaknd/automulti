@@ -15,7 +15,7 @@ final class BrandLargeModuleTests: XCTestCase {
     /// One line per brand file, made without decoding the rows, and saying the same as the file.
     func testIndexAgreesWithTheFiles() throws {
         let index = pack.brandIndex
-        XCTAssertEqual(index.count, 42)
+        XCTAssertEqual(index.map(\.path), TestData.manifestBrandFiles)
         XCTAssertEqual(index.map(\.path), index.map(\.path).sorted())
         XCTAssertEqual(Set(index.map(\.id)).count, index.count)
         for entry in index {
@@ -38,8 +38,10 @@ final class BrandLargeModuleTests: XCTestCase {
     /// and shown as unverified community data. No other file carries the stamp.
     func testShareAlikePacksCarryTheirLicenceAndStanding() {
         let packs = pack.brandIndex.filter { $0.license != nil }
-        XCTAssertEqual(packs.count, 14)
-        XCTAssertEqual(packs.map(\.parameterCount).reduce(0, +), 7092)
+        let raw = TestData.manifestBrandFiles.map { ($0, TestData.rawBrandFile($0)) }.filter { $0.1.license != nil }
+        XCTAssertEqual(packs.map(\.path), raw.map(\.0))
+        XCTAssertEqual(packs.map(\.parameterCount), raw.map(\.1.rows))
+        XCTAssertGreaterThanOrEqual(packs.count, 14)
         for entry in packs {
             XCTAssertEqual(entry.license, "CC-BY-SA-4.0", entry.id)
             XCTAssertEqual(entry.credit, "CC-BY-SA-4.0 — OBDb contributors", entry.id)
@@ -104,15 +106,16 @@ final class BrandLargeModuleTests: XCTestCase {
         let built = first.brandIndex
         XCTAssertTrue(first.brandIndexReady)
         XCTAssertEqual(built, pack.brandIndex)
-        let file = folder.appendingPathComponent(BrandIndexCache.fileName(version: "2026.12.2"))
-        XCTAssertEqual(file.lastPathComponent, "brand-index-2026.12.2.json")
+        let version = try XCTUnwrap(pack.version)
+        let file = folder.appendingPathComponent(BrandIndexCache.fileName(version: version))
+        XCTAssertEqual(file.lastPathComponent, "brand-index-\(version).json")
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: stale.path), "an index of another version is removed")
         XCTAssertLessThan(try Data(contentsOf: file).count, 100_000, "the index is small: it is what a start reads")
 
         // Proof that the second start reads the kept file: a title changed in it comes back changed.
         let kept = try JSONDecoder().decode(BrandIndexCache.self, from: Data(contentsOf: file))
-        XCTAssertEqual(kept.version, "2026.12.2")
+        XCTAssertEqual(kept.version, version)
         XCTAssertEqual(kept.entries, built)
         var text = try XCTUnwrap(String(data: try Data(contentsOf: file), encoding: .utf8))
         let title = try XCTUnwrap(built.first?.title)

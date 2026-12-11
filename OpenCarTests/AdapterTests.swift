@@ -441,7 +441,7 @@ final class AdapterTests: XCTestCase {
     @MainActor
     func testEveryPackageBrandModuleSendsOnlyReads() async throws {
         let modules = TestData.brandModules
-        XCTAssertEqual(modules.count, 42)
+        XCTAssertEqual(modules.map(\.path), TestData.manifestBrandFiles, "every brand file of the manifest is walked")
         let started = Date()
         var sentRequests = 0
         var planned = 0, skipped = 0, walked = 0
@@ -513,8 +513,11 @@ final class AdapterTests: XCTestCase {
         // Silent pass: three rows per ECU. Answering pass: every planned row.
         XCTAssertGreaterThan(sentRequests, 100)
         XCTAssertEqual(planned + skipped, 4 * modules.map(\.parameters.count).reduce(0, +))
-        XCTAssertEqual(modules.map(\.parameters.count).reduce(0, +), 7931)
-        XCTAssertEqual(modules.filter { $0.file.license == "CC-BY-SA-4.0" }.map(\.parameters.count).reduce(0, +), 7092)
+        let raw = TestData.manifestBrandFiles.map(TestData.rawBrandFile)
+        XCTAssertEqual(modules.map(\.parameters.count).reduce(0, +), raw.map(\.rows).reduce(0, +), "no row lost by the decoder")
+        XCTAssertEqual(modules.filter { $0.file.license == "CC-BY-SA-4.0" }.map(\.parameters.count).reduce(0, +),
+                       raw.filter { $0.license == "CC-BY-SA-4.0" }.map(\.rows).reduce(0, +))
+        XCTAssertGreaterThanOrEqual(raw.filter { $0.license == "CC-BY-SA-4.0" }.map(\.rows).reduce(0, +), 7092)
         XCTAssertGreaterThan(walked, 7000, "the rows of the large files reached the wire")
         XCTAssertLessThan(Date().timeIntervalSince(started), 120, "the walk stays quick enough to run every time")
         XCTAssertEqual(Elm327Adapter.defaultMinInterval, 0.1, "the app still asks at most ten requests a second")

@@ -36,7 +36,12 @@ final class BrandDisplayTests: XCTestCase {
         XCTAssertFalse(BrandSelection.isAutomatic(manual, vin: vin))
         XCTAssertTrue(BrandSelection.isAutomatic(withPrefix, vin: vin))
         // Every module says whether it is verified, and the label follows the file.
-        XCTAssertEqual(all.filter(\.isCommunity).count, 39)
+        let statuses = TestData.manifestBrandFiles.map { path -> String in
+            let data = (try? Data(contentsOf: TestData.packageRoot.appendingPathComponent(path))) ?? Data()
+            return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["status"] as? String ?? ""
+        }
+        XCTAssertEqual(all.filter(\.isCommunity).count, statuses.filter { $0 != "verified" }.count)
+        XCTAssertEqual(all.filter { !$0.isCommunity }.count, statuses.filter { $0 == "verified" }.count)
         XCTAssertTrue(all.allSatisfy { BrandModule.statuses.contains($0.file.status) })
     }
 
