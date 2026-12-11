@@ -95,7 +95,7 @@ struct SessionView: View {
                 DTCView()
                     .tabItem { Label("Codes", systemImage: "exclamationmark.triangle") }
             }
-            // Only on 11-bit CAN, which is what the VAG addressing needs; hidden otherwise.
+            // Only on ISO 15765-4 CAN (11-bit, or 29-bit with the generic 18DAxxF1 scan); hidden otherwise.
             if Features.moduleScan && session.vagApplicable {
                 ModuleScanView()
                     .tabItem { Label("MODULE_SCAN_TAB", systemImage: "cpu") }

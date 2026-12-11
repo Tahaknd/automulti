@@ -48,16 +48,6 @@ enum OBD {
         return "\(letter)\(d1)\(d2)" + String(format: "%02X", lo)
     }
 
-    /// Inverse of `j2012Code`, used by the loopback simulator and the tests.
-    static func j2012Bytes(_ code: String) -> (UInt8, UInt8)? {
-        guard code.count == 5, let first = code.first, let idx = letters.firstIndex(of: first),
-              let d1 = Int(String(Array(code)[1]), radix: 10),
-              let d2 = Int(String(Array(code)[2]), radix: 16),
-              let lo = Int(code.suffix(2), radix: 16)
-        else { return nil }
-        return (UInt8((idx << 6) | (d1 << 4) | d2), UInt8(lo))
-    }
-
     // MARK: - Response validation
 
     static func check(_ payload: [UInt8], _ service: UInt8) throws {

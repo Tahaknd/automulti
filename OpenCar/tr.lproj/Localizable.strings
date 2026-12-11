@@ -18,7 +18,7 @@
 "SHOW_ALL" = "cihaz daha gizlendi — hepsini göster";
 "show only adapters" = "Sadece adaptörleri göster";
 "NO_EVIDENCE" = "yayınında OBD adaptörü olduğuna dair bir şey yok";
-"READ_ONLY_NOTE" = "Varsayılan olarak salt okuma: AutoMulti yalnızca okuma isteği gönderir. Yazma işlemleri (arıza silme, kodlama) yalnızca Pro modda vardır ve her biri ancak siz onayladıktan sonra gönderilir.";
+"READ_ONLY_NOTE" = "Varsayılan olarak salt okuma: AutoMulti kendiliğinden yalnızca okuma isteği gönderir. Bir yazma (arıza kodu silme, kodlama, adaptasyon) ancak siz ekranda onayladıktan sonra ve araç dururken gönderilir; kodlama ve modül yazmaları ayrıca Pro mod ister.";
 "last attempt failed" = "son deneme başarısız";
 "connecting" = "Bağlanıyor";
 
@@ -63,10 +63,9 @@
 "PHASE_LOOKING" = "Araç aranıyor…";
 "PHASE_ASKING" = "Aracın neleri bildirdiği soruluyor…";
 "ADAPTER_SILENT" = "Adaptör cevap vermiyor. Arabaya takılı ve ışığı yanıyor mu, başka bir uygulama ona bağlı değil mi (çoğu adaptör tek bağlantı kabul eder), menzilde mi — kontrol et. Birkaç saniye çıkarıp takmak adaptörü sıfırlar.";
-"NO_VEHICLE" = "Araç cevap vermedi. Kontak açık mı? Araç CAN mı? Bazı elektrikli araçlar teşhisi yalnızca Ethernet (DoIP) üzerinden sunar; ELM327 adaptör bunlara ulaşamaz.";
-"READINESS_ZEV" = "Bu bir elektrikli araç (SAE J1979-3). Emisyon hazırlık izleyicileri, donmuş kare ve kalıcı kodları yok; arıza kodları ve batarya değerleri diğer sekmelerde.";
+"NO_VEHICLE" = "Araç hiçbir OBD protokolünde (CAN, K-line, J1850) cevap vermedi. Kontak açık mı? Bazı elektrikli araçlar teşhisi yalnızca Ethernet (DoIP) üzerinden sunar; ELM327 adaptör bunlara ulaşamaz.";
+"READINESS_ZEV" = "Bu bir elektrikli araç (SAE J1979-3). Emisyon hazırlık izleyicileri, donmuş kare ve kalıcı kodları yok. Batarya değerleri Canlı sekmesinde.";
 "NO_BUS" = "Adaptör araç veri yolu bulamadı. Takılı mı? Kontak açık mı? Bazı elektrikli araçlar teşhisi yalnızca Ethernet (DoIP) üzerinden sunar; ELM327 adaptör bunlara ulaşamaz.";
-"NOT_CAN" = "Bu aracın veri yolu CAN değil. Bu sürümde yalnızca ISO 15765-4 CAN destekleniyor.";
 
 /* Sinyal isimleri. Teknik adlar; kaynakları SAE J1979. */
 "Engine speed" = "Motor devri";
@@ -182,7 +181,7 @@
 "REPORT_NO_FAULTS" = "Sorulan ECU'ların hiçbirinde kayıtlı arıza kodu yoktu.";
 "REPORT_LIMITS" = "Bu raporun söyleyemedikleri";
 "REPORT_LIMIT_1" = "Yalnızca standart OBD adres aralığında cevap veren kontrol üniteleri soruldu. ABS, airbag, gövde ve konfor modülleri üreticiye özel adreslerde durur ve bunlara hiç gidilmedi.";
-"REPORT_LIMIT_2" = "Arıza kodları SAE J2012'ye göre alanıyla adlandırılır. Belirli bir kodun açıklaması bu uygulamada bulunmayan üretici verisidir.";
+"REPORT_LIMIT_2" = "Standart (ISO/SAE) arıza kodları genel başlığıyla gösterilir. Üreticiye özel bir kod yalnızca alanıyla adlandırılır: açıklaması bu uygulamada bulunmayan üretici verisidir.";
 "REPORT_LIMIT_3" = "Aralık, bağlıyken görülendir; aracın yapabileceği değil. Oturum sırasında oluşmayan bir arıza burada görünemez.";
 "REPORT_LIMIT_4" = "Buradaki hiçbir şey bir sebep ortaya koymaz. Birlikte hareket eden iki ölçüm, birinin diğerine yol açtığının kanıtı değildir.";
 "REPORT_COL_WHEN" = "Ne zaman";
@@ -292,8 +291,8 @@
 "CAP_2" = "Aracı kendi söylediklerinden tanır ve o araca ait oturumları bir arada tutar.";
 "CAP_3" = "Standart OBD adres aralığındaki kontrol ünitelerinin arıza hafızasını okur; her arızanın şu an mı olduğunu yoksa sadece hatırlandığını mı söyler.";
 "CANT_1" = "Bütün kontrol ünitelerini bulduğunu garanti edemez. Modül taraması ABS, airbag, gövde ve konfor modüllerine salt okuma olarak ulaşır, ama yalnızca denediği adres eşleşmesinde cevap verip kendini adlandıranlara. Diğerleri listede hiç görünmez; bu, araçta olmadıklarının kanıtı değildir.";
-"CANT_2" = "Belirli bir arıza kodunu adlandıramaz. Açıklamalar lisanslı üretici verisidir; kodlar bunun yerine alanıyla adlandırılır.";
-"CANT_3" = "Arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz. Kod silme, Pro mod olmadan yaptığı tek yazmadır ve her seferinde önce sorar.";
+"CANT_2" = "Üreticiye özel bir arıza kodunu açıklayamaz. Standart (ISO/SAE) kodlar genel başlığıyla gösterilir; üreticinin kendi kodları yalnızca alanıyla adlandırılır, çünkü açıklamaları lisanslı veridir.";
+"CANT_3" = "Arabanın nesi olduğunu söyleyemez. Bildirir, teşhis koymaz. Kendiliğinden hiçbir şey yazmaz: kod silme her seferinde önce sorar; kodlama ve diğer modül yazmaları Pro mod ve her seferinde onay ister.";
 "privacy" = "Gizlilik";
 "PRIVACY_BODY" = "Hesap yok. Uygulamanın kaydettiği her şey bu telefondaki kendi alanında kalır ve uygulama silinince yok olur. Kendiliğinden hiçbir yere gitmez: yalnızca yukarıdaki paylaşımı açarsan ya da bir raporu kendin paylaşırsan çıkar.";
 "getting started" = "Nasıl başlanır";
@@ -504,7 +503,7 @@
 "VAG_SCANNING" = "Taranıyor…";
 "VAG_SCAN_PROGRESS" = "%2$d adresten %1$d.";
 "VAG_SCAN_SUMMARY" = "%1$d adres tarandı, %2$d modül cevap verdi";
-"VAG_SCAN_NOTE" = "Üreticinin kontrol modüllerini — ABS, airbag, gösterge, kapılar, radar ve diğerleri — kendi CAN adreslerinde okur: her birinin kimliği, parça ve yazılım numaraları, kodlaması ve arıza hafızası. Tarama salt okunurdur (UDS servis 22 ve 19). Pro mod açıksa, ardından bir modülün arıza hafızası silinebilir; her seferinde onay istenir. Tam süpürme her adresi dener ve çok daha yavaştır.";
+"VAG_SCAN_NOTE" = "Üreticinin kontrol modüllerini — ABS, airbag, gösterge, kapılar, radar ve diğerleri — kendi CAN adreslerinde okur: her birinin kimliği, parça ve yazılım numaraları, kodlaması ve arıza hafızası. Taramanın kendisi salt okunurdur (UDS servis 22 ve 19). Pro mod açıksa, ardından bir modülün arıza hafızası silinebilir, kodlaması veya bir veri tanımlayıcısı yazılabilir; her seferinde onay istenir ve yalnızca araç dururken yapılır. Tam süpürme her adresi dener ve çok daha yavaştır.";
 "VAG_SYSTEM_NAME" = "Sistem adı";
 "VAG_SYSTEM_UNREADABLE" = "modül cevap verdi ama adını vermedi";
 "VAG_PART_NUMBER" = "Parça numarası";
@@ -614,7 +613,7 @@
 "CLEAR_MODULES_DONE" = "%d / %d modül silindi. Arızaları yeniden okundu.";
 "PRO_SECTION" = "Pro mod";
 "PRO_TOGGLE" = "Pro mod";
-"PRO_EXPLAIN" = "Varsayılan olarak kapalı. Açıkken modül taraması bir modülün arıza hafızasını silmeyi (UDS 14) sunar. Her yazma yine önce sorar ve yalnızca araç dururken yapılır. Kodlama ve adaptasyonlar daha sonra aynı anahtarın arkasına gelecek.";
+"PRO_EXPLAIN" = "Varsayılan olarak kapalı. Açıkken modül taraması bir modülün arıza hafızasını silmeyi (UDS 14) ve bir modülün kodlamasını ya da bir veri tanımlayıcısını (adaptasyon) yazmayı sunar; eski değer geri alınabilsin diye saklanır. Her yazma yine önce sorar ve yalnızca araç dururken yapılır. Üreticinin kilitlediği modül kilitli kalır.";
 
 /* Module reads (ISO 14229 identification, single DID, 19 04 snapshot) */
 "FAULT_SNAPSHOT" = "Anlık veri";
@@ -753,3 +752,11 @@
 "VAG_SCAN_NO_VIN" = "Araç VIN bilgisini vermedi, bu yüzden markası bilinmiyor: tüm standart adresler denenir (11-bit 700–7F7, cevap +8; ya da 29-bit 18DAxxF1), her modülün kimliği ve arıza hafızası standart UDS ile okunur. Markaya özel ekler kullanılmaz.";
 "PROTOCOL_CHOICE" = "Araç protokolü";
 "PROTOCOL_AUTOMATIC" = "Otomatik";
+
+/* Aracın bildirdiği bütün PID'ler (Canlı) */
+"ALL_VALUES" = "Bildirilen bütün değerler";
+"ALL_VALUES_SUMMARY" = "Aracın bildirdiği %2$d değerin %1$d tanesi veri veriyor. Hepsini göster.";
+"ALL_VALUES_UNKNOWN" = "Uygulamanın verisinde yok";
+"ALL_VALUES_ELSEWHERE" = "Bir kez okunur; Araç bölümünde veya Muayene hazırlığı sekmesinde gösterilir.";
+"ALL_VALUES_NOT_READ" = "Araç bildiriyor; uygulama bunu henüz okumuyor.";
+"ALL_VALUES_NO_DEFINITION" = "Araç bildiriyor; çözecek bir tanım yok.";

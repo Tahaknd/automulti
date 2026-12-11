@@ -18,7 +18,7 @@
 "SHOW_ALL" = "other devices hidden — show all";
 "show only adapters" = "Show only adapters";
 "NO_EVIDENCE" = "nothing in its advertisement names an OBD adapter";
-"READ_ONLY_NOTE" = "Read-only by default: AutoMulti sends read requests and nothing else. Writes (clearing faults, coding) exist only in Pro mode, and each one is sent only after you approve it.";
+"READ_ONLY_NOTE" = "Read-only by default: on its own AutoMulti sends read requests and nothing else. A write (clearing fault codes, coding, an adaptation) is sent only after you confirm it on screen, with the car standing still; coding and module writes also need Pro mode.";
 "last attempt failed" = "last attempt failed";
 "connecting" = "Connecting";
 
@@ -63,10 +63,9 @@
 "PHASE_LOOKING" = "Looking for the vehicle…";
 "PHASE_ASKING" = "Asking what this vehicle reports…";
 "ADAPTER_SILENT" = "The adapter does not respond. Check that it is plugged into the car and its light is on, that no other app is connected to it (most adapters accept one connection), and that it is within range. Unplugging it for a few seconds resets it.";
-"NO_VEHICLE" = "The vehicle did not answer. Is the ignition on? Is it a CAN vehicle? Some electric vehicles offer their diagnostics only over Ethernet (DoIP), which an ELM327 adapter cannot reach.";
-"READINESS_ZEV" = "This is an electric vehicle (SAE J1979-3). It has no emissions readiness monitors, freeze frames or permanent codes; its fault codes and battery values are on the other tabs.";
+"NO_VEHICLE" = "The vehicle did not answer on any OBD protocol (CAN, K-line, J1850). Is the ignition on? Some electric vehicles offer their diagnostics only over Ethernet (DoIP), which an ELM327 adapter cannot reach.";
+"READINESS_ZEV" = "This is an electric vehicle (SAE J1979-3). It has no emissions readiness monitors, freeze frames or permanent codes. Its battery values are on the Live tab.";
 "NO_BUS" = "The adapter found no vehicle bus. Plugged in? Ignition on? Some electric vehicles offer their diagnostics only over Ethernet (DoIP), which an ELM327 adapter cannot reach.";
-"NOT_CAN" = "This vehicle's bus is not CAN. Only ISO 15765-4 CAN is supported in this release.";
 
 /* Signal names, from the registry. */
 "Engine speed" = "Engine speed";
@@ -182,7 +181,7 @@
 "REPORT_NO_FAULTS" = "No fault codes were held by the ECUs that were asked.";
 "REPORT_LIMITS" = "What this report cannot tell you";
 "REPORT_LIMIT_1" = "Only the control units that answer on the standard OBD address range were asked. ABS, airbag, body and comfort modules live at manufacturer-specific addresses and were not contacted.";
-"REPORT_LIMIT_2" = "Fault codes are named by area, from SAE J2012. The description of a specific code is manufacturer data this app does not have.";
+"REPORT_LIMIT_2" = "Standard (ISO/SAE) fault codes carry their generic title. A manufacturer-specific code is named by area only: its description is manufacturer data this app does not have.";
 "REPORT_LIMIT_3" = "A range is what was seen while connected, not what the car is capable of. A fault that did not occur during a session cannot appear here.";
 "REPORT_LIMIT_4" = "Nothing here establishes a cause. Two readings that move together are not evidence that one caused the other.";
 "REPORT_COL_WHEN" = "When";
@@ -292,8 +291,8 @@
 "CAP_2" = "Recognises a car from what it says about itself and keeps its sessions together.";
 "CAP_3" = "Reads fault memory from the control units in the standard OBD address range, and says whether each fault is failing now or only remembered.";
 "CANT_1" = "Promise it found every control unit. The module scan does reach ABS, airbag, body and comfort modules, read-only, but only the ones that answer on an address pairing it tries and then name themselves. Anything else is simply not listed, which is not evidence the car does not have it.";
-"CANT_2" = "Name a specific fault code. The descriptions are licensed manufacturer data; codes are named by area instead.";
-"CANT_3" = "Tell you what is wrong with the car. It reports; it does not diagnose. Clearing codes is the one write it does without Pro mode, and it always asks first.";
+"CANT_2" = "Describe a manufacturer-specific fault code. Standard (ISO/SAE) codes carry their generic title; a manufacturer's own codes are named by area only, because their descriptions are licensed data.";
+"CANT_3" = "Tell you what is wrong with the car. It reports; it does not diagnose. It writes nothing on its own: clearing codes always asks first, and coding or any other module write needs Pro mode and a confirmation each time.";
 "privacy" = "Privacy";
 "PRIVACY_BODY" = "There is no account. Everything the app records stays in its own storage on this phone and is gone when the app is deleted. Nothing leaves on its own: only if you turn on sharing above, or share a report yourself.";
 "getting started" = "Getting started";
@@ -504,7 +503,7 @@
 "VAG_SCANNING" = "Scanning…";
 "VAG_SCAN_PROGRESS" = "address %1$d of %2$d";
 "VAG_SCAN_SUMMARY" = "%1$d addresses scanned, %2$d modules answered";
-"VAG_SCAN_NOTE" = "Reads the manufacturer's control modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses: each one's identity, part and software numbers, coding and fault memory. The scan is read-only (UDS services 22 and 19). With Pro mode on, a module's fault memory can be cleared afterwards, each time after a confirmation. The full sweep tries every address and is much slower.";
+"VAG_SCAN_NOTE" = "Reads the manufacturer's control modules — ABS, airbag, cluster, doors, radar and more — at their own CAN addresses: each one's identity, part and software numbers, coding and fault memory. The scan itself is read-only (UDS services 22 and 19). With Pro mode on, a module's fault memory can be cleared and its coding or a data identifier written afterwards, each time after a confirmation and only while the car stands still. The full sweep tries every address and is much slower.";
 "VAG_SYSTEM_NAME" = "System name";
 "VAG_SYSTEM_UNREADABLE" = "the module answered but did not give its name";
 "VAG_PART_NUMBER" = "Part number";
@@ -614,7 +613,7 @@
 "CLEAR_MODULES_DONE" = "%d of %d module(s) cleared. Their faults were read again.";
 "PRO_SECTION" = "Pro mode";
 "PRO_TOGGLE" = "Pro mode";
-"PRO_EXPLAIN" = "Off by default. When on, the module scan offers clearing a module's fault memory (UDS 14). Every write still asks you first, and only while the car stands still. Coding and adaptations come later, behind the same switch.";
+"PRO_EXPLAIN" = "Off by default. When on, the module scan offers clearing a module's fault memory (UDS 14) and writing a module's coding or a data identifier (an adaptation), with the old value kept so it can be undone. Every write still asks you first, and only while the car stands still. A module the manufacturer has locked stays locked.";
 
 /* Module reads (ISO 14229 identification, single DID, 19 04 snapshot) */
 "FAULT_SNAPSHOT" = "Snapshot";
@@ -753,3 +752,11 @@
 "VAG_SCAN_NO_VIN" = "The vehicle did not give its VIN, so its make is not known: every standard address is tried (11-bit 700–7F7 with the reply on +8, or 29-bit 18DAxxF1), and each module's identity and fault memory are read with standard UDS. Make-specific extras are not used.";
 "PROTOCOL_CHOICE" = "Vehicle protocol";
 "PROTOCOL_AUTOMATIC" = "Automatic";
+
+/* Every PID the vehicle announced (Live) */
+"ALL_VALUES" = "All announced values";
+"ALL_VALUES_SUMMARY" = "%1$d of the %2$d values the vehicle announced are reporting. Show every one.";
+"ALL_VALUES_UNKNOWN" = "Not in this app's data";
+"ALL_VALUES_ELSEWHERE" = "Read once and shown under Vehicle or Readiness.";
+"ALL_VALUES_NOT_READ" = "Announced by the vehicle; this app does not read it yet.";
+"ALL_VALUES_NO_DEFINITION" = "Announced by the vehicle; no definition to decode it with.";

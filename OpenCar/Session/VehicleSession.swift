@@ -1020,9 +1020,6 @@ final class VehicleSession: ObservableObject {
         }
     }
 
-    /// The scan is offered only on ISO 15765-4 CAN 11-bit, which is what VAG uses. On 29-bit or non-CAN the
-    /// fixed request IDs and the `req + 0x6A` addressing do not apply, so the screen is hidden rather than
-    /// shown and failing.
     /// The module scan runs on ISO 15765-4 CAN. A 29-bit car gets the generic 18DAxxF1 scan; the VW-group
     /// catalogue and BMW D-CAN are 11-bit.
     var vagApplicable: Bool { Self.canIDBits(identity) != nil }

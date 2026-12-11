@@ -481,13 +481,6 @@ enum Signals {
 
     static var registeredPids: Set<UInt8> { Set(pollable.compactMap { $0.pid }) }
     static var registeredMids: Set<UInt8> { Set(pollable.compactMap { $0.mid }) }
-
-    /// Idle diagnostics defaults. Only those the vehicle actually reports get polled.
-    static let idleSignals = [
-        "rpm", "coolant_temp", "module_voltage", "engine_load", "stft_b1", "ltft_b1", "timing_advance",
-        "maf", "o2s1_lambda", "vehicle_speed", "intake_air_temp",
-        "misfire_cyl1", "misfire_cyl2", "misfire_cyl3", "misfire_cyl4",
-    ]
 }
 
 /// An ECU's own maximum values (PIDs 4F and 50, SAE J1979-DA): a non-zero byte replaces the default

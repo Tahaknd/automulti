@@ -401,7 +401,7 @@ extension BLEStream: CBCentralManagerDelegate {
             finish("Bluetooth power-on", .failure(TransportError.failed("Bluetooth is off")))
         case .unauthorized:
             finish("Bluetooth power-on", .failure(TransportError.failed(
-                "OpenCar is not allowed to use Bluetooth; enable it in Settings › OpenCar")))
+                "AutoMulti is not allowed to use Bluetooth; enable it in Settings › AutoMulti")))
         case .unsupported:
             finish("Bluetooth power-on", .failure(TransportError.failed("this device has no Bluetooth LE")))
         default:

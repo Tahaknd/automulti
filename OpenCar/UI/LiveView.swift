@@ -11,6 +11,8 @@ struct LiveView: View {
     @ObservedObject private var sharing = DataSharing.shared
     @Environment(\.horizontalSizeClass) private var width
     @State private var now = Date()
+    /// The full list is long (a modern car announces 60 to 100 PIDs), so it opens on request.
+    @State private var showAllValues = false
 
     /// Big enough to read from the passenger seat, and still tied to the system text-size setting.
     @ScaledMetric(relativeTo: .largeTitle) private var hugeSize: CGFloat = 56
@@ -35,6 +37,7 @@ struct LiveView: View {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     if let primary { hero(primary) }
                     grid
+                    if !session.supportedPids.isEmpty { allValuesSection }
                     if !session.marks.isEmpty { marksSection }
                     identitySection
                     if session.shareOffered { shareOffer }
@@ -183,6 +186,87 @@ struct LiveView: View {
              source: Signals.byKey[r.key]?.identifier)
             .padding(.horizontal, Theme.page)
             .padding(.vertical, 13)
+    }
+
+    // MARK: - Everything the vehicle announced
+
+    /// One row per PID in the vehicle's own support bitmaps, whether or not it has answered: the grid above
+    /// is what arrived, this is what was promised. A value that is not there reads "–", never zero.
+    private var allValuesSection: some View {
+        let rows = SupportedValues.rows(support: session.pidSupport, readings: session.readings, uds: session.identity["obd_dialect"] == "obd_on_uds")
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "ALL_VALUES", count: rows.count)
+            Panel(inset: false) {
+                VStack(spacing: 0) {
+                    Button {
+                        showAllValues.toggle()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text(String(format: String(localized: "ALL_VALUES_SUMMARY"), SupportedValues.reporting(rows), rows.count))
+                                .font(.text(.subheadline))
+                                .foregroundStyle(Theme.ink)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 8)
+                            Image(systemName: showAllValues ? "chevron.up" : "chevron.down")
+                                .font(.text(.footnote, .semibold))
+                                .foregroundStyle(Theme.inkSecondary)
+                        }
+                        .padding(.horizontal, Theme.page)
+                        .padding(.vertical, 12)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if showAllValues {
+                        ForEach(rows) { row in
+                            Rule()
+                            allValuesRow(row)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func allValuesRow(_ row: SupportedValues.Row) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(row.name.isEmpty ? String(localized: "ALL_VALUES_UNKNOWN") : row.name)
+                    .font(.text(.subheadline))
+                    .foregroundStyle(row.note == .unknown ? Theme.inkSecondary : Theme.ink)
+                Spacer(minLength: 8)
+                Text("\(row.identifier) · \(row.ecus.joined(separator: " "))")
+                    .provenance()
+            }
+            if let note = row.note {
+                Text(LocalizedStringKey(note == .elsewhere ? "ALL_VALUES_ELSEWHERE" : note == .notRead ? "ALL_VALUES_NOT_READ" : "ALL_VALUES_NO_DEFINITION"))
+                    .font(.text(.footnote))
+                    .foregroundStyle(Theme.inkTertiary)
+            }
+            ForEach(row.values, id: \.key) { v in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    // With one value the row's name already says what it is.
+                    if row.values.count > 1 {
+                        Text(v.name)
+                            .font(.text(.footnote))
+                            .foregroundStyle(Theme.inkSecondary)
+                    }
+                    Spacer(minLength: 8)
+                    Text(v.text)
+                        .font(.data(.callout, .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(v.available ? Theme.signal : Theme.inkTertiary)
+                    if v.available, !v.unit.isEmpty {
+                        Text(v.unit)
+                            .font(.data(.footnote))
+                            .foregroundStyle(Theme.inkSecondary)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Theme.page)
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Marks

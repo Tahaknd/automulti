@@ -747,7 +747,8 @@ actor Elm327Adapter {
     private func onTheWire(_ payload: [UInt8]) throws -> [UInt8] {
         guard dialect == .obdOnUds, let service = payload.first, service <= 0x0A else { return payload }
         guard let uds = ObdOnUds.request(payload) else {
-            // Freeze frames, Mode 06: no mapping this app trusts. The same as an unsupported identifier.
+            // A classic request with no J1979-2 counterpart here (Mode 02: freeze frames are read as
+            // `19 04` by `FreezeFrame.readUDS`; Mode 08). The same as an unsupported identifier.
             throw ElmError.noData("not read on an OBD-on-UDS vehicle")
         }
         return uds
@@ -1243,7 +1244,7 @@ actor Elm327Adapter {
 
     // MARK: - Manufacturer (VAG) module scan
 
-    /// Reads a list of UDS identifiers from one module, read-only, over 11-bit CAN.
+    /// Reads a list of UDS identifiers from one module, read-only, on CAN (11-bit, or 29-bit 18DAxxF1).
     ///
     /// Used by the manufacturer module scan. Every payload must be a permitted read service — the same
     /// `readOnlyServices` allowlist that guards every other path, plus the scan's own `VAGScan.isReadOnly`
