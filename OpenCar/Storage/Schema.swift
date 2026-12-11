@@ -120,6 +120,57 @@ enum Schema {
         );
         """,
 
+        // Backups of a car's control units (2026-12-11), the desktop's migration 0005 column for column.
+        // New tables only: a database from an older build gains them on open and nothing existing changes.
+        """
+        CREATE TABLE IF NOT EXISTS vehicle_backups (
+          id TEXT PRIMARY KEY,
+          vehicle_id TEXT REFERENCES vehicles(id) ON DELETE CASCADE,
+          session_id TEXT,
+          created_at REAL NOT NULL,
+          source TEXT NOT NULL,
+          status TEXT NOT NULL,
+          adapter TEXT,
+          data_source TEXT,
+          package_version TEXT,
+          vin TEXT,
+          note TEXT,
+          sha256 TEXT
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS ix_vehicle_backups_vehicle_id ON vehicle_backups(vehicle_id, created_at DESC);",
+
+        """
+        CREATE TABLE IF NOT EXISTS backup_modules (
+          id TEXT PRIMARY KEY,
+          backup_id TEXT NOT NULL REFERENCES vehicle_backups(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          module TEXT NOT NULL,
+          reply_from TEXT NOT NULL,
+          vag_address TEXT,
+          name TEXT,
+          identification TEXT NOT NULL DEFAULT '{}',
+          read_at REAL NOT NULL,
+          UNIQUE (backup_id, module)
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS ix_backup_modules_backup_id ON backup_modules(backup_id);",
+
+        """
+        CREATE TABLE IF NOT EXISTS backup_values (
+          id TEXT PRIMARY KEY,
+          module_id TEXT NOT NULL REFERENCES backup_modules(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          did TEXT NOT NULL,
+          value_hex TEXT,
+          unreadable TEXT,
+          read_at REAL NOT NULL,
+          UNIQUE (module_id, did)
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS ix_backup_values_module_id ON backup_values(module_id);",
+
         """
         CREATE TABLE IF NOT EXISTS app_settings (
           key TEXT PRIMARY KEY,

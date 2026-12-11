@@ -1275,6 +1275,17 @@ actor Elm327Adapter {
         return verdict
     }
 
+    /// The speed asked now, for a caller that prepares a write: the write itself asks again, inside its own
+    /// hold of the adapter (`requireStationary`). A read.
+    func stationaryNow() async -> Stationary.Verdict {
+        await acquire()
+        defer { release() }
+        return await speedNow()
+    }
+
+    /// Whether a module id (`714`, `6F1:12`, `18DA10F1`) can be addressed on the bus this adapter is on.
+    func fitsBus(_ id: String) -> Bool { fits(id) }
+
     /// Throws unless the vehicle says, now, that it is standing still. Caller holds the queue.
     private func requireStationary() async throws {
         let verdict = await speedNow()
