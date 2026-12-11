@@ -538,6 +538,7 @@ actor Elm327Adapter {
 
         var times: [TimeInterval] = []
         var unanswered = 0
+        var responders: [String] = []
         for _ in 0..<samples {
             // The pacing wait happens before the clock starts, so it measures the adapter and not our
             // own politeness towards it.
@@ -548,6 +549,7 @@ actor Elm327Adapter {
             do {
                 let replies = try await exchange([0x01, 0x00])
                 if replies.isEmpty { unanswered += 1 } else { times.append(Date().timeIntervalSince(started)) }
+                for r in replies where !responders.contains(r.source) { responders.append(r.source) }
             } catch {
                 unanswered += 1
             }
@@ -575,7 +577,11 @@ actor Elm327Adapter {
         var targeted: AdapterCheck.Outcome
         do {
             guard isCAN else { throw TransportError.failed("single-ECU addressing needs a CAN vehicle") }
-            let replies = try await exchangeTargeted([0x01, 0x00], to: "7E0", from: "7E8", timeout: 4.0)
+            // An ECU that answered on this bus, at its own width (AUD-28): 7E0/7E8 on 11-bit, 18DAxxF1 on 29-bit.
+            let pairs = UDS.physicalPairs(responders: responders, headerLen: headerLen)
+            let pair = pairs.first { pair in responders.contains { $0.replacingOccurrences(of: " ", with: "").uppercased() == pair.reply } }
+                ?? pairs[0]
+            let replies = try await exchangeTargeted([0x01, 0x00], to: pair.request, from: pair.reply, timeout: 4.0)
             targeted = replies.isEmpty
                 ? .failed(String(localized: "ADAPTER_TARGETED_SILENT"))
                 : .worked(String(localized: "ADAPTER_TARGETED_OK"))

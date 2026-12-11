@@ -159,6 +159,29 @@ enum UDS {
     static let standardRequestAddresses: [String] =
         (0..<8).map { String(format: "%03X", 0x7E0 + $0) }
 
+    /// Physical request / reply pairs for single-ECU requests, by the width of the bus (ISO 15765-4).
+    ///
+    /// 11-bit: the standard range 7E0-7E7 (replies 7E8-7EF) whoever answered, because an ECU may answer a
+    /// physical request without answering the broadcast one. 29-bit: the ECUs that answered on this bus,
+    /// `18DAF1xx` → request `18DAxxF1`; when none is known yet, the OBD range of addresses 10-17. Never an
+    /// 11-bit id on a 29-bit bus (AUD-27): it does not fit, and every request would count as silence.
+    static func physicalPairs(responders: [String], headerLen: Int) -> [(request: String, reply: String)] {
+        guard headerLen == 8 else {
+            return standardRequestAddresses.compactMap { request in
+                Int(request, radix: 16).map { (request, String(format: "%03X", $0 + 8)) }
+            }
+        }
+        var seen: [UInt8] = []
+        for header in responders {
+            let id = header.replacingOccurrences(of: " ", with: "").uppercased()
+            guard id.count == 8, id.hasPrefix("18DAF1"), let ecu = UInt8(id.suffix(2), radix: 16), ecu != 0xF1,
+                  !seen.contains(ecu) else { continue }
+            seen.append(ecu)
+        }
+        let ecus = seen.isEmpty ? Array(0x10...0x17).map(UInt8.init) : seen.sorted()
+        return ecus.map { (String(format: "18DA%02XF1", $0), String(format: "18DAF1%02X", $0)) }
+    }
+
     /// The address to send to, for an ECU whose reply arrived from `responseHeader`.
     static func requestAddress(forReply responseHeader: String) -> String? {
         guard let v = Int(responseHeader, radix: 16), (0x7E8...0x7EF).contains(v) else { return nil }

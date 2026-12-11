@@ -34,7 +34,8 @@ struct ModuleScanView: View {
                 }
 
                 if session.vagOtherMake {
-                    Banner(message: String(format: String(localized: ScanFamily.of(vin: session.vin) == .bmw
+                    Banner(message: session.vin == nil ? String(localized: "VAG_SCAN_NO_VIN")
+                                : String(format: String(localized: ScanFamily.of(vin: session.vin) == .bmw
                                                               ? "VAG_SCAN_BMW" : "VAG_SCAN_GENERIC"), session.vin ?? ""),
                            tone: Theme.inkSecondary,
                            icon: "info.circle.fill")

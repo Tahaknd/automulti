@@ -828,11 +828,9 @@ final class VehicleSession: ObservableObject {
             var found: [UDSFault] = []
             var refused = 0
             var silent = 0
-            for request in UDS.standardRequestAddresses {
+            for (request, reply) in UDS.physicalPairs(responders: respondingECUs.sorted(), headerLen: is29Bit ? 8 : 3) {
                 if Task.isCancelled { break }
-                guard let value = Int(request, radix: 16) else { continue }
-                let reply = String(format: "%03X", value + 8)
-                let known = respondingECUs.contains(reply)
+                let known = respondingECUs.contains { $0.replacingOccurrences(of: " ", with: "").uppercased() == reply }
                 do {
                     // The format first (19 01); an ECU that does not answer it has its codes shown as hex.
                     let format = (try? await a.exchangeTargeted(UDS.formatRequest, to: request, from: reply,
@@ -877,8 +875,9 @@ final class VehicleSession: ObservableObject {
 
     /// The car's VIN names a maker outside the VW group: the scan then reads every standard address with the
     /// standard UDS identity and fault reads, without the VW catalogue, gateway list, coding or fault environment.
-    /// No VIN read keeps the VW-group scan, as before.
-    var vagOtherMake: Bool { ScanFamily.of(vin: vin).map { $0 != .vag } ?? false }
+    /// Without a VIN there is no make to go by, so the generic ISO 14229 scan runs, not the VW-group one
+    /// (whose catalogue and gateway list would be guesses about the car; AUD-54).
+    var vagOtherMake: Bool { ScanFamily.of(vin: vin).map { $0 != .vag } ?? true }
 
     /// Runs the manufacturer (VAG) module scan: for each module in the catalogue (or, when `sweep` is set,
     /// every address in 0x700–0x7DF), probe `22 F197` to see whether anything is there, and if so read its

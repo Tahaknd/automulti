@@ -573,4 +573,38 @@ final class AdapterTests: XCTestCase {
         XCTAssertTrue(asked.isDisjoint(with: refused))
         XCTAssertEqual(Set(again.now.skipped.filter { $0.value == .notOnThisVehicle }.keys), refused)
     }
+
+    // MARK: - Bus width (AUD-27, AUD-28)
+
+    /// Single-ECU pairs follow the width of the bus: the standard 7E0-7E7 range on 11-bit, the ECUs that
+    /// answered on 29-bit (18DAF1xx → 18DAxxF1), never an 11-bit id on a 29-bit bus.
+    func testPhysicalPairsFollowTheBusWidth() {
+        let narrow = UDS.physicalPairs(responders: ["7E8"], headerLen: 3)
+        XCTAssertEqual(narrow.map(\.request), ["7E0", "7E1", "7E2", "7E3", "7E4", "7E5", "7E6", "7E7"])
+        XCTAssertEqual(narrow.map(\.reply).first, "7E8")
+        let wide = UDS.physicalPairs(responders: ["18DAF118", "18 DA F1 10", "18DAF110", "7E8", "18DAF1F1"], headerLen: 8)
+        XCTAssertEqual(wide.map(\.request), ["18DA10F1", "18DA18F1"])
+        XCTAssertEqual(wide.map(\.reply), ["18DAF110", "18DAF118"])
+        XCTAssertEqual(UDS.physicalPairs(responders: [], headerLen: 8).map(\.request).first, "18DA10F1")
+        XCTAssertEqual(UDS.physicalPairs(responders: [], headerLen: 8).count, 8)
+        for pair in wide + UDS.physicalPairs(responders: [], headerLen: 8) {
+            XCTAssertTrue(Elm327Adapter.idFits(pair.request, headerLen: 8))
+            XCTAssertTrue(Elm327Adapter.idFits(pair.reply, headerLen: 8))
+        }
+    }
+
+    /// The adapter check's single-ECU test on a 29-bit car addresses an ECU that answered there.
+    @MainActor
+    func testTheAdapterCheckAddressesAnECUOnA29BitBus() async throws {
+        let stream = ScriptedStream()
+        stream.script["0100"] = ok("18 DA F1 10 06 41 00 BE 1F A8 13")
+        stream.script["ATDPN"] = ok("A7")
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+        let check = await a.check(samples: 2)
+        XCTAssertTrue(check.targeted.ok, check.targeted.detail)
+        XCTAssertTrue(stream.sent.contains { $0.hasPrefix("ATSH") && $0.contains("DA10F1") }, "\(stream.sent)")
+        XCTAssertFalse(stream.sent.contains { $0.contains("7E0") })
+    }
+
 }

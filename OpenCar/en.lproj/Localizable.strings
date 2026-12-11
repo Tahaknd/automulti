@@ -732,3 +732,4 @@
 "MODE06_UNKNOWN" = "unit not known";
 "MODE06_LIMITS" = "limits %@ … %@";
 "ADAPTER_REQUEST_TOO_LONG" = "This request is %1$d bytes long; this adapter can send at most %2$d in one CAN frame and cannot split a longer one. Nothing was sent. An adapter with an STN chip (OBDLink and others) can send it.";
+"VAG_SCAN_NO_VIN" = "The vehicle did not give its VIN, so its make is not known: every standard address is tried (11-bit 700–7F7 with the reply on +8, or 29-bit 18DAxxF1), and each module's identity and fault memory are read with standard UDS. Make-specific extras are not used.";
