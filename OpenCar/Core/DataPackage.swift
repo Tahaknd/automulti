@@ -427,6 +427,12 @@ final class DataPackage: @unchecked Sendable {
 
     // MARK: - Brand modules
 
+    /// A brand file that holds read parameters. `brands/<brand>/features.json` (package 2026.12.5) is another
+    /// kind of file — the named coding features, read by `FeatureEngine` — and is not a module.
+    static func isBrandModule(_ path: String) -> Bool {
+        path.hasPrefix("brands/") && path.hasSuffix(".json") && !path.hasSuffix("/features.json")
+    }
+
     /// The brand files of the package (`brands/<brand>/*.json`) in path order, each as one index line:
     /// title, VIN prefixes, standing, licence, how many rows. The files are found through the manifest,
     /// so a file that was not vendored by the sync is not read. A file that does not decode, or does not
@@ -442,7 +448,7 @@ final class DataPackage: @unchecked Sendable {
         brandIndexLock.lock(); defer { brandIndexLock.unlock() }
         if let builtBrandIndex { return builtBrandIndex }
         let made = { () -> [BrandIndexEntry] in
-            let files = manifestFiles.filter { $0.key.hasPrefix("brands/") && $0.key.hasSuffix(".json") }
+            let files = manifestFiles.filter { DataPackage.isBrandModule($0.key) }
             if let cached = storedBrandIndex(files: files) {
                 cached.notes.forEach(note)
                 return cached.entries
