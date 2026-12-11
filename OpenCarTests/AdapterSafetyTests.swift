@@ -666,4 +666,30 @@ final class AdapterSafetyTests: XCTestCase {
         let refused = try await bare.readUntil(0x3E, timeout: 1)
         XCTAssertEqual(String(decoding: refused, as: UTF8.self), "?\r\r>")
     }
+
+    /// On the wire: a read some ECU answered busy is sent again after 200 ms, up to five times, while the
+    /// ECU that answered keeps its answer; a read nobody answers busy goes out once.
+    @MainActor
+    func testABusyECUGetsTheReadRepeated() async throws {
+        let stream = ScriptedStream()
+        stream.script["0100"] = [.text("7E8 03 7F 01 21\r7E9 06 41 00 80 00 00 01\r\r>"), .text("7E8 03 7F 01 21\r\r>"),
+                                 .text("NO DATA\r\r>"), .text("7E8 06 41 00 BE 1F A8 13\r\r>")]
+        let a = adapter(stream)
+        let started = Date()
+        let answers = try await a.exchange([0x01, 0x00])
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 3 * ResponsePending.busyWait)
+        XCTAssertEqual(stream.requests, ["0100", "0100", "0100", "0100"])
+        XCTAssertEqual(answers.map(\.source), ["7E8", "7E9"])
+        XCTAssertEqual(answers.first?.payload, [0x41, 0x00, 0xBE, 0x1F, 0xA8, 0x13])
+
+        let stuck = ScriptedStream()
+        stuck.script["0100"] = ok("7E8 03 7F 01 21")
+        _ = try? await adapter(stuck).exchange([0x01, 0x00])
+        XCTAssertEqual(stuck.requests.count, 1 + ResponsePending.busyRepeats)
+
+        let calm = ScriptedStream()
+        calm.script["0100"] = ok("7E8 06 41 00 BE 1F A8 13")
+        _ = try await adapter(calm).exchange([0x01, 0x00])
+        XCTAssertEqual(calm.requests, ["0100"])
+    }
 }

@@ -516,8 +516,9 @@ actor Elm327Adapter {
     /// Sends one OBD request and returns every ECU's reassembled answer.
     ///
     /// On an OBD-on-UDS vehicle the request is asked through UDS and the answers are handed back in the
-    /// classic shape, so the caller does not need to know. An ECU that answers "busy, repeat request"
-    /// (`7F xx 21`) is asked once more; a read can be repeated, and this is the only place that does.
+    /// classic shape, so the caller does not need to know. When any ECU answers "busy, repeat request"
+    /// (`7F xx 21`) the read is repeated after 200 ms, up to five times, and the answers are merged per ECU
+    /// (ISO 15765-4 Figure 4). Only read-only services come through here, so nothing else is repeated.
     func exchange(_ payload: [UInt8], search: Bool = false) async throws -> [EcuResponse] {
         guard let service = payload.first, Self.readOnlyServices.contains(service) else {
             throw TransportError.failed(
@@ -526,11 +527,16 @@ actor Elm327Adapter {
         let wire = try onTheWire(payload)
         await acquire()
         defer { release() }
-        var responses = try parse(try await transmit(wire, grant: .read, timeout: search ? 10.0 : 3.0, on: .broadcast),
-                                  request: wire).responses()
-        if !responses.isEmpty, responses.allSatisfy({ ResponsePending.step($0.payload) == .retry }) {
-            try await Task.sleep(nanoseconds: 200_000_000)
-            responses = try parse(try await transmit(wire, grant: .read, timeout: 3.0, on: .broadcast), request: wire).responses()
+        var first = true
+        let responses = try await ResponsePending.repeatingBusy {
+            let isFirst = first
+            first = false
+            do {
+                return try parse(try await transmit(wire, grant: .read, timeout: isFirst && search ? 10.0 : 3.0,
+                                                    on: .broadcast), request: wire).responses()
+            } catch ElmError.noData(_) where !isFirst {
+                return []  // nobody answered the repeat: the answers already had stand
+            }
         }
         return try asAsked(responses, classic: payload, wire: wire)
     }

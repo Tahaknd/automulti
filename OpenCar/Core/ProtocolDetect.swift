@@ -90,6 +90,22 @@ enum ProtocolDetect {
                 throw Failure.adapterReset(ElmFault(error))
             }
         }
+        /// `01 00`, repeated while any ECU answers busy (`7F 01 21`): after 200 ms, up to five times, with
+        /// the answers merged per ECU (ISO 15765-4 Figure 4). Busy is an answer from a classic OBD ECU,
+        /// not a sign that there is none.
+        func askOBD(_ id: String?, _ timeout: TimeInterval) async throws -> ElmReply.Parsed {
+            var parsed = try await link.ask([0x01, 0x00], id, timeout)
+            try check(parsed)
+            var repeats = 0
+            while repeats < ResponsePending.busyRepeats, ResponsePending.anyBusy(parsed.messages) {
+                try await Task.sleep(nanoseconds: UInt64(ResponsePending.busyWait * 1_000_000_000))
+                let again = try await link.ask([0x01, 0x00], id, timeout)
+                try check(again)
+                parsed.messages = ResponsePending.merge(parsed.messages, again.messages)
+                repeats += 1
+            }
+            return parsed
+        }
         /// The OBD-on-UDS probes on a protocol that is already selected.
         func speaksUDS(_ id: String) async throws -> Bool {
             for probe in ObdOnUds.probes {
@@ -105,8 +121,7 @@ enum ProtocolDetect {
             guard let reply = try? await link.at("ATTP\(id)"), ElmReply.normalized(reply).contains("OK") else {
                 throw Failure.nothingAnswered(sawBus: false)
             }
-            let parsed = try await link.ask([0x01, 0x00], id, firstAnswerTimeout(def(id)))
-            try check(parsed)
+            let parsed = try await askOBD(id, firstAnswerTimeout(def(id)))
             if isPositive(parsed, to: [0x01, 0x00]) { return Result(protocolID: id, dialect: .classic, automatic: false) }
             let bus = isCAN(id) && busAcknowledged(parsed)
             if bus, try await speaksUDS(id) { return Result(protocolID: id, dialect: .obdOnUds, automatic: false) }
@@ -115,8 +130,7 @@ enum ProtocolDetect {
         }
 
         // 1. The adapter's own search.
-        let first = try await link.ask([0x01, 0x00], nil, 10.0)
-        try check(first)
+        let first = try await askOBD(nil, 10.0)
         let found = protocolNumber((try? await link.at("ATDPN")) ?? "")
         if let found, found.id != "0", ladder.contains(found.id) {
             if isPositive(first, to: [0x01, 0x00]) {
@@ -125,8 +139,7 @@ enum ProtocolDetect {
             // The first answer was read before the protocol was known. If the search settled on K-line
             // or J1850, the same lines mean something else: ask once more and read them that way.
             if !isCAN(found.id) {
-                let again = try await link.ask([0x01, 0x00], found.id, firstAnswerTimeout(def(found.id)))
-                try check(again)
+                let again = try await askOBD(found.id, firstAnswerTimeout(def(found.id)))
                 if isPositive(again, to: [0x01, 0x00]) {
                     return Result(protocolID: found.id, dialect: .classic, automatic: true)
                 }
@@ -144,8 +157,7 @@ enum ProtocolDetect {
             // `ATTP` tries the protocol without storing it in the adapter. An adapter that does not know
             // the number answers `?`.
             guard let reply = try? await link.at("ATTP\(id)"), ElmReply.normalized(reply).contains("OK") else { continue }
-            let parsed = try await link.ask([0x01, 0x00], id, firstAnswerTimeout(def(id)))
-            try check(parsed)
+            let parsed = try await askOBD(id, firstAnswerTimeout(def(id)))
             if isPositive(parsed, to: [0x01, 0x00]) {
                 return Result(protocolID: id, dialect: .classic, automatic: false)
             }

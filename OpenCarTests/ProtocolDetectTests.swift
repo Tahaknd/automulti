@@ -8,6 +8,8 @@ final class ProtocolDetectTests: XCTestCase {
     /// A scripted vehicle: (protocol being tried or "auto", request hex) → adapter text.
     private final class Car {
         var answers: [String: String] = [:]
+        /// Answers given in turn to the same key; the last one repeats. Checked before `answers`.
+        var turns: [String: [String]] = [:]
         var dpn = "0"
         var atLog: [String] = []
         var asked: [String] = []
@@ -27,7 +29,8 @@ final class ProtocolDetectTests: XCTestCase {
                 ask: { payload, id, _ in
                     let key = "\(id ?? "auto") \(Bytes.hex(payload))"
                     self.asked.append(key)
-                    let text = self.answers[key] ?? "UNABLE TO CONNECT\r\r>"
+                    let turn = self.asked.filter { $0 == key }.count - 1
+                    let text = self.turns[key].map { $0[min(turn, $0.count - 1)] } ?? self.answers[key] ?? "UNABLE TO CONNECT\r\r>"
                     return ElmReply.parse(text, request: Bytes.hex(payload),
                                           settings: ProtocolDetect.settings(id, protocols: self.protocols), errors: self.errors)
                 })
@@ -74,6 +77,39 @@ final class ProtocolDetectTests: XCTestCase {
 
     /// OBD on UDS only: the search fails, 500k/11-bit carries the frame but nobody answers `01 00`, and
     /// the probe from the package's detection step is answered.
+    /// An ECU that says busy (`7F 01 21`) is a classic OBD ECU: `01 00` is repeated until it answers,
+    /// at most five times, and the answers are merged per ECU (ISO 15765-4 Figure 4).
+    func testBusyIsRepeatedNotTakenForNoClassicOBD() async throws {
+        let car = Car(pack)
+        car.turns["auto 0100"] = ["7E8 03 7F 01 21\r7E9 06 41 00 80 00 00 01\r\r>", "7E8 03 7F 01 21\r\r>",
+                                  "7E8 06 41 00 BE 1F A8 13\r\r>"]
+        car.dpn = "A6"
+        let found = try await ProtocolDetect.run(car.link, protocols: pack.elmProtocols)
+        XCTAssertEqual(found, .init(protocolID: "6", dialect: .classic, automatic: true))
+        XCTAssertEqual(car.asked, ["auto 0100", "auto 0100", "auto 0100"])
+        XCTAssertFalse(car.asked.contains { $0.contains("22F810") }, "no UDS probe for a busy classic ECU")
+
+        // Busy for good: six requests in all, then it is not taken as a classic answer.
+        let stuck = Car(pack)
+        stuck.answers["auto 0100"] = "7E8 03 7F 01 21\r\r>"
+        stuck.dpn = "A6"
+        _ = try? await ProtocolDetect.run(stuck.link, protocols: pack.elmProtocols)
+        XCTAssertEqual(stuck.asked.filter { $0 == "auto 0100" }.count, 1 + ResponsePending.busyRepeats)
+    }
+
+    func testBusyAnswersMergePerECU() {
+        let busy = EcuResponse(source: "7E8", payload: [0x7F, 0x01, 0x21])
+        let other = EcuResponse(source: "7E9", payload: [0x41, 0x00, 0x80, 0, 0, 1])
+        let answer = EcuResponse(source: "7E8", payload: [0x41, 0x00, 0xBE, 0x1F, 0xA8, 0x13])
+        XCTAssertTrue(ResponsePending.anyBusy([busy, other]), "one busy ECU is enough")
+        XCTAssertFalse(ResponsePending.anyBusy([other, answer]))
+        XCTAssertEqual(ResponsePending.merge([busy, other], [answer]), [answer, other])
+        XCTAssertEqual(ResponsePending.merge([busy, other], []), [busy, other], "silence keeps what was said")
+        let late = EcuResponse(source: "7EA", payload: [0x41, 0x00, 0, 0, 0, 1])
+        XCTAssertEqual(ResponsePending.merge([other], [EcuResponse(source: "7E9", payload: [0x7F, 0x01, 0x21]), late]), [other, late],
+                       "an ECU that already answered keeps its answer")
+    }
+
     func testSweepFindsObdOnUds() async throws {
         let car = Car(pack)
         car.answers["6 0100"] = "NO DATA\r\r>"

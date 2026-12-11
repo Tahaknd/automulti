@@ -179,9 +179,9 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(stream.requests, ["22F190"])
     }
 
-    /// `7F xx 21` (busy, repeat request): a read is asked once more, and only once.
+    /// `7F xx 21` (busy, repeat request): a read is asked again, at most five more times.
     @MainActor
-    func testBusyRepeatRequestIsRetriedOnce() async throws {
+    func testBusyRepeatRequestIsRetriedAtMostFiveTimes() async throws {
         let stream = ScriptedStream()
         stream.script["22F187"] = [.text("7E8 03 7F 22 21\r\r>"), .text("7E8 04 62 F1 87 31\r\r>")]
         let a = adapter(stream)
@@ -194,7 +194,7 @@ final class AdapterTests: XCTestCase {
         let b = adapter(busy)
         let still = try await b.exchange([0x22, 0xF1, 0x87])
         XCTAssertEqual(still.map(\.payload), [[0x7F, 0x22, 0x21]])
-        XCTAssertEqual(busy.requests.count, 2)
+        XCTAssertEqual(busy.requests.count, 1 + ResponsePending.busyRepeats)
     }
 
     // MARK: - A write whose answer is pending

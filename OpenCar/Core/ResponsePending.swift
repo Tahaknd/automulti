@@ -53,6 +53,62 @@ enum ResponsePending {
         return pending > 0 ? .timedOut(pendingCount: pending) : .nothing
     }
 
+    // MARK: - Busy, repeat request (ISO 15765-4 Figure 4)
+
+    /// A read some ECU answered with `7F xx 21` is sent again after at least this long…
+    static let busyWait: TimeInterval = 0.2
+    /// …and at most this many times: a compliant ECU answers within five repeats (≈ 1250 ms worst case).
+    static let busyRepeats = 5
+
+    /// The answers of each sender, in the order the senders first appeared.
+    private static func bySource(_ responses: [EcuResponse]) -> [(source: String, frames: [EcuResponse])] {
+        var order: [String] = []
+        var frames: [String: [EcuResponse]] = [:]
+        for r in responses {
+            if frames[r.source] == nil { order.append(r.source) }
+            frames[r.source, default: []].append(r)
+        }
+        return order.map { ($0, frames[$0] ?? []) }
+    }
+
+    private static func busy(_ frames: [EcuResponse]) -> Bool {
+        if case .retry = run(frames.map(\.payload)) { return true }
+        return false
+    }
+
+    /// Whether any one ECU said busy, repeat request: then the request is repeated, even when others
+    /// answered.
+    static func anyBusy(_ responses: [EcuResponse]) -> Bool {
+        bySource(responses).contains { busy($0.frames) }
+    }
+
+    /// The answers after a repeat: an ECU that answered before keeps that answer; an ECU that was busy
+    /// takes what it said this time (if it said anything); an ECU heard only now is added.
+    static func merge(_ kept: [EcuResponse], _ again: [EcuResponse]) -> [EcuResponse] {
+        let before = bySource(kept)
+        let now = Dictionary(bySource(again).map { ($0.source, $0.frames) }, uniquingKeysWith: { a, _ in a })
+        var merged: [EcuResponse] = []
+        for (source, frames) in before {
+            merged += busy(frames) ? (now[source] ?? frames) : frames
+        }
+        let known = Set(before.map(\.source))
+        merged += bySource(again).filter { !known.contains($0.source) }.flatMap(\.frames)
+        return merged
+    }
+
+    /// Sends a read, and while any ECU says busy waits `busyWait` and sends it again, up to `busyRepeats`
+    /// times, merging per ECU. Only for reads: a write is never repeated by this.
+    static func repeatingBusy(_ ask: () async throws -> [EcuResponse]) async throws -> [EcuResponse] {
+        var responses = try await ask()
+        var repeats = 0
+        while repeats < busyRepeats, anyBusy(responses) {
+            try await Task.sleep(nanoseconds: UInt64(busyWait * 1_000_000_000))
+            responses = merge(responses, try await ask())
+            repeats += 1
+        }
+        return responses
+    }
+
     /// How much longer to listen after a block that showed `count` pending frames and no final answer.
     static func extraWait(pendingSeen count: Int) -> TimeInterval {
         count > 0 && count <= maxPending ? p2Star + 0.5 : 0
