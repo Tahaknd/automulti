@@ -99,16 +99,59 @@ final class LivePollingTests: XCTestCase {
     /// When the link cannot carry the plan, every value gets later by the same factor.
     func testAnOverloadedLinkSlowsEveryTierAlike() {
         let t0 = Date(timeIntervalSince1970: 1_000)
-        var s = LiveScheduler(entries: [entry(0x0C, 0.4), entry(0x0D, 0.4), entry(0x05, 2), entry(0x2F, 15)], multiPID: false)
+        var s = LiveScheduler(entries: [entry(0x0B, 0.4), entry(0x0E, 0.4), entry(0x05, 2), entry(0x2F, 15)], multiPID: false)
         var count: [UInt8: Int] = [:]
         var t = 0.0
         while t < 300 {     // one request every 0.5 s: less than the two core PIDs alone would need
             if let r = s.next(at: t0.addingTimeInterval(t)).first { count[r[1], default: 0] += 1; s.answered(r, length: 1) }
             t += 0.5
         }
-        XCTAssertEqual(Double(count[0x0C] ?? 0), Double(count[0x0D] ?? 0), accuracy: 2)
-        XCTAssertEqual(Double(count[0x0C] ?? 0) / Double(count[0x05] ?? 1), 5, accuracy: 1, "five times as often as a 2 s value")
+        XCTAssertEqual(Double(count[0x0B] ?? 0), Double(count[0x0E] ?? 0), accuracy: 2)
+        XCTAssertEqual(Double(count[0x0B] ?? 0) / Double(count[0x05] ?? 1), 5, accuracy: 1, "five times as often as a 2 s value")
         XCTAssertGreaterThan(count[0x2F] ?? 0, 5, "the slow value is still read")
+    }
+
+    /// One PID per request (the owner's A3 8Y, 2026-12-11: the multi-PID probe failed and engine speed came
+    /// every 5–9 s): rpm, speed, load, throttle and pedal go first about once a second and take turns with
+    /// the rest, which is still all read.
+    func testWithOnePIDPerRequestTheFirstFiveGoFirstAndAlternateWithTheRest() {
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        let five: [UInt8] = [0x0C, 0x0D, 0x04, 0x11, 0x49]
+        let rest: [UInt8] = Array(0x20...0x5B).filter { !five.contains($0) }     // some sixty other values
+        let entries = five.map { entry($0, 0.4) } + rest.map { entry($0, $0 % 3 == 0 ? 0.4 : 2) }
+        var s = LiveScheduler(entries: entries, multiPID: false)
+        var times: [UInt8: [Double]] = [:]
+        var order: [UInt8] = []
+        var t = 0.0
+        while t < 120 {     // ten requests a second
+            if let r = s.next(at: t0.addingTimeInterval(t)).first { times[r[1], default: []].append(t); order.append(r[1]); s.answered(r, length: 1) }
+            t += 0.1
+        }
+        for pid in five {
+            let stamps = (times[pid] ?? []).filter { $0 > 10 }
+            let gaps = zip(stamps.dropFirst(), stamps).map { $0 - $1 }
+            XCTAssertLessThanOrEqual(gaps.max() ?? 99, 1.35, String(format: "%02X about once a second", pid))
+            XCTAssertGreaterThanOrEqual(gaps.min() ?? 0, 0.95)
+        }
+        // Never two of the five in a row while something else waits: at most every other request is theirs.
+        let late = order.dropFirst(100)
+        XCTAssertFalse(zip(late, late.dropFirst()).contains { five.contains($0) && five.contains($1) })
+        XCTAssertLessThanOrEqual(Double(late.filter { five.contains($0) }.count) / Double(late.count), 0.51)
+        for pid in rest { XCTAssertGreaterThan(times[pid]?.count ?? 0, 3, String(format: "%02X is still read", pid)) }
+        // With multi-PID requests available nothing of this applies.
+        let grouped = LiveScheduler(entries: entries, multiPID: true)
+        XCTAssertFalse(grouped.isFirst(entries[0]))
+        XCTAssertEqual(grouped.effectiveInterval(entries[0]), 0.4)
+    }
+
+    /// Silence to Mode 0A after 03 / 07 answered is "not supported", not a failed read.
+    @MainActor
+    func testSilenceToPermanentCodesAfterTheOthersAnsweredIsNotSupported() {
+        typealias O = VehicleSession.DTCOutcome
+        XCTAssertEqual(O.silence(kind: .permanent, earlier: ["stored": .answered([]), "pending": .answered(["P0300"])]), .notSupported)
+        XCTAssertEqual(O.silence(kind: .permanent, earlier: ["stored": .noAnswer, "pending": .failed("x")]), .noAnswer, "nobody was heard at all")
+        XCTAssertEqual(O.silence(kind: .pending, earlier: ["stored": .answered([])]), .noAnswer)
+        XCTAssertEqual(O.silence(kind: .stored, earlier: [:]), .noAnswer)
     }
 
     func testNoMoreThanSixPIDsAndThirtyAnswerBytes() {

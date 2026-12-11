@@ -271,6 +271,7 @@
 "Engine reference torque" = "Engine reference torque";
 
 "DTC_NO_ANSWER" = "The vehicle did not answer this request. That is not the same as having no codes — this ECU may not offer this service.";
+"DTC_NOT_SUPPORTED" = "This vehicle does not offer permanent codes (no answer to Mode 0A, while the other fault reads were answered). Nothing is wrong with the read.";
 "DTC_ZERO_REPORTED" = "The vehicle answered: no codes of this kind.";
 
 "Garage" = "Garage";

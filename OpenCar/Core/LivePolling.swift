@@ -91,6 +91,11 @@ enum LiveTier: Int, Comparable, CaseIterable {
         }
     }
 
+    /// Engine speed, road speed, load, throttle, pedal: with one PID per request these go first.
+    static let firstFive: Set<UInt8> = [0x0C, 0x0D, 0x04, 0x11, 0x49]
+    /// Their interval with one PID per request: more often would leave nothing for the rest.
+    static let singleCoreInterval: TimeInterval = 1.0
+
     /// The core set, by Mode 01 PID.
     static let corePIDs: Set<UInt8> = [
         0x0C, 0x0D,             // engine speed, vehicle speed
@@ -164,6 +169,8 @@ struct LiveScheduler {
     private var state: [[UInt8]: State] = [:]
     /// Multi-PID requests that nobody answered while a PID of them then answered alone.
     private var strikes = 0
+    /// One PID per request: the last request handed out was one of the first five.
+    private var lastWasFirst = false
     static let strikeLimit = 2
 
     init(entries: [Entry], multiPID: Bool, missLimit: Int = 3, backoff: Double = 10, earlyShare: Double = 0.25) {
@@ -175,9 +182,22 @@ struct LiveScheduler {
         self.earlyShare = earlyShare
     }
 
+    /// With one PID per request (multi-PID not possible, or found not to work): the five values a drive is
+    /// judged by go first when due, about once a second, and take turns with whatever else is waiting, so
+    /// they use at most every other request. Seen on the owner's Audi A3 8Y (2026-12-11), where some sixty
+    /// values took near-equal turns and engine speed came every 5–9 s.
+    func isFirst(_ entry: Entry) -> Bool {
+        capability == .off && entry.request.count == 2 && entry.request[0] == 0x01 && LiveTier.firstFive.contains(entry.request[1])
+    }
+
+    private func baseInterval(_ entry: Entry) -> TimeInterval {
+        isFirst(entry) ? max(entry.interval, LiveTier.singleCoreInterval) : entry.interval
+    }
+
     func effectiveInterval(_ entry: Entry) -> TimeInterval {
-        guard (state[entry.request]?.misses ?? 0) >= missLimit else { return entry.interval }
-        return min(entry.interval * backoff, max(entry.interval, Self.longestBackoff))
+        let base = baseInterval(entry)
+        guard (state[entry.request]?.misses ?? 0) >= missLimit else { return base }
+        return min(base * backoff, max(base, Self.longestBackoff))
     }
     /// A silent entry is never asked less often than this (or than its own interval): when the engine is
     /// started, its values are back within seconds.
@@ -216,7 +236,16 @@ struct LiveScheduler {
                 .map(\.element)
         }
         let indexed = entries.enumerated().map { (offset: $0.offset, element: $0.element) }
-        guard let head = ranked(indexed.filter { due($0.element) <= now }).first else { return [] }
+        let waiting = indexed.filter { due($0.element) <= now }
+        var pool = waiting
+        if capability == .off {
+            let first = waiting.filter { isFirst($0.element) }, rest = waiting.filter { !isFirst($0.element) }
+            if !first.isEmpty, !rest.isEmpty {
+                pool = lastWasFirst ? rest : first
+            }
+            lastWasFirst = pool.first.map { isFirst($0.element) } ?? false
+        }
+        guard let head = ranked(pool).first else { return [] }
         var out = [head.request]
         if capability != .off, groupable(head) {
             let limit = capability == .unknown ? 2 : MultiPID.maxPerRequest

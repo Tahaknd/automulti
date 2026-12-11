@@ -607,14 +607,14 @@ actor Elm327Adapter {
         framing.extRx = extRx
         framing.dlc8 = dlc8 && settings.can
         var parsed = ElmReply.parse(text, request: Bytes.hex(request), settings: framing, errors: errors)
-        if !parsed.shortIgnored.isEmpty {
-            let known = Set((identity["short_dlc_ignored"] ?? "").split(separator: " ").map(String.init))
-            identity["short_dlc_ignored"] = known.union(parsed.shortIgnored).sorted().joined(separator: " ")
-            log.log(.info, "frames shorter than 8 bytes from \(parsed.shortIgnored.joined(separator: ", ")) ignored (ISO 15765-4: DLC 8)")
-        }
-        if parsed.shortDLC, identity["short_dlc"] == nil {
-            identity["short_dlc"] = "true"
-            log.log(.info, "no ECU pads its frames to 8 bytes (ISO 15765-4 asks for DLC 8): not conformant, read anyway")
+        if parsed.shortDLC {
+            // Noted with the connection, once per sender; the answers are read like any other.
+            let known = Set((identity["short_dlc"] ?? "").split(separator: " ").map(String.init))
+            let all = known.union(parsed.shortSenders)
+            if all != known {
+                identity["short_dlc"] = all.sorted().joined(separator: " ")
+                log.log(.info, "frames shorter than 8 bytes from \(parsed.shortSenders.joined(separator: ", ")) (ISO 15765-4 asks for DLC 8): not conformant, read anyway")
+            }
         }
         if let error = parsed.error, !error.isStatus {
             log.log(.info, "adapter: \(error.key)")

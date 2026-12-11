@@ -219,23 +219,21 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(answers.map(\.payload), [[0x7F, 0x22, 0x78], [0x62, 0xF1, 0x90, 0x41]])
     }
 
-    /// ISO 15765-4 §11 through the adapter: on a functional request a short frame is dropped when another
-    /// ECU visibly pads, and noted with the connection; when nobody pads the answers are read and flagged.
+    /// A short frame on a functional request is read and noted with the connection, never dropped — the
+    /// A3 8Y's gearbox answers every request that way while its engine pads (shibby/opencar#27).
     @MainActor
-    func testDLC8IsCheckedOnFunctionalReplies() async throws {
+    func testShortFramesOnFunctionalRepliesAreReadAndNoted() async throws {
         let stream = ScriptedStream()
         stream.script["0100"] = ok("7E8 06 41 00 BE 3F A8 13 00", "7E9 06 41 00 80 00 00 01")
-        stream.script["0120"] = ok("7E8 06 41 20 80 00 00 01", "7E9 06 41 20 80 00 00 00")
+        stream.script["010C0D11"] = ok("7E906410C0E7C0D00", "7E81008410C0E7E0D00", "7E8211122AAAAAAAAAA")
         let a = adapter(stream)
         let first = try await a.exchange([0x01, 0x00])
-        XCTAssertEqual(first.map(\.source), ["7E8"])
-        var identity = await a.currentIdentity()
-        XCTAssertEqual(identity["short_dlc_ignored"], "7E9")
-        XCTAssertNil(identity["short_dlc"])
-        let second = try await a.exchange([0x01, 0x20])
-        XCTAssertEqual(second.map(\.source), ["7E8", "7E9"])
-        identity = await a.currentIdentity()
-        XCTAssertEqual(identity["short_dlc"], "true")
+        XCTAssertEqual(first.map(\.source), ["7E8", "7E9"])
+        let identity = await a.currentIdentity()
+        XCTAssertEqual(identity["short_dlc"], "7E9")
+        XCTAssertNil(identity["short_dlc_ignored"])
+        let multi = try await a.exchange([0x01, 0x0C, 0x0D, 0x11])
+        XCTAssertEqual(multi.map(\.payload), [[0x41, 0x0C, 0x0E, 0x7C, 0x0D, 0x00], [0x41, 0x0C, 0x0E, 0x7E, 0x0D, 0x00, 0x11, 0x22]])
     }
 
     /// A timeout with nothing pending is a timeout.

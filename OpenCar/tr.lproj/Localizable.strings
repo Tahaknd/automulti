@@ -271,6 +271,7 @@
 "Engine reference torque" = "Motor referans torku";
 
 "DTC_NO_ANSWER" = "Araç bu isteğe cevap vermedi. Bu, kod olmadığı anlamına gelmez — bu ECU bu servisi sunmuyor olabilir.";
+"DTC_NOT_SUPPORTED" = "Bu araç kalıcı kodları sunmuyor (diğer arıza okumaları cevaplanırken Mod 0A cevapsız kaldı). Okumada bir sorun yok.";
 "DTC_ZERO_REPORTED" = "Araç cevap verdi: bu türden kod yok.";
 
 "Garage" = "Garaj";

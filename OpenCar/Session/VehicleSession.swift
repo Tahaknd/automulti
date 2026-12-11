@@ -115,6 +115,17 @@ final class VehicleSession: ObservableObject {
         case answered([String])
         /// The request went out and nothing came back.
         case noAnswer
+        /// Nothing came back to Mode 0A while the stored / pending reads were answered: the vehicle does not
+        /// offer permanent codes (SAE J1979: an ECU that does not support a service stays silent). Not an
+        /// error of the read. Seen on the owner's Audi A3 8Y (2026-12-11).
+        case notSupported
+
+        /// What silence to a fault read means, given what the reads before it on this pass came to.
+        static func silence(kind: DTCKind, earlier: [String: DTCOutcome]) -> DTCOutcome {
+            guard kind == .permanent else { return .noAnswer }
+            let heard = earlier.values.contains { if case .answered = $0 { return true } else { return false } }
+            return heard ? .notSupported : .noAnswer
+        }
         case failed(String)
     }
 
@@ -2001,8 +2012,9 @@ final class VehicleSession: ObservableObject {
                         problems.append("\(kind.title): \(read.problemText)")
                         log.record(.error, "\(kind.rawValue): no ECU's answer could be read (\(read.problemText))")
                     } else if read.answered.isEmpty {
-                        results[kind.rawValue] = .noAnswer
-                        log.record(.info, "\(kind.rawValue): no answer from the vehicle")
+                        let outcome = DTCOutcome.silence(kind: kind, earlier: results)
+                        results[kind.rawValue] = outcome
+                        log.record(.info, outcome == .notSupported ? "permanent: no ECU supports Mode 0A" : "\(kind.rawValue): no answer from the vehicle")
                     } else {
                         results[kind.rawValue] = .answered(read.codes)
                         if !read.problems.isEmpty { problems.append("\(kind.title): \(read.problemText)") }
@@ -2011,8 +2023,9 @@ final class VehicleSession: ObservableObject {
                 } catch let e as ElmError {
                     if case .noData = e {
                         // The request went out and nothing came back. Not the same as a zero count.
-                        results[kind.rawValue] = .noAnswer
-                        log.record(.info, "\(kind.rawValue): no answer from the vehicle")
+                        let outcome = DTCOutcome.silence(kind: kind, earlier: results)
+                        results[kind.rawValue] = outcome
+                        log.record(.info, outcome == .notSupported ? "permanent: no ECU supports Mode 0A" : "\(kind.rawValue): no answer from the vehicle")
                     } else {
                         let m = e.errorDescription ?? "failed"
                         results[kind.rawValue] = .failed(m)

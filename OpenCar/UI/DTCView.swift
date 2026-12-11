@@ -94,6 +94,12 @@ struct DTCView: View {
                                     .foregroundStyle(Theme.inkSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .inset()
+                            case .notSupported:
+                                Text("DTC_NOT_SUPPORTED")
+                                    .font(.text(.subheadline))
+                                    .foregroundStyle(Theme.inkSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .inset()
                             case .failed(let why):
                                 Banner(message: why).inset()
                             case .answered(let codes):
