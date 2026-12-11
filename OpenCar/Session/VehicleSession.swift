@@ -135,7 +135,8 @@ final class VehicleSession: ObservableObject {
     /// whether the shared payload carries a (possibly empty) `modules` array.
     private var vagScanRan = false
     private var vagScanTask: Task<Void, Never>?
-    private let vagCatalog = VAGCatalog.bundled()
+    /// Read from the bundle when the first scan needs it, not when the session is created.
+    private lazy var vagCatalog = VAGCatalog.bundled()
     /// Reply headers that answered anything during discovery.
     private var respondingECUs: Set<String> = []
     /// Which ECU announced which Mode 01 PID / Mode 06 monitor. `supportedPids` and `supportedMids` are
@@ -154,6 +155,9 @@ final class VehicleSession: ObservableObject {
 
     let log = TrafficLog()
     let store = SessionStore()
+    /// False only in tests: the vehicle is not entered in the garage and no session is stored, so a
+    /// scripted car leaves nothing behind in the database of whoever runs the suite.
+    var persists = true
     /// The vehicle this connection belongs to, recognised from what it reported.
     @Published var vehicle: VehicleRecord?
 
@@ -174,7 +178,9 @@ final class VehicleSession: ObservableObject {
         start(stream: TCPStream(host: host, port: port), what: "\(host):\(port)")
     }
 
-    private func start(stream: ByteStream, what: String) {
+    /// Starts a session on any byte stream. The two `connect` functions are the app's way in; a test
+    /// hands over a scripted stream (and may shorten the pacing a scripted stream does not need).
+    func start(stream: ByteStream, what: String, minInterval: TimeInterval = Elm327Adapter.defaultMinInterval) {
         guard phase == .idle || isFailed else { return }
         log.clear()
         values = [:]
@@ -228,7 +234,7 @@ final class VehicleSession: ObservableObject {
         startedAt = Date()
         phase = .connecting(what)
 
-        let a = Elm327Adapter(stream: stream, log: log)
+        let a = Elm327Adapter(stream: stream, log: log, minInterval: minInterval)
         adapter = a
         loop = Task { await self.run(a) }
     }
@@ -480,6 +486,7 @@ final class VehicleSession: ObservableObject {
     /// Recognises the car from what it just told us and opens a session against it. A failure here must
     /// never stop the diagnosis: the readings are the point, storing them is a convenience.
     private func registerVehicle() {
+        guard persists else { return }
         do {
             try Database.shared.open()
             let (record, isNew) = try Garage.recognise(

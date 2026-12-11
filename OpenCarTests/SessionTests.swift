@@ -1,0 +1,163 @@
+import XCTest
+@testable import OpenCar
+
+/// A whole session through `VehicleSession`, from the first adapter command to the values on screen,
+/// against a scripted car. The adapter-level tests show that each request is right; these show that the
+/// session asks them in an order that ends with readings, and asks nothing it should not.
+final class SessionTests: XCTestCase {
+    private func ok(_ lines: String...) -> [ScriptedStream.Reply] { [.text(lines.joined(separator: "\r") + "\r\r>")] }
+
+    /// ISO-TP frames of `payload` from `source`, as the adapter prints them with headers on.
+    static func isotp(_ source: String, _ p: [UInt8]) -> String {
+        func h(_ b: ArraySlice<UInt8>) -> String { b.map { String(format: "%02X", $0) }.joined(separator: " ") }
+        if p.count <= 7 { return "\(source) \(String(format: "%02X", p.count)) \(h(p[...]))" }
+        var lines = ["\(source) 1\(String(format: "%01X", p.count >> 8)) \(String(format: "%02X", p.count & 0xFF)) \(h(p.prefix(6)))"]
+        var i = 6, sn = 1
+        while i < p.count {
+            lines.append("\(source) 2\(String(format: "%X", sn & 0xF)) \(h(p[i..<min(i + 7, p.count)]))")
+            i += 7; sn += 1
+        }
+        return lines.joined(separator: "\r")
+    }
+
+    /// The four bytes of a support bitmap at `base` for the identifiers in `ids`.
+    static func bitmap(_ base: UInt8, _ ids: Set<UInt8>) -> [UInt8] {
+        var out: [UInt8] = [0, 0, 0, 0]
+        for id in ids where id > base && Int(id) <= Int(base) + 0x20 {
+            let n = Int(id) - Int(base) - 1
+            out[n / 8] |= UInt8(0x80 >> (n % 8))
+        }
+        return out
+    }
+
+    @MainActor
+    private func wait(_ seconds: TimeInterval, _ what: String, until done: () -> Bool) async {
+        let end = Date().addingTimeInterval(seconds)
+        while !done(), Date() < end { try? await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertTrue(done(), "timed out waiting for \(what)")
+    }
+
+    // MARK: - A ZEV (SAE J1979-3) on CAN
+
+    static let zevVIN = "5YJ3E1EA7KF317000"
+
+    /// A battery-electric car that speaks only ZEVonUDS, on 11-bit CAN, one ECU (7E8), standing still.
+    /// Nothing answers the classic services. It announces speed (0D), its requirement (1C), state of
+    /// charge (5B), pack voltage (B6) and cell voltages (B9).
+    private func zevCar() -> ScriptedStream {
+        let stream = ScriptedStream()
+        stream.script["ATZ"] = ok("ELM327 v2.2")
+        stream.script["STI"] = ok("?")
+        stream.script["ATDPN"] = ok("0")
+        stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"), .text("NO DATA\r\r>")]
+        let supported: Set<UInt8> = [0x0D, 0x1C, 0x20, 0x40, 0x5B, 0x60, 0x80, 0xA0, 0xB6, 0xB9]
+        var data: [UInt16: [UInt8]] = [
+            0xF810: [0x01],
+            0xF40D: [0x00],
+            0xF41C: [51],                                           // light-duty ZEV
+            0xF45B: [0x80],                                         // 50.2 %
+            0xF4B6: [0x01, 0x1F, 0x40] + [UInt8](repeating: 0, count: 16),   // 400 V system, pack A at 0
+            0xF4B9: [0x0E, 0x74, 0x0E, 0xD8],                       // 3.700 V and 3.800 V
+            0xF802: Array(Self.zevVIN.utf8),
+        ]
+        for base: UInt8 in [0x00, 0x20, 0x40, 0x60, 0x80, 0xA0] { data[0xF400 | UInt16(base)] = Self.bitmap(base, supported) }
+        stream.responder = { command in
+            let bytes = TestData.bytes(command)
+            if bytes.first == 0x22, bytes.count >= 3, bytes.count % 2 == 1 {
+                var answer: [UInt8] = [0x62]
+                for i in stride(from: 1, to: bytes.count, by: 2) {
+                    let did = UInt16(bytes[i]) << 8 | UInt16(bytes[i + 1])
+                    if let d = data[did] { answer += [bytes[i], bytes[i + 1]] + d }
+                }
+                return answer.count > 1 ? Self.isotp("7E8", answer) : "7E8 03 7F 22 31"
+            }
+            // Confirmed: one code. Pending: a positive answer with none.
+            if command == "1942330802" { return Self.isotp("7E8", [0x59, 0x42, 0x33, 0xFF, 0x02, 0x04, 0x02, 0x0A, 0x0F, 0x11, 0xAF]) }
+            if command == "1942330402" { return Self.isotp("7E8", [0x59, 0x42, 0x33, 0xFF, 0x02, 0x04]) }
+            if bytes.first == 0x19 { return "7E8 03 7F 19 31" }
+            return nil   // NO DATA: the classic services, and anything else
+        }
+        return stream
+    }
+
+    /// Connect, detect, discover, poll: the session goes live as a ZEV and shows the battery values next
+    /// to the classic ones it still has, all read through `22`. Then the fault codes, on demand.
+    @MainActor
+    func testAZEVSessionFromConnectToReadings() async throws {
+        _ = TestData.package
+        let stream = zevCar()
+        let session = VehicleSession()
+        session.persists = false
+        session.start(stream: stream, what: "scripted ZEV", minInterval: 0)
+        await wait(30, "the session to go live") { session.isLive || { if case .failed = session.phase { return true }; return false }() }
+        guard session.isLive else { return XCTFail("the session did not go live: \(session.phase)") }
+
+        // What the car is.
+        XCTAssertTrue(session.zev)
+        XCTAssertEqual(session.identity["obd_dialect"], "obd_on_uds")
+        XCTAssertEqual(session.identity["protocol_id"], "6")
+        XCTAssertEqual(session.identity["obd_requirement_7E8"], "51")
+        XCTAssertEqual(session.identity["adapter_class"], "elm327_or_compatible")
+        XCTAssertEqual(session.vin, Self.zevVIN)
+        XCTAssertEqual(session.supportedPids.subtracting(SupportMap.bitmapIDs), [0x0D, 0x1C, 0x5B, 0xB6, 0xB9])
+        XCTAssertEqual(session.supportedMids, [], "J1979-3 has no monitor test results")
+        XCTAssertNil(session.readiness, "and no readiness groups")
+        XCTAssertNil(session.vehicle, "a test session is not entered in the garage")
+
+        // What it reports, with the ECU it came from. In package 2026.12.3 every ZEV data identifier that
+        // carries values is also a Mode 01 PID of SAE J1979-DA, so the values arrive under those keys,
+        // read as `22 F4xx`; `ZEVLive.plan` holds only what has no such twin (nothing, today).
+        await wait(20, "the battery values") {
+            session.readings.contains { $0.key == "hev_batt_cell_voltage_max" } && session.readings.contains { $0.key == "hvess_voltage" }
+        }
+        func reading(_ key: String) -> Reading? { session.readings.first { $0.key == key } }
+        XCTAssertEqual(Set(Signals.pollable.filter { $0.pid == 0xB6 || $0.pid == 0xB9 }.map(\.key)).isSuperset(of:
+            ["hvess_voltage", "hvesp_a_voltage", "hev_batt_cell_voltage_min", "hev_batt_cell_voltage_max"]), true)
+        let system = try XCTUnwrap(reading("hvess_voltage"))
+        XCTAssertEqual(system.value, 400, accuracy: 0.001)
+        XCTAssertEqual(system.unit, "V")
+        XCTAssertEqual(system.ecu, "7E8")
+        XCTAssertEqual(try XCTUnwrap(reading("hev_batt_cell_voltage_min")).value, 3.7, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(reading("hev_batt_cell_voltage_max")).value, 3.8, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(reading("hvesp_a_voltage")).value, 0, accuracy: 0.001, "pack A is announced")
+        XCTAssertNil(reading("hvesp_b_voltage"), "pack B is not, so it is absent rather than zero")
+        XCTAssertFalse(session.readings.contains { $0.key.hasSuffix("_supported") }, "a support mask is not a value")
+        let speedKey = try XCTUnwrap(Signals.pollable.first { $0.pid == 0x0D }?.key)
+        XCTAssertEqual(try XCTUnwrap(reading(speedKey)).value, 0)
+        let socKey = try XCTUnwrap(Signals.pollable.first { $0.pid == 0x5B }?.key)
+        XCTAssertEqual(try XCTUnwrap(reading(socKey)).value, 128.0 * 100 / 255, accuracy: 0.01)
+        XCTAssertEqual(ZEVLive.plan(supported: session.supportedPids, classicPids: Set(Signals.pollable.compactMap(\.pid))).map(\.id), [])
+
+        // Fault codes on demand: confirmed and pending, and no permanent kind on a ZEV.
+        session.readDTCs()
+        await wait(20, "the fault-code read") { !session.readingDtcs && session.dtcResults["stored"] != nil }
+        XCTAssertEqual(session.dtcResults["stored"], .answered(["P0A0F"]))
+        XCTAssertEqual(session.dtcResults["pending"], .answered([]))
+        XCTAssertNil(session.dtcResults["permanent"])
+
+        session.disconnect()
+        XCTAssertEqual(session.phase, .idle)
+
+        // What went out on the wire.
+        let requests = stream.requests
+        XCTAssertTrue(requests.allSatisfy { WritePolicy.isAllowedWithoutApproval(TestData.bytes($0)) }, "only reads")
+        let afterDetection = requests.drop { $0 != "22F810" }
+        XCTAssertTrue(afterDetection.allSatisfy { $0.hasPrefix("22") || $0.hasPrefix("19") }, "no classic service once the dialect is known: \(Set(afterDetection.filter { !$0.hasPrefix("22") && !$0.hasPrefix("19") }))")
+        XCTAssertFalse(requests.contains { $0.hasPrefix("22F6") }, "no Mode 06 equivalent is asked of a ZEV")
+        XCTAssertFalse(requests.contains("22F501"), "no readiness DID")
+        XCTAssertFalse(requests.contains { $0.hasPrefix("1955") }, "no permanent codes")
+        // One frame per request on a plain ELM327: three identifiers at a time, not one request each.
+        XCTAssertTrue(requests.contains("22F40DF45BF4B6"), "\(Set(requests).sorted())")
+        XCTAssertTrue(requests.contains("22F4B9"))
+        // Everything but the detection probes and the VIN was asked of the ECU on its own address.
+        let functional = Set(["0100", "22F810", "22F802"])
+        var header = "7DF"
+        for sent in stream.sent {
+            if sent.hasPrefix("ATSH") { header = String(sent.dropFirst(4)) }
+            guard !sent.hasPrefix("AT"), !sent.hasPrefix("ST") else { continue }
+            if functional.contains(sent) { XCTAssertEqual(header, "7DF", sent) } else { XCTAssertEqual(header, "7E0", sent) }
+        }
+        // Live data is not slowed down by the long timeout.
+        XCTAssertFalse(stream.sent.contains("ATSTFF"))
+    }
+}
