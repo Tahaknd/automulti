@@ -22,12 +22,15 @@ struct LiveView: View {
     /// The one reading that gets the large face. Engine speed if the car reports it; otherwise whatever
     /// came back first, because an empty hero block on a car that answers is worse than a different number.
     private var primary: Reading? {
-        session.readings.first { $0.key == "rpm" } ?? session.readings.first
+        // An electric vehicle has no engine speed: its state of charge takes the large face.
+        session.readings.first { $0.key == "rpm" } ?? session.battery.first ?? session.readings.first
     }
 
     private var secondary: [Reading] {
-        guard let primary else { return session.readings }
-        return session.readings.filter { $0.id != primary.id }
+        // What the battery section shows is not repeated in the grid.
+        let battery = Set(session.battery.map(\.key))
+        guard let primary else { return session.readings.filter { !battery.contains($0.key) } }
+        return session.readings.filter { $0.id != primary.id && !battery.contains($0.key) }
     }
 
     var body: some View {
@@ -36,6 +39,7 @@ struct LiveView: View {
             ScreenScroll(limit: Theme.gridMeasure) {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     if let primary { hero(primary) }
+                    if session.battery.count > 1 { batterySection }
                     grid
                     if !session.supportedPids.isEmpty { allValuesSection }
                     if !session.marks.isEmpty { marksSection }
@@ -167,6 +171,45 @@ struct LiveView: View {
                 }
                 Rule()
             }
+        }
+    }
+
+    /// ZEV only: the traction battery in a fixed order (charge, health, pack voltage / current / power,
+    /// weakest and strongest cell, temperatures), refreshed about once a second. Same ruled table as the
+    /// readings below; the one computed value, power, says that it is.
+    private var batterySection: some View {
+        let list = session.battery.filter { $0.id != primary?.id }
+        let n = columns
+        let rows: [[Reading?]] = stride(from: 0, to: list.count, by: n).map { i in
+            (0..<n).map { j in i + j < list.count ? list[i + j] : nil }
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "ZEV_BATTERY", count: list.count)
+            Rule()
+            ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
+                HStack(spacing: 0) {
+                    ForEach(Array(row.enumerated()), id: \.offset) { i, reading in
+                        if i > 0 { Rectangle().fill(Theme.hairline).frame(width: 1) }
+                        if let reading {
+                            if reading.key == ZEVBattery.powerKey {
+                                Tile(label: reading.name, value: reading.display, unit: reading.unit,
+                                     source: String(localized: "ZEV_PACK_POWER_SOURCE"))
+                                    .padding(.horizontal, Theme.page)
+                                    .padding(.vertical, 13)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                cell(reading)
+                            }
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .background(Theme.surface)
+                if r != rows.count - 1 { Rule() }
+            }
+            Rule()
         }
     }
 

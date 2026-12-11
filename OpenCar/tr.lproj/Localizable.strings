@@ -782,3 +782,9 @@
 "READINESS_GROUP_NO_ANSWER" = "Kontrol ünitesi bu grup için cevap vermedi.";
 "EXTENDED_DATA_READ" = "Genişletilmiş veriyi oku";
 "EXTENDED_DATA_NONE" = "Kontrol ünitesi bu kod için genişletilmiş veri tutmuyor.";
+
+/* ZEV batarya görünümü (Canlı sekmesi) */
+"ZEV_BATTERY" = "batarya";
+"ZEV_STATE_OF_CHARGE" = "Şarj durumu";
+"ZEV_PACK_POWER" = "Paket gücü";
+"ZEV_PACK_POWER_SOURCE" = "gerilim × akım";

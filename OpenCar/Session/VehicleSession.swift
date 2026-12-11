@@ -552,6 +552,11 @@ final class VehicleSession: ObservableObject {
         let longTailKeys = Set(Signals.packOnly.map(\.key))
         var scheduler = PollScheduler(entries: order.map { request in
             let fields = groups[request] ?? []
+            // On a ZEV the traction battery is the instrument: its PIDs are read about once a second
+            // (`ZEVBattery`), not in the long tail where the package's other additions wait their turn.
+            if zev, request[0] == 0x01, let pace = ZEVBattery.interval(pid: request[1]) {
+                return PollScheduler.Entry(request: request, interval: pace, longTail: false)
+            }
             return PollScheduler.Entry(
                 request: request,
                 // The request goes out when the soonest of its fields is due.
@@ -767,6 +772,31 @@ final class VehicleSession: ObservableObject {
         }
     }
 
+
+    // MARK: - ZEV battery
+
+    /// The traction battery as the Live tab shows it on a ZEV (`ZEVBattery`): the vehicle's own readings in
+    /// a fixed order, plus pack power worked out from voltage × current. Empty on any other vehicle.
+    var battery: [Reading] {
+        guard zev else { return [] }
+        let byKey = Dictionary(readings.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let socKey = Signals.pollable.first { $0.pid == 0x5B }?.key ?? "hybrid_battery_life"
+        let present = Set(byKey.filter { !$0.value.value.isNaN }.keys)
+        let source = ZEVBattery.powerSource(present: present, socKey: socKey)
+        return ZEVBattery.layout(present: present, socKey: socKey).compactMap { slot, key in
+            if slot == .power {
+                guard let source, let v = byKey[source.voltage], let i = byKey[source.current] else { return nil }
+                return Reading(key: key, name: String(localized: "ZEV_PACK_POWER"),
+                               value: ZEVBattery.powerKW(voltage: v.value, current: i.value), unit: "kW",
+                               ecu: v.ecu, at: max(v.at, i.at))
+            }
+            guard let r = byKey[key] else { return nil }
+            // PID 5B is named for hybrids; on an electric vehicle it is the state of charge.
+            return slot == .stateOfCharge
+                ? Reading(key: r.key, name: String(localized: "ZEV_STATE_OF_CHARGE"), value: r.value, unit: r.unit, ecu: r.ecu, at: r.at)
+                : r
+        }
+    }
 
     // MARK: - OBD on UDS: readiness group detail and extended data (on demand)
 

@@ -50,12 +50,13 @@ final class SessionTests: XCTestCase {
         stream.script["STI"] = ok("?")
         stream.script["ATDPN"] = ok("0")
         stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"), .text("NO DATA\r\r>")]
-        let supported: Set<UInt8> = [0x0D, 0x1C, 0x20, 0x40, 0x5B, 0x60, 0x80, 0xA0, 0xB6, 0xB9]
+        let supported: Set<UInt8> = [0x0D, 0x1C, 0x20, 0x40, 0x5B, 0x60, 0x80, 0xA0, 0xB5, 0xB6, 0xB9]
         var data: [UInt16: [UInt8]] = [
             0xF810: [0x01],
             0xF40D: [0x00],
             0xF41C: [51],                                           // light-duty ZEV
             0xF45B: [0x80],                                         // 50.2 %
+            0xF4B5: [0x01, 0x80, 0xE8] + [UInt8](repeating: 0, count: 16),   // 50 A system: 33000 / 20 - 1600
             0xF4B6: [0x01, 0x1F, 0x40] + [UInt8](repeating: 0, count: 16),   // 400 V system, pack A at 0
             0xF4B9: [0x0E, 0x74, 0x0E, 0xD8],                       // 3.700 V and 3.800 V
             0xF802: Array(Self.zevVIN.utf8),
@@ -287,7 +288,7 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.identity["obd_requirement_7E8"], "51")
         XCTAssertEqual(session.identity["adapter_class"], "elm327_or_compatible")
         XCTAssertEqual(session.vin, Self.zevVIN)
-        XCTAssertEqual(session.supportedPids.subtracting(SupportMap.bitmapIDs), [0x0D, 0x1C, 0x5B, 0xB6, 0xB9])
+        XCTAssertEqual(session.supportedPids.subtracting(SupportMap.bitmapIDs), [0x0D, 0x1C, 0x5B, 0xB5, 0xB6, 0xB9])
         XCTAssertEqual(session.supportedMids, [], "J1979-3 has no monitor test results")
         XCTAssertNil(session.readiness, "and no readiness groups")
         XCTAssertNil(session.vehicle, "a test session is not entered in the garage")
@@ -316,6 +317,19 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(reading(socKey)).value, 128.0 * 100 / 255, accuracy: 0.01)
         XCTAssertEqual(ZEVLive.plan(supported: session.supportedPids, classicPids: Set(Signals.pollable.compactMap(\.pid))).map(\.id), [])
 
+        // The battery view: the vehicle's own values in a fixed order, and power worked out from them.
+        await wait(10, "the pack current") { session.battery.contains { $0.key == ZEVBattery.powerKey } }
+        let battery = session.battery
+        XCTAssertEqual(battery.map(\.key), [socKey, "hvess_voltage", "hvess_current", ZEVBattery.powerKey,
+                                            "hev_batt_cell_voltage_min", "hev_batt_cell_voltage_max"])
+        XCTAssertEqual(battery[0].name, String(localized: "ZEV_STATE_OF_CHARGE"))
+        XCTAssertEqual(battery[2].value, 50, accuracy: 0.001)
+        XCTAssertEqual(battery[3].value, 20, accuracy: 0.001, "400 V x 50 A = 20 kW")
+        XCTAssertEqual(battery[3].unit, "kW")
+        // About once a second, not once a minute like the package's other additions.
+        let seen = stream.requests.filter { $0.contains("F4B6") }.count
+        await wait(5, "the next battery reads") { stream.requests.filter { $0.contains("F4B6") }.count >= seen + 2 }
+
         // Fault codes on demand: confirmed and pending, and no permanent kind on a ZEV.
         session.readDTCs()
         await wait(20, "the fault-code read") { !session.readingDtcs && session.dtcResults["stored"] != nil }
@@ -335,8 +349,8 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(requests.contains("22F501"), "no readiness DID")
         XCTAssertFalse(requests.contains { $0.hasPrefix("1955") }, "no permanent codes")
         // One frame per request on a plain ELM327: three identifiers at a time, not one request each.
-        XCTAssertTrue(requests.contains("22F40DF45BF4B6"), "\(Set(requests).sorted())")
-        XCTAssertTrue(requests.contains("22F4B9"))
+        XCTAssertTrue(requests.contains("22F40DF45BF4B5"), "\(Set(requests).sorted())")
+        XCTAssertTrue(requests.contains("22F4B6F4B9"), "\(Set(requests).sorted())")
         // Everything but the detection probes and the VIN was asked of the ECU on its own address.
         let functional = Set(["0100", "22F810", "22F802"])
         var header = "7DF"

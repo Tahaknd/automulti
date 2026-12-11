@@ -782,3 +782,9 @@
 "READINESS_GROUP_NO_ANSWER" = "The control unit did not answer for this group.";
 "EXTENDED_DATA_READ" = "Read extended data";
 "EXTENDED_DATA_NONE" = "The control unit holds no extended data for this code.";
+
+/* ZEV battery view (Live tab) */
+"ZEV_BATTERY" = "battery";
+"ZEV_STATE_OF_CHARGE" = "State of charge";
+"ZEV_PACK_POWER" = "Pack power";
+"ZEV_PACK_POWER_SOURCE" = "voltage × current";
