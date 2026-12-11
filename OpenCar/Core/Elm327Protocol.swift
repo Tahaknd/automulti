@@ -19,11 +19,23 @@ enum ElmError: LocalizedError {
     /// The vehicle did not answer. Normal for unsupported PIDs — not a failure.
     case noData(String)
     case adapter(String)
+    /// An adapter error string the data package's table recognises (`elm327/errors.json`).
+    case reported(ElmFault)
 
     var errorDescription: String? {
         switch self {
         case .noData(let m): return m
         case .adapter(let m): return m
+        case .reported(let f): return "\(f.meaning) [\(f.key)]"
+        }
+    }
+
+    /// The text to show or log, whichever kind of failure it is. Nil for plain silence.
+    var adapterMessage: String? {
+        switch self {
+        case .noData: return nil
+        case .adapter(let m): return m
+        case .reported: return errorDescription
         }
     }
 }

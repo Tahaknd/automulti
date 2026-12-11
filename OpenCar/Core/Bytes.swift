@@ -23,6 +23,8 @@ enum Bytes {
         return out
     }
 
+    static func isHexDigits(_ text: String) -> Bool { isHex(text) }
+
     static func isHex(_ text: String) -> Bool {
         !text.isEmpty && text.uppercased().allSatisfy { "0123456789ABCDEF".contains($0) }
     }
