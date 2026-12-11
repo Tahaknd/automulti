@@ -178,6 +178,13 @@ final class VehicleSession: ObservableObject {
 
     var isLive: Bool { phase == .live }
 
+    /// The values the live cards show by default: everything read, less what belongs to another kind of
+    /// engine than this car's (`LiveCards`). All of it stays under "all announced values" and is recorded.
+    var cardReadings: [Reading] {
+        let hidden = LiveCards.hidden(keys: readings.map(\.key), fuel: vehicleFacts.fuelType)
+        return hidden.isEmpty ? readings : readings.filter { !hidden.contains($0.key) }
+    }
+
     // MARK: - Connect
 
     func connect(ble device: BLEDevice) {
@@ -887,9 +894,9 @@ final class VehicleSession: ObservableObject {
                            let scaled = o.value(pid: pid, key: s.key, data) {
                             v = scaled
                         }
-                        values[s.key] = Reading(
+                        values[s.key] = Self.noted(Reading(
                             key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date(),
-                            label: Signals.label(s, v))
+                            label: Signals.label(s, v)), s, r.payload)
                         store.record(signal: s.key, value: v, ecu: r.source)
                         samplesRead += 1
                         decoded = true
@@ -912,6 +919,16 @@ final class VehicleSession: ObservableObject {
             }
             if pass.isEmpty { try? await Task.sleep(nanoseconds: 50_000_000) }
         }
+    }
+
+    /// A number that is the end of its PID's range gets a word beside it (`2 · fuel cut`,
+    /// `Signals.rangeNote`). The stored sample is the number as read.
+    nonisolated static func noted(_ reading: Reading, _ s: SignalDef, _ payload: [UInt8]) -> Reading {
+        guard reading.label == nil, let pid = s.pid, let data = try? OBD.pidData(payload, pid: pid),
+              let note = Signals.rangeNote(s, data: data) else { return reading }
+        var out = reading
+        out.label = "\(reading.display) · \(note)"
+        return out
     }
 
     // MARK: - Classic live poll
@@ -964,8 +981,8 @@ final class VehicleSession: ObservableObject {
                        let scaled = o.value(pid: pid, key: s.key, data) {
                         v = scaled
                     }
-                    values[s.key] = Reading(key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: at,
-                                            label: Signals.label(s, v))
+                    values[s.key] = Self.noted(Reading(key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: at,
+                                                       label: Signals.label(s, v)), s, r.payload)
                     store.record(signal: s.key, value: v, ecu: r.source, at: at)
                     samplesRead += 1
                     decoded = true

@@ -88,6 +88,7 @@ final class AudiLikeCar {
         case 0x01, 0x41: return [0x00, 0x07, 0xE5, 0x00]
         case 0x42: return [0x36, 0xB0]          // 14.0 V
         case 0xA6: return [0x00, 0x01, 0x86, 0xA0]  // 10,000.0 km
+        case 0x8B: return [0x7F, 0, 0, 0, 0, 0, 0]  // diesel aftertreatment: every value announced, all zero (as on the car)
         default:
             let n = TestData.package.pid(pid)?.bytes ?? 1
             return [UInt8](repeating: 0, count: n)

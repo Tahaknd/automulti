@@ -462,6 +462,20 @@ enum Signals {
         return labels[String(Int64(value))]
     }
 
+    /// The key of commanded lambda (PID 44).
+    static let lambdaKey = "lambda_commanded"
+
+    /// What to say beside a number that is the end of its PID's range rather than a measurement.
+    ///
+    /// PID 44 (commanded equivalence ratio) is two bytes, 0 to just under 2. An engine in overrun fuel
+    /// cut-off commands no mixture at all, and ECUs send the top of the range (`FF FF`) for it: on the
+    /// Audi A3 8Y sessions of 2026-12-11 the value stood at 2.0 on every lift-off. Shown bare, that reads
+    /// as an absurdly lean mixture. Only the exact top value is labelled; 1.99 is a number like any other.
+    static func rangeNote(_ s: SignalDef, data: [UInt8]) -> String? {
+        guard s.key == lambdaKey, s.pid == 0x44, data.count >= 2, data[0] == 0xFF, data[1] == 0xFF else { return nil }
+        return String(localized: "LAMBDA_FUEL_CUT")
+    }
+
     static let pollable: [SignalDef] = all.filter { $0.status != .unavailable }
 
     /// Decodes a full positive response (`41 PID ...` / `46 MID ...`).

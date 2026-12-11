@@ -762,6 +762,8 @@
 
 /* Every PID the vehicle announced (Live) */
 "ALL_VALUES" = "All announced values";
+"LIVE_OTHER_ENGINE_HIDDEN" = "%d announced values that belong to another kind of engine (diesel values on a petrol car, or the other way round) have no card here. They are recorded and listed under All announced values.";
+"LAMBDA_FUEL_CUT" = "fuel cut";
 "ALL_VALUES_SUMMARY" = "%1$d of the %2$d values the vehicle announced are reporting. Show every one.";
 "ALL_VALUES_UNKNOWN" = "Not in this app's data";
 "ALL_VALUES_ELSEWHERE" = "Read once and shown under Vehicle or Readiness.";

@@ -762,6 +762,8 @@
 
 /* Aracın bildirdiği bütün PID'ler (Canlı) */
 "ALL_VALUES" = "Bildirilen bütün değerler";
+"LIVE_OTHER_ENGINE_HIDDEN" = "Başka motor tipine ait %d bildirilen değer (benzinli araçta dizel değerleri ya da tersi) burada kart olarak gösterilmiyor. Kaydediliyor ve Bildirilen bütün değerler altında listeleniyor.";
+"LAMBDA_FUEL_CUT" = "yakıt kesme";
 "ALL_VALUES_SUMMARY" = "Aracın bildirdiği %2$d değerin %1$d tanesi veri veriyor. Hepsini göster.";
 "ALL_VALUES_UNKNOWN" = "Uygulamanın verisinde yok";
 "ALL_VALUES_ELSEWHERE" = "Bir kez okunur; Araç bölümünde veya Muayene hazırlığı sekmesinde gösterilir.";

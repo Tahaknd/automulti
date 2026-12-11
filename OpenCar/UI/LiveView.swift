@@ -29,8 +29,10 @@ struct LiveView: View {
     private var secondary: [Reading] {
         // What the battery section shows is not repeated in the grid.
         let battery = Set(session.battery.map(\.key))
-        guard let primary else { return session.readings.filter { !battery.contains($0.key) } }
-        return session.readings.filter { $0.id != primary.id && !battery.contains($0.key) }
+        // Nor is a value of another kind of engine than this car's (it stays under "all announced values").
+        let cards = session.cardReadings
+        guard let primary else { return cards.filter { !battery.contains($0.key) } }
+        return cards.filter { $0.id != primary.id && !battery.contains($0.key) }
     }
 
     var body: some View {
@@ -142,7 +144,7 @@ struct LiveView: View {
     /// because the rules between cells are the whole point and a grid gives you no place to draw them.
     private var grid: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "readings", count: session.readings.count)
+            SectionHeader(title: "readings", count: session.cardReadings.count)
             if session.readings.isEmpty {
                 Text("Waiting for the first answer from the vehicle…")
                     .font(.text(.subheadline))
@@ -170,6 +172,15 @@ struct LiveView: View {
                     if n != rows.count - 1 { Rule() }
                 }
                 Rule()
+                let hidden = session.readings.count - session.cardReadings.count
+                if hidden > 0 {
+                    Text(String(format: String(localized: "LIVE_OTHER_ENGINE_HIDDEN"), hidden))
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .inset()
+                        .padding(.top, 8)
+                }
             }
         }
     }
