@@ -61,6 +61,17 @@ final class SessionTests: XCTestCase {
             0xF802: Array(Self.zevVIN.utf8),
         ]
         for base: UInt8 in [0x00, 0x20, 0x40, 0x60, 0x80, 0xA0] { data[0xF400 | UInt16(base)] = Self.bitmap(base, supported) }
+        Self.answer(stream, data: data, faults: [
+            // Confirmed: one code. Pending: a positive answer with none.
+            "1942330802": [0x59, 0x42, 0x33, 0xFF, 0x02, 0x04, 0x02, 0x0A, 0x0F, 0x11, 0xAF],
+            "1942330402": [0x59, 0x42, 0x33, 0xFF, 0x02, 0x04],
+        ])
+        return stream
+    }
+
+    /// One UDS ECU (7E8): `22` answers from `data`, several identifiers per request; `19` answers from
+    /// `faults`; a refusal for any other identifier; silence for the classic services.
+    private static func answer(_ stream: ScriptedStream, data: [UInt16: [UInt8]], faults: [String: [UInt8]]) {
         stream.responder = { command in
             let bytes = TestData.bytes(command)
             if bytes.first == 0x22, bytes.count >= 3, bytes.count % 2 == 1 {
@@ -71,13 +82,97 @@ final class SessionTests: XCTestCase {
                 }
                 return answer.count > 1 ? Self.isotp("7E8", answer) : "7E8 03 7F 22 31"
             }
-            // Confirmed: one code. Pending: a positive answer with none.
-            if command == "1942330802" { return Self.isotp("7E8", [0x59, 0x42, 0x33, 0xFF, 0x02, 0x04, 0x02, 0x0A, 0x0F, 0x11, 0xAF]) }
-            if command == "1942330402" { return Self.isotp("7E8", [0x59, 0x42, 0x33, 0xFF, 0x02, 0x04]) }
+            if let payload = faults[command] { return Self.isotp("7E8", payload) }
             if bytes.first == 0x19 { return "7E8 03 7F 19 31" }
             return nil   // NO DATA: the classic services, and anything else
         }
-        return stream
+    }
+
+    // MARK: - A combustion car on OBD on UDS (SAE J1979-2)
+
+    /// Fault codes of a J1979-2 car, through the whole session: the third byte is kept as the failure
+    /// type, a code with two failure types is two findings, a record whose status does not match what was
+    /// asked is left out, and a J1939-format answer is printed as SPN / FMI, never as a P-code.
+    /// (One ECU answering in two formats is the script's shortcut for two kinds of ECU.)
+    @MainActor
+    func testOBDOnUDSFaultCodesKeepTheirFailureTypeAndFormat() async throws {
+        let pack = TestData.package
+        let stream = ScriptedStream()
+        stream.script["ATZ"] = ok("ELM327 v2.2")
+        stream.script["STI"] = ok("?")
+        stream.script["ATDPN"] = ok("0")
+        stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"), .text("NO DATA\r\r>")]
+        var data: [UInt16: [UInt8]] = [
+            0xF810: [0x01], 0xF41C: [0x22], 0xF40D: [0x00], 0xF40C: [0x1A, 0xF8],
+            0xF501: [0x82, 0x07, 0x01, 0x11, 0x00, 0x00],
+            0xF802: Array("WVWZZZ1KZAW000001".utf8),
+        ]
+        data[0xF400] = Self.bitmap(0x00, [0x0C, 0x0D, 0x1C])
+        Self.answer(stream, data: data, faults: [
+            // Confirmed, SAE J2012-DA format 04: P0142 with two failure types, and one record that is
+            // only pending (status 04) which an ECU reading the masks the other way round would add.
+            "1942330802": [0x59, 0x42, 0x33, 0xFF, 0x02, 0x04,
+                           0x02, 0x01, 0x42, 0x11, 0xAF, 0x02, 0x01, 0x42, 0x13, 0x2F, 0x02, 0x03, 0x00, 0x00, 0x04],
+            // Pending, SAE J1939-73 format 02: SPN 3226, FMI 4.
+            "1942330402": [0x59, 0x42, 0x33, 0xFF, 0x02, 0x02, 0x02, 0x9A, 0x0C, 0x04, 0x04],
+            // Permanent: four-byte records, no severity.
+            "195533": [0x59, 0x55, 0x33, 0xFF, 0x04, 0x01, 0x42, 0x11, 0xAF],
+        ])
+
+        let session = VehicleSession()
+        session.persists = false
+        session.start(stream: stream, what: "scripted OBD-on-UDS car", minInterval: 0)
+        await wait(30, "the session to go live") { session.isLive || { if case .failed = session.phase { return true }; return false }() }
+        guard session.isLive else { return XCTFail("the session did not go live: \(session.phase)") }
+        XCTAssertFalse(session.zev)
+        XCTAssertEqual(session.identity["obd_dialect"], "obd_on_uds")
+        XCTAssertEqual(session.readiness?.milOn, true)
+        XCTAssertEqual(session.readiness?.storedFaultCount, 2)
+
+        session.readDTCs()
+        await wait(20, "the fault-code read") { !session.readingDtcs && session.dtcResults["permanent"] != nil }
+        session.disconnect()
+
+        XCTAssertEqual(session.dtcResults["stored"], .answered(["P0142-11", "P0142-13"]))
+        XCTAssertEqual(session.dtcResults["pending"], .answered(["SPN 3226 FMI 4"]))
+        XCTAssertEqual(session.dtcResults["permanent"], .answered(["P0142-11"]))
+        XCTAssertNil(session.dtcError)
+
+        let stored = try XCTUnwrap(session.dtcReads["stored"])
+        XCTAssertEqual(stored.faults, [
+            OBDFault(code: "P0142", ecu: "7E8", failureType: 0x11, format: 0x04, raw: "014211", status: 0xAF),
+            OBDFault(code: "P0142", ecu: "7E8", failureType: 0x13, format: 0x04, raw: "014213", status: 0x2F),
+        ])
+        XCTAssertEqual(stored.ecus(reporting: "P0142-11"), ["7E8"])
+        XCTAssertEqual(stored.fault("P0142-11")?.standard, "SAE J2012")
+        let pending = try XCTUnwrap(session.dtcReads["pending"]?.faults.first)
+        XCTAssertEqual(pending, OBDFault(code: "SPN 3226 FMI 4", ecu: "7E8", failureType: nil, format: 0x02, raw: "9A0C04", status: 0x04))
+        XCTAssertEqual(pending.standard, "SAE J1939-73")
+        XCTAssertEqual(pending.fullCode, "SPN 3226 FMI 4")
+
+        // The detail: the title of the code and the name of its failure type, in the app's language.
+        defer { AppLanguage.forced = nil }
+        AppLanguage.forced = false
+        let english = DTCInfo.lookup("P0142-11", package: pack, turkish: false)
+        XCTAssertEqual(english.base, "P0142")
+        XCTAssertEqual(english.failureType, pack.failureType(0x11)?.name)
+        XCTAssertNotNil(english.failureType)
+        let turkish = DTCInfo.lookup("P0142-11", package: pack, turkish: true)
+        XCTAssertEqual(turkish.failureType, pack.failureType(0x11)?.nameTR)
+        XCTAssertNotEqual(turkish.failureType, english.failureType)
+        // A J1939 code is not looked up as J2012: no title, no failure type, nothing invented.
+        let spn = DTCInfo.lookup("SPN 3226 FMI 4", package: pack, turkish: false)
+        XCTAssertNil(spn.title)
+        XCTAssertNil(spn.failureType)
+        XCTAssertNil(spn.base)
+
+        // Asked as UDS, of the ECU itself; nothing but reads went out.
+        XCTAssertTrue(stream.requests.allSatisfy { WritePolicy.isAllowedWithoutApproval(TestData.bytes($0)) })
+        for request in ["1942330802", "1942330402", "195533"] {
+            let at = try XCTUnwrap(stream.sent.lastIndex(of: request), request)
+            XCTAssertEqual(stream.sent[..<at].last { $0.hasPrefix("ATSH") }, "ATSH7E0", request)
+        }
+        XCTAssertFalse(stream.requests.contains { ["03", "07", "0A"].contains($0) }, "no classic fault-code service")
     }
 
     /// Connect, detect, discover, poll: the session goes live as a ZEV and shows the battery values next
@@ -131,7 +226,7 @@ final class SessionTests: XCTestCase {
         // Fault codes on demand: confirmed and pending, and no permanent kind on a ZEV.
         session.readDTCs()
         await wait(20, "the fault-code read") { !session.readingDtcs && session.dtcResults["stored"] != nil }
-        XCTAssertEqual(session.dtcResults["stored"], .answered(["P0A0F"]))
+        XCTAssertEqual(session.dtcResults["stored"], .answered(["P0A0F-11"]), "with its failure type")
         XCTAssertEqual(session.dtcResults["pending"], .answered([]))
         XCTAssertNil(session.dtcResults["permanent"])
 

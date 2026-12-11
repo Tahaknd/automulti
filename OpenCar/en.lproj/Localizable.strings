@@ -766,3 +766,4 @@
 "Misfire count, cylinder 2 (current/last cycle)" = "Misfire count, cylinder 2 (current/last cycle)";
 "Misfire count, cylinder 3 (current/last cycle)" = "Misfire count, cylinder 3 (current/last cycle)";
 "Misfire count, cylinder 4 (current/last cycle)" = "Misfire count, cylinder 4 (current/last cycle)";
+"DTC_FAILURE_TYPE" = "Failure type: %@";

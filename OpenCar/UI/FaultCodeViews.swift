@@ -13,13 +13,20 @@ struct DTCMeaning: View {
     @ObservedObject private var titles = DTCTitleStore.shared
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 3) {
             if titles.ready {
                 let info = DTCInfo.lookup(code)
                 if let text = titleOnly ? info.title : info.summary {
                     Text(text)
                         .font(.text(.subheadline))
                         .foregroundStyle(info.title == nil ? Theme.inkSecondary : Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // The third byte of a UDS code: how the fault shows itself (short to ground, no signal …).
+                if !titleOnly, let failure = info.failureType {
+                    Text(String(format: String(localized: "DTC_FAILURE_TYPE"), failure))
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

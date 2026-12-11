@@ -766,3 +766,4 @@
 "Misfire count, cylinder 2 (current/last cycle)" = "Tekleme sayısı, silindir 2 (bu/son çevrim)";
 "Misfire count, cylinder 3 (current/last cycle)" = "Tekleme sayısı, silindir 3 (bu/son çevrim)";
 "Misfire count, cylinder 4 (current/last cycle)" = "Tekleme sayısı, silindir 4 (bu/son çevrim)";
+"DTC_FAILURE_TYPE" = "Arıza tipi: %@";

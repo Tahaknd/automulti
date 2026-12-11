@@ -1327,12 +1327,24 @@ final class VehicleSession: ObservableObject {
             var problems: [String] = []
             // K-line and J1850 answers carry no count byte (AUD-37).
             let can = await a.isCAN
+            let uds = await a.dialect == .obdOnUds
+            let responders = await a.udsResponders
             // ZEVonUDS has no permanent codes (no 19 55): not asked, not shown as "none".
             for kind in DTCKind.allCases where !(zev && kind == .permanent) {
                 do {
                     // Each ECU answers for itself; every answer is kept under its ECU, and one that does
                     // not decode is reported rather than counted as "no codes" (see `OBDFaultRead`).
-                    let read = OBD.faultRead(try await a.exchange([kind.mode]), kind: kind, can: can)
+                    let read: OBDFaultRead
+                    if uds, let wire = ObdOnUds.request([kind.mode]) {
+                        // J1979-2 / -3: asked of each ECU on its own id and read as UDS, so the failure
+                        // type, the status and the DTC format are kept (a J1939-format code is not J2012).
+                        var raw: [EcuResponse] = []
+                        for ecu in responders { raw += (try? await a.readUDS(wire, ecu: ecu)) ?? [] }
+                        if raw.isEmpty { throw ElmError.noData("no answer to \(Bytes.hex(wire))") }
+                        read = ObdOnUds.faultRead(raw, kind: kind)
+                    } else {
+                        read = OBD.faultRead(try await a.exchange([kind.mode]), kind: kind, can: can)
+                    }
                     reads[kind.rawValue] = read
                     if read.undecodable {
                         results[kind.rawValue] = .failed(read.problemText)
@@ -1368,7 +1380,7 @@ final class VehicleSession: ObservableObject {
             let stored = results.flatMap { kind, outcome -> [StoredDTC] in
                 guard case .answered = outcome else { return [] }
                 return (reads[kind]?.faults ?? []).map {
-                    StoredDTC(code: $0.code, raw: $0.code, kind: kind, ecu: $0.ecu, statusByte: nil,
+                    StoredDTC(code: $0.fullCode, raw: $0.raw ?? $0.code, kind: kind, ecu: $0.ecu, statusByte: $0.status,
                               proto: identity["protocol"] ?? "OBD-II")
                 }
             }

@@ -118,7 +118,7 @@ struct DTCView: View {
                                                             .font(.data(.title2, .medium))
                                                             .foregroundStyle(Theme.ink)
                                                         Spacer(minLength: 8)
-                                                        Chip(text: "SAE J2012")
+                                                        Chip(text: session.dtcReads[kind.rawValue]?.fault(code)?.standard ?? "SAE J2012")
                                                     }
                                                     DTCMeaning(code: code)
                                                     // Which ECU holds the code: the engine's P0301 and
