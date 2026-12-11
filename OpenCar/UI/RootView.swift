@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// Where you are in this app never depends on whether a car is plugged in.
@@ -12,7 +13,11 @@ struct RootView: View {
     var body: some View {
         Group {
             switch session.phase {
-            case .idle, .failed:
+            case .idle:
+                MainTabs().modifier(ReviewAsk())
+            // The same tabs, without the rating sheet: whatever the person thinks of the app a moment
+            // after a connection failed, it is not what the App Store should hear.
+            case .failed:
                 MainTabs()
             case .connecting(let what):
                 ConnectingView(message: what)
@@ -109,6 +114,23 @@ struct SessionView: View {
                 .tabItem { Label("ADAPTER_TAB", systemImage: "cable.connector") }
             LogView()
                 .tabItem { Label("Traffic", systemImage: "list.bullet.rectangle") }
+        }
+    }
+}
+
+/// Puts the rating sheet up where `ReviewPrompt` allows it, and nowhere else.
+private struct ReviewAsk: ViewModifier {
+    @Environment(\.requestReview) private var requestReview
+
+    func body(content: Content) -> some View {
+        content.task {
+            guard ReviewPrompt.pending() else { return }
+            // Let the garage settle first. A sheet that arrives with the screen reads as a reaction to
+            // the app opening; two seconds later it reads as a reaction to the session that just ended.
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            ReviewPrompt.asked()
+            requestReview()
         }
     }
 }
