@@ -163,12 +163,20 @@ final class VAGScanTests: XCTestCase {
         for format: UInt8 in [0x00, 0x04] {
             XCTAssertEqual(try UDS.faults(reply, ecu: "77D", format: format).map(\.code), ["P16A5-00", "P0171-1C"])
         }
-        for format: UInt8? in [0x01, 0x02, 0x03, 0x7F, nil] {
+        for format: UInt8? in [0x01, 0x02, 0x03, 0x7F] {
             let faults = try UDS.faults(reply, ecu: "77D", format: format)
             XCTAssertEqual(faults.map(\.code), ["0x16A500", "0x01711C"], "\(String(describing: format))")
             XCTAssertEqual(faults.map(\.raw), ["16A500", "01711C"])
             XCTAssertEqual(faults.map(\.status.raw), [0x09, 0x08])
         }
+        // The format unknown (the module did not answer 19 01): J2012 as before and as the desktop does,
+        // with the raw bytes kept beside it. The Audi A3 engine's record P0005-74 (00 05 74, status 09).
+        let a3: [UInt8] = [0x59, 0x02, 0xFF, 0x00, 0x05, 0x74, 0x09]
+        let unknown = try UDS.faults(a3, ecu: "7E8", format: nil)
+        XCTAssertEqual(unknown.map(\.code), ["P0005-74"])
+        XCTAssertEqual(unknown.map(\.raw), ["000574"])
+        XCTAssertEqual(try UDS.faults(reply, ecu: "77D", format: nil).map(\.code), ["P16A5-00", "P0171-1C"])
+        XCTAssertEqual(UDS.dtcFormat([EcuResponse(source: "7E8", payload: [0x7F, 0x19, 0x11])]), nil)
         // The failure type is named for both forms; no J2012 title is made up for a manufacturer number.
         XCTAssertEqual(FailureType.name(forCode: "0x01711C", turkish: false), FailureType.name(forCode: "P0171-1C", turkish: false))
         XCTAssertNotNil(FailureType.name(forCode: "0x01711C", turkish: false))

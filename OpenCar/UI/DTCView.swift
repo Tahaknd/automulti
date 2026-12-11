@@ -197,7 +197,9 @@ struct UDSFaultRow: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text("ECU \(fault.ecu) · status 0x\(String(format: "%02X", fault.status.raw)) · \(fault.status.setBits.joined(separator: ", "))")
+            // The three DTC bytes as sent, beside the rendered code: the code is J2012 only by the ECU's word
+            // (or, when it did not say, by assumption).
+            Text("ECU \(fault.ecu) · DTC 0x\(fault.raw) · status 0x\(String(format: "%02X", fault.status.raw)) · \(fault.status.setBits.joined(separator: ", "))")
                 .provenance()
                 .fixedSize(horizontal: false, vertical: true)
         }
