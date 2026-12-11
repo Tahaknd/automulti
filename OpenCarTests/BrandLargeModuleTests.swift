@@ -222,7 +222,8 @@ final class BrandLargeModuleTests: XCTestCase {
         XCTAssertTrue(found.allSatisfy { $0.request == "22028D" }, "a request can be searched for; its variants come with it")
         XCTAssertEqual(BrandDisplay.shown(engine, vehicle: unknown, allModels: false, category: nil, search: "charge AIR").isEmpty, false)
         XCTAssertEqual(BrandDisplay.shown(engine, vehicle: unknown, allModels: false, category: nil, search: "zzzz no such row").count, 0)
-        XCTAssertEqual(BrandDisplay.categoryName("cruise_control"), "Cruise control")
+        XCTAssertEqual(BrandDisplay.categoryName("cruise_control"),
+                       AppLanguage.pick("Cruise control", "Hız sabitleyici"))
         XCTAssertEqual(BrandDisplay.categoryName("something_new"), "Something New")
         XCTAssertNotNil(specific.compactMap(BrandDisplay.scope).first)
         XCTAssertNil(general.first.flatMap(BrandDisplay.scope))
