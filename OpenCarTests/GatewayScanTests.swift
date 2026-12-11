@@ -2,8 +2,8 @@ import XCTest
 @testable import OpenCar
 
 /// The module scan of a VW-group car against the gateway's installation list (finding F1 of the Audi A3 8Y
-/// sessions of 2026-12-11): the list named 5 of the car's 23 modules, the scan asked only the listed ids,
-/// and the report showed 6 modules where the car has 23.
+/// sessions of 2026-12-11): as the list was read it named 5 of the car's 23 modules, the scan asked only the
+/// listed ids, and the report showed 6 modules where the car has 23.
 final class GatewayScanTests: XCTestCase {
     private func wait(_ seconds: TimeInterval, _ what: String, until done: () -> Bool) async {
         let end = Date().addingTimeInterval(seconds)
@@ -20,33 +20,45 @@ final class GatewayScanTests: XCTestCase {
         let plan = VAGGateway.scanPlan(listed: listed, catalog: catalogue)
         XCTAssertEqual(plan.catalogue.map(\.req), catalogue.map(\.req), "every catalogue address, in its own order")
         XCTAssertEqual(plan.catalogue.count, 23)
-        // Listed, not in the catalogue, addressable and inside the sweep band.
-        XCTAssertEqual(plan.listedOnly.map(\.req), ["702", "703", "704", "705", "721", "72B", "736", "73A", "747", "759",
-                                                    "763", "766", "774", "775"])
-        XCTAssertEqual(plan.listedOnly.first?.resp, "76C")
-        XCTAssertTrue(Set(plan.listedOnly.map(\.req)).isDisjoint(with: Set(catalogue.map(\.req))))
-        // 700 is the broadcast; 77E and above would be answered on ids where the OBD ECUs live.
-        for id in ["700", "77E", "782", "78C", "796", "799", "7AE"] { XCTAssertFalse(plan.listedOnly.map(\.req).contains(id), id) }
+        // On that car the list names nothing the catalogue does not have (inside the band that can be asked).
+        XCTAssertTrue(plan.listedOnly.isEmpty, "\(plan.listedOnly.map(\.req))")
+        // A list that names ids the catalogue lacks: those come last; the broadcast id, ids above the
+        // sweep band (their replies would fall among the OBD ids) and repeats are left out.
+        let more = VAGGateway.scanPlan(listed: listed + [0x721, 0x72B, 0x721, 0x700, 0x784, 0x7BE], catalog: catalogue)
+        XCTAssertEqual(more.catalogue.count, 23)
+        XCTAssertEqual(more.listedOnly.map(\.req), ["721", "72B"])
+        XCTAssertEqual(more.listedOnly.first?.resp, "78B")
         // No list (refused, silent, all zero): the catalogue alone.
         let none = VAGGateway.scanPlan(listed: nil, catalog: catalogue)
         XCTAssertEqual(none.catalogue.count, 23)
         XCTAssertTrue(none.listedOnly.isEmpty)
-        // A list that names nothing new adds nothing, twice-named ids are asked once.
-        XCTAssertTrue(VAGGateway.scanPlan(listed: [0x713, 0x715], catalog: catalogue).listedOnly.isEmpty)
-        XCTAssertEqual(VAGGateway.scanPlan(listed: [0x721, 0x721], catalog: catalogue).listedOnly.map(\.req), ["721"])
     }
 
-    /// What the bitmap of that car says under the reading the code has (bit n = request id 0x700 + n,
-    /// least significant bit first) against what the car has: the evidence in `VAGGateway`'s note.
+    /// The bitmap of that car under the reading the code has (bit n = request id 0x710 + n, 776 / 777 =
+    /// engine / gearbox) against the modules the car has: the evidence in `VAGGateway`'s note. And under
+    /// the reading the code had before (0x700 + n), which is why the scan found 6 modules.
     func testTheListOfThatCarAgainstItsModules() throws {
         let listed = Set(VAGGateway.decode(AudiLikeCar.installationList))
         let present = Set(AudiLikeCar.modules.keys.compactMap { Int($0, radix: 16) }).union([0x7E0])
         XCTAssertEqual(present.count, 23)
-        XCTAssertEqual(listed.intersection(present).map { String(format: "%03X", $0) }.sorted(), ["731", "73B", "73F", "757", "767"])
-        let inBand = present.filter { $0 <= 0x775 }
-        XCTAssertEqual(inBand.count, 21)
-        XCTAssertEqual(inBand.subtracting(listed).count, 16, "present and not listed")
-        XCTAssertEqual(listed.filter { (0x701...0x775).contains($0) }.subtracting(present).count, 14, "listed and silent")
+        XCTAssertEqual(listed.count, 26)
+        XCTAssertEqual(listed.intersection(present).count, 18, "18 of the car's 23 units are listed")
+        XCTAssertTrue(listed.isSuperset(of: [0x7E0, 0x7E1]), "the bits for 776 / 777")
+        XCTAssertEqual(present.subtracting(listed).map { String(format: "%03X", $0) }.sorted(), ["70A", "70E", "732", "73E", "73F"],
+                       "present and not listed: the list cannot replace the catalogue")
+        // Every listed id that can be asked answers on that car.
+        XCTAssertTrue(listed.filter { $0 <= 0x775 }.isSubset(of: present))
+        // The rest is not explained and not asked.
+        XCTAssertEqual(listed.subtracting(present).map { String(format: "%03X", $0) }.sorted(),
+                       ["784", "785", "78E", "792", "79C", "7A6", "7A9", "7BE"])
+
+        // The old reading, bit n = 0x700 + n: 5 of the 21 modules in the band, 14 silent ids in it.
+        var old = Set<Int>()
+        for (index, byte) in AudiLikeCar.installationList.enumerated() {
+            for bit in 0..<8 where (byte >> UInt8(bit)) & 1 == 1 { old.insert(0x700 + index * 8 + bit) }
+        }
+        XCTAssertEqual(old.intersection(present).map { String(format: "%03X", $0) }.sorted(), ["731", "73B", "73F", "757", "767"])
+        XCTAssertEqual(old.filter { (0x701...0x775).contains($0) }.subtracting(present).count, 14)
     }
 
     // MARK: - The scan
@@ -104,20 +116,13 @@ final class GatewayScanTests: XCTestCase {
         let sent = scanCommands(car, from: start)
         let asked = requestsByHeader(sent)
         // The list is read first, from the gateway.
-        XCTAssertEqual(asked.first?.header, "710")
-        XCTAssertEqual(asked.first?.request, "222A26")
-        // Every listed-only id is probed, once, after every catalogue address, under the short wait.
-        let listedOnly = ["702", "703", "704", "705", "721", "72B", "736", "73A", "747", "759", "763", "766", "774", "775"]
-        let probes = asked.filter { $0.request == "22F197" }
-        XCTAssertEqual(probes.suffix(listedOnly.count).map(\.header), listedOnly)
-        for id in listedOnly {
-            let toIt = asked.filter { $0.header == id }
-            XCTAssertEqual(toIt.map(\.request), ["22F197"], "\(id): one probe and nothing else")
-            XCTAssertEqual(toIt.first?.wait, Int(VAGScan.quickWait / 0.004), "\(id): the short wait")
-        }
-        // Nothing is asked of an id above the sweep band, and nothing is written.
-        XCTAssertFalse(asked.contains { ["77E", "782", "78C", "796", "799", "7AE", "700"].contains($0.header) })
+        let first = asked.first { $0.header != "7DF" }   // (a live request may still have been on its way)
+        XCTAssertEqual(first?.header, "710")
+        XCTAssertEqual(first?.request, "222A26")
+        // The list of this car adds no address: nothing outside the catalogue is asked, nothing is written.
+        XCTAssertEqual(Set(asked.map(\.header)).subtracting(["7DF"]), Set(try AudiLikeCar.catalogue().modules.map(\.req)))
         XCTAssertTrue(asked.allSatisfy { WritePolicy.isAllowedWithoutApproval(TestData.bytes($0.request)) })
+        XCTAssertTrue(session.log.archived.contains { $0.text.hasPrefix("gateway list") && $0.text.contains("3D0000000208") }, "the raw list is logged")
         // One set-up per module: the request header is said once for each address that answered at once.
         for id in ["713", "746", "773"] { XCTAssertEqual(sent.filter { $0 == "ATSH\(id)" }.count, 1, id) }
         // The adapter is left where live data needs it.
@@ -133,7 +138,7 @@ final class GatewayScanTests: XCTestCase {
         print(String(format: "F1 scan of the Audi-like car: %d commands (%d requests); %.1f s with answers in 0.1 s, %.1f s with every answer taking the adapter's whole wait",
                      sent.count, asked.count, usual, worst))
         XCTAssertLessThan(usual, 45)
-        XCTAssertLessThan(worst, 75)
+        XCTAssertLessThan(worst, 60)
     }
 
     /// A catalogue module that is slow to wake up is not lost to the short wait: it is asked once more
@@ -161,12 +166,33 @@ final class GatewayScanTests: XCTestCase {
         let slow = asked.filter { $0.header == "746" }
         XCTAssertEqual(slow.prefix(2).map(\.request), ["22F197", "22F197"])
         XCTAssertGreaterThan(slow.count, 2, "and then read in full")
-        // The second round comes after the whole catalogue and before the ids only the list names.
+        // The second round comes after the whole catalogue.
         let order = asked.filter { $0.request == "22F197" }.map(\.header)
         let again = try XCTUnwrap(order.lastIndex(of: "746"))
         XCTAssertGreaterThan(again, try XCTUnwrap(order.firstIndex(of: "773")))
-        XCTAssertLessThan(again, try XCTUnwrap(order.firstIndex(of: "702")))
         XCTAssertTrue(session.log.archived.contains { $0.text.hasPrefix("silent addresses:") && $0.text.contains("769") })
+    }
+
+    /// A list that names ids the catalogue does not have: they are probed last, once, under the short wait.
+    @MainActor
+    func testIdsOnlyTheListNamesAreProbedLastWithTheShortWait() async throws {
+        let car = AudiLikeCar()
+        car.list = VAGGateway.encode(VAGGateway.decode(AudiLikeCar.installationList) + [0x721, 0x72B], length: 35)
+        let session = try await liveSession(car)
+        let start = car.stream.sent.count
+        session.runVAGScan()
+        await wait(60, "the module scan") { !session.vagScanning }
+        session.disconnect()
+        XCTAssertEqual(session.vagModules.count, 22, "the catalogue's modules, all of them")
+        let asked = requestsByHeader(scanCommands(car, from: start))
+        let probes = asked.filter { $0.request == "22F197" }
+        XCTAssertEqual(probes.suffix(2).map(\.header), ["721", "72B"], "after every catalogue address")
+        for id in ["721", "72B"] {
+            let toIt = asked.filter { $0.header == id }
+            XCTAssertEqual(toIt.map(\.request), ["22F197"], "\(id): one probe and nothing else")
+            XCTAssertEqual(toIt.first?.wait, Int(VAGScan.quickWait / 0.004), "\(id): the short wait")
+        }
+        XCTAssertFalse(asked.contains { ["784", "785", "78E", "7BE", "700"].contains($0.header) }, "nothing above the sweep band")
     }
 
     /// A gateway that has no list (it refuses both identifiers): the catalogue, as before.

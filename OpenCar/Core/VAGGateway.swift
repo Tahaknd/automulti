@@ -1,35 +1,40 @@
 import Foundation
 
 /// The gateway installation list: the gateway (address 19, request 710 / reply 77A) answers DID 2A26
-/// (fallback 04A3) with a bitmap that is said to name the control units the car was built with.
+/// (fallback 04A3) with a bitmap that names control units the car was built with.
 ///
-/// **How to read the bitmap is not verified.** The reading here — bit n, LSB first, byte by byte, is a
-/// control unit at request id 0x700 + n — comes from one source (K1ngOfPugs/Bitwerk VAGKit `VWAddressing` /
-/// `VehicleScanner`, MIT, reimplemented; the desktop's `module_scan` has the same rule and test vector).
-/// On the one car it could be checked against it does not hold: an Audi A3 8Y (gateway GW2020 High),
-/// 2026-12-11, answered `3D 00 00 00 02 08 42 8C 80 00 80 02 C8 00 30 40 04 10 40 02 00 40 00 …` (35
-/// bytes, the same for 2A26 and 04A3), which this reading turns into 26 ids. A probe of every id
-/// 700–775 on that car found 21 modules; of the 20 listed ids in that band 5 are among them (731, 73B,
-/// 73F, 757, 767 — a random choice of 20 would hit 3.6 on average, and 5 or more in one case out of
-/// four), 15 listed ids are silent, and 16 modules that are there (ESC 713, cluster 714, airbag 715,
-/// A/C 746, central electrics 70E, infotainment 773 …) are not listed. Reading the bits MSB first, or as
-/// the modules' diagnostic address words (01 engine, 03 brakes, 19 gateway …), with or without an offset
-/// of one, fits no better (at most 5 of the 20 address words known for that car). So no mapping can be
-/// stated from this evidence, and none is: the bitmap may index a table inside the gateway.
+/// **The reading is supported by one car and not verified beyond it.** Bit n (LSB first, byte by byte)
+/// is taken as the control unit at request id 0x710 + n; the two ids this gives that cannot be request
+/// ids, 776 and 777, are the engine and the gearbox (776 / 777 + 0x6A are 7E0 / 7E1).
 ///
-/// What follows from that: the list never replaces the catalogue. `scanPlan` puts the catalogue's
-/// addresses first, all of them, and the ids only the list names last, to be probed with the short
-/// timeout. Each scan logs the raw bitmap and which addresses answered, so the reading can be learnt from
-/// more cars. Read-only: the list is an ordinary `22` read.
+/// The evidence: an Audi A3 8Y (gateway GW2020 High), 2026-12-11, answered
+/// `3D 00 00 00 02 08 42 8C 80 00 80 02 C8 00 30 40 04 10 40 02 00 40 00 …` (35 bytes, the same for 2A26
+/// and 04A3): 26 set bits. A probe of every id 700–775 on that car found 21 modules, and engine and
+/// gearbox answer on 7E0 / 7E1. Under this reading 16 of the 21 are listed (710 712 713 714 715 731 73B
+/// 741 746 74A 74B 74F 757 767 769 773), 776 / 777 stand for the engine and gearbox, and no listed id
+/// up to 777 is silent: 18 of 18. Not listed although they answer: 70A and 70E (below 710, so the bitmap
+/// cannot name them), 732, 73E and 73F. Eight more bits (784 785 78E 792 79C 7A6 7A9 7BE under this
+/// reading) are not explained; nothing is asked of them. The reading used until then, 0x700 + n
+/// (K1ngOfPugs/Bitwerk VAGKit `VWAddressing`, MIT, reimplemented), names 5 of the 21 on that car and 15
+/// silent ids, which is what a random choice would do.
+///
+/// What follows: the list never replaces the catalogue, because it misses modules that are there.
+/// `scanPlan` puts the catalogue's addresses first, all of them, and the ids only the list names last,
+/// to be probed with the short timeout. Each scan logs the raw bitmap and which addresses answered, so
+/// the reading can be checked against more cars. Read-only: the list is an ordinary `22` read.
 enum VAGGateway {
     static let request = "710"
     static let reply = "77A"
     static let listDIDs: [VAGScan.DID] = [.installationList, .installationListFallback]
-    /// Listed, but not addressable with the +0x6A rule: 700 is the functional broadcast; 776/777 + 0x6A land
-    /// on the engine and gearbox request ids.
+    /// Not addressable with the +0x6A rule: 700 is the functional broadcast; 776/777 + 0x6A land on the
+    /// engine and gearbox request ids (`decode` gives those two as 7E0 / 7E1).
     static let unaddressable: Set<Int> = [0x700, 0x776, 0x777]
-    /// Engine and gearbox sit in the OBD band and are not in the bitmap; the gateway itself is always read.
+    /// Engine, gearbox and the gateway itself are always read, whatever the list says.
     static let alwaysScanned = [0x7E0, 0x7E1, 0x710]
+    /// The request id of bit 0.
+    static let base = 0x710
+    /// Bits that stand for the OBD-band ECUs.
+    static let obdBits: [Int: Int] = [0x776: 0x7E0, 0x777: 0x7E1]
 
     /// VAG 11-bit addressing: the OBD band 7E0–7E7 answers on +8, the VW band 700–795 on +0x6A.
     static func responseID(_ req: Int) -> Int? {
@@ -40,12 +45,13 @@ enum VAGGateway {
         }
     }
 
+    /// The listed request ids, in bitmap order (see the note at the top for the reading).
     static func decode(_ bitmap: [UInt8]) -> [Int] {
         var ids: [Int] = []
         for (index, byte) in bitmap.enumerated() where byte != 0 {
             for bit in 0..<8 where (byte >> UInt8(bit)) & 1 == 1 {
-                let id = 0x700 + index * 8 + bit
-                if id <= 0x7BF { ids.append(id) }
+                let id = base + index * 8 + bit
+                if id <= 0x7CF { ids.append(obdBits[id] ?? id) }
             }
         }
         return ids
@@ -53,8 +59,9 @@ enum VAGGateway {
 
     static func encode(_ ids: [Int], length: Int = 24) -> [UInt8] {
         var out = [UInt8](repeating: 0, count: length)
+        let bits = Dictionary(uniqueKeysWithValues: obdBits.map { ($0.value, $0.key) })
         for id in ids {
-            let n = id - 0x700
+            let n = (bits[id] ?? id) - base
             if n >= 0, n < length * 8 { out[n / 8] |= 1 << UInt8(n % 8) }
         }
         return out
