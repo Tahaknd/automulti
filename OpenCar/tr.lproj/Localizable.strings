@@ -63,8 +63,9 @@
 "PHASE_LOOKING" = "Araç aranıyor…";
 "PHASE_ASKING" = "Aracın neleri bildirdiği soruluyor…";
 "ADAPTER_SILENT" = "Adaptör cevap vermiyor. Arabaya takılı ve ışığı yanıyor mu, başka bir uygulama ona bağlı değil mi (çoğu adaptör tek bağlantı kabul eder), menzilde mi — kontrol et. Birkaç saniye çıkarıp takmak adaptörü sıfırlar.";
-"NO_VEHICLE" = "Araç cevap vermedi. Kontak açık mı? Araç CAN mı?";
-"NO_BUS" = "Adaptör araç veri yolu bulamadı. Takılı mı? Kontak açık mı?";
+"NO_VEHICLE" = "Araç cevap vermedi. Kontak açık mı? Araç CAN mı? Bazı elektrikli araçlar teşhisi yalnızca Ethernet (DoIP) üzerinden sunar; ELM327 adaptör bunlara ulaşamaz.";
+"READINESS_ZEV" = "Bu bir elektrikli araç (SAE J1979-3). Emisyon hazırlık izleyicileri, donmuş kare ve kalıcı kodları yok; arıza kodları ve batarya değerleri diğer sekmelerde.";
+"NO_BUS" = "Adaptör araç veri yolu bulamadı. Takılı mı? Kontak açık mı? Bazı elektrikli araçlar teşhisi yalnızca Ethernet (DoIP) üzerinden sunar; ELM327 adaptör bunlara ulaşamaz.";
 "NOT_CAN" = "Bu aracın veri yolu CAN değil. Bu sürümde yalnızca ISO 15765-4 CAN destekleniyor.";
 
 /* Sinyal isimleri. Teknik adlar; kaynakları SAE J1979. */
@@ -339,6 +340,14 @@
 "MON_EXHAUST_SENSOR" = "Egzoz gazı sensörü";
 "MON_PM_FILTER" = "Partikül filtresi";
 "MON_EGR_VVT" = "EGR ve değişken supap zamanlaması";
+"MON_ENGINE_COOLING" = "Motor soğutma sistemi";
+"MON_NOX_CATALYST" = "NOx katalizörü";
+"MON_PCV" = "Karter havalandırması";
+"MON_VVT" = "Değişken supap zamanlaması";
+"MON_DOR" = "Doğrudan ozon azaltma";
+"MON_COLD_START" = "Soğuk çalıştırma emisyon azaltma";
+"MON_NOX_ADSORBER" = "NOx tutucu";
+"MON_OTHER" = "Diğer izleyici";
 
 /* Signal names ported from the desktop J1979 decoders. */
 "Absolute evaporative vapour pressure" = "Mutlak buharlaşma buharı basıncı";

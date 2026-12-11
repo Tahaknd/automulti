@@ -67,6 +67,9 @@ final class VehicleSession: ObservableObject {
     @Published var vehicleFacts = VehicleIdentity()
     /// Emissions self-test status since codes were last cleared (mode 01 PID 01).
     @Published var readiness: MonitorStatus?
+    /// A ZEVonUDS vehicle (SAE J1979-3): no readiness groups, freeze frames, permanent codes or Mode 06;
+    /// its battery and drive values are read from the ZEV DIDs instead.
+    @Published var zev = false
     /// The same, for the current drive cycle only (mode 01 PID 41). Not every vehicle answers it.
     @Published var readinessThisCycle: MonitorStatus?
     @Published var readingReadiness = false
@@ -199,6 +202,7 @@ final class VehicleSession: ObservableObject {
         // beside a different one is worse than no result at all.
         readiness = nil
         readinessThisCycle = nil
+        zev = false
         freezeFrame = nil
         monitorTests = nil
         brandTask?.cancel()
@@ -299,6 +303,8 @@ final class VehicleSession: ObservableObject {
             phase = .connecting(String(localized: "PHASE_LOOKING"))
             try await a.detectVehicle(chosen: ProtocolDetect.chosen(UserDefaults.standard.string(forKey: ProtocolDetect.choiceKey)))
             identity = await a.currentIdentity()
+            zev = await a.isZEV
+            if zev { log.record(.info, "ZEVonUDS vehicle (SAE J1979-3): battery and drive values from the ZEV data identifiers") }
 
             phase = .connecting(String(localized: "PHASE_ASKING"))
             await discover(a)
@@ -333,7 +339,8 @@ final class VehicleSession: ObservableObject {
         log.record(.info, "the vehicle reports \(supportedPids.count) Mode 01 PIDs across \(pids.support.byECU.count) ECU(s)")
         await readScaling(a)
 
-        let mids = await Discovery.walk(service: 0x06) { try await a.exchange($0) }
+        // A ZEV has no Mode 06 equivalent (J1979-3 has no F6xx): not asked.
+        let mids = zev ? Discovery.Result() : await Discovery.walk(service: 0x06) { try await a.exchange($0) }
         respondingECUs.formUnion(mids.responders)
         midSupport = mids.support
         supportedMids = mids.support.all
@@ -500,6 +507,8 @@ final class VehicleSession: ObservableObject {
     /// sensors — and asking the same PID once per field would multiply the traffic on a link that is
     /// already the slow part. One request, every field that reads from it decoded off the same answer.
     private func poll(_ a: Elm327Adapter) async {
+        let udsDialect = await a.dialect == .obdOnUds
+        let udsResponders = await a.udsResponders
         let plan = Signals.pollable.filter { s in
             if let pid = s.pid { return supportedPids.contains(pid) }
             if let mid = s.mid { return supportedMids.contains(mid) }
@@ -529,19 +538,69 @@ final class VehicleSession: ObservableObject {
                 longTail: !fields.isEmpty && fields.allSatisfy { longTailKeys.contains($0.key) })
         })
 
+        // ZEV: the battery / charging / motor DIDs, per ECU that announced them, at their tier's pace.
+        let zevPlan = zev ? ZEVLive.plan(supported: supportedPids, classicPids: Set(Signals.pollable.compactMap(\.pid))) : []
+        var zevDue: [UInt16: Date] = [:]
+        var zevValues: [String: Reading] = [:]
+        if zev { log.record(.info, "ZEV data identifiers to read: \(zevPlan.count)") }
+
         while !Task.isCancelled {
             if pollPaused {
                 try? await Task.sleep(nanoseconds: 100_000_000)
                 continue
             }
+            if !zevPlan.isEmpty {
+                let now = Date()
+                let due = zevPlan.filter { (zevDue[$0.id] ?? .distantPast) <= now }
+                var byECU: [String: [UdsDIDDef]] = [:]
+                for d in due {
+                    let ecu = pidSupport.ecus(supporting: UInt8(d.id & 0xFF)).first ?? udsResponders.first
+                    zevDue[d.id] = ZEVLive.interval(d.tier).map { now.addingTimeInterval($0) } ?? .distantFuture
+                    if let ecu { byECU[ecu, default: []].append(d) }
+                }
+                for (ecu, defs) in byECU.sorted(by: { $0.key < $1.key }) {
+                    guard let got = try? await a.readDIDs(defs.map(\.id), ecu: ecu) else { continue }
+                    for d in defs {
+                        guard let data = got[d.id] else { continue }
+                        for item in ZEVLive.items(d, data) {
+                            zevValues[item.key] = Reading(key: item.key, name: item.name, value: item.value, unit: item.unit,
+                                                          ecu: ecu, at: Date(), label: item.label)
+                            store.record(signal: item.key, value: item.value)
+                        }
+                    }
+                }
+                if !due.isEmpty {
+                    readings = Signals.pollable.compactMap { values[$0.key] } + zevValues.values.sorted { $0.key < $1.key }
+                }
+            }
             let pass = scheduler.nextPass(at: Date())
+            // OBD on UDS: the pass's PIDs asked of each ECU up to six DIDs per physical request
+            // (J1979-2), not one request per PID; each answer is then handled as the classic one.
+            var prefetched: [[UInt8]: EcuResponse] = [:]
+            if udsDialect, !pollPaused {
+                var byECU: [String: [UInt8]] = [:]
+                for request in pass where request[0] == 0x01 {
+                    guard let ecu = pidSupport.ecus(supporting: request[1]).first ?? udsResponders.first else { continue }
+                    byECU[ecu, default: []].append(request[1])
+                }
+                for (ecu, pids) in byECU.sorted(by: { $0.key < $1.key }) {
+                    guard let got = try? await a.readDIDs(pids.map { ObdOnUds.pidBase | UInt16($0) }, ecu: ecu) else { continue }
+                    for pid in pids {
+                        if let data = got[ObdOnUds.pidBase | UInt16(pid)] {
+                            prefetched[[0x01, pid]] = EcuResponse(source: ecu, payload: [0x41, pid] + data)
+                        }
+                    }
+                }
+            }
             for request in pass {
                 if Task.isCancelled { return }
                 if pollPaused { break }
                 let fields = groups[request] ?? []
 
                 let answer: EcuResponse?
-                do {
+                if udsDialect, request[0] == 0x01 {
+                    answer = prefetched[request]
+                } else { do {
                     // Several ECUs may answer one request. The value shown is from an ECU that announced
                     // this identifier, not from whichever frame happened to arrive first.
                     let responses = try await a.exchange(request)
@@ -561,7 +620,7 @@ final class VehicleSession: ObservableObject {
                     scheduler.missed(request)
                     log.record(.error, "\(Bytes.hex(request)): \(error.localizedDescription)")
                     continue
-                }
+                } }
                 guard let r = answer else {
                     scheduler.missed(request)
                     continue
@@ -595,7 +654,7 @@ final class VehicleSession: ObservableObject {
                 if scheduler.misses(request) == scheduler.missLimit {
                     log.record(.info, "\(Bytes.hex(request)): announced but not answered; asking less often")
                 }
-                readings = Signals.pollable.compactMap { values[$0.key] }
+                readings = Signals.pollable.compactMap { values[$0.key] } + zevValues.values.sorted { $0.key < $1.key }
             }
             if pass.isEmpty { try? await Task.sleep(nanoseconds: 50_000_000) }
         }
@@ -608,9 +667,24 @@ final class VehicleSession: ObservableObject {
     private func readMonitorStatus(_ a: Elm327Adapter) async {
         // Every ECU answers for itself; the one that runs the most monitors is shown (`ReadinessRead`).
         // The model year only where the VIN states it as a fact (`VehicleID.statedModelYear`).
+        guard !zev else { return }  // J1979-3 has no readiness groups
         let modelYear = VehicleID.statedModelYear(vin)
         var shown: String?
-        if supportedPids.contains(0x01), let responses = try? await a.exchange([0x01, 0x01]) {
+        if await a.dialect == .obdOnUds {
+            // F501 (J1979-DA): 24 monitors instead of PID 01's 11; F401 below stays the fallback.
+            var byECU: [String: MonitorStatus] = [:]
+            for ecu in await a.udsResponders {
+                if let data = (try? await a.readDIDs([ObdOnUds.readinessDID], ecu: ecu))?[ObdOnUds.readinessDID],
+                   let status = try? MonitorStatus(f501: data) {
+                    byECU[ecu] = status
+                }
+            }
+            if let best = byECU.sorted(by: { ($1.value.supported.count, $0.key) < ($0.value.supported.count, $1.key) }).first {
+                shown = best.key
+                readiness = best.value
+            }
+        }
+        if shown == nil, supportedPids.contains(0x01), let responses = try? await a.exchange([0x01, 0x01]) {
             let read = ReadinessRead(responses, pid: 0x01)
             shown = read.primaryECU
             readiness = read.primary?.adjusted(modelYear: modelYear)
@@ -659,7 +733,15 @@ final class VehicleSession: ObservableObject {
         readingFreezeFrame = true
         pollPaused = true
         Task {
-            let read = await FreezeFrame.read { try await a.exchange($0) }
+            let read: FreezeFrameRead
+            if await a.dialect == .obdOnUds {
+                // J1979-2: `19 04 <DTC> 00 / F0` per stored DTC, asked of each ECU physically.
+                read = await FreezeFrame.readUDS(responders: await a.udsResponders) { wire, ecu in
+                    try await a.readUDS(wire, ecu: ecu)
+                }
+            } else {
+                read = await FreezeFrame.read { try await a.exchange($0) }
+            }
             freezeFrame = read
             log.record(.info, "freeze frame: \(read.frames.count) frame(s) from \(read.answered.count) ECU(s)")
             pollPaused = false
@@ -1239,7 +1321,8 @@ final class VehicleSession: ObservableObject {
             var results: [String: DTCOutcome] = [:]
             var reads: [String: OBDFaultRead] = [:]
             var problems: [String] = []
-            for kind in DTCKind.allCases {
+            // ZEVonUDS has no permanent codes (no 19 55): not asked, not shown as "none".
+            for kind in DTCKind.allCases where !(zev && kind == .permanent) {
                 do {
                     // Each ECU answers for itself; every answer is kept under its ECU, and one that does
                     // not decode is reported rather than counted as "no codes" (see `OBDFaultRead`).

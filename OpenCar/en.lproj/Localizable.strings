@@ -63,8 +63,9 @@
 "PHASE_LOOKING" = "Looking for the vehicle…";
 "PHASE_ASKING" = "Asking what this vehicle reports…";
 "ADAPTER_SILENT" = "The adapter does not respond. Check that it is plugged into the car and its light is on, that no other app is connected to it (most adapters accept one connection), and that it is within range. Unplugging it for a few seconds resets it.";
-"NO_VEHICLE" = "The vehicle did not answer. Is the ignition on? Is it a CAN vehicle?";
-"NO_BUS" = "The adapter found no vehicle bus. Plugged in? Ignition on?";
+"NO_VEHICLE" = "The vehicle did not answer. Is the ignition on? Is it a CAN vehicle? Some electric vehicles offer their diagnostics only over Ethernet (DoIP), which an ELM327 adapter cannot reach.";
+"READINESS_ZEV" = "This is an electric vehicle (SAE J1979-3). It has no emissions readiness monitors, freeze frames or permanent codes; its fault codes and battery values are on the other tabs.";
+"NO_BUS" = "The adapter found no vehicle bus. Plugged in? Ignition on? Some electric vehicles offer their diagnostics only over Ethernet (DoIP), which an ELM327 adapter cannot reach.";
 "NOT_CAN" = "This vehicle's bus is not CAN. Only ISO 15765-4 CAN is supported in this release.";
 
 /* Signal names, from the registry. */
@@ -339,6 +340,14 @@
 "MON_EXHAUST_SENSOR" = "Exhaust gas sensor";
 "MON_PM_FILTER" = "Particulate filter";
 "MON_EGR_VVT" = "EGR and variable valve timing";
+"MON_ENGINE_COOLING" = "Engine cooling system";
+"MON_NOX_CATALYST" = "NOx catalyst";
+"MON_PCV" = "Crankcase ventilation";
+"MON_VVT" = "Variable valve timing";
+"MON_DOR" = "Direct ozone reduction";
+"MON_COLD_START" = "Cold start emission reduction";
+"MON_NOX_ADSORBER" = "NOx adsorber";
+"MON_OTHER" = "Other monitor";
 
 /* Signal names ported from the desktop J1979 decoders. */
 "Absolute evaporative vapour pressure" = "Absolute evaporative vapour pressure";

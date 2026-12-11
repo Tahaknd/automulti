@@ -24,19 +24,19 @@ struct ReadinessView: View {
                     // read only on request) is reachable here meanwhile. Once the tab is on it lives there.
                     if !Features.faultCodes { FreezeFrameSection() }
                 } else {
-                    Banner(message: String(localized: session.isLive ? "READINESS_WAITING"
-                                                                     : "READINESS_OFFLINE"),
+                    Banner(message: String(localized: session.zev ? "READINESS_ZEV"
+                                                      : session.isLive ? "READINESS_WAITING" : "READINESS_OFFLINE"),
                            tone: Theme.inkSecondary,
                            icon: "info.circle.fill")
                         .inset()
                 }
 
-                Button(session.readingReadiness ? "Reading…" : "Refresh") {
+                if !session.zev { Button(session.readingReadiness ? "Reading…" : "Refresh") {
                     session.refreshReadiness()
                 }
                 .buttonStyle(SecondaryButton())
                 .disabled(session.readingReadiness || !session.isLive)
-                .inset()
+                .inset() }
             }
             .padding(.vertical, 24)
         }
