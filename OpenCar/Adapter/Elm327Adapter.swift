@@ -169,24 +169,47 @@ actor Elm327Adapter {
     }
 
     /// Writes one adapter command and reads to the prompt. No checks: `at` and `resync` build on it.
+    ///
+    /// Every command waits for its own prompt. When it does not get that far — the write was not
+    /// acknowledged in time, or no prompt came — the command may still have reached the adapter, and its
+    /// answer may still arrive: the line is marked out of step, so the next command starts by bringing
+    /// the adapter back to a known prompt (`quietLine`) instead of reading this command's late answer as
+    /// its own. Only a link that is gone needs nothing of the kind.
     private func rawCommand(_ command: String, timeout: TimeInterval) async throws -> String {
         log.log(.tx, command)
-        try await stream.write(Bytes.ascii(command + "\r"))
-        let raw = try await stream.readUntil(elmPrompt, timeout: timeout)
+        let raw: [UInt8]
+        do {
+            try await stream.write(Bytes.ascii(command + "\r"))
+            raw = try await stream.readUntil(elmPrompt, timeout: timeout)
+        } catch {
+            if !Self.isLinkLost(error) {
+                outOfStep = true
+                log.log(.info, "\(command): not answered (\(error.localizedDescription)); its answer may still come, the line is brought back in step before the next command")
+            }
+            throw error
+        }
         let text = Bytes.asciiString(raw)
         log.log(.rx, text.replacingOccurrences(of: "\r", with: " ").trimmingCharacters(in: .whitespacesAndNewlines))
         return text
     }
 
     /// An adapter command whose answer must be `OK`. A `?` (or anything else) means the setting was not
-    /// taken, and what is sent next would go out with the old one.
+    /// taken, and what is sent next would go out with the old one. Frames or `STOPPED` where an `OK`
+    /// belongs are another command's answer: the line is out of step and is brought back before the next.
     @discardableResult
     private func atOK(_ command: String) async throws -> String {
         let text = try await at(command)
-        guard ElmReply.lines(text).map(ElmReply.normalized).contains("OK") else {
+        let lines = ElmReply.lines(text).map(ElmReply.normalized)
+        guard lines.contains("OK") else {
+            if !lines.contains("?") { outOfStep = true }
             throw ElmError.adapter("the adapter did not accept \(command)")
         }
         return text
+    }
+
+    /// Whether an error means the link itself is gone (nothing more will come over it).
+    static func isLinkLost(_ error: Error) -> Bool {
+        (error as? TransportError)?.isLinkLost ?? false
     }
 
     static func isPlainCommand(_ command: String) -> Bool {
@@ -340,7 +363,13 @@ actor Elm327Adapter {
 
         log.log(.tx, command)
         requestsWritten += 1
-        try await stream.write(Bytes.ascii(command + "\r"))
+        do {
+            try await stream.write(Bytes.ascii(command + "\r"))
+        } catch {
+            // Not acknowledged is not the same as not sent: the answer may still come (see `rawCommand`).
+            if !Self.isLinkLost(error) { outOfStep = true }
+            throw error
+        }
         var framing = settings
         framing.extRx = extRx
         var granted = 0
@@ -354,6 +383,13 @@ actor Elm327Adapter {
                     noteRestart(sign)
                     // A request that is not a read and was in flight learns of it from its own answer.
                     if !isRead { restartUnreported = false }
+                }
+                // `OK`, `STOPPED` or a bare prompt is not what a request to the vehicle is answered with:
+                // it is the answer to another command. Whatever was asked, the line is resynchronised
+                // before anything else is sent; only a read is then asked again (`askRead`).
+                if ElmReply.isOutOfStep(text) {
+                    outOfStep = true
+                    log.log(.info, "\(command): answered with what belongs to another command; the adapter is out of step")
                 }
                 return text
             } catch TransportError.timeout(let message) {
@@ -446,7 +482,22 @@ actor Elm327Adapter {
         let legislated = expected == .broadcast
         var parsed = parse(try await transmit(payload, grant: .read, timeout: timeout, on: expected, extRx: extRx),
                            request: payload, extRx: extRx, dlc8: legislated)
-        if parsed.messages.isEmpty, let error = parsed.error, ElmFault(error).isTransient, !needsSetup {
+        if parsed.messages.isEmpty, outOfStep, !needsSetup {
+            // The answer was another command's (`OK`, `STOPPED`, a bare prompt, frames that answer
+            // something else): this read's own answer is still on its way or lost. The adapter is brought
+            // back to a known prompt, what arrived meanwhile is thrown away, and the read — a read, so it
+            // may be — is asked once more. Not a second time.
+            log.log(.info, "\(Bytes.hex(payload)): out of step; resynchronising and asking this read once more")
+            try await resync()
+            if needsSetup { try await setUpAgain() }
+            // The settings sent before this read reached the adapter (it answered each, one late); only
+            // where it points is no longer taken on trust for a request to one module.
+            guard addressing == expected else {
+                throw ElmError.adapter("the adapter was out of step; \(Bytes.hex(payload)) was not asked again")
+            }
+            parsed = parse(try await transmit(payload, grant: .read, timeout: timeout, on: expected, extRx: extRx),
+                           request: payload, extRx: extRx, dlc8: legislated)
+        } else if parsed.messages.isEmpty, let error = parsed.error, ElmFault(error).isTransient, !needsSetup {
             log.log(.info, "adapter: \(error.key); asking \(Bytes.hex(payload)) once more")
             try await Task.sleep(nanoseconds: 300_000_000)
             parsed = parse(try await transmit(payload, grant: .read, timeout: timeout, on: expected, extRx: extRx),

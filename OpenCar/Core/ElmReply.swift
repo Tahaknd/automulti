@@ -70,6 +70,16 @@ enum ElmReply {
         line.uppercased().filter { $0 != " " && $0 != "\t" }
     }
 
+    /// Whether a block printed in answer to a request to the vehicle is no answer to such a request at
+    /// all: nothing but the prompt, an `OK`, or `STOPPED`. A request is answered with frames, `NO DATA`
+    /// or an error; an `OK` is the answer to an adapter command, and `STOPPED` means a command arrived
+    /// while the adapter was still busy with the one before. Either way the answers are one behind.
+    static func isOutOfStep(_ raw: String) -> Bool {
+        let all = lines(raw).map(normalized)
+        if all.isEmpty { return true }
+        return all.contains { $0 == "OK" || $0.contains("STOPPED") }
+    }
+
     /// The first entry of the table that matches a normalized line.
     static func classify(_ line: String, errors: [ElmErrorDef]) -> ElmErrorDef? {
         errors.first { entry in

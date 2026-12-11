@@ -205,8 +205,8 @@ final class AdapterSafetyTests: XCTestCase {
         XCTAssertEqual(header(before: "04", in: stream.sent), "ATSH7DF")
     }
 
-    /// A frame that does not answer the request is dropped, and the adapter is brought back in step
-    /// before the next request instead of staying one answer behind.
+    /// A frame that does not answer the request is dropped, and the adapter is brought back in step at
+    /// once instead of staying one answer behind: the read is asked once more after that, and no more.
     @MainActor
     func testAFrameForAnotherRequestIsDiscardedAndTheLineResynchronised() async throws {
         let stream = ScriptedStream()
@@ -214,10 +214,12 @@ final class AdapterSafetyTests: XCTestCase {
         stream.script["22F187"] = ok("7E8 04 62 F1 87 32")
         let a = adapter(stream)
         do { _ = try await a.exchange([0x22, 0xF1, 0x90]); XCTFail("another identifier's answer was accepted") } catch {}
-        XCTAssertFalse(stream.sent.contains("ATRV"))
+        XCTAssertEqual(stream.requests, ["22F190", "22F190"], "asked once more, not a third time")
+        let first = try XCTUnwrap(stream.sent.firstIndex(of: "22F190"))
+        XCTAssertEqual(stream.sent[first + 1], "ATRV", "resynchronised before it is asked again")
         let answer = try await a.exchange([0x22, 0xF1, 0x87])
         XCTAssertEqual(answer.map(\.payload), [[0x62, 0xF1, 0x87, 0x32]])
-        let resync = try XCTUnwrap(stream.sent.firstIndex(of: "ATRV"))
+        let resync = try XCTUnwrap(stream.sent.lastIndex(of: "ATRV"))
         XCTAssertLessThan(resync, try XCTUnwrap(stream.sent.firstIndex(of: "22F187")))
     }
 

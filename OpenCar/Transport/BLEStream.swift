@@ -210,10 +210,8 @@ final class BLEStream: NSObject, ByteStream {
     private var chosenLayout = "unknown"
     private var pendingServices = 0
 
-    private let lock = NSLock()
-    private var pending: CheckedContinuation<Void, Error>?
-    private var pendingPhase: String?
-    private var watchdog: Task<Void, Never>?
+    /// The step in progress that a delegate callback finishes (`PhaseGate`).
+    private let gate = PhaseGate()
 
     init(deviceID: UUID, label: String) {
         self.targetID = deviceID
@@ -233,30 +231,11 @@ final class BLEStream: NSObject, ByteStream {
     // MARK: Phase handshaking
 
     private func waitFor(_ phase: String, timeout: TimeInterval, _ start: @escaping () -> Void) async throws {
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            lock.lock()
-            pending = cont
-            pendingPhase = phase
-            watchdog?.cancel()
-            watchdog = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                self?.finish(phase, .failure(TransportError.timeout(
-                    "\(phase) did not finish within \(String(format: "%.0f", timeout)) s")))
-            }
-            lock.unlock()
-            start()
-        }
+        try await gate.wait(phase, timeout: timeout, start)
     }
 
     private func finish(_ phase: String, _ result: Result<Void, Error>) {
-        lock.lock()
-        guard pendingPhase == phase, let cont = pending else { lock.unlock(); return }
-        pending = nil
-        pendingPhase = nil
-        watchdog?.cancel()
-        watchdog = nil
-        lock.unlock()
-        cont.resume(with: result)
+        gate.finish(phase, result)
     }
 
     // MARK: ByteStream
@@ -436,10 +415,7 @@ extension BLEStream: CBCentralManagerDelegate {
         let why = error?.localizedDescription ?? "the adapter closed the link"
         buffer.fail("Bluetooth disconnected: \(why)")
         // Whichever phase was waiting, it will never complete now.
-        lock.lock()
-        let phase = pendingPhase
-        lock.unlock()
-        if let phase { finish(phase, .failure(TransportError.failed("Bluetooth disconnected: \(why)"))) }
+        if let phase = gate.current { finish(phase, .failure(TransportError.failed("Bluetooth disconnected: \(why)"))) }
     }
 }
 

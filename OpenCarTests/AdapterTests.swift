@@ -49,10 +49,24 @@ final class ScriptedStream: ByteStream {
     private var flowControlHeader = false
     private var flowControlData = false
 
+    /// Command → the error its write ends with, once, although the bytes reached the adapter: the answer
+    /// is on its way and nobody is reading. From then on the answers are one behind — each read gets the
+    /// answer to the command before — until the app stops and throws away what has arrived (an answer
+    /// "arrives" 30 ms after the last write, as on the Bluetooth link this is modelled on).
+    var writeFailsAfterSending: [String: Error] = [:]
+    private var shifted = false
+    private var lastWrite = Date.distantPast
+    static let arrival: TimeInterval = 0.03
+
     func write(_ data: [UInt8]) async throws {
         if lost { throw TransportError.linkLost("scripted: the link is gone") }
         let command = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         sent.append(command)
+        let carried = shifted ? pendingRead : []
+        defer {
+            if shifted { pendingRead = carried + pendingRead.filter { !$0.isEmpty } }
+            lastWrite = Date()
+        }
         awaitingFirstRead = true
         partial = ""
         // A bare CR makes an idle ELM327 repeat its last command. Nothing may ever send one.
@@ -72,6 +86,15 @@ final class ScriptedStream: ByteStream {
         case .text(let text): pendingRead = [text]
         case .late(let first, let rest): partial = first; pendingRead = ["", first + rest]
         }
+        if let error = writeFailsAfterSending.removeValue(forKey: command) {
+            shifted = true
+            throw error
+        }
+    }
+
+    /// What has arrived unread while the answers are one behind.
+    private var arrived: String {
+        shifted && Date().timeIntervalSince(lastWrite) >= Self.arrival ? pendingRead.joined() : ""
     }
 
     func readUntil(_ terminator: UInt8, timeout: TimeInterval) async throws -> [UInt8] {
@@ -84,11 +107,13 @@ final class ScriptedStream: ByteStream {
         return Array(next.utf8)
     }
 
-    func buffered() -> [UInt8] { Array((unread + partial).utf8) }
+    func buffered() -> [UInt8] { Array((unread + partial + arrived).utf8) }
 
     func discardBuffered() -> [UInt8] {
+        let late = arrived
+        if !late.isEmpty { pendingRead = []; shifted = false }
         defer { unread = ""; partial = "" }
-        return Array((unread + partial).utf8)
+        return Array((unread + partial + late).utf8)
     }
 }
 
