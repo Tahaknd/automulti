@@ -712,6 +712,9 @@
 "DATA_SOURCES_RENAULT" = "The Renault / Dacia CAN addressing table (request and response ids, diagnostic addresses, control-unit names) holds facts taken from ddt4all (https://github.com/cedricp/ddt4all), a program licensed under GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html). Only these facts were taken: no ddt4all code and none of its ECU definition files are in this app.";
 "DATA_SOURCES_OTHER_TITLE" = "Other manufacturer modules";
 "DATA_SOURCES_OTHER" = "The other manufacturer modules were transcribed from the open-source projects named below, under the licences shown; every file names its sources and their revisions. PIDs, UDS and ELM327 tables are from the published standards and AutoMulti's own work.";
+"DATA_SOURCES_VAG_TITLE" = "VAG coding and VIN data";
+"DATA_SOURCES_VAG" = "VAG VIN decoding (makers, model codes, model-year letters, plants) is data from Bitwerk VAGKit (MIT, © 2026 Bitwerk contributors); no code was taken. Named long-coding bits come from the vibesODB2 community label pack (MIT) and PR equipment codes from obd-tools (MIT), both as packaged by Bitwerk VAGKit.";
+"DATA_SOURCES_APP_NOTICES" = "Licence texts of the bundled sources";
 "FREEZE_FRAME" = "Freeze frame";
 "FREEZE_FRAME_READ" = "Read freeze frame";
 "FREEZE_FRAME_NONE" = "The vehicle answered: no freeze frame is stored.";

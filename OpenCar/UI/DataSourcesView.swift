@@ -18,6 +18,18 @@ struct DataSourcesView: View {
     static let gpl3 = URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!
     static let bitwerk = URL(string: "https://github.com/K1ngOfPugs/Bitwerk")!
     static let udsoncan = URL(string: "https://github.com/pylessard/python-udsoncan")!
+    static let vibes = URL(string: "https://github.com/orviwan/vibesODB2")!
+    static let obdTools = URL(string: "https://github.com/itsEzz/obd-tools")!
+    /// The app's own notices file (licence texts of the MIT sources), outside the data package.
+    static let appNotices = "THIRD_PARTY_NOTICES.txt"
+
+    /// A notices file, paragraph by paragraph: the app's own from the bundle, or one of the package's.
+    static func paragraphs(_ path: String) -> [String] {
+        guard path == appNotices else { return DataPackage.bundled.noticeParagraphs(path) }
+        guard let url = Bundle.main.url(forResource: "THIRD_PARTY_NOTICES", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .newlines) }.filter { !$0.isEmpty }
+    }
 
     private var packs: [BrandIndexEntry] { index.filter { $0.license != nil } }
     private var others: [BrandIndexEntry] { index.filter { $0.license == nil && !$0.isAddressingTable } }
@@ -52,6 +64,16 @@ struct DataSourcesView: View {
                     source(title: "DATA_SOURCES_RENAULT_TITLE", body: "DATA_SOURCES_RENAULT",
                            links: [("github.com/cedricp/ddt4all", Self.ddt4all), ("GPL-3.0", Self.gpl3)]) {
                         EmptyView()
+                    }
+                    source(title: "DATA_SOURCES_VAG_TITLE", body: "DATA_SOURCES_VAG",
+                           links: [("Bitwerk VAGKit (MIT)", Self.bitwerk), ("vibesODB2 (MIT)", Self.vibes),
+                                   ("obd-tools (MIT)", Self.obdTools)]) {
+                        NavigationLink { NoticeTextView(path: Self.appNotices) } label: {
+                            Label("DATA_SOURCES_APP_NOTICES", systemImage: "doc.text")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(SecondaryButton())
+                        .padding(.top, 6)
                     }
                     source(title: "DATA_SOURCES_OTHER_TITLE", body: "DATA_SOURCES_OTHER", links: []) {
                         ForEach(others) { entry in
@@ -117,7 +139,7 @@ struct NoticeTextView: View {
         .background(Theme.base)
         .task {
             let path = path
-            paragraphs = await Task.detached(priority: .utility) { DataPackage.bundled.noticeParagraphs(path) }.value
+            paragraphs = await Task.detached(priority: .utility) { DataSourcesView.paragraphs(path) }.value
         }
     }
 }

@@ -7,6 +7,9 @@ vag-label-packs.json — named long-coding bits (community definitions, unverifi
 vag-pr-codes.json — VAG PR (equipment) code descriptions.
   Origin: obd-tools src/lib/pr-codes.ts (github.com/itsEzz/obd-tools), as packaged by Bitwerk VAGKit.
 
+vag-vin.json — VAG VIN decoding facts (WMI makers, VW model codes, model-year letters, plants).
+  Origin: Bitwerk VAGKit VIN.swift (github.com/K1ngOfPugs/Bitwerk, MIT), data only; no code.
+
 Failure-type (SAE J2012 FTB) names and the VW fault-environment layout in Core/VAGKnowledge.swift:
   Bitwerk VAGKit.
 

@@ -8,7 +8,7 @@ import XCTest
 /// one test that insists on the bundle, because a folder that silently failed to bundle would otherwise
 /// only show up as an app with empty tables.
 enum TestData {
-    private static let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    static let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 
     static func bundled(_ folder: String) -> URL? {
         for bundle in [Bundle(for: DataPackageTests.self), Bundle.main] {
@@ -364,6 +364,37 @@ final class DataPackageTests: XCTestCase {
         XCTAssertEqual(DataDecode.supportedBitmap([0x00, 0x00, 0x00, 0x03], base: 0xE0), [0xFF])
         XCTAssertEqual(DataDecode.supportedBitmap([0xFF, 0xFF, 0xFF, 0xFF], base: 0xE0).max(), 0xFF)
         XCTAssertEqual(DataDecode.supportedBitmap([0xFF, 0xFF, 0xFF, 0xFF], base: 0xE0).count, 31)
+    }
+
+    // MARK: - Attribution
+
+    /// The licences screen and the notices file name every source whose licence asks for it, in both
+    /// languages: OBDb (CC-BY-SA-4.0, with the change made), ddt4all (GPL-3.0, facts only), the VAG VIN
+    /// data, and the fault-code sources of dtc/NOTICE.md.
+    func testAttributionIsShown() throws {
+        let root = TestData.sourceRoot.appendingPathComponent("OpenCar")
+        let notices = try String(contentsOf: root.appendingPathComponent("Resources/THIRD_PARTY_NOTICES.txt"), encoding: .utf8)
+        for name in ["OBDb", "CC-BY-SA-4.0", "ddt4all", "GPL-3.0", "vag-vin.json", "OBDex", "dtc/NOTICE.md"] {
+            XCTAssertTrue(notices.contains(name), name)
+        }
+        for language in ["en", "tr"] {
+            let strings = try String(contentsOf: root.appendingPathComponent("\(language).lproj/Localizable.strings"), encoding: .utf8)
+            func value(_ key: String) -> String {
+                strings.split(separator: "\n").first { $0.hasPrefix("\"\(key)\" = ") }.map(String.init) ?? ""
+            }
+            let obdb = value("DATA_SOURCES_OBDB")
+            for part in ["obdb_*", "https://github.com/OBDb", "OBDb", "CC-BY-SA-4.0", "https://creativecommons.org/licenses/by-sa/4.0/"] {
+                XCTAssertTrue(obdb.contains(part), "\(language) \(part)")
+            }
+            XCTAssertTrue(value("DATA_SOURCES_RENAULT").contains("https://github.com/cedricp/ddt4all"), language)
+            XCTAssertTrue(value("DATA_SOURCES_RENAULT").contains("GPL-3.0"), language)
+            XCTAssertTrue(value("DATA_SOURCES_VAG").contains("Bitwerk"), language)
+            XCTAssertTrue(value("DATA_SOURCES_DTC").contains("OBDex"), language)
+            XCTAssertTrue(value("BRAND_COMMUNITY").count > 0, language)
+        }
+        // The package's own notices travel with the data and are readable from the screen.
+        XCTAssertFalse(pack.noticeParagraphs("brands/NOTICE.md").isEmpty)
+        XCTAssertFalse(pack.noticeParagraphs("dtc/NOTICE.md").isEmpty)
     }
 
     // MARK: - Brand vectors
