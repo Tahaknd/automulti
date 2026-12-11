@@ -28,6 +28,8 @@ struct VehicleIdentity: Equatable {
     var infoTypesByECU: [String: Set<UInt8>] = [:]
     /// Mode 09 0x08 / 0x0B: in-use performance tracking counters, of every ECU that reported them.
     var inUseCounters: [OBD.InUseCounter] = []
+    /// Mode 09 record InfoTypes (protocol identification 10, operation data, NOx bins …) the ECUs announced.
+    var infoRecords: [OBD.InfoRecord] = []
     var vinFacts: VINFacts?
 
     var isEmpty: Bool {

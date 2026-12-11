@@ -210,12 +210,12 @@ enum OBD {
 
     /// Mode 09 0x00: the info types an ECU supports, from `49 00 <4 bitmap bytes>` (a legacy ECU puts a
     /// message count before them: `49 00 01 <4 bytes>`). Bit 1 of the first byte is info type 01.
-    static func supportedInfoTypes(_ payload: [UInt8]) throws -> Set<UInt8> {
+    static func supportedInfoTypes(_ payload: [UInt8], base: UInt8 = 0x00) throws -> Set<UInt8> {
         try check(payload, 0x09)
-        guard payload.count >= 6, payload[1] == 0x00 else {
-            throw ObdError.unexpected("response \(Bytes.hex(payload).lowercased()) does not answer Mode 09 type 0x00")
+        guard payload.count >= 6, payload[1] == base else {
+            throw ObdError.unexpected("response \(Bytes.hex(payload).lowercased()) does not answer Mode 09 type 0x\(Bytes.hx(Int(base)))")
         }
-        return Set(DataDecode.supportedBitmap(Array(payload.suffix(4)), base: 0x00).map { UInt8($0) })
+        return Set(DataDecode.supportedBitmap(Array(payload.suffix(4)), base: Int(base)).compactMap { UInt8(exactly: $0) })
     }
 
     /// One in-use performance tracking counter (Mode 09 0x08 / 0x0B), named as SAE J1979 names it.
@@ -237,6 +237,35 @@ enum OBD {
         return stride(from: 0, to: body.count - 1, by: 2).enumerated().map { n, i in
             InUseCounter(ecu: ecu, name: n < names.count ? names[n] : "COUNTER\(n + 1)", value: Int(body[i]) << 8 | Int(body[i + 1]))
         }
+    }
+
+    /// One read `record` InfoType of one ECU (SAE J1979-DA Annex G): each item's fields as text lines.
+    struct InfoRecord: Equatable {
+        let ecu: String
+        let infoType: UInt8
+        let name: String
+        /// One line per field, "name: value unit"; items of a multi-item record follow one another.
+        let lines: [String]
+    }
+
+    /// Mode 09 `record` InfoTypes (`49 <type> <count> <data>`, or the OBDonUDS answer in that shape),
+    /// decoded with the package's fields. Nil when the answer is not for `def`.
+    static func infoRecord(_ payload: [UInt8], def: InfoTypeDef, ecu: String) throws -> InfoRecord? {
+        try check(payload, 0x09)
+        guard payload.count >= 3, payload[1] == def.id, def.format == "record", !def.fields.isEmpty else { return nil }
+        let items = try DataDecode.infoTypeRecords(def.fields, itemBytes: def.itemBytes, Array(payload.dropFirst(3)))
+        let names = Dictionary(def.fields.map { ($0.key, AppLanguage.pick($0.name, $0.nameTR)) }, uniquingKeysWith: { a, _ in a })
+        let lines = items.flatMap { values in
+            values.map { v -> String in
+                let shown = v.label ?? v.text ?? v.number.map { n in
+                    n == n.rounded() && abs(n) < 1e15 ? String(Int64(n)) : String(format: "%.4g", n)
+                } ?? "–"
+                let unit = v.label == nil && v.text == nil ? (v.unit.map { " \($0)" } ?? "") : ""
+                return "\(names[v.key] ?? v.key): \(shown)\(unit)"
+            }
+        }
+        guard !lines.isEmpty else { return nil }
+        return InfoRecord(ecu: ecu, infoType: def.id, name: AppLanguage.pick(def.name, def.nameTR), lines: lines)
     }
 
     /// ISO 3779 shape check: 17 characters, no I/O/Q. The check digit is not mandatory outside North America.

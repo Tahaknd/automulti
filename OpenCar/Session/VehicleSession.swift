@@ -417,8 +417,16 @@ final class VehicleSession: ObservableObject {
 
         // Mode 09 00 first: which info types each ECU offers. An ECU that announces nothing (or a car
         // that does not answer 09 00) is still asked for its calibrations, as before.
-        if let rs = try? await a.exchange([0x09, 0x00]) {
-            for r in rs { if let types = try? OBD.supportedInfoTypes(r.payload) { id.infoTypesByECU[r.source] = types } }
+        // Every bitmap (00, 20 … E0) while one says there is more: the J1979-DA records live past 40.
+        for base in Discovery.bases {
+            guard let rs = try? await a.exchange([0x09, base]) else { break }
+            var more = false
+            for r in rs {
+                guard let types = try? OBD.supportedInfoTypes(r.payload, base: base) else { continue }
+                id.infoTypesByECU[r.source, default: []].formUnion(types.subtracting(SupportMap.bitmapIDs))
+                if base < 0xE0, types.contains(base &+ 0x20) { more = true }
+            }
+            if !more { break }
         }
         let announced = id.infoTypesByECU.values.reduce(into: Set<UInt8>()) { $0.formUnion($1) }
         func offered(_ type: UInt8) -> Bool { id.infoTypesByECU.isEmpty || announced.contains(type) }
@@ -435,6 +443,17 @@ final class VehicleSession: ObservableObject {
             for r in sorted { for c in (try? OBD.cvns(r.payload)) ?? [] { id.cvnsAll.append("\(r.source) \(c)") } }
             let engine = sorted.first { $0.source == "7E8" } ?? sorted.first
             id.calibrationVerification = engine.flatMap { try? OBD.cvns($0.payload) }?.first
+        }
+
+        // Record InfoTypes (SAE J1979-DA Annex G): asked one per request, of the ECUs that announced them.
+        for type in announced.sorted() {
+            guard let def = DataPackage.bundled.infoType(type),
+                  def.format == "record", !def.fields.isEmpty, type != 0x02 else { continue }
+            if let rs = try? await a.exchange([0x09, type]) {
+                for r in rs.sorted(by: { $0.source < $1.source }) where id.infoTypesByECU[r.source]?.contains(type) ?? true {
+                    if let record = try? OBD.infoRecord(r.payload, def: def, ecu: r.source) { id.infoRecords.append(record) }
+                }
+            }
         }
 
         // In-use performance tracking: asked only of a car that announced it (09 00), spark or compression.

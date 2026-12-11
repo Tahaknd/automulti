@@ -27,4 +27,32 @@ final class Mode09Tests: XCTestCase {
         XCTAssertEqual(extra.map(\.name), ["A", "COUNTER2"])
         XCTAssertThrowsError(try OBD.inUseCounters(payload, infoType: 0x0B, names: [], ecu: "7E8"))
     }
+
+    /// 28 counters (SAE J1979-DA, spark ignition with A/F and particulate filter pairs): all named.
+    func testTwentyEightInUseCountersAreNamed() throws {
+        let spark = try XCTUnwrap(TestData.package.infoType(0x08))
+        XCTAssertEqual(spark.counterNames.count, 28)
+        let payload: [UInt8] = [0x49, 0x08, 28] + (1...28).flatMap { [UInt8(0), UInt8($0)] }
+        let counters = try OBD.inUseCounters(payload, infoType: 0x08, names: spark.counterNames, ecu: "7E8")
+        XCTAssertEqual(counters.count, 28)
+        XCTAssertEqual(counters.last, .init(ecu: "7E8", name: "PFCOND2", value: 28))
+        XCTAssertEqual(TestData.package.infoType(0x0B)?.counterNames.count, 18)
+    }
+
+    /// Record InfoTypes decode with the package's fields: InfoType 10 (protocol identification) and a
+    /// multi-item record (7A, auxiliary emission strategies). Bitmaps past 20 are read with their base.
+    func testRecordInfoTypes() throws {
+        let pack = TestData.package
+        let protocolID = try XCTUnwrap(pack.infoType(0x10))
+        XCTAssertEqual(protocolID.format, "record")
+        let record = try XCTUnwrap(try OBD.infoRecord([0x49, 0x10, 0x01, 0x01], def: protocolID, ecu: "7E8"))
+        XCTAssertEqual(record.lines, ["Protocol identification: OBDonUDS or ZEVonUDS"])
+        let aes = try XCTUnwrap(pack.infoType(0x7A))
+        let items = try XCTUnwrap(try OBD.infoRecord([0x49, 0x7A, 0x02, 0x00, 0x01, 0x01, 0x01, 0x02, 0x00], def: aes, ecu: "7E8"))
+        XCTAssertEqual(items.lines.count, 4)
+        XCTAssertTrue(items.lines[1].hasSuffix(": Active"), items.lines[1])
+        XCTAssertTrue(items.lines[3].hasSuffix(": Not active"), items.lines[3])
+        XCTAssertNil(try OBD.infoRecord([0x49, 0x0A, 0x01, 0x41], def: protocolID, ecu: "7E8"), "another InfoType")
+        XCTAssertEqual(try OBD.supportedInfoTypes([0x49, 0x40, 0x00, 0x00, 0x00, 0x01], base: 0x40), [0x60])
+    }
 }

@@ -270,6 +270,12 @@ struct LiveView: View {
                         DataRow(label: "\(counter.ecu) \(counter.name)", value: "\(counter.value)", tone: Theme.ink,
                                 source: "09 08 / 09 0B")
                     }
+                    // Record InfoTypes the ECUs announced and answered (protocol id, operation data, bins…).
+                    ForEach(Array(session.vehicleFacts.infoRecords.enumerated()), id: \.offset) { _, record in
+                        Rule()
+                        DataRow(label: "\(record.ecu) \(record.name)", value: record.lines.joined(separator: "\n"),
+                                tone: Theme.ink, source: String(format: "09 %02X", Int(record.infoType)))
+                    }
                     if !session.vehicleFacts.infoTypesByECU.isEmpty {
                         Rule()
                         DataRow(label: "mode 09 info types",
