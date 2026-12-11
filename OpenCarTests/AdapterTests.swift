@@ -316,17 +316,214 @@ final class AdapterTests: XCTestCase {
         let vinAnswer = try await a.exchangeFirst([0x09, 0x02])
         let vin = try OBD.vehicleInfoText(try XCTUnwrap(vinAnswer).payload, infoType: 0x02)
         XCTAssertEqual(vin, "WVWZZZ1KZAW123456")
-        // No mapping this app trusts: not sent at all.
+        // Mode 02 has no classic shape on UDS (freeze frames are `19 04`): not sent at all.
         let before = stream.requests.count
-        for unmapped: [UInt8] in [[0x06, 0x00], [0x02, 0x02, 0x00]] {
-            do { _ = try await a.exchange(unmapped); XCTFail("\(unmapped)") } catch ElmError.noData {} catch { XCTFail("\(error)") }
-        }
+        do { _ = try await a.exchange([0x02, 0x02, 0x00]); XCTFail("02 over UDS") } catch ElmError.noData {} catch { XCTFail("\(error)") }
         XCTAssertEqual(stream.requests.count, before)
-        do { _ = try await a.clearEmissionCodes(confirmed: true); XCTFail("no clear over UDS") } catch {}
+        // Everything that went to the car was a read; Mode 04 never goes out on a UDS car.
         XCTAssertFalse(stream.requests.contains("04"))
-        XCTAssertFalse(stream.requests.contains { $0.hasPrefix("14") })
-        // Everything that went to the car was a read.
         XCTAssertTrue(stream.requests.allSatisfy { WritePolicy.isAllowedWithoutApproval(TestData.bytes($0)) })
+    }
+
+    // MARK: - Scripted OBD-on-UDS and ZEV cars (SAE J1979-2 / J1979-3)
+
+    /// ISO-TP frames of `payload` from `source`, as the adapter prints them with headers on.
+    private func isotp(_ source: String, _ hex: String) -> [String] {
+        let p = TestData.bytes(hex.replacingOccurrences(of: " ", with: ""))
+        func h(_ b: ArraySlice<UInt8>) -> String { b.map { String(format: "%02X", $0) }.joined(separator: " ") }
+        if p.count <= 7 { return ["\(source) \(String(format: "%02X", p.count)) \(h(p[...]))"] }
+        var lines = ["\(source) 1\(String(format: "%01X", p.count >> 8)) \(String(format: "%02X", p.count & 0xFF)) \(h(p.prefix(6)))"]
+        var i = 6, sn = 1
+        while i < p.count {
+            lines.append("\(source) 2\(String(format: "%X", sn & 0xF)) \(h(p[i..<min(i + 7, p.count)]))")
+            i += 7; sn += 1
+        }
+        return lines
+    }
+
+    private func reply(_ source: String, _ hex: String) -> [ScriptedStream.Reply] {
+        [.text(isotp(source, hex).joined(separator: "\r") + "\r\r>")]
+    }
+
+    /// A combustion car that speaks only OBD on UDS (J1979-2), on 11-bit CAN, standing still.
+    private func udsCar(speed: UInt8 = 0, requirement: UInt8 = 0x22) -> ScriptedStream {
+        let stream = ScriptedStream()
+        stream.script["0100"] = [.text("SEARCHING...\rUNABLE TO CONNECT\r\r>"), .text("NO DATA\r\r>")]
+        stream.script["ATDPN"] = ok("0")
+        // Still starting: busy twice, then the answer (J1979-2: up to five busy answers).
+        stream.script["22F810"] = ok("7E8 03 7F 22 21") + ok("7E8 03 7F 22 21") + ok("7E8 04 62 F8 10 01")
+        stream.script["22F41C"] = ok("7E8 04 62 F4 1C \(String(format: "%02X", requirement))")
+        stream.script["22F40D"] = ok("7E8 04 62 F4 0D \(String(format: "%02X", speed))")
+        stream.script["22F40C"] = ok("7E8 05 62 F4 0C 1A F8")
+        stream.script["22F40CF40D"] = reply("7E8", "62F40C1AF8F40D\(String(format: "%02X", speed))")
+        stream.script["1942330802"] = reply("7E8", "594233FF0204 02014211AF")
+        stream.script["1942330C02"] = reply("7E8", "594233FF0204 02014211AF")
+        stream.script["1904014211" + "00"] = reply("7E8", "59040142110900 03F40C2080F40528F40480")
+        stream.script["1904014211" + "F0"] = ok("7E8 03 7F 19 31")
+        stream.script["22F501"] = reply("7E8", "62F501 81 07 01 11 00 00")
+        stream.script["22F600"] = reply("7E8", "62F600 80000000")
+        stream.script["22F601"] = reply("7E8", "62F601 010A0BB00BB00BB0 0510004800000064 85240096004BFFFF")
+        stream.script["14FFFF33"] = ok("7E8 01 54")
+        return stream
+    }
+
+    @MainActor
+    func testObdOnUdsCarReadsEverythingPhysically() async throws {
+        let stream = udsCar()
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+        XCTAssertEqual(stream.requests.filter { $0 == "22F810" }.count, 3, "F810 repeated while busy, then answered")
+        let responders = await a.udsResponders
+        XCTAssertEqual(responders, ["7E8"])
+        let requirement = await a.udsRequirements
+        XCTAssertEqual(requirement, ["7E8": 0x22])
+        let zev = await a.isZEV
+        XCTAssertFalse(zev)
+        // F41C went physically to the responder (J1979-3 6.6.1 step 3).
+        let f41c = try XCTUnwrap(stream.sent.firstIndex(of: "22F41C"))
+        XCTAssertEqual(stream.sent[..<f41c].last { $0.hasPrefix("ATSH") }, "ATSH7E0")
+        XCTAssertEqual(stream.sent[..<f41c].last { $0.hasPrefix("ATCRA") }, "ATCRA7E8")
+
+        // A classic read is asked of the ECU on its physical id, answered in the classic shape.
+        let rpm = try await a.exchange([0x01, 0x0C])
+        XCTAssertEqual(rpm.map(\.payload), [[0x41, 0x0C, 0x1A, 0xF8]])
+        // Several DIDs in one physical request.
+        let two = try await a.readDIDs([0xF40C, 0xF40D], ecu: "7E8")
+        XCTAssertEqual(two[0xF40C], [0x1A, 0xF8])
+        XCTAssertEqual(two[0xF40D], [0x00])
+        XCTAssertTrue(stream.requests.contains("22F40CF40D"))
+
+        // Mode 06 through F6xx: bitmap and results, in the classic records.
+        let bitmap = try await a.exchange([0x06, 0x00])
+        XCTAssertEqual(bitmap.first?.payload, [0x46, 0x00, 0x80, 0, 0, 0])
+        let mid01 = try await a.exchange([0x06, 0x01])
+        let tests = try Mode06.tests(try XCTUnwrap(mid01.first).payload, mid: 0x01)
+        XCTAssertEqual(tests.map(\.tid), [0x01, 0x05, 0x85])
+
+        // Readiness from F501.
+        let readinessDIDs = try await a.readDIDs([ObdOnUds.readinessDID], ecu: "7E8")
+        let f501 = try XCTUnwrap(readinessDIDs[ObdOnUds.readinessDID])
+        let status = try MonitorStatus(f501: f501)
+        XCTAssertEqual(status.milOn, true)
+        XCTAssertEqual(status.storedFaultCount, 1)
+        XCTAssertEqual(status.supported.map(\.key), ["MON_MISFIRE", "MON_FUEL_SYSTEM", "MON_COMPONENTS", "MON_CATALYST", "MON_EVAP"])
+        XCTAssertEqual(status.incomplete.map(\.key), ["MON_EVAP"])
+
+        // Freeze frame: stored DTCs, then 19 04 <DTC> 00 and F0; F0 is refused (31), 00 decodes.
+        let frames = await FreezeFrame.readUDS(responders: ["7E8"]) { try await a.readUDS($0, ecu: $1) }
+        XCTAssertEqual(frames.answered, ["7E8"])
+        XCTAssertEqual(frames.frames.count, 1)
+        XCTAssertEqual(frames.frames.first?.dtc, "P0142-11")
+        XCTAssertEqual(frames.frames.first?.frame, 0)
+        XCTAssertEqual(frames.frames.first?.items.first { $0.key == "rpm" }?.value.number, 2080)
+        XCTAssertTrue(stream.requests.contains("190401421100"))
+        XCTAssertTrue(stream.requests.contains("1904014211F0"))
+
+        // Nothing so far was anything but a read.
+        XCTAssertTrue(stream.requests.allSatisfy { WritePolicy.isAllowedWithoutApproval(TestData.bytes($0)) })
+    }
+
+    /// The UDS clear `14 FF FF 33`: never without the confirmation, never while moving, and when sent, only
+    /// right after a fresh speed read in the same hold of the adapter.
+    @MainActor
+    func testObdOnUdsClearIsGatedLikeMode04() async throws {
+        let stream = udsCar()
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+
+        do { _ = try await a.clearEmissionCodes(confirmed: false); XCTFail("clear without confirmation") } catch {}
+        XCTAssertFalse(stream.requests.contains { $0.hasPrefix("14") })
+        // An ungated path does not exist: exchange refuses it, and so does the targeted read.
+        do { _ = try await a.exchange([0x14, 0xFF, 0xFF, 0x33]); XCTFail("14 through exchange") } catch {}
+        do { _ = try await a.readUDS([0x14, 0xFF, 0xFF, 0x33], ecu: "7E8"); XCTFail("14 through readUDS") } catch {}
+        XCTAssertFalse(stream.requests.contains { $0.hasPrefix("14") })
+
+        let sentBefore = stream.requests.count
+        let cleared = try await a.clearEmissionCodes(confirmed: true)
+        XCTAssertEqual(cleared.map(\.payload), [[0x44]], "54 handed back as the classic 44")
+        XCTAssertEqual(Array(stream.requests[sentBefore...]), ["22F40D", "14FFFF33"], "speed asked right before")
+        // The clear itself went out functionally (7DF), not to one ECU.
+        let clearAt = try XCTUnwrap(stream.sent.lastIndex(of: "14FFFF33"))
+        XCTAssertEqual(stream.sent[..<clearAt].last { $0.hasPrefix("ATSH") }, "ATSH7DF")
+        XCTAssertTrue(WritePolicy.mayApprove([0x14, 0xFF, 0xFF, 0x33], pro: false))
+        XCTAssertFalse(WritePolicy.mayApprove([0x14, 0xFF, 0xFF, 0xFF], pro: false), "any other group stays Pro-only")
+    }
+
+    @MainActor
+    func testObdOnUdsClearRefusedWhileMoving() async throws {
+        let stream = udsCar(speed: 30)
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+        do { _ = try await a.clearEmissionCodes(confirmed: true); XCTFail("clear while moving") } catch {}
+        XCTAssertTrue(stream.requests.contains("22F40D"))
+        XCTAssertFalse(stream.requests.contains { $0.hasPrefix("14") })
+    }
+
+    /// A ZEV (J1979-3) on CAN: no answer to 01 00, F810 answers, F41C says light-duty ZEV.
+    @MainActor
+    func testZEVCarIsDetectedAndItsDIDsRead() async throws {
+        let stream = udsCar(requirement: 51)
+        stream.script["22F45BF4B6"] = reply("7E8", "62F45B80F4B6 01 1F40 0000 0000 0000 0000 0000 0000 0000 0000")
+        let a = adapter(stream, paced: false)
+        try await a.detectVehicle()
+        let zev = await a.isZEV
+        XCTAssertTrue(zev)
+        let identity = await a.currentIdentity()
+        XCTAssertEqual(identity["obd_requirement_7E8"], "51")
+
+        let got = try await a.readDIDs([0xF45B, 0xF4B6], ecu: "7E8")
+        let pack = TestData.package
+        let voltageDef = try XCTUnwrap(pack.zevOnUds?.dids.items.first { $0.id == 0xF4B6 })
+        let items = ZEVLive.items(voltageDef, try XCTUnwrap(got[0xF4B6]))
+        let system = try XCTUnwrap(items.first { $0.key == "zev.hv_voltage_system" })
+        XCTAssertEqual(system.value, 400, accuracy: 0.001)
+        XCTAssertEqual(system.unit, "V")
+        XCTAssertFalse(items.contains { $0.key.hasSuffix("_supported") })
+        // A plain ELM327 sends one frame: three DIDs per request, so eight are three requests.
+        let eight: [UInt16] = [0xF45B, 0xF4A6, 0xF4B2, 0xF4B3, 0xF4B5, 0xF4B6, 0xF4B7, 0xF4B9]
+        _ = try await a.readDIDs(eight, ecu: "7E8")
+        XCTAssertEqual(stream.requests.suffix(3), ["22F45BF4A6F4B2", "22F4B3F4B5F4B6", "22F4B7F4B9"])
+    }
+
+    /// On an STN the request is segmented, so six DIDs go in one request (J1979-2's maximum).
+    @MainActor
+    func testSixDIDsPerRequestOnAnSTN() async throws {
+        let stream = udsCar(requirement: 51)
+        stream.script["STI"] = ok("STN2120 r4.4.1")
+        let a = adapter(stream, paced: false)
+        try await a.openAdapter()
+        try await a.detectVehicle()
+        let per = await a.didsPerRequest
+        XCTAssertEqual(per, 6)
+        let eight: [UInt16] = [0xF45B, 0xF4A6, 0xF4B2, 0xF4B3, 0xF4B5, 0xF4B6, 0xF4B7, 0xF4B9]
+        _ = try await a.readDIDs(eight, ecu: "7E8")
+        XCTAssertEqual(stream.requests.suffix(2), ["22F45BF4A6F4B2F4B3F4B5F4B6", "22F4B7F4B9"])
+        let seg = try XCTUnwrap(stream.sent.lastIndex(of: "22F45BF4A6F4B2F4B3F4B5F4B6"))
+        XCTAssertEqual(stream.sent[seg - 1], "STCSEGT1")
+    }
+
+    func testZEVPlanAndRequirements() throws {
+        let pack = TestData.package
+        // The ZEV values of PID 1C are the package's ZEV labels.
+        let labels = try XCTUnwrap(pack.pid(0x1C)?.fields.first?.labels)
+        for v in ObdOnUds.zevRequirements { XCTAssertTrue(labels[String(v)]?.contains("ZEV") ?? false, "\(v)") }
+        XCTAssertEqual(labels.filter { $0.value.contains("ZEV") }.count, ObdOnUds.zevRequirements.count)
+        // Only DIDs with fields of their own, announced, and not already a classic signal.
+        let plan = ZEVLive.plan(supported: [0x0D, 0x5B, 0xB6, 0xB9], classicPids: [0x0D, 0x5B], package: pack)
+        XCTAssertEqual(plan.map(\.id), [0xF4B6, 0xF4B9])
+        XCTAssertEqual(ZEVLive.interval("fast"), 1)
+        XCTAssertNil(ZEVLive.interval("static"))
+    }
+
+    /// `MonitorStatus(f501:)` reads the monitors in the package's flag order for F501.
+    func testF501MonitorsFollowThePackage() throws {
+        let def = try XCTUnwrap(TestData.package.udsDID(ObdOnUds.readinessDID))
+        let packageKeys = def.fields.filter { $0.key.hasPrefix("readiness_supported_") }.map { ($0.flags ?? []).map(\.key) }
+        let ours = MonitorStatus.f501Monitors.map { $0.map { k -> String in
+            let key = k.dropFirst(4).lowercased()
+            return key == "engine_cooling" ? "cooling" : key
+        } }
+        XCTAssertEqual(ours, packageKeys)
     }
 
     @MainActor

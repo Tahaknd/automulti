@@ -207,13 +207,15 @@ final class ProtocolDetectTests: XCTestCase {
         XCTAssertEqual(TestData.bytes(step3.request.replacingOccurrences(of: " ", with: "")), ObdOnUds.probes[0])
         XCTAssertTrue(file.didRanges.items.contains { $0.first == ObdOnUds.pidBase && $0.mapsTo.contains("mode01") })
         // Every translated request is a read, and nothing maps to a write.
-        for classic: [UInt8] in [[0x01, 0x0C], [0x09, 0x02], [0x03], [0x07], [0x0A]] {
+        for classic: [UInt8] in [[0x01, 0x0C], [0x09, 0x02], [0x06, 0x01], [0x03], [0x07], [0x0A]] {
             XCTAssertTrue(WritePolicy.isAllowedWithoutApproval(try XCTUnwrap(ObdOnUds.request(classic))))
         }
-        for unmapped: [UInt8] in [[0x04], [0x02, 0x02, 0x00], [0x06, 0x01], [0x08, 0x01], [0x05, 0x01], [0x01], [0x22, 0xF1, 0x90]] {
+        for unmapped: [UInt8] in [[0x04], [0x02, 0x02, 0x00], [0x08, 0x01], [0x05, 0x01], [0x01], [0x22, 0xF1, 0x90]] {
             XCTAssertNil(ObdOnUds.request(unmapped), "\(unmapped)")
         }
         XCTAssertTrue(ObdOnUds.probes.allSatisfy { $0[0] == 0x22 })
+        // Mode 06 is 22 F6xx (J1979-2), one MID per request.
+        XCTAssertEqual(ObdOnUds.request([0x06, 0x01]), [0x22, 0xF6, 0x01])
     }
 
     func testAnswersComeBackInTheClassicShape() throws {
