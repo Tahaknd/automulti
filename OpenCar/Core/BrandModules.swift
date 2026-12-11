@@ -255,7 +255,7 @@ enum BrandRead {
 
     /// Turns a module into requests, ECU by ECU in file order, and a reason for every row left out.
     /// `headerLen` is the connection's CAN id width in hex digits (3 or 8); `extendedSessionPermitted` is
-    /// the policy's answer for `10 03` (`WritePolicy.authorize`), asked by the caller so this stays pure.
+    /// the policy's answer for `10 03` (`WritePolicy.isAllowedWithoutApproval`), asked by the caller so this stays pure.
     static func plan(_ module: BrandModule, headerLen: Int, extendedSessionPermitted: Bool) -> Plan {
         var plan = Plan()
         var index: [String: Int] = [:]

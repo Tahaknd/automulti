@@ -103,6 +103,21 @@ final class ElmReplyTests: XCTestCase {
         XCTAssertEqual(ResponsePending.extraWait(pendingSeen: ResponsePending.maxPending + 1), 0, "bounded")
     }
 
+    /// What the adapter looks at after a timeout to decide whether to keep waiting.
+    func testPendingCountOnAnUnfinishedBlock() {
+        XCTAssertEqual(ElmReply.pendingCount("7E8 03 7F 22 78\r"), 1)
+        XCTAssertEqual(ElmReply.pendingCount("7E8037F2278\r7E8037F2278\r"), 2)
+        XCTAssertEqual(ElmReply.pendingCount("7E8 03 7F 22 31\r"), 0, "a refusal is not pending")
+        XCTAssertEqual(ElmReply.pendingCount("7E8 10 14 62 F1 90 41 42 43\r7E8 21 7F 22 78 00 00 00 00\r"), 0, "data that looks like it is not")
+        XCTAssertEqual(ElmReply.pendingCount(""), 0)
+        var wide = ElmReply.Settings(); wide.idBits = 29
+        XCTAssertEqual(ElmReply.pendingCount("18 DA F1 10 03 7F 22 78\r", settings: wide), 1)
+        var ext = ElmReply.Settings(); ext.extRx = 0xF1
+        XCTAssertEqual(ElmReply.pendingCount("612 F1 03 7F 22 78\r", settings: ext), 1)
+        var kline = ElmReply.Settings(); kline.can = false
+        XCTAssertEqual(ElmReply.pendingCount("83 F1 10 7F 21 78 9C\r", settings: kline), 1)
+    }
+
     /// In one block the parser hides a pending frame only when that ECU's answer follows.
     func testPendingFramesInABlock() {
         let errors = pack.elmErrors

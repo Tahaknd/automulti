@@ -289,7 +289,10 @@ enum ElmReply {
             if settings.can {
                 if settings.headers { body = body.dropFirst(settings.headerLen) }
                 if settings.extRx != nil { body = body.dropFirst(2) }
-                body = body.dropFirst(2)   // the PCI byte of a single frame
+                // Only a single frame can be a pending answer; a consecutive frame that happens to carry
+                // 7F .. 78 in its data is not one.
+                guard body.first == "0" else { return false }
+                body = body.dropFirst(2)
             } else if settings.headers {
                 body = body.dropFirst(6)
             }
