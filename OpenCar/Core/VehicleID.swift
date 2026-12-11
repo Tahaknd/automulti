@@ -38,8 +38,11 @@ struct VehicleIdentity: Equatable {
 
 // MARK: - Fuel type (Mode 01, PID 0x51)
 
-/// SAE J1979 / ISO 15031-5, PID 0x51. One byte, one of a fixed list.
-enum FuelType: UInt8, Equatable {
+/// SAE J1979 / ISO 15031-5, PID 0x51. One byte, one of a fixed list: the data package's PID 51 enum
+/// (`pids/sae_j1979_mode01.json`), which a test holds this to. 0–14 are agreed by every source; 15–23 come
+/// from Wikipedia / python-OBD and 24–28 from EDIABAS only (the package's notes), so 23 and 25 both mean
+/// bi-fuel running diesel.
+enum FuelType: UInt8, Equatable, CaseIterable {
     case notAvailable = 0
     case gasoline = 1
     case methanol = 2
@@ -64,6 +67,11 @@ enum FuelType: UInt8, Equatable {
     case hybridElectricAndCombustion = 21
     case hybridRegenerative = 22
     case bifuelDiesel = 23
+    case bifuelNaturalGas = 24
+    case bifuelDieselEDIABAS = 25
+    case naturalGas = 26
+    case dualFuelDieselCNG = 27
+    case dualFuelDieselNaturalGas = 28
 
     /// The key is looked up in the strings file; the English text is the key.
     var label: String {
@@ -91,7 +99,11 @@ enum FuelType: UInt8, Equatable {
         case .hybridElectric: return "hybrid, electric"
         case .hybridElectricAndCombustion: return "hybrid, electric and combustion"
         case .hybridRegenerative: return "hybrid, regenerative"
-        case .bifuelDiesel: return "bi-fuel, running on diesel"
+        case .bifuelDiesel, .bifuelDieselEDIABAS: return "bi-fuel, running on diesel"
+        case .bifuelNaturalGas: return "bi-fuel, running on natural gas"
+        case .naturalGas: return "natural gas"
+        case .dualFuelDieselCNG: return "dual fuel, diesel and CNG"
+        case .dualFuelDieselNaturalGas: return "dual fuel, diesel and natural gas"
         }
     }
 }

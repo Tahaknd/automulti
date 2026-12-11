@@ -122,6 +122,10 @@
 "hybrid, electric and combustion" = "hibrit, elektrik ve içten yanmalı";
 "hybrid, regenerative" = "hibrit, rejeneratif";
 "bi-fuel, running on diesel" = "çift yakıt, dizelle çalışıyor";
+"bi-fuel, running on natural gas" = "çift yakıt, doğalgazla çalışıyor";
+"natural gas" = "doğalgaz";
+"dual fuel, diesel and CNG" = "ikili yakıt, dizel ve CNG";
+"dual fuel, diesel and natural gas" = "ikili yakıt, dizel ve doğalgaz";
 
 /* ISO 14229 servis 0x19 ile okunan arıza kodları. */
 "Scan every ECU" = "Tüm ECU'ları tara";

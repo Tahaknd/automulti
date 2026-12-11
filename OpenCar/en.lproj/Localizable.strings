@@ -122,6 +122,10 @@
 "hybrid, electric and combustion" = "hybrid, electric and combustion";
 "hybrid, regenerative" = "hybrid, regenerative";
 "bi-fuel, running on diesel" = "bi-fuel, running on diesel";
+"bi-fuel, running on natural gas" = "bi-fuel, running on natural gas";
+"natural gas" = "natural gas";
+"dual fuel, diesel and CNG" = "dual fuel, diesel and CNG";
+"dual fuel, diesel and natural gas" = "dual fuel, diesel and natural gas";
 
 /* Fault codes read with ISO 14229 service 0x19. */
 "Scan every ECU" = "Scan every ECU";

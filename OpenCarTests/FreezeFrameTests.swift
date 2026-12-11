@@ -56,6 +56,11 @@ final class FreezeFrameTests: XCTestCase {
         XCTAssertEqual(fuel.first?.value.number, 2)
         XCTAssertNotNil(fuel.first?.value.label)
 
+        // PID 51's values are the package's enum, no more and no less (AUD-55).
+        let fuelLabels = try XCTUnwrap(pack.pid(0x51)?.fields.first?.labels)
+        XCTAssertEqual(Set(fuelLabels.keys.compactMap { UInt8($0) }), Set(FuelType.allCases.map(\.rawValue)))
+        XCTAssertEqual(VehicleID.fuelType([26]), .naturalGas)
+        XCTAssertEqual(VehicleID.fuelType([29]), nil, "an unlisted value is not guessed at")
         XCTAssertThrowsError(try FreezeFrame.decode([0x42, 0x0D, 0x00, 0x20], pid: 0x0C, package: pack))
         XCTAssertEqual(try FreezeFrame.decode([0x42, 0x0C, 0x00], pid: 0x0C, package: pack), [], "no data bytes: nothing reported")
     }
