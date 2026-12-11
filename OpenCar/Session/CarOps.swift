@@ -1111,6 +1111,11 @@ final class CarOps: ObservableObject {
             if !steps[i].verified { failed = i; break }
         }
         if let f = failed, steps[f].holds == .unknown { await settle(batch.items[f], &steps[f]) }
+        if let f = failed, let id = steps[f].journalID, steps[f].refusal == nil, steps[f].holds != .unknown,
+           journal.entries.first(where: { $0.id == id })?.outcome == .unknown {
+            // The chain's own read-back already showed which value is there: the journal says what was read.
+            journal.finish(id, verified: false, outcome: steps[f].holds == .old ? .refused : .unverified, readback: steps[f].readback)
+        }
         if let f = failed, batch.rollback {
             let first = steps[f].holds == .new ? f : f - 1
             for j in stride(from: first, through: 0, by: -1) {
