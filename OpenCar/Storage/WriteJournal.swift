@@ -29,6 +29,9 @@ struct WriteJournal {
         /// What was read back after the write, when anything was.
         var readbackHex: String?
         var vagAddress: String?
+        /// The module's negative response code (e.g. "33") when the write was refused with one. Nil in
+        /// entries stored before this field existed, and whenever no NRC was seen.
+        var nrc: String?
 
         /// Still open: the write was begun and never recorded how it ended.
         var isPending: Bool { verified == nil }
