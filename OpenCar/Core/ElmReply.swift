@@ -175,7 +175,13 @@ enum ElmReply {
                 else { junk(); lastSingle = nil; continue }
                 let source = String(line.prefix(idLen))
                 var addressed = false
-                if let ext = settings.extRx, frame.count > 1, frame[0] == ext { frame.removeFirst(); addressed = true }
+                if let ext = settings.extRx {
+                    // Extended addressing: a frame that does not start with the tester's address is not
+                    // for us (ISO 15765-2 §10.3.3), whatever its bytes would read as without it.
+                    guard frame.count > 1, frame[0] == ext else { lastSingle = nil; continue }
+                    frame.removeFirst()
+                    addressed = true
+                }
                 switch frame[0] >> 4 {
                 case 0x0:
                     let length = Int(frame[0] & 0x0F)

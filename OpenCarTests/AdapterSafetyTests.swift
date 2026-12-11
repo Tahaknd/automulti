@@ -692,4 +692,17 @@ final class AdapterSafetyTests: XCTestCase {
         _ = try await adapter(calm).exchange([0x01, 0x00])
         XCTAssertEqual(calm.requests, ["0100"])
     }
+
+    /// On the wire, extended addressing: a frame from a module's id without the tester's address byte is
+    /// not taken as its answer, however its bytes would read (`612 03 7F 22 31` is not 612's refusal).
+    @MainActor
+    func testAFrameWithoutTheAddressByteIsNotAnAnswer() async throws {
+        let stream = ScriptedStream()
+        stream.script["22F190"] = [.text("612 03 7F 22 31\r\r>"), .text("640 F1 03 7F 22 31\r\r>")]
+        let found = try await adapter(stream).sweepExtended(txID: "6F1", addresses: [0x12, 0x40], probe: [0x22, 0xF1, 0x90])
+        XCTAssertNil(found[0x12])
+        XCTAssertNotNil(found[0x40])
+        var ext = ElmReply.Settings(); ext.extRx = 0xF1
+        XCTAssertEqual(ElmReply.parse("612 03 7F 22 31\r\r>", settings: ext).messages, [])
+    }
 }
