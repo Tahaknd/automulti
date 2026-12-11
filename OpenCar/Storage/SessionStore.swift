@@ -16,10 +16,15 @@ struct StoredDTC {
 }
 
 final class SessionStore {
+    /// The app's database; a test hands in one of its own.
+    private let db: Database
+
+    init(database: Database = .shared) { db = database }
+
     private(set) var sessionID: String?
     private(set) var vehicleID: String?
 
-    private var buffer: [(signal: String, ts: Double, value: Double?, error: String?)] = []
+    private var buffer: [(signal: String, ts: Double, value: Double?, error: String?, ecu: String?)] = []
     private let lock = NSLock()
     private var lastFlush = Date.distantPast
     private let flushEvery: TimeInterval = 2.0
@@ -32,7 +37,7 @@ final class SessionStore {
         let id = DB.uuid()
         let json = (try? JSONSerialization.data(withJSONObject: identity))
             .flatMap { String(data: $0, encoding: .utf8) }
-        try Database.shared.run(
+        try db.run(
             """
             INSERT INTO diagnostic_sessions (id, vehicle_id, started_at, data_source, transport, protocol,
               adapter_identity) VALUES (?,?,?,?,?,?,?)
@@ -46,7 +51,7 @@ final class SessionStore {
     func end() {
         flush()
         guard let id = sessionID else { return }
-        try? Database.shared.run(
+        try? db.run(
             "UPDATE diagnostic_sessions SET ended_at = ? WHERE id = ? AND ended_at IS NULL",
             [.real(DB.now()), .text(id)])
         sessionID = nil
@@ -54,10 +59,14 @@ final class SessionStore {
 
     // MARK: - Samples
 
-    func record(signal: String, value: Double?, error: String? = nil) {
+    static let insertSample = "INSERT INTO telemetry_samples (session_id, signal, ts, value, error, ecu) VALUES (?,?,?,?,?,?)"
+
+    /// `ecu`: the reply header of the control unit the value came from (`7E8`), so two ECUs reporting the
+    /// same signal can be told apart afterwards (AUD-10). Nil where the source is not known.
+    func record(signal: String, value: Double?, error: String? = nil, ecu: String? = nil) {
         guard sessionID != nil else { return }
         lock.lock()
-        buffer.append((signal, DB.now(), value, error))
+        buffer.append((signal, DB.now(), value, error, ecu))
         let due = buffer.count >= flushAt || Date().timeIntervalSince(lastFlush) >= flushEvery
         lock.unlock()
         if due { flush() }
@@ -71,12 +80,11 @@ final class SessionStore {
         lastFlush = Date()
         lock.unlock()
 
-        let db = Database.shared
         try? db.run("BEGIN")
         for s in batch {
             try? db.run(
-                "INSERT INTO telemetry_samples (session_id, signal, ts, value, error) VALUES (?,?,?,?,?)",
-                [.text(id), .text(s.signal), .real(s.ts), DB.real(s.value), DB.text(s.error)])
+                SessionStore.insertSample,
+                [.text(id), .text(s.signal), .real(s.ts), DB.real(s.value), DB.text(s.error), DB.text(s.ecu)])
         }
         try? db.run("COMMIT")
     }
@@ -92,7 +100,7 @@ final class SessionStore {
             (try? JSONSerialization.data(withJSONObject: list))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
         }
-        try Database.shared.run(
+        try db.run(
             """
             INSERT INTO dtc_snapshots (id, vehicle_id, session_id, read_at, data_source, kinds, errors)
             VALUES (?,?,?,?,?,?,?)
@@ -101,7 +109,7 @@ final class SessionStore {
              .text(dataSource), .text(json(kinds)), .text(json(errors))])
 
         for c in codes {
-            try Database.shared.run(
+            try db.run(
                 """
                 INSERT INTO dtc_records (id, snapshot_id, code, raw, kind, ecu, status_byte, protocol)
                 VALUES (?,?,?,?,?,?,?,?)
@@ -121,7 +129,7 @@ final class SessionStore {
                 .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
         }
         for e in ecus {
-            try? Database.shared.run(
+            try? db.run(
                 """
                 INSERT INTO ecu_snapshots (id, vehicle_id, session_id, read_at, address, name,
                   supported_pids, supported_mids) VALUES (?,?,?,?,?,?,?,?)

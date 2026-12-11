@@ -72,6 +72,9 @@ final class VehicleSession: ObservableObject {
     @Published var zev = false
     /// The same, for the current drive cycle only (mode 01 PID 41). Not every vehicle answers it.
     @Published var readinessThisCycle: MonitorStatus?
+    /// The ECU the readiness summary is from, and what every other ECU that answered reports.
+    @Published private(set) var readinessECU: String?
+    @Published private(set) var readinessOthers: [ReadinessRead.Entry] = []
     @Published var readingReadiness = false
     /// The freeze frame, read only when asked for (`readFreezeFrame`).
     @Published private(set) var freezeFrame: FreezeFrameRead?
@@ -208,6 +211,8 @@ final class VehicleSession: ObservableObject {
         // beside a different one is worse than no result at all.
         readiness = nil
         readinessThisCycle = nil
+        readinessECU = nil
+        readinessOthers = []
         zev = false
         freezeFrame = nil
         monitorTests = nil
@@ -572,7 +577,7 @@ final class VehicleSession: ObservableObject {
                         for item in ZEVLive.items(d, data) {
                             zevValues[item.key] = Reading(key: item.key, name: item.name, value: item.value, unit: item.unit,
                                                           ecu: ecu, at: Date(), label: item.label)
-                            store.record(signal: item.key, value: item.value)
+                            store.record(signal: item.key, value: item.value, ecu: ecu)
                         }
                     }
                 }
@@ -644,7 +649,7 @@ final class VehicleSession: ObservableObject {
                         values[s.key] = Reading(
                             key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date(),
                             label: Signals.label(s, v))
-                        store.record(signal: s.key, value: v)
+                        store.record(signal: s.key, value: v, ecu: r.source)
                         decoded = true
                     } catch {
                         // A field the ECU did not announce in its support byte is absent, not zero, and
@@ -686,15 +691,20 @@ final class VehicleSession: ObservableObject {
                     byECU[ecu] = status
                 }
             }
-            if let best = byECU.sorted(by: { ($1.value.supported.count, $0.key) < ($0.value.supported.count, $1.key) }).first {
-                shown = best.key
-                readiness = best.value
+            let read = ReadinessRead(byECU: byECU)
+            if let best = read.primaryECU {
+                shown = best
+                readiness = read.primary
+                readinessECU = best
+                readinessOthers = read.others
             }
         }
         if shown == nil, supportedPids.contains(0x01), let responses = try? await a.exchange([0x01, 0x01]) {
             let read = ReadinessRead(responses, pid: 0x01)
             shown = read.primaryECU
             readiness = read.primary?.adjusted(modelYear: modelYear)
+            readinessECU = shown
+            readinessOthers = read.others.map { .init(ecu: $0.ecu, status: $0.status.adjusted(modelYear: modelYear)) }
             if !read.othersWithFaults.isEmpty {
                 log.record(.info, "monitor status: shown from ECU \(shown ?? "?"); \(read.othersWithFaults.joined(separator: ", ")) also report(s) the warning light or stored codes")
             }

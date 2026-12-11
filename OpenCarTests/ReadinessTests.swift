@@ -115,4 +115,30 @@ final class ReadinessTests: XCTestCase {
         XCTAssertNil(cycle.primary?.milOn)
         XCTAssertEqual(cycle.primary?.supported.count, 8)
     }
+
+    /// AUD-30: the summary is one ECU's; every other ECU that answered is listed with its own warning
+    /// light, stored count and self-tests, lowest address first.
+    func testEveryOtherECUThatAnsweredIsListed() {
+        let read = ReadinessRead([
+            EcuResponse(source: "7E9", payload: [0x41, 0x01, 0x81, 0x07, 0x00, 0x00]),   // gearbox: light on, 1 code
+            EcuResponse(source: "7E8", payload: [0x41, 0x01, 0x00, 0x07, 0x65, 0x04]),   // engine: the most monitors
+            EcuResponse(source: "7EA", payload: [0x41, 0x01, 0x00, 0x04, 0x00, 0x00]),
+            EcuResponse(source: "7EB", payload: [0x7F, 0x01, 0x12]),                     // did not decode: left out
+        ], pid: 0x01)
+        XCTAssertEqual(read.primaryECU, "7E8")
+        XCTAssertEqual(read.others.map(\.ecu), ["7E9", "7EA"])
+        let gearbox = read.others[0]
+        XCTAssertEqual(gearbox.status.milOn, true)
+        XCTAssertEqual(gearbox.status.storedFaultCount, 1)
+        XCTAssertEqual(gearbox.total, 3)
+        XCTAssertEqual(gearbox.done, 3)
+        XCTAssertEqual(read.others[1].total, 1)
+        XCTAssertEqual(read.othersWithFaults, ["7E9"])
+
+        // One ECU: nothing else to list. The F501 path builds the same read from decoded statuses.
+        XCTAssertEqual(ReadinessRead([EcuResponse(source: "7E8", payload: [0x41, 0x01, 0x00, 0x07, 0x65, 0x04])], pid: 0x01).others, [])
+        let uds = ReadinessRead(byECU: ["7E8": read.byECU["7E8"]!, "7E9": read.byECU["7E9"]!])
+        XCTAssertEqual(uds.primaryECU, "7E8")
+        XCTAssertEqual(uds.others.map(\.ecu), ["7E9"])
+    }
 }

@@ -767,3 +767,8 @@
 "Misfire count, cylinder 3 (current/last cycle)" = "Tekleme sayısı, silindir 3 (bu/son çevrim)";
 "Misfire count, cylinder 4 (current/last cycle)" = "Tekleme sayısı, silindir 4 (bu/son çevrim)";
 "DTC_FAILURE_TYPE" = "Arıza tipi: %@";
+
+/* Hazırlık: bu sürüş çevrimi ve diğer kontrol üniteleri */
+"READINESS_CYCLE_DONE" = "Bu sürüşte etkin olan testlerden tamamlanan";
+"READINESS_OTHER_UNITS" = "Diğer kontrol üniteleri";
+"READINESS_OTHER_UNIT_LINE" = "%1$@ · kayıtlı arıza: %2$d · tamamlanan test: %3$d / %4$d";

@@ -4,6 +4,29 @@
 /// an export from this phone lines up with one from the laptop and a later sync service does not have to
 /// translate between two designs.
 enum Schema {
+    /// A column added after a table first shipped. `CREATE TABLE IF NOT EXISTS` does nothing to a table
+    /// that is already there, so each of these is added to an existing database when it is opened
+    /// (`Database.open`). Additive and nullable only: old rows keep NULL, and an older build that opens the
+    /// same file simply does not read the column.
+    struct AddedColumn: Equatable {
+        let table: String
+        let column: String
+        let type: String
+    }
+
+    static let addedColumns: [AddedColumn] = [
+        // The ECU a live sample came from (reply header, "7E8"). The desktop's migration 0004_sample_ecu.
+        AddedColumn(table: "telemetry_samples", column: "ecu", type: "TEXT"),
+    ]
+
+    /// The `ALTER TABLE` statements an existing database still needs, given the columns each table has.
+    static func migrations(existing: [String: Set<String>]) -> [String] {
+        addedColumns.compactMap { c in
+            guard let columns = existing[c.table], !columns.contains(c.column) else { return nil }
+            return "ALTER TABLE \(c.table) ADD COLUMN \(c.column) \(c.type);"
+        }
+    }
+
     static let statements: [String] = [
         """
         CREATE TABLE IF NOT EXISTS vehicles (
@@ -52,7 +75,8 @@ enum Schema {
           ts REAL NOT NULL,
           value REAL,
           latency_ms REAL,
-          error TEXT
+          error TEXT,
+          ecu TEXT
         );
         """,
         "CREATE INDEX IF NOT EXISTS samples_session ON telemetry_samples(session_id, signal, ts);",

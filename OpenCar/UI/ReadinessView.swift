@@ -17,6 +17,7 @@ struct ReadinessView: View {
                 if let r = session.readiness {
                     lamp(r)
                     monitors(r)
+                    if !session.readinessOthers.isEmpty { otherUnits }
                     if let cycle = session.readinessThisCycle { thisCycle(cycle) }
                     note
                     MonitorTestsSection()
@@ -62,7 +63,7 @@ struct ReadinessView: View {
                             .font(.text(.headline))
                             .foregroundStyle(r.milOn == true ? Theme.alert : Theme.ink)
                         Spacer(minLength: 8)
-                        Text("01 01").provenance()
+                        Text(session.readinessECU.map { "01 01 · ECU \($0)" } ?? "01 01").provenance()
                     }
                     .padding(.vertical, 6)
                     .accessibilityElement(children: .combine)
@@ -131,9 +132,45 @@ struct ReadinessView: View {
         VStack(alignment: .leading, spacing: Theme.row) {
             SectionHeader(title: "READINESS_THIS_CYCLE")
             Panel {
-                DataRow(label: "READINESS_MONITORS",
+                // PID 41's "supported" bit means "enabled for this drive cycle", so this is not the count
+                // above: it is how many of the tests that can run on this drive have run (AUD-30).
+                DataRow(label: "READINESS_CYCLE_DONE",
                         value: "\(r.supported.count - r.incomplete.count) / \(r.supported.count)",
                         source: "01 41")
+            }
+        }
+    }
+
+    /// The other ECUs that answered the readiness request. The summary above is one ECU's; a second
+    /// one with its warning-light bit set or a code stored must not be invisible.
+    private var otherUnits: some View {
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "READINESS_OTHER_UNITS", count: session.readinessOthers.count)
+            Panel(inset: false) {
+                VStack(spacing: 0) {
+                    ForEach(Array(session.readinessOthers.enumerated()), id: \.element.id) { n, entry in
+                        let alert = entry.status.milOn == true || (entry.status.storedFaultCount ?? 0) > 0
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            StatusLED(color: alert ? Theme.alert : Theme.verified, lit: alert)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("ECU \(entry.ecu)")
+                                    .font(.data(.callout, .medium))
+                                    .foregroundStyle(Theme.ink)
+                                Text(String(format: String(localized: "READINESS_OTHER_UNIT_LINE"),
+                                            String(localized: entry.status.milOn == true ? "LAMP_ON" : "LAMP_OFF"),
+                                            entry.status.storedFaultCount ?? 0, entry.done, entry.total))
+                                    .font(.text(.footnote))
+                                    .foregroundStyle(alert ? Theme.alert : Theme.inkSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 8)
+                        }
+                        .padding(.horizontal, Theme.page)
+                        .padding(.vertical, 11)
+                        .accessibilityElement(children: .combine)
+                        if n != session.readinessOthers.count - 1 { Hairline() }
+                    }
+                }
             }
         }
     }

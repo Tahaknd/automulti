@@ -767,3 +767,8 @@
 "Misfire count, cylinder 3 (current/last cycle)" = "Misfire count, cylinder 3 (current/last cycle)";
 "Misfire count, cylinder 4 (current/last cycle)" = "Misfire count, cylinder 4 (current/last cycle)";
 "DTC_FAILURE_TYPE" = "Failure type: %@";
+
+/* Readiness: this drive cycle, and the other control units */
+"READINESS_CYCLE_DONE" = "Done, of the self-tests enabled on this drive";
+"READINESS_OTHER_UNITS" = "Other control units";
+"READINESS_OTHER_UNIT_LINE" = "%1$@ · stored faults: %2$d · self-tests done: %3$d of %4$d";
