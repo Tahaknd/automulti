@@ -172,9 +172,9 @@ enum VAGScan {
     /// the real `59 02 …`; both arrive, so the first response that decodes is the answer. `read` is true only
     /// when a positive `59 02` was seen — so an empty fault list means "the module reported none", distinct
     /// from "the module did not offer this service", which leaves `read` false.
-    static func faults(_ responses: [EcuResponse]) -> (read: Bool, faults: [UDSFault]) {
+    static func faults(_ responses: [EcuResponse], format: UInt8?) -> (read: Bool, faults: [UDSFault]) {
         for r in responses {
-            if let decoded = try? UDS.faults(r.payload, ecu: r.source) {
+            if let decoded = try? UDS.faults(r.payload, ecu: r.source, format: format) {
                 return (true, decoded)
             }
         }
@@ -182,9 +182,9 @@ enum VAGScan {
     }
 
     /// As `faults`, keeping only records with a fault bit, plus how many records the module listed.
-    static func faultsCounted(_ responses: [EcuResponse]) -> (read: Bool, faults: [UDSFault], records: Int) {
+    static func faultsCounted(_ responses: [EcuResponse], format: UInt8?) -> (read: Bool, faults: [UDSFault], records: Int) {
         for r in responses {
-            if let decoded = try? UDS.faults(r.payload, ecu: r.source) {
+            if let decoded = try? UDS.faults(r.payload, ecu: r.source, format: format) {
                 return (true, decoded.filter { isFault($0.status) }, decoded.count)
             }
         }
@@ -226,6 +226,8 @@ struct VAGModuleResult: Identifiable, Equatable {
     /// "2D" or "FF": the 19 02 status mask that answered; and how many records the module listed.
     var dtcMask: String? = nil
     var dtcRecords: Int? = nil
+    /// The module's DTCFormatIdentifier (`19 01`), nil when it did not say. Decides how codes are shown.
+    var dtcFormat: UInt8? = nil
     /// False when the module answered F190 with zeros.
     var vinStored: Bool? = nil
     /// Other makes: F18A supplier and F18C serial, as the module sent them.

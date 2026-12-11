@@ -101,8 +101,35 @@ enum UDS {
     /// which is what "archived or active" needs.
     static let readByStatusMask: [UInt8] = [0x19, 0x02, 0xFF]
 
-    /// Decodes a positive response: `59 02 <availability mask> [3 DTC bytes + 1 status byte]…`
-    static func faults(_ payload: [UInt8], ecu: String) throws -> [UDSFault] {
+    /// Service 0x19 sub-function 0x01, reportNumberOfDTCByStatusMask. Its answer carries the ECU's
+    /// DTCFormatIdentifier, which says what the three DTC bytes mean.
+    static let formatRequest: [UInt8] = [0x19, 0x01, 0xFF]
+
+    /// DTCFormatIdentifier values (ISO 14229-1 D.3) under which the first two DTC bytes are an SAE J2012 /
+    /// ISO 15031-6 code (`P0171`) and the third its failure type: 0x00 ISO 15031-6, 0x04 SAE J2012-DA
+    /// format 04. Under any other (0x01 ISO 14229-1, 0x02 J1939-73, 0x03 ISO 11992-4) or an unknown one the
+    /// three bytes are the manufacturer's own number, and a P/C/B/U code made of them would be invented.
+    static let j2012Formats: Set<UInt8> = [0x00, 0x04]
+
+    /// The DTCFormatIdentifier from a `59 01 <availability mask> <format> <count hi> <count lo>` answer.
+    static func dtcFormat(_ payload: [UInt8]) -> UInt8? {
+        guard payload.count >= 4, payload[0] == 0x59, payload[1] == 0x01 else { return nil }
+        return payload[3]
+    }
+
+    /// The first format any of the responses states.
+    static func dtcFormat(_ responses: [EcuResponse]) -> UInt8? { responses.lazy.compactMap { dtcFormat($0.payload) }.first }
+
+    /// How a three-byte DTC is shown: `P0171-1C` when the format says J2012, otherwise the three bytes as
+    /// the ECU sent them (`0x16A500`), whose last byte is the failure type.
+    static func render(_ hi: UInt8, _ mid: UInt8, _ lo: UInt8, format: UInt8?) -> String {
+        if let format, j2012Formats.contains(format) { return OBD.j2012Code(hi, mid) + "-" + String(format: "%02X", lo) }
+        return "0x" + String(format: "%02X%02X%02X", hi, mid, lo)
+    }
+
+    /// Decodes a positive response: `59 02 <availability mask> [3 DTC bytes + 1 status byte]…`. `format` is
+    /// the ECU's DTCFormatIdentifier (`formatRequest`); nil (not asked, or not answered) is shown as hex.
+    static func faults(_ payload: [UInt8], ecu: String, format: UInt8?) throws -> [UDSFault] {
         guard payload.count >= 3 else { throw ObdError.unexpected("UDS reply too short") }
         if payload.count >= 3, payload[0] == 0x7f, payload[1] == 0x19 {
             throw ObdError.negative(service: 0x19, nrc: payload[2])
@@ -117,7 +144,7 @@ enum UDS {
             let hi = payload[i], mid = payload[i + 1], lo = payload[i + 2], status = payload[i + 3]
             i += 4
             if hi == 0 && mid == 0 && lo == 0 { continue }  // padding
-            let code = OBD.j2012Code(hi, mid) + "-" + String(format: "%02X", lo)
+            let code = render(hi, mid, lo, format: format)
             out.append(UDSFault(
                 code: code,
                 raw: Bytes.hex([hi, mid, lo]),

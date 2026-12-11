@@ -834,10 +834,13 @@ final class VehicleSession: ObservableObject {
                 let reply = String(format: "%03X", value + 8)
                 let known = respondingECUs.contains(reply)
                 do {
+                    // The format first (19 01); an ECU that does not answer it has its codes shown as hex.
+                    let format = (try? await a.exchangeTargeted(UDS.formatRequest, to: request, from: reply,
+                                                                 timeout: known ? 2.0 : 1.0)).flatMap(UDS.dtcFormat)
                     let responses = try await a.exchangeTargeted(
                         UDS.readByStatusMask, to: request, from: reply, timeout: known ? 5.0 : 1.5)
                     for r in responses {
-                        found.append(contentsOf: (try? UDS.faults(r.payload, ecu: r.source)) ?? [])
+                        found.append(contentsOf: (try? UDS.faults(r.payload, ecu: r.source, format: format)) ?? [])
                     }
                 } catch let e as ObdError {
                     // A refusal is an answer: the ECU is there and does not offer this service.
@@ -905,7 +908,9 @@ final class VehicleSession: ObservableObject {
         // F197 is read in the probe; these are the rest, in display order, plus the fault-memory read.
         let bodyDIDs: [VAGScan.DID] = vw ? [.partNumber, .software, .hardware, .vin, .coding]
                                           : [.partNumber, .software, .hardware, .vin, .supplier, .serial]
-        let reads = bodyDIDs.map(\.request) + [VAGScan.dtcRequest]
+        // 19 01 first: its DTCFormatIdentifier says whether the 19 02 codes are J2012 codes or the
+        // manufacturer's own three-byte numbers (`UDS.render`).
+        let reads = bodyDIDs.map(\.request) + [UDS.formatRequest, VAGScan.dtcRequest]
         vagProgress = (0, catalogue.count)
 
         vagScanTask = Task { @MainActor in
@@ -941,14 +946,15 @@ final class VehicleSession: ObservableObject {
                         guard let idx = bodyDIDs.firstIndex(of: did) else { return .silent }
                         return VAGScan.classify(answers[idx], did: did)
                     }
-                    var dtcAnswer = answers[bodyDIDs.count]
+                    let dtcFormat = UDS.dtcFormat(answers[bodyDIDs.count])
+                    var dtcAnswer = answers[bodyDIDs.count + 1]
                     var dtcMask = "2D"
                     if VAGScan.refused(dtcAnswer), let all = try? await a.scanModule(
                         request: module.req, reply: module.resp, reads: [VAGScan.dtcRequestAll], timeout: 2.0) {
                         dtcAnswer = all[0]
                         dtcMask = "FF"
                     }
-                    let dtc = VAGScan.faultsCounted(dtcAnswer)
+                    let dtc = VAGScan.faultsCounted(dtcAnswer, format: dtcFormat)
                     let moduleVIN = VAGScan.text(outcome(.vin))
                     // Fault environment (read-only 19 06 per fault): one probe first, so a module that does not
                     // offer it costs one timeout rather than one per fault; the rest in a single exchange.
@@ -982,7 +988,7 @@ final class VehicleSession: ObservableObject {
                         coding: VAGScan.coding(outcome(.coding)),
                         faults: dtc.faults, faultsRead: dtc.read, environments: environments,
                         snapshots: snapshots, vw: vw,
-                        dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil,
+                        dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil, dtcFormat: dtcFormat,
                         vinStored: moduleVIN.map { !VAGScan.isZeroVIN($0) },
                         supplier: Self.supplierText(outcome(.supplier)), serial: VAGScan.text(outcome(.serial))))
                     present += 1
@@ -1428,7 +1434,8 @@ final class VehicleSession: ObservableObject {
                     if let again = try? await a.scanModule(request: m.req, reply: m.resp, reads: [VAGScan.dtcRequest],
                                                            timeout: isBMW ? 0.5 : 2.0),
                        let i = vagModules.firstIndex(where: { $0.req == m.req }) {
-                        let r = isBMW ? BMWScan.faults(again[0]) : VAGScan.faultsCounted(again[0])
+                        let r = isBMW ? BMWScan.faults(again[0])
+                            : VAGScan.faultsCounted(again[0], format: vagModules[i].dtcFormat)
                         vagModules[i].faults = r.faults
                         vagModules[i].faultsRead = r.read
                         vagModules[i].dtcRecords = r.read ? r.records : nil

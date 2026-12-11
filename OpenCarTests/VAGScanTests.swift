@@ -141,31 +141,62 @@ final class VAGScanTests: XCTestCase {
         XCTAssertTrue(VAGScan.isPresent(outcome(fx, "713", .systemName)))
     }
 
+    // MARK: - DTC format identifier (19 01)
+
+    /// The codes are J2012 codes only when the ECU says so (format 0x00 or 0x04); a manufacturer's own
+    /// number is shown as the three bytes it is, with its failure type, never as an invented P/C/B/U code.
+    func testDTCFormatDecidesHowACodeIsShown() throws {
+        XCTAssertEqual(UDS.formatRequest, [0x19, 0x01, 0xFF])
+        XCTAssertTrue(VAGScan.isReadOnly(UDS.formatRequest))
+        XCTAssertTrue(WritePolicy.isAllowedWithoutApproval(UDS.formatRequest))
+        XCTAssertEqual(UDS.dtcFormat([0x59, 0x01, 0xFF, 0x01, 0x00, 0x02]), 0x01)
+        XCTAssertEqual(UDS.dtcFormat([0x59, 0x01, 0x09, 0x00, 0x00, 0x00]), 0x00)
+        XCTAssertNil(UDS.dtcFormat([0x7F, 0x19, 0x12]))
+        XCTAssertNil(UDS.dtcFormat([0x59, 0x02, 0xFF]))
+        XCTAssertEqual(UDS.dtcFormat([EcuResponse(source: "77D", payload: [0x7F, 0x19, 0x78]),
+                                      EcuResponse(source: "77D", payload: [0x59, 0x01, 0xFF, 0x04, 0x00, 0x01])]), 0x04)
+
+        let reply: [UInt8] = [0x59, 0x02, 0xFF, 0x16, 0xA5, 0x00, 0x09, 0x01, 0x71, 0x1C, 0x08]
+        for format: UInt8 in [0x00, 0x04] {
+            XCTAssertEqual(try UDS.faults(reply, ecu: "77D", format: format).map(\.code), ["P16A5-00", "P0171-1C"])
+        }
+        for format: UInt8? in [0x01, 0x02, 0x03, 0x7F, nil] {
+            let faults = try UDS.faults(reply, ecu: "77D", format: format)
+            XCTAssertEqual(faults.map(\.code), ["0x16A500", "0x01711C"], "\(String(describing: format))")
+            XCTAssertEqual(faults.map(\.raw), ["16A500", "01711C"])
+            XCTAssertEqual(faults.map(\.status.raw), [0x09, 0x08])
+        }
+        // The failure type is named for both forms; no J2012 title is made up for a manufacturer number.
+        XCTAssertEqual(FailureType.name(forCode: "0x01711C", turkish: false), FailureType.name(forCode: "P0171-1C", turkish: false))
+        XCTAssertNotNil(FailureType.name(forCode: "0x01711C", turkish: false))
+        XCTAssertNil(DTCInfo.lookup("0x01711C", package: TestData.package, turkish: false).title)
+    }
+
     // MARK: - Fault memory, service 0x19 (scan3.out / scan4.out)
 
     func testFaultMemory() throws {
         let s3 = try parse("scan3")
         let s4 = try parse("scan4")
 
-        let f7E9 = VAGScan.faults(responses(s3, "7E1", "1902FF"))
+        let f7E9 = VAGScan.faults(responses(s3, "7E1", "1902FF"), format: 0x00)
         XCTAssertTrue(f7E9.read); XCTAssertEqual(f7E9.faults.count, 0)   // pending then 59 02 FF
 
-        let f7B0 = VAGScan.faults(responses(s4, "746", "190209"))
+        let f7B0 = VAGScan.faults(responses(s4, "746", "190209"), format: 0x00)
         XCTAssertTrue(f7B0.read); XCTAssertEqual(f7B0.faults.count, 0)   // 59 02 19, mask only
 
-        let f77F = VAGScan.faults(responses(s4, "715", "190209"))
+        let f77F = VAGScan.faults(responses(s4, "715", "190209"), format: 0x00)
         XCTAssertEqual(f77F.faults.count, 5)
         XCTAssertEqual(f77F.faults.first?.code, "P1069-06")
 
-        XCTAssertEqual(VAGScan.faults(responses(s4, "757", "190209")).faults.count, 4)
+        XCTAssertEqual(VAGScan.faults(responses(s4, "757", "190209"), format: 0x00).faults.count, 4)
 
-        let f7DD = VAGScan.faults(responses(s4, "773", "190209"))
+        let f7DD = VAGScan.faults(responses(s4, "773", "190209"), format: 0x00)
         XCTAssertEqual(f7DD.faults.count, 1)
         XCTAssertEqual(f7DD.faults.first?.code, "P0015-99")
         XCTAssertEqual(f7DD.faults.first?.status.raw, 0x08)
 
         // A large multi-frame 59 02 must reassemble and decode without throwing.
-        let f77D = VAGScan.faults(responses(s3, "713", "1902FF"))
+        let f77D = VAGScan.faults(responses(s3, "713", "1902FF"), format: 0x00)
         XCTAssertTrue(f77D.read)
         XCTAssertGreaterThan(f77D.faults.count, 10)
     }

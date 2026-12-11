@@ -22,6 +22,11 @@ enum FailureType {
     /// The failure-type byte of a code written `Pxxxx-ff`. Nil for a code that is not J2012-shaped: a
     /// manufacturer's own fault number has no failure-type byte, whatever its last two digits are.
     static func name(forCode code: String, turkish: Bool = AppLanguage.isTurkish) -> String? {
+        // A manufacturer's three-byte number (`0x16A500`, `UDS.render`): ISO 14229-1 makes its last byte
+        // the failure type as well.
+        if code.hasPrefix("0x"), code.count == 8, let value = UInt32(code.dropFirst(2), radix: 16) {
+            return name(UInt8(value & 0xFF), turkish: turkish)
+        }
         let parts = code.split(separator: "-", omittingEmptySubsequences: false)
         guard parts.count == 2, parts[0].count == 5, let letter = parts[0].first, "PCBU".contains(letter),
               parts[1].count == 2, let b = UInt8(parts[1], radix: 16)
