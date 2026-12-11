@@ -18,7 +18,7 @@
 "SHOW_ALL" = "other devices hidden — show all";
 "show only adapters" = "Show only adapters";
 "NO_EVIDENCE" = "nothing in its advertisement names an OBD adapter";
-"READ_ONLY_NOTE" = "Read-only. AutoMulti sends standard OBD-II read requests and nothing else; it never writes to the vehicle.";
+"READ_ONLY_NOTE" = "Read-only by default: AutoMulti sends read requests and nothing else. Writes (clearing faults, coding) exist only in Pro mode, and each one is sent only after you approve it.";
 "last attempt failed" = "last attempt failed";
 "connecting" = "Connecting";
 

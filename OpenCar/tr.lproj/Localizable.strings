@@ -18,7 +18,7 @@
 "SHOW_ALL" = "cihaz daha gizlendi — hepsini göster";
 "show only adapters" = "Sadece adaptörleri göster";
 "NO_EVIDENCE" = "yayınında OBD adaptörü olduğuna dair bir şey yok";
-"READ_ONLY_NOTE" = "Salt okuma. AutoMulti yalnızca standart OBD-II okuma isteği gönderir; araca hiçbir şey yazmaz.";
+"READ_ONLY_NOTE" = "Varsayılan olarak salt okuma: AutoMulti yalnızca okuma isteği gönderir. Yazma işlemleri (arıza silme, kodlama) yalnızca Pro modda vardır ve her biri ancak siz onayladıktan sonra gönderilir.";
 "last attempt failed" = "son deneme başarısız";
 "connecting" = "Bağlanıyor";
 

@@ -5,13 +5,12 @@ A native iPhone app that talks to an OBD-II adapter and reports what the vehicle
 It is a measurement instrument, not a car-care app. The codebase is still called OpenCar, which is
 the name of the desktop engine it is ported from; AutoMulti is what ships.
 
-It never writes to the vehicle. It reads what SAE J1979 (standard OBD-II) defines, and — on ISO 15765-4
-CAN cars from the VW group — it also runs a read-only manufacturer scan of the other control modules over
-their own UDS (ISO 14229) services, reading each module's identity, software and fault memory. Both paths
-send only read services: J1979 modes 01/03/06/07/09/0A, and UDS 0x22 (ReadDataByIdentifier) and 0x19
-(ReadDTCInformation). That is enforced in code, not by convention — one allowlist, checked on the wire
-(`Elm327Adapter.readOnlyServices`). It never writes, codes, resets, erases, unlocks SFD or attempts
-security access; where a module's coding is locked it is shown as "locked" and left alone.
+It is read-only by default. It reads what SAE J1979 (standard OBD-II) defines, and on CAN cars it also
+reads the manufacturer's other control modules over their own UDS (ISO 14229) services: identity, software
+and fault memory. Without Pro mode only read services leave the phone (J1979 modes 01/03/06/07/09/0A, UDS
+0x22 / 0x19, and the brand modules' 0x21 / 0x1A), enforced in code by one policy checked on the wire
+(`WritePolicy`). Writes (Mode 04, module fault clears, coding / DID writes) exist only in Pro mode and each
+one is sent only after the person approves it; security access is never brute-forced.
 
 ## What it does
 
@@ -27,7 +26,7 @@ security access; where a module's coding is locked it is shown as "locked" and l
   Each module is shown by the name it declares for itself (DID F197), with its part/software/hardware
   numbers, coding (or "locked" behind SFD) and its own fault memory with status. A catalogue of known
   addresses ships in the bundle (`OpenCar/Resources/vag-module-catalog.json`); an optional full sweep of
-  0x700–0x7DF is offered too. Strictly read-only — services 0x22 and 0x19 only.
+  0x700–0x7DF is offered too. The scan itself is read-only — services 0x22 and 0x19 only.
 - **MARK**: one press stamps the instant you feel the car shake against what the engine was reporting.
 - Shows every byte exchanged with the adapter, so a failure can be diagnosed instead of guessed at.
 
