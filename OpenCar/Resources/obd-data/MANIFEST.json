@@ -38,7 +38,7 @@
     "brands/toyota/bz4x_etnga.json": "bf5882f5a19cb1e2788ec22ab94cce5c40ecb4739cf08b56b402ef4f5958ab44",
     "brands/toyota/obdb_toyota.json": "3eece4f6a763fa5cc58e21e0bfc33150e74415c95a63e84cf3c97510771c1e58",
     "brands/vag/eup_ev.json": "27aabb33ab6d52149c8e2f5a6a61bf5ea618a2695c665ae01f0843fcafb649d6",
-    "brands/vag/features.json": "76ad7355677c049ad59ebc15c4458e851a888ebf47fcebe23cfb6374e296d923",
+    "brands/vag/features.json": "b6c652532c69dde27101a240dbfe7512550bc524aabeca8b63e4005f5af436fc",
     "brands/vag/identification.json": "f14af2f9be0f5958fa0f1c6940e13883fbcbdd81dc7edf514e73d535b70d9a3c",
     "brands/vag/meb_id.json": "304a6ed82b3cb17e81e16fecd5c1610c7b3c7becfc27257447b24b6cb7feacef",
     "brands/vag/obdb_vag_engine.json": "867faf135eed31cc2aecf36b4eaf2d051b45d1fb01337bd90f82132f6814a13f",
@@ -62,5 +62,5 @@
     "uds/services.json": "888086a7d29a5a468a530e5e6814055ca9e2739853a2ca6a593e4e6a7beb2399"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.5"
+  "version": "2026.12.6"
 }

@@ -31,7 +31,7 @@ final class CodingFeaturesTests: XCTestCase {
     func testGoldenVectors() throws {
         let file = try JSONValue.parse(Data(contentsOf: TestData.vectorRoot.appendingPathComponent("vectors/coding_features.json")))
         let vectors = try XCTUnwrap(file["vectors"]?.array)
-        XCTAssertEqual(vectors.count, 57)
+        XCTAssertEqual(vectors.count, 58)
         let catalog = Self.catalog()
         XCTAssertFalse(catalog.features.isEmpty, "the catalogue did not load")
         var ran = ["state": 0, "apply": 0, "select": 0]
@@ -76,7 +76,7 @@ final class CodingFeaturesTests: XCTestCase {
             }
             ran[op, default: 0] += 1
         }
-        XCTAssertEqual(ran, ["state": 20, "apply": 16, "select": 21])
+        XCTAssertEqual(ran, ["state": 20, "apply": 16, "select": 22])
     }
 
     // MARK: - The catalogue cannot smuggle

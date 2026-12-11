@@ -2352,6 +2352,40 @@
    }
   },
   {
+   "note": "catalog: our A3 8Y as its VIN names it (positions 7-8 'GY', not the type code 8Y): fuel-to-fill display is available",
+   "op": "select",
+   "feature": "vag.refuel_quantity_display",
+   "car": {
+    "platform": "MQB_EVO",
+    "vin_chassis": "GY",
+    "model_year": 2024
+   },
+   "modules": {
+    "17": {
+     "part_number": "8Y0920790D",
+     "system_name": "FBenRDW------",
+     "values": {
+      "0600": "8CA418406F9000081680A2402000000808000400"
+     }
+    },
+    "09": {
+     "part_number": "5WA937086BR",
+     "system_name": "BCM37w_M",
+     "values": {
+      "0600": null
+     }
+    },
+    "A5": {
+     "system_name": "MQB MFK 3.0",
+     "values": {}
+    }
+   },
+   "expect": {
+    "availability": "available",
+    "variant": 2
+   }
+  },
+  {
    "note": "catalog: our A3 8Y cluster coding, fuel-to-fill display is off",
    "op": "state",
    "feature": "vag.refuel_quantity_display",

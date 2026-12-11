@@ -3183,7 +3183,8 @@
               "MQB_EVO"
             ],
             "vin_chassis": [
-              "8Y"
+              "8Y",
+              "GY"
             ]
           },
           "sfd": "required",
@@ -3368,7 +3369,8 @@
               "MQB_EVO"
             ],
             "vin_chassis": [
-              "8Y"
+              "8Y",
+              "GY"
             ]
           },
           "sfd": "unknown",
