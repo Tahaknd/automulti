@@ -32,6 +32,8 @@ final class CarOps: ObservableObject {
         var isVAG = false
         /// The modules of this connection's scan, once one has finished; empty before.
         var scan: [VAGModuleResult] = []
+        /// The module scan or a fault clear holds the adapter.
+        var busyElsewhere = false
     }
 
     enum Problem: LocalizedError, Equatable {
@@ -139,7 +141,9 @@ final class CarOps: ObservableObject {
         self.package = package
     }
 
-    private var catalog: FeatureEngine.Catalog { FeatureEngine.catalog("vag", package: package) }
+    /// The catalogue to use instead of the package's (tests).
+    var catalogOverride: FeatureEngine.Catalog?
+    private var catalog: FeatureEngine.Catalog { catalogOverride ?? FeatureEngine.catalog("vag", package: package) }
 
     /// A new connection: nothing of the last one carries over.
     func attach(_ adapter: Elm327Adapter) {
@@ -420,6 +424,7 @@ final class CarOps: ObservableObject {
         let ctx = context()
         guard let vid = ctx.vehicleID else { throw Problem.noVehicle }
         guard capture?.state != "running" else { throw Problem.captureRunning }
+        guard !ctx.busyElsewhere, !writing else { throw Problem.busy }
         let found = inventory().modules
         guard !found.isEmpty else { throw Problem.noModules }
         var done = Set<String>()
@@ -450,7 +455,7 @@ final class CarOps: ObservableObject {
         for m in found {
             if done.contains(m.req) { continue }
             if cancelRequested { status = "cancelled"; finished = false; break }
-            guard await a.connected, adapter === a else { failure = String(localized: "BACKUP_ADAPTER_GONE"); finished = false; break }
+            guard adapter === a else { failure = String(localized: "BACKUP_ADAPTER_GONE"); finished = false; break }
             capture?.module = m.req
             do {
                 let module = try await captureModule(ModuleRef(req: m.req, resp: m.resp, vagAddress: m.vagAddress, name: m.name, nameTR: m.nameTR),
@@ -625,7 +630,12 @@ final class CarOps: ObservableObject {
 
     private func requirePro() throws {
         _ = try require()
-        guard context().proMode else { throw Problem.proOff }
+        let ctx = context()
+        guard ctx.proMode else {
+            approvals.revokeAll()
+            throw Problem.proOff
+        }
+        guard !ctx.busyElsewhere, !writing, capture?.state != "running" else { throw Problem.busy }
     }
 
     /// The common second half of preparing a batch: gates, backups, the listed approval, the confirmation.
@@ -1078,7 +1088,11 @@ final class CarOps: ObservableObject {
     /// when the module turns out to hold its new value, then the writes made before it (the listed old
     /// bytes, journalled as undo). The result says, per module, what it holds now.
     func run(_ token: String?) async throws -> Result {
-        guard !writing else { throw Problem.busy }
+        guard !writing, capture?.state != "running", !context().busyElsewhere else { throw Problem.busy }
+        guard context().proMode else {
+            approvals.revokeAll()   // Pro mode was switched off: nothing that was approved survives it
+            throw Problem.proOff
+        }
         let grant = try approvals.consume(token, connection: connection)
         writing = true
         setBusy(true)

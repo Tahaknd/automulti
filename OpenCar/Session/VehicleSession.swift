@@ -180,7 +180,31 @@ final class VehicleSession: ObservableObject {
     /// The vehicle this connection belongs to, recognised from what it reported.
     @Published var vehicle: VehicleRecord?
 
-    private var adapter: Elm327Adapter?
+    private var adapter: Elm327Adapter? {
+        // Backups taken, values read, refusals and approvals belong to one connection.
+        didSet {
+            guard adapter !== oldValue else { return }
+            if let adapter { ops.attach(adapter) } else { ops.detach() }
+        }
+    }
+    /// Backup mode, the named features and every write to a module (`CarOps`).
+    private(set) lazy var ops: CarOps = {
+        let ops = CarOps(log: log)
+        ops.context = { [weak self] in
+            guard let self else { return CarOps.Context() }
+            return CarOps.Context(vin: self.vin, modelYear: self.vehicle?.modelYear ?? VehicleID.statedModelYear(self.vin),
+                                  vehicleID: self.store.vehicleID, sessionID: self.store.sessionID,
+                                  adapterName: self.identity["elm_version"], proMode: self.proMode,
+                                  isVAG: self.vagApplicable && ScanFamily.of(vin: self.vin) == .vag,
+                                  scan: self.vagScanning ? [] : self.vagModules, busyElsewhere: self.vagScanning || !self.clearingModules.isEmpty)
+        }
+        ops.setBusy = { [weak self] busy in self?.pollPaused = busy }
+        ops.codingChanged = { [weak self] req, coding in
+            guard let self, let i = self.vagModules.firstIndex(where: { $0.req.uppercased() == req }) else { return }
+            self.vagModules[i].coding = .bytes(VAGTools.spaced(coding))
+        }
+        return ops
+    }()
     private var loop: Task<Void, Never>?
     private var startedAt = Date()
     /// Readings written to the store this session. What the review gate judges "it worked" by.
@@ -449,6 +473,7 @@ final class VehicleSession: ObservableObject {
             loadBrandChoice()
             loadBrandIndex()
             phase = .live
+            ops.surfaceInterruptedWrites()
         } catch {
             if Task.isCancelled { return }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -518,6 +543,8 @@ final class VehicleSession: ObservableObject {
                     resumes += 1
                     log.record(.info, "the link is back after \(Int(Date().timeIntervalSince(lostAt).rounded())) s: the same session goes on")
                     phase = .live
+                    ops.surfaceInterruptedWrites()
+            ops.surfaceInterruptedWrites()
                     return a
                 case .other:
                     log.record(.error, "another vehicle answers on this adapter: the session is ended")
@@ -2056,93 +2083,9 @@ final class VehicleSession: ObservableObject {
 
     // MARK: - Pro-mode writes (coding / adaptation / any DID)
 
-    @Published private(set) var writeJournal = WriteJournal()
-    @Published var writingModule: String?
-
-    enum WriteBlock: LocalizedError {
-        case proOff, moving, speedUnknown, safetyAck(String), guardrail([String]), busy
-        var errorDescription: String? {
-            switch self {
-            case .proOff: return String(localized: "WRITE_NEEDS_PRO")
-            case .moving: return String(localized: "WRITE_STATIONARY")
-            case .speedUnknown: return String(localized: "WRITE_SPEED_UNKNOWN")
-            case .safetyAck(let system): return String(format: String(localized: "WRITE_SAFETY_ACK"), system)
-            case .guardrail(let problems): return problems.joined(separator: "\n")
-            case .busy: return String(localized: "WRITE_BUSY")
-            }
-        }
-    }
-
-    /// Writes one data identifier of a scanned module (Pro mode, stationary, confirmed on screen). The value it
-    /// replaces is stored in the write journal before the write is sent, so it can be undone. A safety-relevant
-    /// module (engine, gearbox, steering, brakes, airbag…) also needs the user's explicit acknowledgement; a VW
-    /// coding that breaks a module's known consistency rules (MK60EC1 checksums / VIN bytes) is not sent.
-    func writeModuleDID(_ m: VAGModuleResult, did: UInt16, value: [UInt8], expectOld: [UInt8]?, loginCode: UInt32?,
-                        safetyAcknowledged: Bool, undoOf: UUID? = nil) async throws -> CodingWrite.Result {
-        guard let a = adapter, isLive else { throw TransportError.failed(String(localized: "NOT_CONNECTED")) }
-        guard proMode else { throw WriteBlock.proOff }
-        guard writingModule == nil else { throw WriteBlock.busy }
-        // Claimed before the first await: two taps must not both get past the speed check.
-        writingModule = m.req
-        defer { writingModule = nil }
-        switch await standingStill(a) {
-        case .stationary: break
-        case .moving: throw WriteBlock.moving
-        case .unknown: throw WriteBlock.speedUnknown
-        }
-        if let system = ModuleSafety.critical(m), !safetyAcknowledged { throw WriteBlock.safetyAck(system) }
-        if did == CodingWrite.codingDID, m.vw, let old = expectOld {
-            let problems = VAGTools.codingWriteGuard(vagAddress: m.vagAddress, oldHex: VAGTools.spaced(old),
-                                                     newHex: VAGTools.spaced(value), vin: vin)
-            if !problems.isEmpty { throw WriteBlock.guardrail(problems) }
-        }
-        let entryID = UUID()
-        let base = WriteJournal.Entry(id: entryID, vin: vin, req: m.req, resp: m.resp, module: m.friendlyName,
-                                      did: String(format: "%04X", Int(did)), oldHex: "", newHex: VAGTools.spaced(value),
-                                      undoOf: undoOf)
-        var begun: Bool { writeJournal.entries.contains { $0.id == entryID } }
-        do {
-            let result = try await a.writeDID(
-                request: m.req, reply: m.resp, did: did, value: value, expectOld: expectOld, loginCode: loginCode,
-                pro: proMode, confirmed: true,
-                onBackup: { @MainActor old in
-                    var e = base
-                    e.oldHex = VAGTools.spaced(old)
-                    try self.writeJournal.begin(e)
-                })
-            if begun { writeJournal.finish(entryID, verified: result.verified, outcome: result.verified ? .verified : .unverified) }
-            log.record(result.verified || result.unchanged ? .info : .error,
-                       String(format: "%@: DID %04X ", m.req, Int(did))
-                       + (result.unchanged ? "already had this value" : result.verified ? "written and verified" : "written, read-back differs"))
-            if result.verified, !result.unchanged, did == CodingWrite.codingDID,
-               let i = vagModules.firstIndex(where: { $0.req == m.req }) {
-                vagModules[i].coding = .bytes(VAGTools.spaced(value))
-            }
-            return result
-        } catch {
-            // What the journal says must be what is known: a module that refused did not change, a module
-            // that never gave a final answer may have. Neither is recorded as the other.
-            if begun {
-                switch error as? CodingWrite.Refusal {
-                case .writeRefused(.some): writeJournal.finish(entryID, verified: false, outcome: .refused)
-                case .outcomeUnknown: writeJournal.finish(entryID, verified: false, outcome: .unknown)
-                default: writeJournal.finish(entryID, verified: false, outcome: .unverified)
-                }
-            }
-            log.record(.error, String(format: "%@: DID %04X not written: ", m.req, Int(did))
-                       + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription))
-            throw error
-        }
-    }
-
-    /// Writes an entry's old value back (the module must still hold what the entry wrote).
-    func undoWrite(_ entry: WriteJournal.Entry, module m: VAGModuleResult, loginCode: UInt32?,
-                   safetyAcknowledged: Bool) async throws -> CodingWrite.Result {
-        guard let did = UInt16(entry.did, radix: 16), let old = VAGTools.hexBytes(entry.oldHex),
-              let new = VAGTools.hexBytes(entry.newHex) else { throw TransportError.failed("unreadable journal entry") }
-        return try await writeModuleDID(m, did: did, value: old, expectOld: new, loginCode: loginCode,
-                                        safetyAcknowledged: safetyAcknowledged, undoOf: entry.id)
-    }
+    // Every write to a module — a value typed in under "Advanced", a named feature, a restore, an undo — is
+    // prepared and run by `ops` (`CarOps`): one listed, single-use approval, the backup gate, the journal.
+    // There is no other write path to a module's data in this app.
 
     // MARK: - Clearing fault codes
 
