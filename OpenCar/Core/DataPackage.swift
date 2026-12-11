@@ -358,6 +358,16 @@ final class DataPackage: @unchecked Sendable {
         table("elm_protocols") { read("elm327/commands.json", as: ElmCommandsFile.self)?.protocols.items ?? [] }
     }
 
+    /// The recommended start-up sequence (`elm327/commands.json` `init_sequence`), in file order.
+    var elmInitSequence: [ElmInitStep] {
+        table("elm_init") { read("elm327/commands.json", as: ElmCommandsFile.self)?.initSequence?.items ?? [] }
+    }
+
+    /// The clone fingerprint probes (`elm327/adapters.json` `clone_probes`).
+    var elmCloneProbes: [ElmCloneProbe] {
+        table("elm_clone_probes") { read("elm327/adapters.json", as: ElmAdaptersFile.self, optional: true)?.cloneProbes.items ?? [] }
+    }
+
     func elmProtocol(_ id: Character) -> ElmProtocolDef? {
         elmProtocols.first { $0.id == String(id).uppercased() }
     }
@@ -1083,7 +1093,69 @@ struct ElmProtocolDef: Decodable, Equatable {
 struct ElmCommandsFile: Decodable, PackageFile {
     let schema: Int
     let protocols: LossyList<ElmProtocolDef>
-    var dropped: Int { protocols.dropped }
+    let initSequence: LossyList<ElmInitStep>?
+    var dropped: Int { protocols.dropped + (initSequence?.dropped ?? 0) }
+
+    enum CodingKeys: String, CodingKey {
+        case schema, protocols
+        case initSequence = "init_sequence"
+    }
+}
+
+/// One step of the recommended start-up sequence. The schema has no timeout field: the file gives each
+/// step's timeout in its `why` text ("Timeout 2 s."), and `timeout` reads it from there.
+struct ElmInitStep: Decodable, Equatable {
+    let cmd: String
+    let why: String
+    let onError: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        cmd = try c.string("cmd")
+        why = c.optionalString("why") ?? ""
+        onError = c.optionalString("on_error")
+    }
+
+    init(cmd: String, why: String) {
+        self.cmd = cmd
+        self.why = why
+        self.onError = nil
+    }
+
+    /// The step's timeout in seconds, when its text states one as "Timeout <n> s".
+    var timeout: TimeInterval? {
+        guard let at = why.range(of: "Timeout ") else { return nil }
+        let number = why[at.upperBound...].prefix { $0.isNumber || $0 == "." }
+        let rest = why[at.upperBound...].dropFirst(number.count)
+        guard rest.hasPrefix(" s"), let seconds = TimeInterval(number), seconds > 0, seconds <= 120 else { return nil }
+        return seconds
+    }
+}
+
+/// One clone fingerprint probe (`elm327/adapters.json`): the command, what a genuine chip answers, and
+/// what gives a clone away.
+struct ElmCloneProbe: Decodable, Equatable {
+    let cmd: String
+    let genuine: String
+    let tells: String
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        cmd = try c.string("cmd")
+        genuine = c.optionalString("genuine") ?? ""
+        tells = c.optionalString("tells") ?? ""
+    }
+}
+
+struct ElmAdaptersFile: Decodable, PackageFile {
+    let schema: Int
+    let cloneProbes: LossyList<ElmCloneProbe>
+    var dropped: Int { cloneProbes.dropped }
+
+    enum CodingKeys: String, CodingKey {
+        case schema
+        case cloneProbes = "clone_probes"
+    }
 }
 
 // MARK: - OBDonUDS

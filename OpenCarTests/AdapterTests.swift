@@ -153,16 +153,17 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(stream.requests, ["22F190"])
     }
 
-    /// A clone returns to its prompt with only the pending frame: the answer is lost, and the app says so
-    /// by handing back the pending frame — it does not send the request again.
+    /// A clone returns to its prompt with only the pending frame. A read may be asked twice: it is, once,
+    /// with the adapter's long wait — and when that brings nothing better either, the app says so by
+    /// handing back the pending frame. There is no third try.
     @MainActor
-    func testPendingOnlyBlockIsNotRetried() async throws {
+    func testPendingOnlyReadIsAskedOnceMoreAndNoMore() async throws {
         let stream = ScriptedStream()
         stream.script["22F190"] = ok("7E8 03 7F 22 78")
         let a = adapter(stream)
         let answer = try await a.exchange([0x22, 0xF1, 0x90])
         XCTAssertEqual(answer.map(\.payload), [[0x7F, 0x22, 0x78]])
-        XCTAssertEqual(stream.requests, ["22F190"])
+        XCTAssertEqual(stream.requests, ["22F190", "22F190"])
     }
 
     /// A timeout with nothing pending is a timeout.
