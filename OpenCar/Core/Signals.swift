@@ -402,6 +402,9 @@ enum Signals {
     /// Slower than the hand-picked intervals above on purpose: these are the long tail, and every extra
     /// request on a 10-per-second link is taken from the signals a person is actually watching.
     static let packIntervals: [String: TimeInterval] = ["fast": 2.0, "medium": 10.0, "slow": 60.0, "static": 600.0]
+    /// The package's PIDs beyond the hand-picked set join the poll in the slow tier at the fastest, and
+    /// share the scheduler's long-tail budget: more identifiers, not more traffic.
+    static let packFloor: TimeInterval = 60.0
 
     /// PIDs read once for the vehicle's identity (`VehicleID`), not polled.
     static let identityPids: Set<UInt8> = [0x13, 0x1c, 0x1d, 0x51]
@@ -421,7 +424,7 @@ enum Signals {
                     category: pid.category ?? "other", identifier: "01 \(Bytes.hx(Int(pid.id)))",
                     dataType: field.labels == nil ? "formula" : "enum", formula: field.formula ?? "",
                     unit: field.unit ?? "", reference: pid.source ?? j1979,
-                    status: .standard, defaultInterval: packIntervals[pid.tier ?? ""] ?? 10.0,
+                    status: .standard, defaultInterval: max(packIntervals[pid.tier ?? ""] ?? 10.0, packFloor),
                     pid: pid.id, mid: nil, tid: nil, lo: field.min, hi: field.max,
                     decoder: { data in
                         // Absent (support bit clear, not-used marker, short answer) is not zero: throw, and
@@ -485,4 +488,56 @@ enum Signals {
         "maf", "o2s1_lambda", "vehicle_speed", "intake_air_temp",
         "misfire_cyl1", "misfire_cyl2", "misfire_cyl3", "misfire_cyl4",
     ]
+}
+
+/// An ECU's own maximum values (PIDs 4F and 50, SAE J1979-DA): a non-zero byte replaces the default
+/// scaling of the PIDs it covers; 00 keeps the default. Read once per ECU at discovery.
+///
+/// - lambda of 24–2B, 34–3B and 44 = raw × 4F.A / 65535
+/// - O2 voltage of 24–2B = raw × 4F.B / 65535 V; O2 current of 34–3B = (raw − 32768) × 4F.C / 32768 mA
+/// - MAP (0B) = raw × 4F.D × 10 / 255 kPa; MAF (10) = raw × 50.A × 10 / 65535 g/s
+struct ScalingOverride: Equatable {
+    var lambda: UInt8 = 0
+    var o2Voltage: UInt8 = 0
+    var o2Current: UInt8 = 0
+    var map: UInt8 = 0
+    var maf: UInt8 = 0
+
+    init(pid4F: [UInt8]?, pid50: [UInt8]?) {
+        if let d = pid4F, d.count >= 4 { (lambda, o2Voltage, o2Current, map) = (d[0], d[1], d[2], d[3]) }
+        if let d = pid50, let a = d.first { maf = a }
+    }
+
+    var isDefault: Bool { lambda == 0 && o2Voltage == 0 && o2Current == 0 && map == 0 && maf == 0 }
+
+    /// The value of signal `key` on `pid` from the PID's data bytes under this ECU's scaling; nil when the
+    /// default applies (the signal's own decoder stands). FFFF stays "not available".
+    func value(pid: UInt8, key: String, _ d: [UInt8]) -> Double? {
+        func u16(_ i: Int) -> Double? {
+            guard d.count > i + 1, d[i] != 0xFF || d[i + 1] != 0xFF else { return nil }
+            return Double(Int(d[i]) << 8 | Int(d[i + 1]))
+        }
+        switch pid {
+        case 0x0B where map != 0:
+            return d.first.map { Double($0) * Double(map) * 10 / 255 }
+        case 0x10 where maf != 0:
+            guard d.count > 1 else { return nil }
+            return Double(Int(d[0]) << 8 | Int(d[1])) * Double(maf) * 10 / 65535
+        case 0x24...0x2B:
+            if key.hasSuffix("_lambda"), lambda != 0 { return u16(0).map { $0 * Double(lambda) / 65535 } }
+            if key.hasSuffix("_voltage"), o2Voltage != 0, d.count > 3 {
+                return Double(Int(d[2]) << 8 | Int(d[3])) * Double(o2Voltage) / 65535
+            }
+            return nil
+        case 0x34...0x3B:
+            if key.hasSuffix("_lambda"), lambda != 0 { return u16(0).map { $0 * Double(lambda) / 65535 } }
+            if key.hasSuffix("_current"), o2Current != 0 { return u16(2).map { ($0 - 32768) * Double(o2Current) / 32768 } }
+            return nil
+        case 0x44 where lambda != 0:
+            guard d.count > 1 else { return nil }
+            return Double(Int(d[0]) << 8 | Int(d[1])) * Double(lambda) / 65535
+        default:
+            return nil
+        }
+    }
 }

@@ -165,4 +165,45 @@ final class SignalsParityTests: XCTestCase {
         XCTAssertEqual(Signals.resolve("egt_b1s1")?.pid, 0x78)   // a PID only the package defines
         XCTAssertNil(Signals.resolve("no_such_signal"))
     }
+
+    // MARK: - SAE J1979-DA: not available, and PID 4F / 50 scaling
+
+    /// FFFF on a wide-band lambda or current is "not available": no value, never 1.99997 or 128 mA.
+    func testNotAvailableIsNoValue() throws {
+        for key in ["o2s1_wr_lambda", "o2s1_lambda", "o2s1_current"] {
+            let s = try XCTUnwrap(Signals.byKey[key])
+            let pid = try XCTUnwrap(s.pid)
+            XCTAssertThrowsError(try Signals.decode(s, [0x41, pid, 0xFF, 0xFF, 0xFF, 0xFF]), key)
+        }
+        let gone = Reading(key: "o2s1_lambda", name: "", value: .nan, unit: "λ", ecu: "7E8", at: Date())
+        XCTAssertEqual(gone.display, "–")
+        XCTAssertFalse(gone.available)
+        XCTAssertEqual(Reading(key: "x", name: "", value: 0, unit: "", ecu: "7E8", at: Date()).display, "0")
+    }
+
+    /// PID 4F / 50 bytes of 00 keep the default; a non-zero byte rescales its PIDs (SAE J1979-DA).
+    func testPID4FAnd50Rescale() {
+        let none = ScalingOverride(pid4F: [0, 0, 0, 0], pid50: [0, 0, 0, 0])
+        XCTAssertTrue(none.isDefault)
+        XCTAssertNil(none.value(pid: 0x0B, key: "map", [100]))
+        let o = ScalingOverride(pid4F: [4, 10, 50, 51], pid50: [200, 0, 0, 0])
+        // MAP: raw x D x 10 / 255 = 100 x 51 x 10 / 255 = 200 kPa.
+        XCTAssertEqual(o.value(pid: 0x0B, key: "map", [100]) ?? 0, 200, accuracy: 1e-9)
+        // MAF: raw x A x 10 / 65535 = 65535 x 200 x 10 / 65535 = 2000 g/s.
+        XCTAssertEqual(o.value(pid: 0x10, key: "maf", [0xFF, 0xFF]) ?? 0, 2000, accuracy: 1e-9)
+        // Lambda: raw x A / 65535; 8000 x 4 / 65535.
+        XCTAssertEqual(o.value(pid: 0x24, key: "o2s1_wr_lambda", [0x1F, 0x40, 0, 0]) ?? 0, 8000.0 * 4 / 65535, accuracy: 1e-12)
+        XCTAssertEqual(o.value(pid: 0x44, key: "lambda_commanded", [0x1F, 0x40]) ?? 0, 8000.0 * 4 / 65535, accuracy: 1e-12)
+        // O2 voltage (24-2B): raw x B / 65535; O2 current (34-3B): (raw - 32768) x C / 32768.
+        XCTAssertEqual(o.value(pid: 0x24, key: "o2s1_wr_voltage", [0, 0, 0xFF, 0xFF]) ?? 0, 10, accuracy: 1e-9)
+        XCTAssertEqual(o.value(pid: 0x34, key: "o2s1_current", [0, 0, 0xC0, 0x00]) ?? 0, 25, accuracy: 1e-9)
+        XCTAssertNil(o.value(pid: 0x34, key: "o2s1_lambda", [0xFF, 0xFF, 0, 0]), "FFFF stays not available")
+        XCTAssertNil(o.value(pid: 0x0C, key: "rpm", [0x1A, 0xF8]), "other PIDs keep their scaling")
+    }
+
+    /// The package's PIDs beyond the hand-picked ones are polled no faster than the slow tier.
+    func testPackOnlySignalsAreSlow() {
+        XCTAssertFalse(Signals.packOnly.isEmpty)
+        XCTAssertTrue(Signals.packOnly.allSatisfy { $0.defaultInterval >= Signals.packFloor })
+    }
 }

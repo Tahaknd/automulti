@@ -25,7 +25,11 @@ struct Reading: Identifiable {
     /// and anything else keeps its decimals with the trailing zeros stripped. Small values keep a third
     /// decimal, because an oxygen-sensor current of a few thousandths of a milliamp is a real reading and
     /// rounding it to "0" would report a dead sensor.
+    /// False when the ECU answered but said "not available" for this value.
+    var available: Bool { value.isFinite }
+
     var display: String {
+        if !available { return "–" }
         if abs(value - value.rounded()) < 0.0005 { return String(format: "%.0f", value) }
         var s = String(format: abs(value) < 1 ? "%.3f" : "%.2f", value)
         while s.hasSuffix("0") { s.removeLast() }
@@ -134,6 +138,8 @@ final class VehicleSession: ObservableObject {
     /// Which ECU announced which Mode 01 PID / Mode 06 monitor. `supportedPids` and `supportedMids` are
     /// the unions; these say whose answer to use when more than one ECU replies.
     @Published private(set) var pidSupport = SupportMap()
+    /// Per ECU, its PID 4F / 50 maximum values when it reported any that change a default scaling.
+    private(set) var scaling: [String: ScalingOverride] = [:]
     @Published private(set) var midSupport = SupportMap()
     /// The PID set as earlier versions discovered it (first answer only). Used for nothing but recognising
     /// a vehicle that gives no VIN, whose stored fingerprint was made from that set.
@@ -212,6 +218,7 @@ final class VehicleSession: ObservableObject {
         supportedPids = []
         supportedMids = []
         pidSupport = SupportMap()
+        scaling = [:]
         midSupport = SupportMap()
         fingerprintPids = []
         startedAt = Date()
@@ -324,6 +331,7 @@ final class VehicleSession: ObservableObject {
         fingerprintPids = pids.firstResponder
         supportedPids = pids.support.all
         log.record(.info, "the vehicle reports \(supportedPids.count) Mode 01 PIDs across \(pids.support.byECU.count) ECU(s)")
+        await readScaling(a)
 
         let mids = await Discovery.walk(service: 0x06) { try await a.exchange($0) }
         respondingECUs.formUnion(mids.responders)
@@ -353,6 +361,25 @@ final class VehicleSession: ObservableObject {
         }
 
         await readIdentity(a)
+    }
+
+    /// PIDs 4F and 50, once, from the ECUs that announced them: a non-zero byte changes how that ECU's
+    /// lambda, O2 voltage / current, MAP and MAF are scaled (`ScalingOverride`).
+    private func readScaling(_ a: Elm327Adapter) async {
+        var f4: [String: [UInt8]] = [:], f50: [String: [UInt8]] = [:]
+        for (pid, keep) in [(UInt8(0x4F), true), (UInt8(0x50), false)] where supportedPids.contains(pid) {
+            for r in (try? await a.exchange([0x01, pid])) ?? [] where pidSupport.byECU[r.source]?.contains(pid) ?? true {
+                guard let data = try? OBD.pidData(r.payload, pid: pid) else { continue }
+                if keep { f4[r.source] = data } else { f50[r.source] = data }
+            }
+        }
+        for ecu in Set(f4.keys).union(f50.keys) {
+            let o = ScalingOverride(pid4F: f4[ecu], pid50: f50[ecu])
+            if !o.isDefault {
+                scaling[ecu] = o
+                log.record(.info, "ECU \(ecu) reports its own maximum values (PID 4F/50); its lambda, O2, MAP and MAF are scaled with them")
+            }
+        }
     }
 
     /// Asks the vehicle what it is, using only identifiers SAE J1979 defines. Nothing is inferred from a
@@ -524,7 +551,11 @@ final class VehicleSession: ObservableObject {
                 var decoded = false
                 for s in fields {
                     do {
-                        let v = try Signals.decode(s, r.payload)
+                        var v = try Signals.decode(s, r.payload)
+                        if let pid = s.pid, let o = scaling[r.source], let data = try? OBD.pidData(r.payload, pid: pid),
+                           let scaled = o.value(pid: pid, key: s.key, data) {
+                            v = scaled
+                        }
                         values[s.key] = Reading(
                             key: s.key, name: s.name, value: v, unit: s.unit, ecu: r.source, at: Date(),
                             label: Signals.label(s, v))
@@ -532,7 +563,11 @@ final class VehicleSession: ObservableObject {
                         decoded = true
                     } catch {
                         // A field the ECU did not announce in its support byte is absent, not zero, and
-                        // absent is the honest thing to record: nothing.
+                        // absent is the honest thing to record: nothing. One that was shown before now
+                        // reads "–" (the ECU says "not available"), never its last number and never 0.
+                        if let old = values[s.key], old.ecu == r.source {
+                            values[s.key] = Reading(key: s.key, name: s.name, value: .nan, unit: s.unit, ecu: r.source, at: Date())
+                        }
                         continue
                     }
                 }
@@ -1340,7 +1375,7 @@ final class VehicleSession: ObservableObject {
     /// a speed that is not known is not a speed of zero. A write or a clear does not rely on this — it asks
     /// the car again (`standingStill`); this is for showing or hiding a control.
     var isStationary: Bool {
-        let speed = readings.first { $0.key == "vehicle_speed" }
+        let speed = readings.first { $0.key == "vehicle_speed" && $0.available }
         return Stationary.verdict(speed: speed?.value, takenAt: speed?.at).allowsWrites
     }
 
