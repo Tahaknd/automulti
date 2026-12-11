@@ -753,3 +753,11 @@
 "VAG_SCAN_NO_VIN" = "Araç VIN bilgisini vermedi, bu yüzden markası bilinmiyor: tüm standart adresler denenir (11-bit 700–7F7, cevap +8; ya da 29-bit 18DAxxF1), her modülün kimliği ve arıza hafızası standart UDS ile okunur. Markaya özel ekler kullanılmaz.";
 "PROTOCOL_CHOICE" = "Araç protokolü";
 "PROTOCOL_AUTOMATIC" = "Otomatik";
+"VAG_SCAN_GENERIC" = "Volkswagen grubundan olmayan bir araç (VIN %@): tüm standart adresler denenir (700–7F7, cevap +8), her modülün kimliği ve arıza hafızası standart UDS ile okunur. VW'ye özel ekler — kodlama, isimli ayarlar, arıza ortamı — burada yok.";
+"VAG_SCAN_BMW" = "BMW (VIN %@): 0x01–0xEF arası her adres D-CAN genişletilmiş adreslemeyle sorgulanır (6F1 + adres, cevap 600 + adres) — kimlik ve arıza hafızası, salt okunur. ATCEA destekleyen bir adaptör gerekir (örn. Vgate iCar Pro, vLinker, OBDLink).";
+
+/* BMW ECU catalogue (PSdZData) */
+"BMW_CHASSIS_PLACEHOLDER" = "BMW kasa kodu (örn. G20)";
+"BMW_CHASSIS_SERIES" = "BMW kataloğu: seri %@. Her adres ECU adıyla gösterilir; aynı adreste birden fazla nesil varsa aday olarak listelenir.";
+"BMW_CATALOG_NAME_NOTE" = "Ad, bu kasa kodu için BMW kataloğundan (PSdZData) geliyor. Aynı adreste birden fazla nesil varsa hepsi listelenir — modül hangisi olduğunu söylemiyor.";
+"BMW_CHASSIS_HINT" = "Her adresi BMW ECU adıyla görmek için kasa kodunu girin (örn. G20, F30).";

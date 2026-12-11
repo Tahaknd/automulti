@@ -1219,6 +1219,10 @@ final class VehicleSession: ObservableObject {
     /// its identification DIDs and fault memory. Read-only: 22 and 19 only.
     private func runBMWScan(_ a: Elm327Adapter) {
         let all = BMWScan.addresses
+        // The BMW catalogue (PSdZData) names each address for the chassis code the user typed (G20 -> S18A);
+        // without one the community table's typical role stays the label.
+        let catalog = BMWCatalog.bundled
+        let series = catalog?.series(forChassis: UserDefaults.standard.string(forKey: BMWCatalog.chassisKey))
         vagProgress = (0, all.count)
         vagScanTask = Task { @MainActor in
             defer {
@@ -1272,12 +1276,13 @@ final class VehicleSession: ObservableObject {
                     var vinStored: Bool?
                     if case .positive(let bytes) = vinOutcome { vinStored = !VAGScan.isZeroVIN(VAGScan.asciiField(bytes)) }
                     let label = "BMW 0x\(hex)"
+                    let catalogName = series.flatMap { catalog?.label(series: $0, address: Int(addr)) }
                     let snapshots = await Self.readSnapshots(a, request: "6F1:\(hex)", reply: "6\(hex):F1",
                                                              faults: dtc.faults, timeout: 0.5)
                     vagModules.append(VAGModuleResult(
                         req: "6F1:\(hex)", resp: "6\(hex):F1", vagAddress: nil,
-                        friendlyName: BMWScan.typicalName(addr, turkish: false) ?? label,
-                        friendlyNameTR: BMWScan.typicalName(addr, turkish: true) ?? label,
+                        friendlyName: catalogName ?? BMWScan.typicalName(addr, turkish: false) ?? label,
+                        friendlyNameTR: catalogName ?? BMWScan.typicalName(addr, turkish: true) ?? label,
                         systemName: nil, partNumber: nil, software: nil, hardware: nil,
                         vin: ident.first { $0.did == .vin }?.value,
                         coding: .unsupported, faults: dtc.faults, faultsRead: dtc.read, snapshots: snapshots, vw: false,

@@ -753,3 +753,11 @@
 "VAG_SCAN_NO_VIN" = "The vehicle did not give its VIN, so its make is not known: every standard address is tried (11-bit 700–7F7 with the reply on +8, or 29-bit 18DAxxF1), and each module's identity and fault memory are read with standard UDS. Make-specific extras are not used.";
 "PROTOCOL_CHOICE" = "Vehicle protocol";
 "PROTOCOL_AUTOMATIC" = "Automatic";
+"VAG_SCAN_GENERIC" = "Not a Volkswagen-group car (VIN %@): every standard address is tried (700–7F7, reply +8), and each module's identity and fault memory are read with standard UDS. VW-only extras — coding, named settings, fault environment — do not apply.";
+"VAG_SCAN_BMW" = "BMW (VIN %@): every address 0x01–0xEF is asked over D-CAN extended addressing (6F1 + address, reply 600 + address) — identity and fault memory, read-only. Needs an adapter with ATCEA (e.g. Vgate iCar Pro, vLinker, OBDLink).";
+
+/* BMW ECU catalogue (PSdZData) */
+"BMW_CHASSIS_PLACEHOLDER" = "BMW chassis code (e.g. G20)";
+"BMW_CHASSIS_SERIES" = "BMW catalogue: series %@. Each address is labelled with its ECU name; where several generations share an address they are listed as candidates.";
+"BMW_CATALOG_NAME_NOTE" = "Name from the BMW catalogue (PSdZData) for this chassis code. Where several generations share the address, all are listed — the module does not say which one it is.";
+"BMW_CHASSIS_HINT" = "Enter the chassis code (e.g. G20, F30) to label each address with its BMW ECU name.";
