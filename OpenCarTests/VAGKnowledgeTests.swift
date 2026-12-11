@@ -103,10 +103,15 @@ final class VAGKnowledgeTests: XCTestCase {
         XCTAssertEqual(plan.last?.req, "7F7")
         XCTAssertFalse(plan.contains { $0.req == "7DF" })
         XCTAssertEqual(plan.first { $0.req == "7E0" }?.resp, "7E8")
-        XCTAssertEqual(plan.count, 247)
+        XCTAssertEqual(plan.count, 236)
+        for reserved in [0x7DF, 0x7E8, 0x7EF, 0x7F4, 0x7F5, 0x7F6] {
+            XCTAssertFalse(plan.contains { $0.req == String(format: "%03X", reserved) }, String(format: "%03X", reserved))
+        }
         XCTAssertEqual(plan.first { $0.req == "7E0" }?.name, "Engine (OBD address)")
         let wide = VAGCatalog.generic(headerLen: 8)
-        XCTAssertEqual(wide.count, 255)
+        XCTAssertEqual(wide.count, 239, "00–32 and 34–EF")
+        XCTAssertFalse(wide.contains { $0.req == "18DA33F1" }, "33 is the functional target")
+        XCTAssertFalse(wide.contains { $0.req == "18DAF0F1" || $0.req == "18DAFFF1" }, "F0–FF are testers")
         XCTAssertEqual(wide.first { $0.req == "18DA10F1" }?.resp, "18DAF110")
         XCTAssertEqual(wide.first { $0.req == "18DA10F1" }?.name, "Engine (OBD address)")
         XCTAssertFalse(wide.contains { $0.req == "18DAF1F1" })

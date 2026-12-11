@@ -90,13 +90,16 @@ struct VAGCatalog: Decodable, Equatable {
         modules = try c.decode([VAGModule].self, forKey: .modules)
     }
 
-    /// Every standard 11-bit physical address for a car of any make: request 0x700–0x7F7 (not the 0x7DF
-    /// broadcast) answering on `req + 8`, the common ISO 15765 pairing (7E0/7E8 is the OBD case). Each module that
-    /// answers names itself via F197; what uses another pairing is not found. Same plan as the desktop engine.
+    /// Every standard 11-bit physical address for a car of any make: request 0x700–0x7F7 answering on
+    /// `req + 8`, the common ISO 15765 pairing (7E0/7E8 is the OBD case). Each module that answers names
+    /// itself via F197; what uses another pairing is not found. Never sent on: the 7DF broadcast, the OBD
+    /// response ids 7E8–7EF (ISO 15765-4 Table 7) and the reserved 7F4–7F6 / 7FA–7FB (ISO 15765-2 Annex B).
     static func generic(headerLen: Int = 3) -> [VAGModule] {
         if headerLen == 8 {
             // 29-bit (ISO 15765-4 normal fixed addressing): request 18DA<target>F1, reply 18DAF1<target>.
-            return (0x00...0xFF).filter { $0 != 0xF1 }.map { n in
+            // ECU addresses are 00–32 and 34–EF (ISO 15765-4 Table 5): 33 is the functional target, F0–FF
+            // the testers' (F1 this one).
+            return (0x00...0xEF).filter { $0 != 0x33 }.map { n in
                 let role = n >= 0x10 && n <= 0x17 ? obdRole(0x7E0 + n - 0x10) : nil
                 return VAGModule(
                     req: String(format: "18DA%02XF1", n), resp: String(format: "18DAF1%02X", n), vagAddress: nil,
@@ -105,7 +108,7 @@ struct VAGCatalog: Decodable, Equatable {
                     obdRange: role != nil)
             }
         }
-        return (0x700...0x7F7).filter { $0 != 0x7DF }.map { req in
+        return (0x700...0x7F7).filter { !notARequestID.contains($0) }.map { req in
             let role = obdRole(req)
             return VAGModule(
                 req: String(format: "%03X", req),
@@ -116,6 +119,9 @@ struct VAGCatalog: Decodable, Equatable {
                 obdRange: role != nil)
         }
     }
+
+    /// 11-bit ids a tester does not send a physical request on.
+    static let notARequestID: Set<Int> = Set([0x7DF] + Array(0x7E8...0x7EF) + Array(0x7F4...0x7F6) + [0x7FA, 0x7FB])
 
     /// The legislated OBD addresses (ISO 15765-4 / SAE J1979): 7E0 (29-bit 0x10) is the engine ECU, 7E1 (0x11)
     /// usually the transmission. Their typical role until the module names itself (F197); same as the desktop.
