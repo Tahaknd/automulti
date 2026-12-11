@@ -106,8 +106,11 @@ final class VAGScanTests: XCTestCase {
 
     func testSweepAddressing() {
         let sweep = VAGCatalog.sweep()
-        XCTAssertEqual(sweep.count, 0x7DF - 0x700 + 1)
+        XCTAssertEqual(sweep.count, 0x775 - 0x700 + 1)
         XCTAssertEqual(sweep.first { $0.req == "757" }?.resp, "7C1")  // 0x757 + 0x6A
+        // No reply in the OBD band: the highest is 0x775 + 0x6A = 0x7DF.
+        XCTAssertEqual(sweep.last?.resp, "7DF")
+        XCTAssertTrue(sweep.allSatisfy { Int($0.resp, radix: 16)! < 0x7E0 && Int($0.req, radix: 16)! >= 0x700 })
     }
 
     // MARK: - Identity decoding (scan2.out)

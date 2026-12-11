@@ -880,7 +880,7 @@ final class VehicleSession: ObservableObject {
     var vagOtherMake: Bool { ScanFamily.of(vin: vin).map { $0 != .vag } ?? true }
 
     /// Runs the manufacturer (VAG) module scan: for each module in the catalogue (or, when `sweep` is set,
-    /// every address in 0x700–0x7DF), probe `22 F197` to see whether anything is there, and if so read its
+    /// every request id 0x700–0x775), probe `22 F197` to see whether anything is there, and if so read its
     /// identity, part/software/hardware numbers, VIN, coding and fault memory. Read-only throughout — only
     /// services 0x22 and 0x19 are sent, enforced both here (`VAGScan`) and on the wire
     /// (`Elm327Adapter.scanModule`). Results stream in as each module completes, and the scan can be

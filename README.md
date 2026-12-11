@@ -26,7 +26,7 @@ one is sent only after the person approves it; security access is never brute-fo
   Each module is shown by the name it declares for itself (DID F197), with its part/software/hardware
   numbers, coding (or "locked" behind SFD) and its own fault memory with status. A catalogue of known
   addresses ships in the bundle (`OpenCar/Resources/vag-module-catalog.json`); an optional full sweep of
-  0x700–0x7DF is offered too. The scan itself is read-only — services 0x22 and 0x19 only.
+  request ids 0x700–0x775 (replies 0x76A–0x7DF) is offered too. The scan itself is read-only — services 0x22 and 0x19 only.
 - **MARK**: one press stamps the instant you feel the car shake against what the engine was reporting.
 - Shows every byte exchanged with the adapter, so a failure can be diagnosed instead of guessed at.
 

@@ -142,11 +142,14 @@ struct VAGCatalog: Decodable, Equatable {
         }
     }
 
-    /// Every physical address in the VAG proprietary range, each paired with its `req + 0x6A` reply, for the
-    /// optional full sweep. Deliberately the whole 0x700–0x7DF span the spec names, including addresses the
-    /// catalogue does not list; the ones with nothing behind them simply stay silent.
+    /// Every request id 0x700–0x775, each paired with its `req + 0x6A` reply (0x76A–0x7DF), for the
+    /// optional full sweep, including addresses the catalogue does not list. Not higher: above 0x775 the
+    /// reply would fall into the OBD band (0x7E0+), where the engine and gearbox answer
+    /// (`docs/manufacturer-diagnostics.md`, the desktop's band; AUD-29).
+    static let sweepRequests = 0x700...0x775
+
     static func sweep() -> [VAGModule] {
-        (0x700...0x7DF).map { req in
+        sweepRequests.map { req in
             VAGModule(
                 req: String(format: "%03X", req),
                 resp: String(format: "%03X", req + 0x6A),
