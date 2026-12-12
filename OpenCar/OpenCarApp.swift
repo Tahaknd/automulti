@@ -35,7 +35,11 @@ struct OpenCarApp: App {
                 // when the app is back (`VehicleSession.enteredBackground`).
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { session.enteredBackground() }
-                    if phase == .active { session.becameActive() }
+                    if phase == .active {
+                        session.becameActive()
+                        // A send the suspension cut off goes out now, not at the next launch.
+                        DataSharing.shared.flush()
+                    }
                 }
                 // Sessions the person chose to share that could not be sent at the time. Does nothing
                 // when sharing is off, because then there is no queue.

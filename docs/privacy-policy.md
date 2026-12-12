@@ -70,7 +70,7 @@ what was deleted. Turning sharing off also discards any sessions still waiting o
 it does not by itself delete what was already sent, which is what the button is for.
 
 Sessions that could not be sent at the time (no signal) wait on the phone and are retried when the app is
-next opened or after the next session, for up to seven days.
+next opened or brought back to the screen, or after the next session, for up to seven days.
 
 ## Permissions
 
