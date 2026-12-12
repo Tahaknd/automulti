@@ -45,7 +45,10 @@
   <li>what the vehicle reported about itself: maker, model year, fuel type, OBD standard, calibration identifiers, the addresses and names of the control units that answered, and which signals it supports;</li>
   <li>the readings taken, the fault codes read, and the times you pressed MARK;</li>
   <li>the raw adapter traffic, i.e. the request and reply text exchanged with the adapter;</li>
-  <li>the app version, the iOS version and the phone's language and region setting;</li>
+  <li>the control-unit scans: each unit's identification, coding and fault memory;</li>
+<li>in Pro mode, every value you write to a control unit with the value it replaced and the result, and the backups of coding and adaptation values read from the car (not your note on them);</li>
+<li>connections that failed, with the error and the traffic up to that point, and why a session ended;</li>
+<li>the app version, the iOS version and the phone's language and region setting;</li>
   <li>a random identifier created on your phone for this purpose (the “install ID”). It is not linked to any other identifier, account or advertising ID.</li>
 </ul>
 <p><strong>The VIN.</strong> The first 11 characters of the VIN (maker, model, model year, plant) are sent as they are. The full VIN is sent in one field only, so the server can turn it into a keyed hash (HMAC-SHA256 with a key held only by the server) and then discard it; the full VIN is never stored. The last six characters, the vehicle's serial number, are removed from the adapter traffic on your phone before anything is sent. Because a keyed hash of a VIN still lets sessions from the same car be grouped together, this data is <strong>pseudonymous</strong> rather than strictly anonymous, and we treat it that way.</p>

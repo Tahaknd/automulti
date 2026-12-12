@@ -47,6 +47,10 @@ be made to work with more of them. The raw adapter traffic is the most useful pa
   identifiers, the addresses and names of the control units that answered, and which signals it supports;
 - the readings taken, the fault codes read, and the times you pressed MARK;
 - the raw adapter traffic, i.e. the request and reply text exchanged with the adapter;
+- the control-unit scans: each unit's identification, coding and fault memory;
+- in Pro mode, every value you write to a control unit with the value it replaced and the result, and the
+  backups of coding and adaptation values read from the car (not your note on them);
+- connections that failed, with the error and the traffic up to that point, and why a session ended;
 - the app version, the iOS version and the phone's language and region setting;
 - a random identifier created on your phone for this purpose (the "install ID"). It is not linked to any
   other identifier, account or advertising ID.
