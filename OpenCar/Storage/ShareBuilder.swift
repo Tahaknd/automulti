@@ -40,6 +40,15 @@ struct ShareCapture {
     /// Whether a VAG module scan was run in this session at all. Drives whether the payload carries a
     /// `modules` key (present, possibly empty, when a scan ran; absent when none did).
     let moduleScanRan: Bool
+    let startedAt: Date
+    /// Why it ended ("user", "background", or the error). Addresses are taken out before it is sent.
+    var endReason: String? = nil
+    /// The Wi-Fi adapter's address, known even when the connection never got as far as `identity`.
+    var host: String? = nil
+    /// Set when there is no stored session: what kind of contact this was. `sessionID` is then a fresh UUID.
+    var attempt: String? = nil
+    var transport: String? = nil
+    var writes: [WriteJournal.Entry] = []
 }
 
 enum ShareBuilder {
@@ -55,6 +64,7 @@ enum ShareBuilder {
     /// Nil when the session must not be sent at all: simulated, a developer's fake adapter, or not found.
     static func build(_ capture: ShareCapture, installID: String,
                       client: SharePayload.Client) throws -> SharePayload? {
+        if let event = capture.attempt { return attempt(capture, event: event, installID: installID, client: client) }
         let db = Database.shared
         guard let head = try db.first(
             "SELECT * FROM diagnostic_sessions WHERE id = ?", [.text(capture.sessionID)]),
@@ -64,7 +74,7 @@ enum ShareBuilder {
 
         let dataSource = head["data_source"]?.stringValue ?? ""
         if dataSource == "simulator" || car["is_simulated"]?.boolValue == true { return nil }
-        if isLoopback(capture.identity["host"]) { return nil }
+        if isLoopback(capture.host ?? capture.identity["host"]) { return nil }
         let vin = car["vin"]?.stringValue ?? capture.vin
         if let vin, developerVINs.contains(vin.uppercased()) { return nil }
 
@@ -75,7 +85,7 @@ enum ShareBuilder {
             dataSource: dataSource,
             transport: SharePayload.transportKind(transportText),
             proto: head["protocol"]?.stringValue ?? capture.identity["protocol"],
-            endReason: nil)
+            endReason: cleanReason(capture))
 
         let stn = capture.identity["stn_version"]
         let adapter = SharePayload.Adapter(
@@ -150,22 +160,13 @@ enum ShareBuilder {
             SharePayload.Event(ts: SharePayload.iso($0), kind: "manual_shake", note: nil)
         }
 
-        let raw = capture.lines.map {
-            SharePayload.TrafficLine(ts: SharePayload.iso($0.at), dir: $0.dir, text: $0.text)
-        }
-        // The VIN as the car reported it in this session too, in case the stored one differs.
-        var traffic = VINRedaction.sanitize(raw, vin: vin)
-        if let other = capture.vin, other.uppercased() != vin?.uppercased() {
-            traffic = VINRedaction.sanitize(traffic, vin: other)
-        }
-        // The app's own lines name the Wi-Fi adapter's address; the address of a box on someone's local
-        // network is not something the server needs.
-        if let host = capture.identity["host"], !host.isEmpty {
-            traffic = traffic.map {
-                var l = $0
-                l.text = l.text.replacingOccurrences(of: host, with: "[host]")
-                return l
-            }
+        let traffic = sanitizedTraffic(capture, vin: vin)
+        let dtcReads = try db.query(
+            "SELECT read_at, kinds, errors FROM dtc_snapshots WHERE session_id = ? ORDER BY read_at",
+            [.text(capture.sessionID)]).map {
+            SharePayload.DTCRead(readAt: SharePayload.iso(epoch: $0["read_at"]?.doubleValue ?? 0),
+                                 kinds: strings($0["kinds"]?.stringValue),
+                                 errors: strings($0["errors"]?.stringValue).map { scrub($0, capture) })
         }
 
         // VAG module-scan results, when a scan ran. The VIN as the car reported it in this session too,
@@ -178,7 +179,96 @@ enum ShareBuilder {
             adapter: adapter, vehicle: vehicle, ecus: ecus, capabilities: capabilities, dtcs: dtcs,
             samples: samples, events: events, traffic: traffic, modules: modules)
         if capture.linesDropped > 0 { payload.truncated = true }
+        if !dtcReads.isEmpty { payload.dtcReads = dtcReads }
+        let writes = writePayload(capture.writes, vin: vin, otherVIN: capture.vin)
+        if !writes.isEmpty { payload.writes = writes }
         return payload
+    }
+
+    /// Contact that never became a session. There is no database row, so this is built from memory alone: how far
+    /// it got, why it ended, what the adapter said and every line exchanged.
+    static func attempt(_ capture: ShareCapture, event: String, installID: String,
+                        client: SharePayload.Client) -> SharePayload? {
+        if isLoopback(capture.host ?? capture.identity["host"]) { return nil }
+        let vin = capture.vin
+        if let vin, developerVINs.contains(vin.uppercased()) { return nil }
+        let reason = cleanReason(capture)
+        let stn = capture.identity["stn_version"]
+        var payload = SharePayload(
+            installID: installID, sessionID: capture.sessionID, client: client,
+            session: .init(startedAt: SharePayload.iso(capture.startedAt), endedAt: SharePayload.iso(Date()),
+                           dataSource: "vehicle", transport: capture.transport,
+                           proto: capture.identity["protocol"], endReason: reason),
+            adapter: .init(identity: stn ?? capture.identity["elm_version"], deviceName: capture.identity["ble_device"],
+                           chip: stn != nil ? "stn" : (capture.identity["elm_version"] != nil ? "elm327" : nil)),
+            vehicle: .init(vin: vin, vinPrefix: VINRedaction.prefix(of: vin), vinSource: vin == nil ? nil : "electronic",
+                           calibrationIDs: allValues(capture.calibrationIDsAll, fallback: capture.calibrationID),
+                           cvns: allValues(capture.cvnsAll, fallback: capture.calibrationVerification)),
+            ecus: capture.respondingECUs.map { .init(address: $0, name: nil, scope: "emissions_only") },
+            capabilities: [], dtcs: [], samples: [], events: [], traffic: sanitizedTraffic(capture, vin: vin),
+            modules: modulePayload(capture.modules, scanRan: capture.moduleScanRan, vin: vin, otherVIN: nil))
+        payload.record = "attempt"
+        payload.attempt = .init(event: event, detail: reason)
+        payload.truncated = capture.linesDropped > 0
+        let writes = writePayload(capture.writes, vin: vin, otherVIN: nil)
+        if !writes.isEmpty { payload.writes = writes }
+        return payload
+    }
+
+    /// The session's lines with the VIN's serial and the adapter's addresses taken out.
+    static func sanitizedTraffic(_ capture: ShareCapture, vin: String?) -> [SharePayload.TrafficLine] {
+        let raw = capture.lines.map {
+            SharePayload.TrafficLine(ts: SharePayload.iso($0.at), dir: $0.dir, text: $0.text)
+        }
+        // The VIN as the car reported it in this session too, in case the stored one differs.
+        var traffic = VINRedaction.sanitize(raw, vin: vin)
+        if let other = capture.vin, other.uppercased() != vin?.uppercased() {
+            traffic = VINRedaction.sanitize(traffic, vin: other)
+        }
+        // The app's own lines and the system's errors can name the adapter's address; the address of a box on
+        // someone's local network, or the id iOS gave a peripheral, is not something the server needs.
+        return traffic.map {
+            guard $0.dir != "tx", $0.dir != "rx" else { return $0 }
+            var l = $0
+            l.text = scrub(l.text, capture)
+            return l
+        }
+    }
+
+    private static let addresses = try! NSRegularExpression(
+        pattern: "[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}", options: [.caseInsensitive])
+
+    private static func scrub(_ text: String, _ capture: ShareCapture) -> String {
+        var t = text
+        for host in [capture.host, capture.identity["host"]] {
+            if let host, !host.isEmpty { t = t.replacingOccurrences(of: host, with: "[host]") }
+        }
+        return addresses.stringByReplacingMatches(
+            in: t, range: NSRange(location: 0, length: (t as NSString).length), withTemplate: "[address]")
+    }
+
+    private static func cleanReason(_ capture: ShareCapture) -> String? {
+        capture.endReason.map { String(VINRedaction.maskSerial(in: scrub($0, capture), vin: capture.vin).prefix(200)) }
+    }
+
+    /// The journal entries as shared. A write of the VIN record itself carries no bytes.
+    static func writePayload(_ entries: [WriteJournal.Entry], vin: String?, otherVIN: String?) -> [SharePayload.Write] {
+        func clean(_ hex: String, _ did: String) -> String {
+            if did.uppercased().hasSuffix("F190") { return VINRedaction.redacted }
+            return VINRedaction.maskSerial(in: VINRedaction.maskSerial(in: hex, vin: vin), vin: otherVIN)
+        }
+        return entries.sorted { $0.date < $1.date }.map {
+            SharePayload.Write(
+                id: $0.id.uuidString.lowercased(), createdAt: SharePayload.iso($0.date), module: $0.req,
+                replyFrom: $0.resp, name: $0.module, did: $0.did, oldHex: clean($0.oldHex, $0.did),
+                newHex: clean($0.newHex, $0.did),
+                state: $0.outcome?.rawValue ?? ($0.verified.map { $0 ? "verified" : "unverified" } ?? "pending"),
+                undoOf: $0.undoOf?.uuidString.lowercased())
+        }
+    }
+
+    private static func strings(_ json: String?) -> [String] {
+        (json?.data(using: .utf8)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
     }
 
     /// Maps the VAG module-scan results into the shared `modules` array. Pure — no I/O — so it is tested on

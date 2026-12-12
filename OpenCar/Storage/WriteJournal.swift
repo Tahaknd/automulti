@@ -2,7 +2,7 @@ import Foundation
 
 /// Every Pro-mode write the app made, with the value it replaced, kept on the phone so a write can be undone.
 /// An entry is stored *before* the write is sent (the backup), then completed with the outcome. Same role as the
-/// desktop's `write_journal`. A JSON file in Application Support; nothing here leaves the phone.
+/// desktop's `write_journal`. A JSON file in Application Support. The entries of a session go with it when sharing is on.
 struct WriteJournal {
     struct Entry: Codable, Equatable, Identifiable {
         var id = UUID()

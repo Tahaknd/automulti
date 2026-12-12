@@ -109,6 +109,7 @@
 		BE3BE3CF1616BCA01C175E85 /* VAGTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = A002ABE094AA1CBEFCEADD7E /* VAGTools.swift */; };
 		C095D20E23E21361599C9C13 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E87860687DB1DFA8BBD6EC45 /* RootView.swift */; };
 		C1C5684800906077C368EA9A /* SharePayloadModuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8F40E7DA1D9668035DE3AF /* SharePayloadModuleTests.swift */; };
+		A77E3B7E5AA0000100000001 /* ShareAttemptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77E3B7E5AA0000100000002 /* ShareAttemptTests.swift */; };
 		C334BAFE0EF8A3F75734F5A2 /* BrandModules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F86ECFB112AFC97CFCD353C /* BrandModules.swift */; };
 		C39DCA8E8A34A7353BF6C251 /* DataSourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEABD0F43CABC677865CB61 /* DataSourcesView.swift */; };
 		C4BEA8467A5F9DB0AAB77CF2 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A91F1042C59894654056EB4 /* SessionStore.swift */; };
@@ -268,6 +269,7 @@
 		DBF63F44727ADC7799DEE815 /* CodingWrite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingWrite.swift; sourceTree = "<group>"; };
 		DE486F9751826C1A3042301C /* WritePolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WritePolicyTests.swift; sourceTree = "<group>"; };
 		DE8F40E7DA1D9668035DE3AF /* SharePayloadModuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePayloadModuleTests.swift; sourceTree = "<group>"; };
+		A77E3B7E5AA0000100000002 /* ShareAttemptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareAttemptTests.swift; sourceTree = "<group>"; };
 		E108C30C313589D9C557B237 /* OBDFaultReadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OBDFaultReadTests.swift; sourceTree = "<group>"; };
 		E25019957A69B9B8897ED9F5 /* Garage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Garage.swift; sourceTree = "<group>"; };
 		E74EEB0245B5E4CB80DDCDE7 /* Gzip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gzip.swift; sourceTree = "<group>"; };
@@ -428,6 +430,7 @@
 				64ED6C418950E0AE64DFBE35 /* ReadinessTests.swift */,
 				0027341E7752C77BFF1E2A85 /* ReviewPromptTests.swift */,
 				DE8F40E7DA1D9668035DE3AF /* SharePayloadModuleTests.swift */,
+				A77E3B7E5AA0000100000002 /* ShareAttemptTests.swift */,
 				0A5A296BD7510EDA7E580DC5 /* SignalsParityTests.swift */,
 				A05B4E3F79EEC4CCD4F010B5 /* UDSIdentTests.swift */,
 				44DD0E9B27FF6B92D7DCE401 /* UDSVectorTests.swift */,
@@ -655,6 +658,7 @@
 				14F7E90D3EC6DDB04E156F47 /* ReadinessTests.swift in Sources */,
 				94E7F6A18BC2226C7A94279B /* ReviewPromptTests.swift in Sources */,
 				C1C5684800906077C368EA9A /* SharePayloadModuleTests.swift in Sources */,
+				A77E3B7E5AA0000100000001 /* ShareAttemptTests.swift in Sources */,
 				4B826F4A328B0568F7C30D52 /* SignalsParityTests.swift in Sources */,
 				BB89882C991AC906C9E2455A /* UDSIdentTests.swift in Sources */,
 				598249E46CCFC3AF65B05DBC /* UDSVectorTests.swift in Sources */,

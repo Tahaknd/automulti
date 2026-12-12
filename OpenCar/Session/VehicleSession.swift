@@ -165,6 +165,9 @@ final class VehicleSession: ObservableObject {
     private var adapter: Elm327Adapter?
     private var loop: Task<Void, Never>?
     private var startedAt = Date()
+    /// True from the tap on Connect until the contact was handed over for sharing (`finishSession`).
+    private var contactOpen = false
+    private var contactHost: String?
     /// Readings written to the store this session. What the review gate judges "it worked" by.
     private var samplesRead = 0
     private var values: [String: Reading] = [:]
@@ -174,16 +177,21 @@ final class VehicleSession: ObservableObject {
     // MARK: - Connect
 
     func connect(ble device: BLEDevice) {
+        contactHost = nil
         start(stream: BLEStream(deviceID: device.id, label: device.name), what: device.name)
     }
 
     func connect(host: String, port: UInt16) {
+        contactHost = host
         start(stream: TCPStream(host: host, port: port), what: "\(host):\(port)")
     }
 
     private func start(stream: ByteStream, what: String) {
         guard phase == .idle || isFailed else { return }
+        finishSession()  // nothing may be left open before the log is cleared
         log.clear()
+        identity = [:]  // the last adapter's answers do not describe this one
+        contactOpen = true
         values = [:]
         readings = []
         marks = []
@@ -261,7 +269,7 @@ final class VehicleSession: ObservableObject {
     func suspend() {
         guard isLive || isConnecting else { return }
         log.record(.error, String(localized: "SUSPENDED_NOTE"))
-        disconnect()
+        disconnect(reason: "background")
         phase = .failed(String(localized: "SUSPENDED_NOTE"))
     }
 
@@ -270,8 +278,8 @@ final class VehicleSession: ObservableObject {
         return false
     }
 
-    func disconnect() {
-        finishSession()
+    func disconnect(reason: String = "user") {
+        finishSession(reason: reason)
         loop?.cancel()
         loop = nil
         let a = adapter
@@ -284,13 +292,18 @@ final class VehicleSession: ObservableObject {
     ///
     /// Taken here and nowhere later: the traffic log and the marks are cleared by the next connection,
     /// and the traffic is the most useful part of a shared session. Safe to call twice; the second call
-    /// finds no open session and does nothing.
-    private func finishSession(failed: Bool = false) {
-        guard let id = store.sessionID else { return }
-        store.end()
-        ReviewPrompt.record(span: Date().timeIntervalSince(startedAt), samples: samplesRead, failed: failed)
+    /// finds nothing open and does nothing. A contact that never became a stored session (the adapter did not
+    /// answer, no vehicle was found, the person gave up) is handed over too: those say what does not work.
+    private func finishSession(failed: Bool = false, reason: String? = nil) {
+        guard contactOpen else { return }
+        contactOpen = false
+        let stored = store.sessionID
+        if stored != nil {
+            store.end()
+            ReviewPrompt.record(span: Date().timeIntervalSince(startedAt), samples: samplesRead, failed: failed)
+        }
         DataSharing.shared.sessionEnded(ShareCapture(
-            sessionID: id,
+            sessionID: stored ?? UUID().uuidString.lowercased(),
             lines: log.archived.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
             linesDropped: log.dropped,
             marks: marks.map(\.at),
@@ -304,7 +317,13 @@ final class VehicleSession: ObservableObject {
             supportedPids: supportedPids,
             supportedMids: supportedMids,
             modules: vagModules,
-            moduleScanRan: vagScanRan))
+            moduleScanRan: vagScanRan,
+            startedAt: startedAt,
+            endReason: reason,
+            host: contactHost,
+            attempt: stored != nil ? nil : (isLive || samplesRead > 0 ? "not_stored" : "connect_failed"),
+            transport: contactHost == nil ? "ble" : "wifi",
+            writes: writeJournal.entries.filter { $0.date >= startedAt }))
     }
 
     // MARK: - Run
@@ -329,12 +348,12 @@ final class VehicleSession: ObservableObject {
             await poll(a)
             // The poll gives up when the link is gone. It used to leave the session open, so a recording
             // cut off this way had no end time; it ends here like any other.
-            if !Task.isCancelled { finishSession() }
+            if !Task.isCancelled { finishSession(reason: "link lost") }
         } catch {
             if Task.isCancelled { return }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             log.record(.error, message)
-            finishSession(failed: true)
+            finishSession(failed: true, reason: message)
             phase = .failed(message)
             await a.disconnect()
             adapter = nil

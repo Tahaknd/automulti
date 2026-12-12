@@ -30,12 +30,63 @@ struct SharePayload: Codable, Equatable {
     /// VAG module-scan results — present only when a scan ran in this session (see `docs/data-sharing.md`).
     /// Optional, so a session without a scan omits the key entirely rather than sending `null` or `[]`.
     var modules: [Module]? = nil
+    // Share v3 (2026-12-12). Optional, also so that a payload queued by an earlier version still decodes.
+    var shareVersion: Int? = 3
+    /// "session", or "attempt" for contact that never became one: a connection that failed or was given up.
+    var record: String? = "session"
+    var attempt: Attempt? = nil
+    /// Pro-mode writes made in this session, from the write journal.
+    var writes: [Write]? = nil
+    /// Every fault-code read of the session with the kinds that answered, so "no codes" and "no answer" differ.
+    var dtcReads: [DTCRead]? = nil
+
+    struct Attempt: Codable, Equatable {
+        var event: String
+        var detail: String?
+    }
+
+    struct Write: Codable, Equatable {
+        var id: String
+        var createdAt: String
+        var module: String
+        var replyFrom: String
+        var name: String
+        var did: String
+        var oldHex: String
+        var newHex: String
+        /// verified | unverified | refused | unknown | pending
+        var state: String
+        var undoOf: String?
+
+        enum CodingKeys: String, CodingKey {
+            case id, module, name, did, state
+            case createdAt = "created_at"
+            case replyFrom = "reply_from"
+            case oldHex = "old_hex"
+            case newHex = "new_hex"
+            case undoOf = "undo_of"
+        }
+    }
+
+    struct DTCRead: Codable, Equatable {
+        var readAt: String
+        var kinds: [String]
+        var errors: [String]
+
+        enum CodingKeys: String, CodingKey {
+            case kinds, errors
+            case readAt = "read_at"
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
         case schema, truncated
         case installID = "install_id"
         case sessionID = "session_id"
         case client, session, adapter, vehicle, ecus, capabilities, dtcs, samples, events, traffic, modules
+        case record, attempt, writes
+        case shareVersion = "share_version"
+        case dtcReads = "dtc_reads"
     }
 
     struct Client: Codable, Equatable {
