@@ -9,66 +9,38 @@
 import sys
 from asc import call, app_id
 
-WHAT_TO_TEST = """Build {build} — every make, the shared data package, and the first write path.
+WHAT_TO_TEST = """Build {build} — the same app as 13, with a new icon and one question.
 
-READ IS STILL THE DEFAULT. Nothing is written to your car unless you turn on Pro mode yourself
-in Profile and then confirm each single action. Leave Pro mode off and this build behaves like
-the last one, only on more cars.
+Nothing in the diagnostic path changed between 13 and 14. If you already tested 13, there is
+nothing new on the car to try.
 
-What to try:
-1. Module scan, on any make now. VW group as before; BMW over D-CAN needs an adapter that does
-   ATCEA (vLinker, OBDLink, Vgate iCar Pro); anything else is read on the standard or 29-bit
-   addresses. A full sweep can take about two and a half minutes — let it finish.
-2. Open a fault. It should carry its title in your language and what the module stored at the
-   moment it was set.
-3. Tap a module's "Full identification", and try "Read DID" with a DID you know.
-4. Readiness, Mode 06 results with units and limits, and the freeze frame are now read per
-   control unit. A module that said nothing must read "no answer", never "no faults".
-5. Brand modules tab: read-only values for your make. Rows from community data say so on
-   themselves — tell us when one is wrong for your car.
-6. K-line / J1850 cars: these should connect now. Protocol can also be picked by hand.
+What is different:
+1. The app icon. It is now an A with an orange crossbar instead of the connector drawing. Check
+   that it looks right on your home screen, light and dark wallpaper, and in Spotlight.
+2. The app may ask you to rate it, once. It only asks after a session that ran at least a minute,
+   wrote at least 120 readings and did not end in an error — and only on the third such session.
+   It never asks after a connection that failed. If it asks you at a moment that feels wrong,
+   that is the bug we want to hear about.
 
-IF YOU TEST PRO MODE (Profile), read this first:
-- Only with the car standing still, and preferably not on a car you depend on tomorrow.
-- It can clear one module's fault memory, and write a coding value or a DID.
-- Every action asks the car for its speed first, shows you the bytes that change, keeps the old
-  value on the phone and reads the value back afterwards. Undo is in the same screen.
-- Security access only ever uses a code you type in yourself. The app has no key solver.
-- This path has had no real-car testing at all. If you are not comfortable, leave it off; the
-  rest of the build does not need it.
+Everything else from build 13 still stands, Pro mode included: read is the default, Pro mode is
+off until you turn it on in Profile, every write asks the car for its speed first, and that path
+still has had no real-car testing."""
 
-What we need from you: a module the car really has but the scan missed, anything shown that is
-wrong for your car, and how long the scan took. A wrong reading matters more to us than a crash."""
+WHAT_TO_TEST_TR = """Build {build} — 13 ile aynı uygulama, yeni simge ve tek bir soru.
 
-WHAT_TO_TEST_TR = """Build {build} — her marka, ortak veri paketi ve ilk yazma yolu.
+13 ile 14 arasında teşhis tarafında hiçbir şey değişmedi. 13'ü zaten denediysen araçta yeni
+denenecek bir şey yok.
 
-VARSAYILAN HÂLÂ OKUMA. Profil'den Pro modu kendin açıp her işlemi tek tek onaylamadıkça aracına
-hiçbir şey yazılmaz. Pro mod kapalıyken bu build bir öncekiyle aynı davranır, sadece daha çok
-araçta.
+Farklı olan:
+1. Uygulama simgesi. Konnektör çizimi yerine artık turuncu çizgili bir A. Ana ekranında, açık ve
+   koyu duvar kâğıdında ve Spotlight'ta doğru göründüğüne bak.
+2. Uygulama bir kez puan isteyebilir. Yalnızca en az bir dakika süren, en az 120 okuma yazan ve
+   hatayla bitmeyen bir oturumdan sonra, üstelik bu şartı sağlayan üçüncü oturumda soruyor.
+   Başarısız bir bağlantının ardından asla sormuyor. Sana yanlış bir anda sorarsa, duymak
+   istediğimiz hata tam olarak odur.
 
-Denenecekler:
-1. Modül taraması, artık her markada. VW grubu eskisi gibi; BMW D-CAN için ATCEA destekleyen bir
-   adaptör gerekiyor (vLinker, OBDLink, Vgate iCar Pro); diğerleri standart ya da 29-bit
-   adreslerden okunuyor. Tam tarama iki buçuk dakika kadar sürebilir, bitmesini bekle.
-2. Bir arızayı aç. Kendi dilinde başlığı ve modülün arıza anında sakladığı veriyle gelmeli.
-3. Modülün "Tam kimlik"ine bas; bildiğin bir DID ile "DID oku"yu dene.
-4. Hazırlık testleri, birimi ve limitiyle Mode 06 sonuçları ve donmuş kare artık kontrol ünitesi
-   başına okunuyor. Cevap vermeyen modül "cevap yok" yazmalı, "arıza yok" değil.
-5. Marka modülleri sekmesi: markana ait salt-okunur değerler. Topluluk verisinden gelen satırlar
-   bunu kendi üstünde yazıyor — biri aracında yanlışsa bize söyle.
-6. K-line / J1850 araçlar artık bağlanmalı. Protokolü elle de seçebilirsin.
-
-PRO MODU DENEYECEKSEN, önce şunu oku:
-- Yalnızca araç dururken ve tercihen yarın muhtaç olmadığın bir araçta.
-- Bir modülün arıza hafızasını silebilir, kodlama değeri ya da DID yazabilir.
-- Her işlem önce araca hızını sorar, değişecek baytları gösterir, eski değeri telefonda saklar ve
-  yazdıktan sonra geri okur. Geri alma aynı ekranda.
-- Güvenlik erişimi yalnızca senin yazdığın kodu kullanır. Uygulamada anahtar çözücü yok.
-- Bu yol gerçek araçta hiç denenmedi. İçine sinmiyorsa kapalı bırak; build'in geri kalanı buna
-  ihtiyaç duymuyor.
-
-Bizim sana ihtiyacımız: aracında olduğu hâlde taramanın bulamadığı bir modül, aracın için yanlış
-gösterilen bir şey ve taramanın ne kadar sürdüğü. Yanlış bir okuma bizim için çökmekten önemli."""
+Build 13'ten gelen her şey geçerli, Pro mod dahil: varsayılan okuma, Pro mod sen Profil'den
+açana kadar kapalı, her yazma önce araca hızını soruyor ve o yol gerçek araçta hâlâ denenmedi."""
 
 WHAT_TO_TEST = {"en-US": WHAT_TO_TEST, "tr": WHAT_TO_TEST_TR}
 
