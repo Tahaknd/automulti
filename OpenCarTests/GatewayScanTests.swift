@@ -173,6 +173,29 @@ final class GatewayScanTests: XCTestCase {
         XCTAssertTrue(session.log.archived.contains { $0.text.hasPrefix("silent addresses:") && $0.text.contains("769") })
     }
 
+    /// Two scans and a detail read in one session: the second scan takes nothing away, and the detail read
+    /// stays with its module.
+    @MainActor
+    func testASecondScanKeepsWhatTheFirstOneRead() async throws {
+        let car = AudiLikeCar()
+        let session = try await liveSession(car)
+        session.runVAGScan()
+        await wait(60, "the first scan") { !session.vagScanning }
+        let first = session.vagModules.map(\.req)
+        let esc = try XCTUnwrap(session.vagModules.first { $0.req == "713" })
+        let entries = try await session.readModuleIdent(esc)
+        XCTAssertFalse(entries.isEmpty)
+        XCTAssertEqual(session.vagModules.first { $0.req == "713" }?.identification, entries)
+
+        car.absent = ["769"]
+        session.runVAGScan()
+        XCTAssertEqual(session.vagModules.map(\.req), first, "nothing is cleared when a scan starts")
+        await wait(60, "the second scan") { !session.vagScanning }
+        session.disconnect()
+        XCTAssertEqual(session.vagModules.map(\.req), first, "no duplicates, and the silent one stays")
+        XCTAssertEqual(session.vagModules.first { $0.req == "713" }?.identification, entries)
+    }
+
     /// A list that names ids the catalogue does not have: they are probed last, once, under the short wait.
     @MainActor
     func testIdsOnlyTheListNamesAreProbedLastWithTheShortWait() async throws {

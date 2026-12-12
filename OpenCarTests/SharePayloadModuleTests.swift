@@ -120,6 +120,53 @@ final class SharePayloadModuleTests: XCTestCase {
             4096)
     }
 
+    /// The detail read travels with its module, without the VIN and with the serial masked.
+    func testDetailReadIsSharedWithoutTheVIN() throws {
+        var m = fixture()[2]
+        m.identification = [
+            UDSIdent.entry(0xF18C, Array("EY0007".utf8)),
+            UDSIdent.entry(0xF190, Array(fullVIN.utf8)),
+            UDSIdent.entry(0xF19E, Array("X\(serial)".utf8)),
+        ]
+        let out = try XCTUnwrap(ShareBuilder.modulePayload([m], scanRan: true, vin: fullVIN, otherVIN: nil)?.first)
+        XCTAssertEqual(out.identification?["F18C"], "EY0007")
+        XCTAssertEqual(out.serial, "EY0007")
+        XCTAssertNil(out.identification?["F190"])
+        let encoded = try json([out])
+        XCTAssertFalse(encoded.contains(fullVIN))
+        XCTAssertFalse(encoded.contains(serial))
+        let plain = try XCTUnwrap(ShareBuilder.modulePayload([fixture()[2]], scanRan: true, vin: fullVIN, otherVIN: nil))
+        XCTAssertFalse(try json(plain).contains("identification"), "no key when nothing was read")
+    }
+
+    /// A later scan adds to an earlier one: an address it does not ask stays, one it reads again is updated.
+    func testScansOfOneSessionAreMerged() throws {
+        func module(_ req: String, part: String?, faults: [UDSFault], read: Bool, coding: VAGScan.Coding) -> VAGModuleResult {
+            VAGModuleResult(req: req, resp: "R\(req)", vagAddress: nil, friendlyName: req, friendlyNameTR: req,
+                            systemName: "S", partNumber: part, software: nil, hardware: nil, vin: nil,
+                            coding: coding, faults: faults, faultsRead: read)
+        }
+        func fault(_ status: UInt8) -> UDSFault {
+            UDSFault(code: "0x108A00", raw: "108A00", status: DTCStatus(raw: status), ecu: "77F")
+        }
+        var list: [VAGModuleResult] = []
+        list.record(module("7E1", part: "0CW", faults: [], read: true, coding: .bytes("00 14")))
+        list.record(module("715", part: "5WA", faults: [fault(0x01)], read: true, coding: .bytes("01")))
+        list[1].identification = [UDSIdent.entry(0xF18C, Array("EY0007".utf8))]
+        // The second scan does not ask 7E1, and 715 leaves two of its reads unanswered.
+        list.record(module("715", part: nil, faults: [], read: false, coding: .unsupported))
+        list.record(module("714", part: "8Y0", faults: [], read: true, coding: .locked))
+        XCTAssertEqual(list.map(\.req), ["7E1", "715", "714"])
+        XCTAssertEqual(list[1].partNumber, "5WA")
+        XCTAssertEqual(list[1].coding, .bytes("01"))
+        XCTAssertEqual(list[1].faults.count, 1, "no answer is not 'no faults'")
+        XCTAssertEqual(list[1].identification.count, 1)
+        // A fault memory that was read and is empty does replace the old list.
+        list.record(module("715", part: "5WA", faults: [], read: true, coding: .bytes("02")))
+        XCTAssertTrue(list[1].faults.isEmpty)
+        XCTAssertEqual(list[1].coding, .bytes("02"))
+    }
+
     func testKeyPresentWhenScanRanEvenWithNoModules() {
         // No scan -> nil (the payload omits the key).
         XCTAssertNil(ShareBuilder.modulePayload([], scanRan: false, vin: fullVIN, otherVIN: nil))

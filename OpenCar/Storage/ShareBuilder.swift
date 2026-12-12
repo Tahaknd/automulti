@@ -51,6 +51,8 @@ enum ShareBuilder {
     static let moduleLimit = 200
     static let moduleDTCLimit = 2000
     static let codingLimit = 4096
+    /// Characters of one identification value.
+    static let identificationLimit = 512
 
     /// Nil when the session must not be sent at all: simulated, a developer's fake adapter, or not found.
     static func build(_ capture: ShareCapture, installID: String,
@@ -280,14 +282,25 @@ enum ShareBuilder {
             if let mv = m.vin, let car = vin { out.vinMatches = mv.uppercased() == car.uppercased() }
             out.dtcMask = m.dtcMask
             out.dtcRecords = m.dtcRecords
-            out.supplier = m.supplier
-            out.serial = maskText(m.serial)
+            // The detail read (F180-F19F), when the person asked for it. F190 is the VIN and is left out; the
+            // serial of the module's own VIN is masked too, in case the unit came from another car.
+            let moduleVIN = m.vin ?? m.identification.first { $0.did == 0xF190 }?.value
+            var ident: [String: String] = [:]
+            for e in m.identification where e.did != 0xF190 {
+                guard let text = maskText(e.value ?? e.hex) else { continue }
+                ident[e.didText] = String(VINRedaction.maskSerial(in: text, vin: moduleVIN).prefix(identificationLimit))
+            }
+            out.identification = ident.isEmpty ? nil : ident
+            out.supplier = m.supplier ?? ident["F18A"]
+            out.serial = maskText(m.serial) ?? ident["F18C"]
+            out.manufactured = ident["F18B"]
+            out.session = ident["F186"]
             if let b = m.bmw {
                 out.bmwAddress = String(format: "%02X", b.address)
-                out.serial = maskText(b.value(.serial))
-                out.supplier = b.value(.supplier)
-                out.manufactured = b.value(.manufactured)
-                out.session = b.value(.session)
+                out.serial = maskText(b.value(.serial)) ?? out.serial
+                out.supplier = b.value(.supplier) ?? out.supplier
+                out.manufactured = b.value(.manufactured) ?? out.manufactured
+                out.session = b.value(.session) ?? out.session
             }
             return out
         }

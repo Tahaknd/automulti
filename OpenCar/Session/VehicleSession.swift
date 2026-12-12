@@ -1675,7 +1675,7 @@ final class VehicleSession: ObservableObject {
         guard let a = adapter, isLive, vagApplicable, !vagScanning else { return }
         vagScanning = true
         vagScanRan = true
-        vagModules = []
+        // What earlier scans of this session read stays: this scan is merged into it, address by address.
         vagNote = nil
         pollPaused = true
         if ScanFamily.of(vin: vin) == .bmw, !is29Bit {
@@ -1746,7 +1746,7 @@ final class VehicleSession: ObservableObject {
                 }
                 let snapshots = vw ? [:] : await Self.readSnapshots(a, request: module.req, reply: module.resp,
                                                                      faults: dtc.faults, timeout: 1.5)
-                vagModules.append(VAGModuleResult(
+                vagModules.record(VAGModuleResult(
                     req: module.req, resp: module.resp, vagAddress: module.vagAddress,
                     friendlyName: module.name, friendlyNameTR: module.nameTR,
                     systemName: VAGScan.text(systemName),
@@ -1935,6 +1935,9 @@ final class VehicleSession: ObservableObject {
 
             // 2. Identification and fault memory of each module found.
             let reads = BMWScan.DID.allCases.map(\.request) + [VAGScan.dtcRequest]
+            // This scan's own counts: `vagModules` may also hold an earlier scan's modules.
+            var read = 0
+            var faultCount = 0
             for (n, addr) in present.enumerated() {
                 if Task.isCancelled { break }
                 vagProgress = (all.count + n, all.count + present.count)
@@ -1960,7 +1963,7 @@ final class VehicleSession: ObservableObject {
                     let label = "BMW 0x\(hex)"
                     let snapshots = await Self.readSnapshots(a, request: "6F1:\(hex)", reply: "6\(hex):F1",
                                                              faults: dtc.faults, timeout: 0.5)
-                    vagModules.append(VAGModuleResult(
+                    vagModules.record(VAGModuleResult(
                         req: "6F1:\(hex)", resp: "6\(hex):F1", vagAddress: nil,
                         friendlyName: BMWScan.typicalName(addr, turkish: false) ?? label,
                         friendlyNameTR: BMWScan.typicalName(addr, turkish: true) ?? label,
@@ -1970,6 +1973,8 @@ final class VehicleSession: ObservableObject {
                         bmw: BMWModuleInfo(address: addr, ident: ident, faultRecords: dtc.records),
                         dtcMask: dtc.read ? dtcMask : nil, dtcRecords: dtc.read ? dtc.records : nil,
                         vinStored: vinStored))
+                    read += 1
+                    faultCount += dtc.faults.count
                 } catch is CancellationError {
                     break
                 } catch {
@@ -1980,11 +1985,10 @@ final class VehicleSession: ObservableObject {
             if !Task.isCancelled {
                 vagProgress = (all.count + present.count, all.count + present.count)
                 if vagNote == nil {
-                    let faults = vagModules.reduce(0) { $0 + $1.faults.count }
-                    vagNote = String(format: String(localized: "BMW_SCAN_SUMMARY"), all.count, vagModules.count, faults)
+                    vagNote = String(format: String(localized: "BMW_SCAN_SUMMARY"), all.count, read, faultCount)
                 }
             }
-            log.record(.info, "BMW module scan: \(vagModules.count) module(s) read")
+            log.record(.info, "BMW module scan: \(read) module(s) read")
         }
     }
 
@@ -2160,9 +2164,15 @@ final class VehicleSession: ObservableObject {
         let dids = UDSIdent.dids.map(\.0)
         let answers = try await a.scanModule(request: m.req, reply: m.resp, reads: dids.map(UDSIdent.request),
                                              timeout: m.bmw != nil ? 0.5 : 1.0)
-        return zip(dids, answers).compactMap { did, replies in
+        let entries = zip(dids, answers).compactMap { did, replies in
             UDSIdent.data(replies, did: did).map { UDSIdent.entry(did, $0) }
         }
+        // Kept with the module, so it is shared with the session and not only shown. Not when the connection
+        // changed while the answers were coming in: the list then belongs to another car.
+        if !entries.isEmpty, adapter === a, let i = vagModules.firstIndex(where: { $0.req == m.req && $0.resp == m.resp }) {
+            vagModules[i].identification = entries
+        }
+        return entries
     }
 
     /// One `22 <DID>` from a scanned module (read-only). Returns the data of a positive answer, or the refusal.

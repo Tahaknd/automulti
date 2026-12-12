@@ -515,10 +515,13 @@ struct SharePayload: Codable, Equatable {
         /// The 19 02 status mask that answered ("2D" faults only, or "FF" every record), and how many records came.
         var dtcMask: String? = nil
         var dtcRecords: Int? = nil
+        /// The identification DIDs the person had read from this module ("F18C": value), only when they did.
+        /// Never F190: that is the VIN.
+        var identification: [String: String]? = nil
         var truncated: Bool = false
 
         enum CodingKeys: String, CodingKey {
-            case req, resp, name, software, hardware, coding, dtcs, supplier, serial, manufactured, session, truncated
+            case req, resp, name, software, hardware, coding, dtcs, supplier, serial, manufactured, session, truncated, identification
             case vagAddress = "vag_address"
             case systemName = "system_name"
             case partNumber = "part_number"
@@ -551,6 +554,7 @@ struct SharePayload: Codable, Equatable {
             try c.encode(vinMatches, forKey: .vinMatches)
             try c.encode(dtcMask, forKey: .dtcMask)
             try c.encode(dtcRecords, forKey: .dtcRecords)
+            try c.encodeIfPresent(identification, forKey: .identification)
             try c.encode(truncated, forKey: .truncated)
             try c.encode(dtcs, forKey: .dtcs)
         }
