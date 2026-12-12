@@ -31,7 +31,6 @@ struct ProfileView: View {
                         recordingSection
                         proSection
                         toolsSection
-                        dataSourcesSection
                         canDo
                         cannotDo
                         privacy
@@ -118,20 +117,6 @@ struct ProfileView: View {
             }
             .inset()
             .padding(.top, 16)
-        }
-    }
-
-    /// Whose work the bundled data is, and under which licence. Some of it (the CC-BY-SA packs) may
-    /// only be shipped with its attribution, so this is a screen in the app and not a file in the bundle.
-    private var dataSourcesSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "DATA_SOURCES")
-            NavigationLink { DataSourcesView() } label: {
-                Label("DATA_SOURCES_OPEN", systemImage: "books.vertical")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(SecondaryButton())
-            .inset()
         }
     }
 
@@ -241,7 +226,7 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "what it cannot do")
             VStack(alignment: .leading, spacing: 11) {
-                ForEach(["CANT_1", "CANT_2", "CANT_3"], id: \.self) {
+                ForEach(["CANT_1", "CANT_3"], id: \.self) {
                     bullet($0, "xmark", Theme.inkTertiary)
                 }
             }
