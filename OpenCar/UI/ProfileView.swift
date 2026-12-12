@@ -62,7 +62,7 @@ struct ProfileView: View {
     /// beside it is the OBD-II connector: what the app reads through, and nothing else.
     private var identity: some View {
         HStack(spacing: 13) {
-            ConnectorMark()
+            AppMark()
             VStack(alignment: .leading, spacing: 1) {
                 Text("AUTOMULTI")
                     .font(.text(.title3, .bold))
@@ -326,32 +326,90 @@ struct ProfileView: View {
 }
 
 
-/// The app's mark, drawn rather than shipped as an image so it scales with the type around it: the
-/// OBD-II connector, which is the only thing this app ever looks through.
-struct ConnectorMark: View {
+/// The app's mark: the A of the icon, with the one bar lit.
+///
+/// Drawn rather than shipped as an image, for the same reason the connector before it was: it sits beside
+/// type, and it has to take the type's size and the theme's colours rather than carry a background of its
+/// own. The icon's chassis is not part of it — on this app's near-black that would be a dark square on a
+/// dark screen.
+///
+/// The geometry is the icon's, measured off `icon-1024.png` and written here in the glyph's own box, so the
+/// two cannot drift by eye: outer edges and counter run at the same slope, the letter is cut by a gap just
+/// below the counter, and the bar floats free between the legs rather than touching them.
+///
+/// One difference, on purpose: the bar is `Theme.signal`, the amber the rest of the instrument uses, not
+/// the icon's hotter orange. Inside the app the mark is one more element on a screen full of amber, and a
+/// second orange would read as a different state rather than as the same brand.
+struct AppMark: View {
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            Path { p in
-                p.move(to: CGPoint(x: w * 0.04, y: h * 0.12))
-                p.addLine(to: CGPoint(x: w * 0.96, y: h * 0.12))
-                p.addLine(to: CGPoint(x: w * 0.84, y: h * 0.88))
-                p.addLine(to: CGPoint(x: w * 0.16, y: h * 0.88))
-                p.closeSubpath()
-            }
-            .stroke(Theme.signal, lineWidth: max(1.5, w * 0.075))
-            ForEach(0..<2, id: \.self) { row in
-                ForEach(0..<4, id: \.self) { col in
-                    Rectangle()
-                        .fill(Theme.signal)
-                        .frame(width: w * 0.08, height: h * 0.1)
-                        .position(x: w * (0.265 + Double(col) * 0.157),
-                                  y: h * (0.37 + Double(row) * 0.26))
-                }
-            }
+            let box = CGRect(origin: .zero, size: geo.size)
+            Path { $0.addPath(Self.letter(in: box)) }
+                .fill(Theme.ink)
+            Path { $0.addPath(Self.bar(in: box)) }
+                .fill(Theme.signal)
         }
         .frame(width: 30, height: 30)
         .accessibilityHidden(true)
+    }
+
+    // The glyph in its own box: u across, v down, both 0...1. Everything below is one of these numbers.
+    private static let slope = 0.33        // how far an edge moves across for one unit down
+    private static let apex = 0.33         // outer edge at the top
+    private static let legWidth = 0.167
+    private static let notch = 0.15        // where the counter's flat top sits
+    private static let notchHalf = 0.055
+    private static let gapTop = 0.411      // the cut between the upper letter and the legs
+    private static let gapBottom = 0.505
+    private static let barTop = 0.718
+    private static let barBottom = 0.803
+    private static let barHalf = 0.145     // half the bar's width at its top
+
+    private static func outerLeft(_ v: Double) -> Double { apex - slope * v }
+    private static func counterLeft(_ v: Double) -> Double { 0.5 - notchHalf - slope * (v - notch) }
+
+    private static func point(_ u: Double, _ v: Double, _ r: CGRect) -> CGPoint {
+        CGPoint(x: r.minX + r.width * u, y: r.minY + r.height * v)
+    }
+
+    /// The letter: the apex above the gap, and the two legs below it. One path, three subpaths.
+    static func letter(in r: CGRect) -> Path {
+        var p = Path()
+        func at(_ u: Double, _ v: Double) -> CGPoint { point(u, v, r) }
+
+        // Apex: down the left outer edge, in along the gap, up the counter, across the notch, down the
+        // other side of the counter, out along the gap, up the right outer edge.
+        p.move(to: at(apex, 0))
+        p.addLine(to: at(outerLeft(gapTop), gapTop))
+        p.addLine(to: at(counterLeft(gapTop), gapTop))
+        p.addLine(to: at(0.5 - notchHalf, notch))
+        p.addLine(to: at(0.5 + notchHalf, notch))
+        p.addLine(to: at(1 - counterLeft(gapTop), gapTop))
+        p.addLine(to: at(1 - outerLeft(gapTop), gapTop))
+        p.addLine(to: at(1 - apex, 0))
+        p.closeSubpath()
+
+        for mirrored in [false, true] {
+            func u(_ x: Double) -> Double { mirrored ? 1 - x : x }
+            p.move(to: at(u(outerLeft(gapBottom)), gapBottom))
+            p.addLine(to: at(u(counterLeft(gapBottom)), gapBottom))
+            p.addLine(to: at(u(counterLeft(1)), 1))
+            p.addLine(to: at(u(outerLeft(1)), 1))
+            p.closeSubpath()
+        }
+        return p
+    }
+
+    /// The bar. Its ends follow the legs' angle, so it reads as cut by the same stroke that made them.
+    static func bar(in r: CGRect) -> Path {
+        var p = Path()
+        func at(_ u: Double, _ v: Double) -> CGPoint { point(u, v, r) }
+        let spread = slope * (barBottom - barTop)
+        p.move(to: at(0.5 - barHalf, barTop))
+        p.addLine(to: at(0.5 + barHalf, barTop))
+        p.addLine(to: at(0.5 + barHalf + spread, barBottom))
+        p.addLine(to: at(0.5 - barHalf - spread, barBottom))
+        p.closeSubpath()
+        return p
     }
 }

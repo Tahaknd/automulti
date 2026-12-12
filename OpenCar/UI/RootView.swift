@@ -54,7 +54,7 @@ struct ConnectingView: View {
     var body: some View {
         VStack(spacing: 22) {
             Spacer()
-            ConnectorMark()
+            AppMark()
                 .scaleEffect(1.6)
                 .frame(height: 54)
             VStack(spacing: 8) {
