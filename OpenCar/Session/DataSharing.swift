@@ -13,8 +13,10 @@
 /// deleting everything shared so far.
 ///
 /// Sending is one gzip'd POST per session, when the session ends; a session that cannot go now waits in
-/// `ShareQueue` and is tried again when the app opens and after the next session. No background task.
-import Foundation
+/// `ShareQueue` and is tried again when the app opens or comes back to the front, and after the next
+/// session. A session often ends because the phone was locked, so iOS is asked for the few seconds that
+/// finishing the send takes (`BackgroundTime`); nothing runs in the background beyond that.
+import UIKit
 
 @MainActor
 final class DataSharing: ObservableObject {
@@ -70,23 +72,34 @@ final class DataSharing: ObservableObject {
         let installID = ShareSettings.installID
         let queue = self.queue
         let uploader = self.uploader
+        // Asked for here, before anything else: when the app is being suspended, this call is still inside
+        // the scene-phase change, and a moment later it would be too late to ask.
+        let time = BackgroundTime("share.send")
         Task.detached(priority: .utility) {
-            do {
-                guard let payload = try ShareBuilder.build(capture, installID: installID, client: client),
-                      let fitted = try ShareEncoding.fit(payload)
-                else { return }
-                // Sharing may have been turned off while this was being built.
-                guard ShareSettings.enabled else { return }
-                try queue.enqueue(fitted.payload)
-            } catch {
-                return
-            }
-            await uploader.flush()
+            await Self.queueAndSend(capture, installID: installID, client: client, queue: queue, uploader: uploader)
+            await time.end()
         }
         #endif
     }
 
-    /// Tries whatever is queued. At launch and after each session.
+    private nonisolated static func queueAndSend(
+        _ capture: ShareCapture, installID: String, client: SharePayload.Client,
+        queue: ShareQueue, uploader: ShareUploader
+    ) async {
+        do {
+            guard let payload = try ShareBuilder.build(capture, installID: installID, client: client),
+                  let fitted = try ShareEncoding.fit(payload)
+            else { return }
+            // Sharing may have been turned off while this was being built.
+            guard ShareSettings.enabled else { return }
+            try queue.enqueue(fitted.payload)
+        } catch {
+            return
+        }
+        await uploader.flush()
+    }
+
+    /// Tries whatever is queued. At launch, when the app comes back to the front, and after each session.
     func flush() {
         guard enabled else { return }
         let uploader = self.uploader
@@ -207,19 +220,43 @@ actor ShareUploader {
     }()
 
     private let queue: ShareQueue
-    private let endpoint: URL
-    private var running = false
+    private let send: Send
+    private var running: Task<Void, Never>?
+    private var again = false
+
+    /// The status code, or nil if nothing came back; and Retry-After in seconds if the server sent one.
+    typealias Send = @Sendable (Data) async -> (Int?, Double?)
 
     init(queue: ShareQueue, endpoint: URL) {
-        self.queue = queue
-        self.endpoint = endpoint
+        self.init(queue: queue, send: { await Self.post($0, to: endpoint) })
     }
 
-    func flush() async {
-        guard !running else { return }
-        running = true
-        defer { running = false }
+    init(queue: ShareQueue, send: @escaping Send) {
+        self.queue = queue
+        self.send = send
+    }
 
+    /// Returns when the queue has been gone through. A call that arrives while a pass is running is not
+    /// dropped: it asks for one more pass and waits for it. Otherwise a session queued mid-pass, or a
+    /// return to the front while a send cut off by suspension is still failing, would wait for next time.
+    func flush() async {
+        if let running {
+            again = true
+            await running.value
+            return
+        }
+        let pass = Task {
+            repeat {
+                again = false
+                await sendQueued()
+            } while again
+            running = nil
+        }
+        running = pass
+        await pass.value
+    }
+
+    private func sendQueued() async {
         for id in queue.pending() {
             guard ShareSettings.enabled else { return }
             guard let (stored, storedMeta) = queue.load(id) else { queue.remove(id); continue }
@@ -235,7 +272,7 @@ actor ShareUploader {
             // A 413 is answered by cutting and sending again straight away, a few times at most.
             attempt: for _ in 0..<6 {
                 guard let fitted = try? ShareEncoding.fit(payload) else { queue.remove(id); break }
-                let (status, retryAfter) = await post(fitted.body)
+                let (status, retryAfter) = await send(fitted.body)
                 switch ShareRetry.decide(
                     status: status, retryAfter: retryAfter, meta: meta, now: Date().timeIntervalSince1970) {
                 case .done, .drop:
@@ -261,20 +298,38 @@ actor ShareUploader {
         }
     }
 
-    /// The status code, or nil if nothing came back; and Retry-After in seconds if the server sent one.
-    private func post(_ body: Data) async -> (Int?, Double?) {
+    private static func post(_ body: Data, to endpoint: URL) async -> (Int?, Double?) {
         var request = URLRequest(url: endpoint.appendingPathComponent("v1/sessions"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("gzip", forHTTPHeaderField: "Content-Encoding")
         request.setValue(DataSharing.userAgent, forHTTPHeaderField: "User-Agent")
         do {
-            let (_, response) = try await Self.session.upload(for: request, from: body)
+            let (_, response) = try await session.upload(for: request, from: body)
             guard let http = response as? HTTPURLResponse else { return (nil, nil) }
             let retryAfter = (http.value(forHTTPHeaderField: "Retry-After")).flatMap(Double.init)
             return (http.statusCode, retryAfter)
         } catch {
             return (nil, nil)
         }
+    }
+}
+
+/// The short while iOS grants an app that is leaving the screen to finish what it started. Given back as
+/// soon as the work is done, or when iOS says time is up; an unfinished send stays in the queue.
+@MainActor
+final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

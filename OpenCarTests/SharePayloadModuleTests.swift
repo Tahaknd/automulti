@@ -154,3 +154,91 @@ final class SharePayloadModuleTests: XCTestCase {
         XCTAssertFalse(try json(noScan).contains("\"modules\""))
     }
 }
+
+/// When a queued session is sent again (`ShareUploader`, `ShareRetry`). A session usually ends because the
+/// phone was locked, so a send cut off by suspension is the ordinary case, not a rare one.
+final class ShareUploaderTests: XCTestCase {
+    private var queue: ShareQueue!
+    private var wasEnabled = false
+
+    override func setUp() {
+        wasEnabled = ShareSettings.enabled
+        ShareSettings.enabled = true
+        queue = ShareQueue(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent("share-\(UUID().uuidString)", isDirectory: true))
+    }
+
+    override func tearDown() {
+        queue.purge()
+        ShareSettings.enabled = wasEnabled
+    }
+
+    /// Answers in turn; the first send waits until it is released.
+    private actor Server {
+        private var answers: [Int?]
+        private(set) var sends = 0
+        private var gate: CheckedContinuation<Void, Never>?
+        init(_ answers: [Int?]) { self.answers = answers }
+
+        func answer(hold: Bool) async -> (Int?, Double?) {
+            sends += 1
+            if hold && sends == 1 { await withCheckedContinuation { gate = $0 } }
+            return (answers.isEmpty ? 201 : answers.removeFirst(), nil)
+        }
+        func release() { gate?.resume(); gate = nil }
+        var holding: Bool { gate != nil }
+    }
+
+    private func payload() -> SharePayload {
+        SharePayload(
+            installID: UUID().uuidString, sessionID: UUID().uuidString,
+            client: .init(appVersion: "1", osVersion: "1", locale: "tr"),
+            session: .init(startedAt: "2026-12-12T16:18:09Z", dataSource: "vehicle"), adapter: .init(),
+            vehicle: .init(calibrationIDs: [], cvns: []),
+            ecus: [], capabilities: [], dtcs: [], samples: [], events: [], traffic: [])
+    }
+
+    func testNoAnswerIsTriedAgainAtTheNextFlush() async throws {
+        let server = Server([nil, 201])
+        let uploader = ShareUploader(queue: queue, send: { _ in await server.answer(hold: false) })
+        try queue.enqueue(payload())
+        await uploader.flush()
+        XCTAssertEqual(queue.pending().count, 1)
+        await uploader.flush()
+        XCTAssertEqual(queue.pending().count, 0)
+    }
+
+    func testServerErrorStillBacksOff() async throws {
+        let server = Server([503, 201])
+        let uploader = ShareUploader(queue: queue, send: { _ in await server.answer(hold: false) })
+        try queue.enqueue(payload())
+        await uploader.flush()
+        await uploader.flush()
+        let sends = await server.sends
+        XCTAssertEqual(sends, 1)
+        XCTAssertEqual(queue.pending().count, 1)
+    }
+
+    /// Back to the front while the cut-off send has not failed yet.
+    func testFlushDuringASendRunsAgainAndWaits() async throws {
+        let server = Server([nil, 201])
+        let uploader = ShareUploader(queue: queue, send: { _ in await server.answer(hold: true) })
+        try queue.enqueue(payload())
+        let first = Task { await uploader.flush() }
+        while await !server.holding { await Task.yield() }
+        let second = Task { await uploader.flush() }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        await server.release()
+        await second.value
+        XCTAssertEqual(queue.pending().count, 0)
+        await first.value
+        let sends = await server.sends
+        XCTAssertEqual(sends, 2)
+    }
+
+    func testNoAnswerIsDroppedAfterSevenDays() {
+        let old = ShareQueue.Meta(enqueuedAt: 0, attempts: 3, nextAttemptAt: 0)
+        XCTAssertEqual(
+            ShareRetry.decide(status: nil, retryAfter: nil, meta: old, now: ShareRetry.maxAge), .drop)
+    }
+}

@@ -27,6 +27,8 @@ struct OpenCarApp: App {
                 // The screen can still be locked by hand, and then iOS suspends us whatever we asked for.
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { session.suspend() }
+                    // A send the suspension cut off goes out now, not at the next launch.
+                    if phase == .active { DataSharing.shared.flush() }
                 }
                 // Sessions the person chose to share that could not be sent at the time. Does nothing
                 // when sharing is off, because then there is no queue.

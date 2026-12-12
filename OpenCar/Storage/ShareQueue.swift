@@ -152,8 +152,14 @@ enum ShareRetry {
             return .drop
         case .some(413):
             return .shrink
+        case .none:
+            // Nobody answered: no signal, or iOS suspended the app mid-send. There is no server to spare,
+            // and tries come only from the app opening, returning to the front or ending a session, so
+            // the next of those may try at once.
+            if now - meta.enqueuedAt >= maxAge { return .drop }
+            return .retry(at: now)
         default:
-            // 429, 5xx, no answer, and anything the contract does not name. An unnamed status is far more
+            // 429, 5xx, and anything the contract does not name. An unnamed status is far more
             // likely to be a server not deployed yet, or a proxy in the way, than a verdict on this session,
             // so it waits rather than being thrown away — the seven-day limit still bounds it.
             if now - meta.enqueuedAt >= maxAge { return .drop }
