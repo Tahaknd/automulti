@@ -81,9 +81,9 @@ WHAT IT SENDS TO THE VEHICLE, BY DEFAULT:
 Read requests only. Standard SAE J1979 / ISO 15031-5 — mode 01 (current data), 02 (freeze frame), 06 (test results), 09 (vehicle information) and the readiness bytes — and, in the optional module scan, the ISO 14229 read services 0x22 (ReadDataByIdentifier) and 0x19 (ReadDTCInformation). All of these are reads and change nothing in the vehicle.
 
 NEW IN THIS VERSION — AN OPTIONAL WRITE PATH:
-This release adds "Pro mode": a switch in Profile that is OFF by default and that only the user can turn on. While it is on, and only then, two actions become available on the module-scan screen:
+This release adds "Pro mode": a switch in Profile that is OFF by default and that only the user can turn on. While it is on, and only then, two kinds of action become available:
 - clearing one control module's fault memory (ISO 14229 service 0x14);
-- writing a coding value or a data identifier (service 0x2E).
+- writing a coding value or a data identifier (service 0x2E): as raw bytes under "Advanced" on the module-scan screen, as a named setting on the Features screen (a catalogue entry that changes documented bits of such a value), or as a restore of values from a backup of the car the user took earlier (Backups; taking a backup only reads).
 
 Each one is gated, in this order, every single time:
 1. Pro mode must be on; the controls do not exist in the interface otherwise.
@@ -92,7 +92,9 @@ Each one is gated, in this order, every single time:
 4. A safety-relevant module (engine, gearbox, steering, brakes, airbag) needs a second, separate acknowledgement.
 5. The current value is read and stored on the device before anything is sent, so the user can put it back, and the written value is read back and verified afterwards.
 
-Nothing is ever sent on its own or in the background: there is one approved request at a time. All of this is enforced at a single point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. A request that is not a read service and was not individually approved is not sent.
+No write is ever sent on its own or in the background. A confirmation covers exactly the writes it lists (one for a raw value; a named setting or a restore can list several), is valid once and for one minute, and each listed write is still checked on its own: the speed, a stored backup of the value it replaces, the read-back. All of this is enforced at a single point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. A request that is not a read service and was not approved by the user is not sent.
+
+BACKGROUND MODE (bluetooth-central): used only while a session the user started is reading their Bluetooth LE adapter, so a drive recording does not stop when the phone locks. Reads only; nothing scans or connects in the background. See Profile > Recording.
 
 Security access (0x27) is seed/key transport only, used solely when the user types in their own access code. The app contains no key solver, and no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
 

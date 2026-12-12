@@ -212,6 +212,8 @@ struct ReportView: View {
     let title: String
     @State private var input: ReportInput?
     @State private var failure: String?
+    /// One session's report: the same vehicle's other sessions, to compare this one with.
+    @State private var others: [ReportListItem] = []
 
     init(source: Source, title: String) {
         self.source = source
@@ -236,6 +238,7 @@ struct ReportView: View {
                     if !i.sessions.isEmpty { sessionsSection(i) }
                     readingsSection(i)
                     faultsSection(i)
+                    if case .session(let id) = source, !others.isEmpty { compareSection(id) }
                     limitsSection
                 }
                 .padding(.vertical, 24)
@@ -406,7 +409,7 @@ struct ReportView: View {
                     }
                     if let std = i.vehicle.obdStandard {
                         Hairline()
-                        DataRow(label: "obd standard", value: std, source: "01 1C")
+                        DataRow(label: "obd standard", value: VehicleID.obdStandardName(std), source: "01 1C")
                     }
                     ForEach(i.ecus, id: \.address) { e in
                         Hairline()
@@ -470,6 +473,26 @@ struct ReportView: View {
                             signalRow(s)
                             if s.key != i.signals.last?.key { Hairline() }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Another session of the same vehicle, side by side with this one (`SessionCompareView`).
+    private func compareSection(_ id: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "COMPARE_WITH", count: others.count)
+            Panel(inset: false) {
+                VStack(spacing: 0) {
+                    ForEach(others) { item in
+                        NavigationLink {
+                            SessionCompareView(firstID: id, secondID: item.id)
+                        } label: {
+                            SessionReportRow(item: item)
+                        }
+                        .buttonStyle(.plain)
+                        if item.id != others.last?.id { Rule() }
                     }
                 }
             }
@@ -579,7 +602,13 @@ struct ReportView: View {
         do {
             try Database.shared.open()
             switch source {
-            case .session(let id): input = try ReportBuilder.build(sessionID: id)
+            case .session(let id):
+                input = try ReportBuilder.build(sessionID: id)
+                // The ten most recent other recordings of this vehicle that hold samples.
+                if let vehicle = input?.vehicle.id {
+                    others = Array(try ReportBuilder.reportList()
+                        .filter { $0.vehicleID == vehicle && $0.id != id && $0.samples > 0 }.prefix(10))
+                }
             case .vehicle(let v): input = try ReportBuilder.build(vehicleID: v.id)
             }
             if input == nil { failure = String(localized: "REPORT_MISSING") }

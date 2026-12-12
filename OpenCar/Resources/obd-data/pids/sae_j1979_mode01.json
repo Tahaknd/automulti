@@ -92,6 +92,17 @@
             "32": "Open loop - conditions for closed loop not yet met (bank 2)",
             "64": "Open loop due to driving conditions (bank 2)",
             "128": "Open loop due to detected system fault (bank 2)"
+          },
+          "enum_tr": {
+            "0": "Hiçbir durum biti ayarlı değil",
+            "1": "Açık döngü - kapalı döngü koşulları henüz oluşmadı (sıra 1 veya her ikisi)",
+            "2": "Kapalı döngü - oksijen sensörü geri beslemesiyle",
+            "4": "Sürüş koşulları nedeniyle açık döngü (sıra 1 veya her ikisi)",
+            "8": "Algılanan sistem arızası nedeniyle açık döngü (sıra 1 veya her ikisi)",
+            "16": "Kapalı döngü, ancak en az bir oksijen sensöründe arıza var",
+            "32": "Açık döngü - kapalı döngü koşulları henüz oluşmadı (sıra 2)",
+            "64": "Sürüş koşulları nedeniyle açık döngü (sıra 2)",
+            "128": "Algılanan sistem arızası nedeniyle açık döngü (sıra 2)"
           }
         },
         {
@@ -109,6 +120,17 @@
             "32": "Open loop - conditions for closed loop not yet met (bank 2)",
             "64": "Open loop due to driving conditions (bank 2)",
             "128": "Open loop due to detected system fault (bank 2)"
+          },
+          "enum_tr": {
+            "0": "Hiçbir durum biti ayarlı değil",
+            "1": "Açık döngü - kapalı döngü koşulları henüz oluşmadı (sıra 1 veya her ikisi)",
+            "2": "Kapalı döngü - oksijen sensörü geri beslemesiyle",
+            "4": "Sürüş koşulları nedeniyle açık döngü (sıra 1 veya her ikisi)",
+            "8": "Algılanan sistem arızası nedeniyle açık döngü (sıra 1 veya her ikisi)",
+            "16": "Kapalı döngü, ancak en az bir oksijen sensöründe arıza var",
+            "32": "Açık döngü - kapalı döngü koşulları henüz oluşmadı (sıra 2)",
+            "64": "Sürüş koşulları nedeniyle açık döngü (sıra 2)",
+            "128": "Algılanan sistem arızası nedeniyle açık döngü (sıra 2)"
           },
           "notes": "00 when the vehicle has no second fuel system."
         }
@@ -521,6 +543,12 @@
             "2": "Downstream of first catalytic converter inlet",
             "4": "Atmosphere / off",
             "8": "Pump commanded on for diagnostics"
+          },
+          "enum_tr": {
+            "1": "İlk katalizörün öncesi",
+            "2": "İlk katalizör girişinin sonrası",
+            "4": "Atmosfer / kapalı",
+            "8": "Pompa teşhis için çalıştırıldı"
           }
         }
       ],
@@ -949,6 +977,62 @@
             "54": "Motorcycle federal (EPA) OBD",
             "55": "Motorcycle 50-state (CARB and EPA) OBD",
             "56": "Heavy duty ZEV, CARB ZEP"
+          },
+          "enum_tr": {
+            "1": "OBD II (Kaliforniya ARB)",
+            "2": "OBD (ABD federal EPA)",
+            "3": "OBD ve OBD II",
+            "4": "OBD I",
+            "5": "OBD uyumlu değil",
+            "6": "EOBD",
+            "7": "EOBD ve OBD II",
+            "8": "EOBD ve OBD",
+            "9": "EOBD, OBD ve OBD II",
+            "10": "JOBD",
+            "11": "JOBD ve OBD II",
+            "12": "JOBD ve EOBD",
+            "13": "JOBD, EOBD ve OBD II",
+            "14": "OBD, EOBD ve KOBD",
+            "15": "OBD, OBD II, EOBD ve KOBD",
+            "17": "Motor üreticisi teşhisi (EMD)",
+            "18": "Genişletilmiş motor üreticisi teşhisi (EMD+)",
+            "19": "Ağır vasıta OBD (alt/kısmi) (HD OBD-C)",
+            "20": "Ağır vasıta OBD (HD OBD)",
+            "21": "Dünya çapında uyumlaştırılmış OBD (WWH OBD)",
+            "23": "Ağır vasıta Euro OBD aşama I, NOx kontrolsüz (HD EOBD-I)",
+            "24": "Ağır vasıta Euro OBD aşama I, NOx kontrollü (HD EOBD-I N)",
+            "25": "Ağır vasıta Euro OBD aşama II, NOx kontrolsüz (HD EOBD-II)",
+            "26": "Ağır vasıta Euro OBD aşama II, NOx kontrollü (HD EOBD-II N)",
+            "27": "Ağır vasıta sıfır emisyonlu araç (HD ZEV)",
+            "28": "Brezilya OBD faz 1 (OBDBr-1)",
+            "29": "Brezilya OBD faz 2 ve 2+ (OBDBr-2)",
+            "30": "Kore OBD (KOBD)",
+            "31": "Hindistan OBD I, Bharat aşama 4 (IOBD-I-BS4)",
+            "32": "Hindistan OBD II, Bharat aşama 4 (IOBD-II-BS4)",
+            "33": "Ağır vasıta Euro OBD aşama VI (HD EOBD-VI)",
+            "34": "OBD, OBD II ve HD OBD",
+            "35": "Brezilya OBD faz 3 (OBDBr-3)",
+            "36": "Motosiklet Euro OBD-I",
+            "37": "Motosiklet Euro OBD-II",
+            "38": "Motosiklet Çin OBD-I",
+            "39": "Motosiklet Tayvan OBD-I",
+            "40": "Motosiklet Japonya OBD-I",
+            "41": "Çin ülke geneli aşama 6 (CN-OBD-6)",
+            "42": "Brezilya OBD faz 7 (OBDBr-P7)",
+            "43": "Çin ağır vasıta VI (CN-HDOBD-VI)",
+            "44": "Hindistan OBD I, Bharat aşama 6 (IOBD-I-BS6)",
+            "45": "Hindistan OBD II, Bharat aşama 6 (IOBD-II-BS6)",
+            "46": "Hindistan ağır vasıta OBD, Bharat aşama VI",
+            "47": "Brezilya OBD faz 8 (OBDBr-P8)",
+            "48": "Japonya ağır vasıta OBD-II",
+            "49": "Kore ağır vasıta OBD-II",
+            "50": "Çin arazi/iş makinesi (off-road) aşama IV OBD",
+            "51": "Hafif vasıta sıfır emisyonlu araç (ZEV), CARB ACC II",
+            "52": "Motosiklet Japonya OBD-II",
+            "53": "Motosiklet Kaliforniya (CARB) OBD",
+            "54": "Motosiklet ABD federal (EPA) OBD",
+            "55": "Motosiklet 50 eyalet (CARB ve EPA) OBD",
+            "56": "Ağır vasıta sıfır emisyonlu araç (ZEV), CARB ZEP"
           }
         }
       ],
@@ -1045,6 +1129,10 @@
           "enum": {
             "0": "Off",
             "1": "Active"
+          },
+          "enum_tr": {
+            "0": "Kapalı",
+            "1": "Etkin"
           }
         }
       ],
@@ -2514,6 +2602,41 @@
             "30": "Hydrogen combustion engine",
             "31": "Kerosene",
             "32": "Heavy fuel oil"
+          },
+          "enum_tr": {
+            "0": "Mevcut değil",
+            "1": "Benzin",
+            "2": "Metanol",
+            "3": "Etanol",
+            "4": "Dizel",
+            "5": "LPG",
+            "6": "CNG",
+            "7": "Propan",
+            "8": "Elektrik",
+            "9": "Çift yakıtlı, benzinle çalışıyor",
+            "10": "Çift yakıtlı, metanolle çalışıyor",
+            "11": "Çift yakıtlı, etanolle çalışıyor",
+            "12": "Çift yakıtlı, LPG ile çalışıyor",
+            "13": "Çift yakıtlı, CNG ile çalışıyor",
+            "14": "Çift yakıtlı, propanla çalışıyor",
+            "15": "Çift yakıtlı, elektrikle çalışıyor (kullanımdan kaldırıldı)",
+            "16": "Çift yakıtlı, elektrik ve içten yanmalı motorla çalışıyor (kullanımdan kaldırıldı)",
+            "17": "Hibrit benzinli (kullanımdan kaldırıldı)",
+            "18": "Hibrit etanollü (kullanımdan kaldırıldı)",
+            "19": "Hibrit dizel (kullanımdan kaldırıldı)",
+            "20": "Hibrit elektrikli (kullanımdan kaldırıldı)",
+            "21": "Hibrit, elektrik ve içten yanmalı motorla çalışıyor (kullanımdan kaldırıldı)",
+            "22": "Hibrit rejeneratif (kullanımdan kaldırıldı)",
+            "23": "Çift yakıtlı dizel / doğal gaz (kullanımdan kaldırıldı, J1979-J1939 çakışması)",
+            "24": "Çift yakıtlı, doğal gazla çalışıyor",
+            "25": "Çift yakıtlı, dizelle çalışıyor",
+            "26": "Doğal gaz (CNG veya LNG)",
+            "27": "Çift yakıt (dual fuel): dizel ve CNG",
+            "28": "Çift yakıt (dual fuel): dizel ve LNG",
+            "29": "Yakıt hücresi, hidrojen",
+            "30": "Hidrojen yakıtlı içten yanmalı motor",
+            "31": "Gazyağı (kerosen)",
+            "32": "Ağır yakıt (fuel oil)"
           }
         }
       ],
@@ -2896,6 +3019,12 @@
             "15": "Heavy duty vehicles (Euro V) B2",
             "16": "Heavy duty vehicles (Euro EEV) C",
             "17": "Heavy duty vehicles (Euro VI)"
+          },
+          "enum_tr": {
+            "14": "Ağır vasıtalar (Euro IV) B1",
+            "15": "Ağır vasıtalar (Euro V) B2",
+            "16": "Ağır vasıtalar (Euro EEV) C",
+            "17": "Ağır vasıtalar (Euro VI)"
           }
         }
       ],
@@ -3078,6 +3207,10 @@
             "0": "Off",
             "1": "Active"
           },
+          "enum_tr": {
+            "0": "Kapalı",
+            "1": "Etkin"
+          },
           "valid_if": "bit(A,0)"
         },
         {
@@ -3088,6 +3221,10 @@
           "enum": {
             "0": "Park / Neutral",
             "1": "Forward / Reverse gear"
+          },
+          "enum_tr": {
+            "0": "Park / boş",
+            "1": "İleri / geri vites"
           },
           "valid_if": "bit(A,1)"
         },
@@ -3100,6 +3237,10 @@
             "0": "Neutral and/or clutch depressed",
             "1": "In gear"
           },
+          "enum_tr": {
+            "0": "Boşta ve/veya debriyaja basılı",
+            "1": "Viteste"
+          },
           "valid_if": "bit(A,2)"
         },
         {
@@ -3110,6 +3251,10 @@
           "enum": {
             "0": "Off",
             "1": "On (wait to start)"
+          },
+          "enum_tr": {
+            "0": "Kapalı",
+            "1": "Yanıyor (çalıştırmak için bekleyin)"
           },
           "valid_if": "bit(A,3)"
         },
@@ -3135,6 +3280,24 @@
             "13": "Gear 13",
             "14": "Gear 14",
             "15": "Gear 15"
+          },
+          "enum_tr": {
+            "0": "Boş",
+            "1": "1. vites",
+            "2": "2. vites",
+            "3": "3. vites",
+            "4": "4. vites",
+            "5": "5. vites",
+            "6": "6. vites",
+            "7": "7. vites",
+            "8": "8. vites",
+            "9": "9. vites",
+            "10": "10. vites",
+            "11": "11. vites",
+            "12": "12. vites",
+            "13": "13. vites",
+            "14": "14. vites",
+            "15": "15. vites"
           },
           "valid_if": "bit(A,4)"
         }
@@ -3794,6 +3957,12 @@
             "2": "Closed loop (no fault)",
             "3": "Fault present (data unreliable)"
           },
+          "enum_tr": {
+            "0": "Ayrılmış",
+            "1": "Açık döngü (arıza yok)",
+            "2": "Kapalı döngü (arıza yok)",
+            "3": "Arıza var (veri güvenilir değil)"
+          },
           "valid_if": "bit(A,2)"
         },
         {
@@ -3826,6 +3995,12 @@
             "1": "Open loop (no fault)",
             "2": "Closed loop (no fault)",
             "3": "Fault present (data unreliable)"
+          },
+          "enum_tr": {
+            "0": "Ayrılmış",
+            "1": "Açık döngü (arıza yok)",
+            "2": "Kapalı döngü (arıza yok)",
+            "3": "Arıza var (veri güvenilir değil)"
           },
           "valid_if": "bit(A,5)"
         }
@@ -3875,6 +4050,12 @@
             "2": "Closed loop (no fault)",
             "3": "Fault present (data unreliable)"
           },
+          "enum_tr": {
+            "0": "Ayrılmış",
+            "1": "Açık döngü (arıza yok)",
+            "2": "Kapalı döngü (arıza yok)",
+            "3": "Arıza var (veri güvenilir değil)"
+          },
           "valid_if": "bit(A,2)"
         },
         {
@@ -3907,6 +4088,12 @@
             "1": "Open loop (no fault)",
             "2": "Closed loop (no fault)",
             "3": "Fault present (data unreliable)"
+          },
+          "enum_tr": {
+            "0": "Ayrılmış",
+            "1": "Açık döngü (arıza yok)",
+            "2": "Kapalı döngü (arıza yok)",
+            "3": "Arıza var (veri güvenilir değil)"
           },
           "valid_if": "bit(A,5)"
         }
@@ -5543,6 +5730,10 @@
             "0": "Not in progress",
             "1": "In progress"
           },
+          "enum_tr": {
+            "0": "Devam etmiyor",
+            "1": "Devam ediyor"
+          },
           "valid_if": "bit(A,0)"
         },
         {
@@ -5553,6 +5744,10 @@
           "enum": {
             "0": "Passive",
             "1": "Active"
+          },
+          "enum_tr": {
+            "0": "Pasif",
+            "1": "Etkin"
           },
           "valid_if": "bit(A,1)"
         },
@@ -5565,6 +5760,10 @@
             "0": "Adsorption (no regeneration)",
             "1": "Desorption (regeneration) in progress"
           },
+          "enum_tr": {
+            "0": "Adsorpsiyon (rejenerasyon yok)",
+            "1": "Desorpsiyon (rejenerasyon) devam ediyor"
+          },
           "valid_if": "bit(A,2)"
         },
         {
@@ -5575,6 +5774,10 @@
           "enum": {
             "0": "Not in progress",
             "1": "In progress"
+          },
+          "enum_tr": {
+            "0": "Devam etmiyor",
+            "1": "Devam ediyor"
           },
           "valid_if": "bit(A,3)"
         },
@@ -5773,6 +5976,10 @@
             "0": "No",
             "1": "Yes"
           },
+          "enum_tr": {
+            "0": "Hayır",
+            "1": "Evet"
+          },
           "valid_if": "bit(A,0)"
         },
         {
@@ -5783,6 +5990,10 @@
           "enum": {
             "0": "No",
             "1": "Yes"
+          },
+          "enum_tr": {
+            "0": "Hayır",
+            "1": "Evet"
           },
           "valid_if": "bit(A,0)"
         },
@@ -5805,6 +6016,10 @@
             "0": "No",
             "1": "Yes"
           },
+          "enum_tr": {
+            "0": "Hayır",
+            "1": "Evet"
+          },
           "valid_if": "bit(A,2)"
         },
         {
@@ -5815,6 +6030,10 @@
           "enum": {
             "0": "No",
             "1": "Yes"
+          },
+          "enum_tr": {
+            "0": "Hayır",
+            "1": "Evet"
           },
           "valid_if": "bit(A,2)"
         },
@@ -5853,6 +6072,12 @@
             "1": "Discriminatory",
             "2": "Reserved",
             "3": "Not available"
+          },
+          "enum_tr": {
+            "0": "Ayrım yapmayan",
+            "1": "Ayrım yapan",
+            "2": "Ayrılmış",
+            "3": "Mevcut değil"
           }
         },
         {
@@ -5867,6 +6092,14 @@
             "3": "Continuous MI",
             "14": "Error",
             "15": "Not available"
+          },
+          "enum_tr": {
+            "0": "Arıza lambası (MI) kapalı",
+            "1": "İstek üzerine MI",
+            "2": "Kısa süreli MI",
+            "3": "Sürekli MI",
+            "14": "Hata",
+            "15": "Mevcut değil"
           }
         },
         {
@@ -5877,6 +6110,10 @@
           "enum": {
             "0": "All monitors complete",
             "1": "Not complete"
+          },
+          "enum_tr": {
+            "0": "Tüm monitörler tamamlandı",
+            "1": "Tamamlanmadı"
           }
         },
         {
@@ -5915,6 +6152,14 @@
             "3": "Continuous MI",
             "14": "Error",
             "15": "Not available"
+          },
+          "enum_tr": {
+            "0": "Arıza lambası (MI) kapalı",
+            "1": "İstek üzerine MI",
+            "2": "Kısa süreli MI",
+            "3": "Sürekli MI",
+            "14": "Hata",
+            "15": "Mevcut değil"
           }
         },
         {
@@ -5959,6 +6204,10 @@
             "0": "Not in closed loop",
             "1": "Closed loop"
           },
+          "enum_tr": {
+            "0": "Kapalı döngüde değil",
+            "1": "Kapalı döngü"
+          },
           "valid_if": "bit(A,0)"
         },
         {
@@ -5969,6 +6218,10 @@
           "enum": {
             "0": "Not in closed loop",
             "1": "Closed loop"
+          },
+          "enum_tr": {
+            "0": "Kapalı döngüde değil",
+            "1": "Kapalı döngü"
           },
           "valid_if": "bit(A,1)"
         },
@@ -5981,6 +6234,10 @@
             "0": "Not in closed loop",
             "1": "Closed loop"
           },
+          "enum_tr": {
+            "0": "Kapalı döngüde değil",
+            "1": "Kapalı döngü"
+          },
           "valid_if": "bit(A,2)"
         },
         {
@@ -5991,6 +6248,10 @@
           "enum": {
             "0": "Not in closed loop",
             "1": "Closed loop"
+          },
+          "enum_tr": {
+            "0": "Kapalı döngüde değil",
+            "1": "Kapalı döngü"
           },
           "valid_if": "bit(A,3)"
         },
@@ -6003,6 +6264,10 @@
             "0": "Not in closed loop",
             "1": "Closed loop"
           },
+          "enum_tr": {
+            "0": "Kapalı döngüde değil",
+            "1": "Kapalı döngü"
+          },
           "valid_if": "bit(A,4)"
         },
         {
@@ -6013,6 +6278,10 @@
           "enum": {
             "0": "Not in closed loop",
             "1": "Closed loop"
+          },
+          "enum_tr": {
+            "0": "Kapalı döngüde değil",
+            "1": "Kapalı döngü"
           },
           "valid_if": "bit(A,5)"
         },
@@ -6025,6 +6294,10 @@
             "0": "Not in closed loop",
             "1": "Closed loop"
           },
+          "enum_tr": {
+            "0": "Kapalı döngüde değil",
+            "1": "Kapalı döngü"
+          },
           "valid_if": "bit(A,6)"
         },
         {
@@ -6035,6 +6308,10 @@
           "enum": {
             "0": "Not in closed loop",
             "1": "Closed loop"
+          },
+          "enum_tr": {
+            "0": "Kapalı döngüde değil",
+            "1": "Kapalı döngü"
           },
           "valid_if": "bit(A,7)"
         }
@@ -6087,6 +6364,10 @@
             "0": "Inactive",
             "1": "Active"
           },
+          "enum_tr": {
+            "0": "Etkin değil",
+            "1": "Etkin"
+          },
           "valid_if": "bit(A,0)"
         },
         {
@@ -6099,6 +6380,12 @@
             "1": "Enabled",
             "2": "Active",
             "3": "Not supported"
+          },
+          "enum_tr": {
+            "0": "Etkin değil",
+            "1": "Etkinleştirildi",
+            "2": "Etkin",
+            "3": "Desteklenmiyor"
           }
         },
         {
@@ -6111,6 +6398,12 @@
             "1": "Enabled",
             "2": "Active",
             "3": "Not supported"
+          },
+          "enum_tr": {
+            "0": "Etkin değil",
+            "1": "Etkinleştirildi",
+            "2": "Etkin",
+            "3": "Desteklenmiyor"
           }
         },
         {
@@ -6123,6 +6416,12 @@
             "1": "Enabled",
             "2": "Active",
             "3": "Not supported"
+          },
+          "enum_tr": {
+            "0": "Etkin değil",
+            "1": "Etkinleştirildi",
+            "2": "Etkin",
+            "3": "Desteklenmiyor"
           }
         },
         {
@@ -6442,6 +6741,10 @@
             "0": "Charge sustaining (or not a plug-in hybrid)",
             "1": "Charge depleting"
           },
+          "enum_tr": {
+            "0": "Şarj koruyan mod (veya şarj edilebilir hibrit değil)",
+            "1": "Şarj tüketen mod"
+          },
           "valid_if": "bit(A,0)"
         },
         {
@@ -6454,6 +6757,12 @@
             "1": "Charge depleting, propulsion active",
             "2": "Charge increasing (driver selected), propulsion active",
             "3": "Propulsion system not active"
+          },
+          "enum_tr": {
+            "0": "Şarj koruyan mod, tahrik etkin (veya şarj edilebilir hibrit değil)",
+            "1": "Şarj tüketen mod, tahrik etkin",
+            "2": "Şarj artıran mod (sürücü seçimi), tahrik etkin",
+            "3": "Tahrik sistemi etkin değil"
           },
           "notes": "Value 3 means the propulsion system is off (J1979-DA: not PSA), not a vehicle type.",
           "valid_if": "bit(A,3)"
@@ -6506,6 +6815,14 @@
             "3": "Proper DEF mixture",
             "13": "Type unknown (no sensor fault, no result)",
             "14": "Concentration sensor fault"
+          },
+          "enum_tr": {
+            "0": "Üre konsantrasyonu çok yüksek",
+            "1": "Üre konsantrasyonu çok düşük",
+            "2": "Dizel (motorin) veya başka bir sıvı",
+            "3": "Doğru AdBlue karışımı",
+            "13": "Tip bilinmiyor (sensör arızası yok, sonuç yok)",
+            "14": "Konsantrasyon sensörü arızası"
           },
           "valid_if": "bit(A,0)"
         },
@@ -6946,6 +7263,10 @@
             "0": "Not sealed",
             "1": "Sealed"
           },
+          "enum_tr": {
+            "0": "Kapalı değil (sızdırmaz değil)",
+            "1": "Kapalı (sızdırmaz)"
+          },
           "valid_if": "bit(A,4)",
           "notes": "Sealed by the control system, e.g. by test routine E001."
         }
@@ -7186,6 +7507,10 @@
             "0": "No",
             "1": "Yes"
           },
+          "enum_tr": {
+            "0": "Hayır",
+            "1": "Evet"
+          },
           "valid_if": "bit(A,0)",
           "notes": "1 = ABS disabled."
         }
@@ -7303,6 +7628,11 @@
             "0": "Dosing system off",
             "254": "Error (not dosing)",
             "255": "Not available"
+          },
+          "enum_tr": {
+            "0": "Dozaj sistemi kapalı",
+            "254": "Hata (dozaj yapılmıyor)",
+            "255": "Mevcut değil"
           },
           "min": 0,
           "max": 255,
@@ -8076,6 +8406,13 @@
             "2": "Passive cooling",
             "3": "Active heating",
             "4": "Passive heating"
+          },
+          "enum_tr": {
+            "0": "Sistem kapalı",
+            "1": "Aktif soğutma",
+            "2": "Pasif soğutma",
+            "3": "Aktif ısıtma",
+            "4": "Pasif ısıtma"
           },
           "min": 0,
           "max": 255,
@@ -9049,6 +9386,10 @@
             "0": "Inactive",
             "1": "Active"
           },
+          "enum_tr": {
+            "0": "Etkin değil",
+            "1": "Etkin"
+          },
           "valid_if": "bit(A,0)"
         },
         {
@@ -9061,6 +9402,12 @@
             "1": "Enabled",
             "2": "Active",
             "3": "Not supported"
+          },
+          "enum_tr": {
+            "0": "Etkin değil",
+            "1": "Etkinleştirildi",
+            "2": "Etkin",
+            "3": "Desteklenmiyor"
           },
           "valid_if": "bit(A,0)"
         },
@@ -9075,6 +9422,12 @@
             "2": "Active",
             "3": "Not supported"
           },
+          "enum_tr": {
+            "0": "Etkin değil",
+            "1": "Etkinleştirildi",
+            "2": "Etkin",
+            "3": "Desteklenmiyor"
+          },
           "valid_if": "bit(A,0)"
         },
         {
@@ -9087,6 +9440,12 @@
             "1": "Enabled",
             "2": "Active",
             "3": "Not supported"
+          },
+          "enum_tr": {
+            "0": "Etkin değil",
+            "1": "Etkinleştirildi",
+            "2": "Etkin",
+            "3": "Desteklenmiyor"
           },
           "valid_if": "bit(A,0)"
         },
@@ -9171,6 +9530,12 @@
             "2": "Blinking",
             "3": "Not used"
           },
+          "enum_tr": {
+            "0": "Kapalı",
+            "1": "Yanıyor (sürekli)",
+            "2": "Yanıp sönüyor",
+            "3": "Kullanılmıyor"
+          },
           "valid_if": "3-bits(A,0,2)",
           "notes": "Used only when one lamp serves both systems."
         },
@@ -9185,6 +9550,12 @@
             "2": "Blinking",
             "3": "Not used"
           },
+          "enum_tr": {
+            "0": "Kapalı",
+            "1": "Yanıyor (sürekli)",
+            "2": "Yanıp sönüyor",
+            "3": "Kullanılmıyor"
+          },
           "valid_if": "3-bits(A,2,2)"
         },
         {
@@ -9197,6 +9568,12 @@
             "1": "On (continuous)",
             "2": "Blinking",
             "3": "Not used"
+          },
+          "enum_tr": {
+            "0": "Kapalı",
+            "1": "Yanıyor (sürekli)",
+            "2": "Yanıp sönüyor",
+            "3": "Kullanılmıyor"
           },
           "valid_if": "3-bits(A,4,2)"
         }
@@ -9954,6 +10331,11 @@
             "254": "Error (not dosing)",
             "255": "Not available"
           },
+          "enum_tr": {
+            "0": "Dozaj sistemi kapalı",
+            "254": "Hata (dozaj yapılmıyor)",
+            "255": "Mevcut değil"
+          },
           "min": 0,
           "max": 255,
           "valid_if": "bit(A,1)",
@@ -9993,6 +10375,10 @@
           "enum": {
             "0": "Not ready",
             "1": "Ready"
+          },
+          "enum_tr": {
+            "0": "Hazır değil",
+            "1": "Hazır"
           },
           "min": 0,
           "max": 255
@@ -10067,5 +10453,23 @@
       "confidence": "standard",
       "notes": "Bit A7 = PID E1 ... bit D1 = PID FF; bit D0 is reserved (there is no PID 100). No PID above DA is defined in the May 2023 annex."
     }
+  ],
+  "monitors": [
+    {"key": "misfire", "name": "Misfire", "name_tr": "Ateşleme kaçırma (tekleme)", "ignition": "any", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "fuel_system", "name": "Fuel system", "name_tr": "Yakıt sistemi", "ignition": "any", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "components", "name": "Comprehensive components", "name_tr": "Kapsamlı bileşenler", "ignition": "any", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "catalyst", "name": "Catalyst", "name_tr": "Katalizör", "ignition": "spark", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "heated_catalyst", "name": "Heated catalyst", "name_tr": "Isıtmalı katalizör", "ignition": "spark", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "evap_system", "name": "Evaporative system", "name_tr": "Buharlaşma (EVAP) sistemi", "ignition": "spark", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "secondary_air", "name": "Secondary air system", "name_tr": "İkincil hava sistemi", "ignition": "spark", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "gasoline_particulate_filter", "name": "Gasoline particulate filter", "name_tr": "Benzin partikül filtresi (GPF)", "ignition": "spark", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "oxygen_sensor", "name": "Oxygen sensor", "name_tr": "Oksijen sensörü", "ignition": "spark", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "oxygen_sensor_heater", "name": "Oxygen sensor heater", "name_tr": "Oksijen sensörü ısıtıcısı", "ignition": "spark", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "egr_vvt", "name": "EGR and/or VVT system", "name_tr": "EGR ve/veya VVT sistemi", "ignition": "any", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "nmhc_catalyst", "name": "NMHC catalyst", "name_tr": "NMHC katalizörü", "ignition": "compression", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "nox_aftertreatment", "name": "NOx / SCR aftertreatment", "name_tr": "NOx / SCR egzoz son işlem", "ignition": "compression", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "boost_pressure", "name": "Boost pressure", "name_tr": "Turbo basıncı", "ignition": "compression", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "exhaust_gas_sensor", "name": "Exhaust gas sensor", "name_tr": "Egzoz gazı sensörü", "ignition": "compression", "source": "sae_j1979da#Annex B PID 01"},
+    {"key": "pm_filter", "name": "Particulate filter", "name_tr": "Partikül filtresi (DPF)", "ignition": "compression", "source": "sae_j1979da#Annex B PID 01"}
   ]
 }

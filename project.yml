@@ -43,6 +43,11 @@ targets:
           - en
           - tr
         ITSAppUsesNonExemptEncryption: false
+        # A drive recording goes on while the phone is locked: iOS keeps delivering the Bluetooth LE
+        # adapter's notifications to an app that declares this (a Wi-Fi adapter's socket is closed
+        # whatever is declared; see SessionResume).
+        UIBackgroundModes:
+          - bluetooth-central
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         # An iPad is held whichever way it is lying, so locking it to portrait is a phone habit,

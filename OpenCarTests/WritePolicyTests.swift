@@ -16,7 +16,8 @@ final class WritePolicyTests: XCTestCase {
         XCTAssertEqual(WritePolicy.classify(0x10), .session)
         XCTAssertEqual(WritePolicy.classify(0x2e), .writePro)
         XCTAssertEqual(WritePolicy.classify(0x31), .writePro)
-        XCTAssertEqual(WritePolicy.classify(0x34), .writePro)
+        XCTAssertEqual(WritePolicy.classify(0x34), .prohibited)
+        XCTAssertEqual(WritePolicy.classify(0x3d), .prohibited)
         XCTAssertEqual(WritePolicy.classify(0x28), .prohibited)
         XCTAssertEqual(WritePolicy.classify(0x85), .prohibited)
     }
@@ -30,7 +31,7 @@ final class WritePolicyTests: XCTestCase {
     }
 
     func testWritesNeedProMode() {
-        for s: UInt8 in [0x14, 0x11, 0x2c, 0x2e, 0x2f, 0x31, 0x34, 0x35, 0x36, 0x37, 0x3d] {
+        for s: UInt8 in [0x14, 0x11, 0x23, 0x2c, 0x2e, 0x2f, 0x31] {
             XCTAssertFalse(WritePolicy.mayApprove([s, 0x01, 0x02], pro: false), "service \(s) must need pro")
             XCTAssertTrue(WritePolicy.mayApprove([s, 0x01, 0x02], pro: true), "service \(s) approvable in pro")
         }
@@ -42,14 +43,74 @@ final class WritePolicyTests: XCTestCase {
         XCTAssertFalse(WritePolicy.mayApprove([0x27, 0x01], pro: false))
     }
 
-    func testProgrammingSessionGatedOnProMode() {
-        XCTAssertFalse(WritePolicy.mayApprove([0x10, 0x02], pro: false))
-        XCTAssertTrue(WritePolicy.mayApprove([0x10, 0x02], pro: true))
-        XCTAssertTrue(WritePolicy.mayApprove([0x10, 0x03], pro: false))
+    /// The owner's rule, the desktop's `NEVER_APPROVABLE_UDS`: memory write, download / upload / transfer,
+    /// communication control, authentication and DTC-setting control are never sent — not approved, not
+    /// in Pro mode, with any sub-function and any length.
+    func testNeverApprovableServicesAreRefusedInEveryMode() {
+        // The desktop's list, written out: a change on either side has to be made on both.
+        let desktop: Set<UInt8> = [0x28, 0x29, 0x34, 0x35, 0x36, 0x37, 0x38, 0x3D, 0x85]
+        XCTAssertEqual(WritePolicy.neverApprovable, desktop)
+        XCTAssertTrue(WritePolicy.neverApprovable.isDisjoint(with: WritePolicy.proWriteServices))
+        XCTAssertTrue(WritePolicy.neverApprovable.isDisjoint(with: WritePolicy.readServices))
+        for service in desktop.sorted() {
+            let tag = String(service, radix: 16)
+            XCTAssertEqual(WritePolicy.classify(service), .prohibited, tag)
+            for sub in 0...0xFF {
+                let shapes: [[UInt8]] = [[service], [service, UInt8(sub)], [service, UInt8(sub), 0x00, 0x00],
+                                         [service, UInt8(sub), 0x44, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x10]]
+                for payload in shapes {
+                    for pro in [false, true] {
+                        XCTAssertFalse(WritePolicy.mayApprove(payload, pro: pro), "\(tag) \(sub) pro \(pro)")
+                        for approved in [false, true] {
+                            XCTAssertFalse(WritePolicy.permits(payload, pro: pro, approved: approved), "\(tag) \(sub)")
+                        }
+                    }
+                    XCTAssertFalse(WritePolicy.isAllowedWithoutApproval(payload), tag)
+                }
+            }
+        }
     }
 
-    /// Only the default and the extended diagnostic session are read sessions. Every other `10 xx` — the
-    /// programming session above all — needs Pro mode and the user's approval of that very request.
+    /// One test per service of the list, so a failure names the service.
+    func testCommunicationControl28IsNeverApprovable() { assertNever([0x28, 0x03, 0x01]) }
+    func testAuthentication29IsNeverApprovable() { assertNever([0x29, 0x01, 0x00]) }
+    func testRequestDownload34IsNeverApprovable() { assertNever([0x34, 0x00, 0x44, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00]) }
+    func testRequestUpload35IsNeverApprovable() { assertNever([0x35, 0x00, 0x44, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00]) }
+    func testTransferData36IsNeverApprovable() { assertNever([0x36, 0x01, 0xDE, 0xAD]) }
+    func testTransferExit37IsNeverApprovable() { assertNever([0x37]) }
+    func testFileTransfer38IsNeverApprovable() { assertNever([0x38, 0x01, 0x00, 0x01, 0x41]) }
+    func testWriteMemory3DIsNeverApprovable() { assertNever([0x3D, 0x14, 0x00, 0x00, 0x10, 0x00, 0x01, 0xFF]) }
+    func testControlDTCSetting85IsNeverApprovable() { assertNever([0x85, 0x02]) }
+
+    private func assertNever(_ payload: [UInt8], file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(WritePolicy.mayApprove(payload, pro: true), file: file, line: line)
+        XCTAssertFalse(WritePolicy.mayApprove(payload, pro: false), file: file, line: line)
+        XCTAssertFalse(WritePolicy.permits(payload, pro: true, approved: true), file: file, line: line)
+        XCTAssertFalse(WritePolicy.isAllowedWithoutApproval(payload), file: file, line: line)
+    }
+
+    /// 10 02 is never sent: not in Pro mode, not approved, not with the suppress-response bit, not with
+    /// trailing bytes. The two read sessions and, in Pro mode, the other sessions are unaffected.
+    func testProgrammingSessionIsNeverApprovable() {
+        for payload: [UInt8] in [[0x10, 0x02], [0x10, 0x82], [0x10, 0x02, 0x00], [0x10, 0x82, 0x00]] {
+            for pro in [false, true] {
+                XCTAssertFalse(WritePolicy.mayApprove(payload, pro: pro), Bytes.hex(payload))
+                XCTAssertFalse(WritePolicy.permits(payload, pro: pro, approved: true), Bytes.hex(payload))
+                XCTAssertFalse(WritePolicy.permits(payload, pro: pro, approved: false), Bytes.hex(payload))
+            }
+            XCTAssertTrue(WritePolicy.isProgrammingSession(payload))
+        }
+        XCTAssertTrue(WritePolicy.mayApprove([0x10, 0x03], pro: false))
+        XCTAssertTrue(WritePolicy.mayApprove([0x10, 0x01], pro: false))
+        XCTAssertTrue(WritePolicy.mayApprove([0x10, 0x04], pro: true), "another session stays a Pro-mode approval")
+        XCTAssertFalse(WritePolicy.mayApprove([0x10, 0x04], pro: false))
+        XCTAssertFalse(WritePolicy.isProgrammingSession([0x10, 0x03]))
+        XCTAssertFalse(WritePolicy.isProgrammingSession([0x10]))
+    }
+
+    /// Only the default and the extended diagnostic session are read sessions. Every other `10 xx` needs
+    /// Pro mode and the user's approval of that very request — except the programming session, which is
+    /// never sent at all.
     func testOnlyTheTwoReadSessionsGoWithoutApproval() {
         for sub in 0...0xFF {
             let payload: [UInt8] = [0x10, UInt8(sub)]
@@ -57,8 +118,10 @@ final class WritePolicyTests: XCTestCase {
             XCTAssertEqual(WritePolicy.isAllowedWithoutApproval(payload), readSession, "10 \(String(sub, radix: 16))")
             XCTAssertEqual(WritePolicy.permits(payload, pro: true, approved: false), readSession)
             XCTAssertEqual(WritePolicy.permits(payload, pro: false, approved: true), readSession)
-            XCTAssertTrue(WritePolicy.permits(payload, pro: true, approved: true))
+            XCTAssertEqual(WritePolicy.permits(payload, pro: true, approved: true), sub & 0x7F != 0x02,
+                           "10 \(String(sub, radix: 16))")
         }
+        XCTAssertFalse(WritePolicy.permits([0x10, 0x02], pro: true, approved: true), "10 02 never, in any mode")
         XCTAssertFalse(WritePolicy.permits([0x10, 0x02], pro: false, approved: true), "10 02 never without Pro mode")
         XCTAssertFalse(WritePolicy.permits([0x10, 0x02], pro: true, approved: false), "10 02 never without approval")
         XCTAssertFalse(WritePolicy.permits([0x10, 0x82], pro: false, approved: true), "nor with the suppress bit")

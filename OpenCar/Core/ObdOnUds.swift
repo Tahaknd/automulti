@@ -64,6 +64,32 @@ enum ObdOnUds {
         return nil
     }
 
+    /// A multi-DID request (`22 DID DID …`) refused as a whole is asked again one DID at a time, whatever the reason but
+    /// busy: 13 (wrong length: this ECU takes fewer DIDs per request), 14 (the answer would be too long),
+    /// 31 (out of range: by ISO 14229-1 when none of the DIDs is supported, on some ECUs already when one
+    /// is not), 22 (conditions not correct for one of them). One DID's trouble must not cost the others
+    /// their answers; asked alone, each DID gets its own.
+    ///
+    /// The one refusal that says "this ECU does not have that DID": request out of range (ISO 14229-1,
+    /// service 22). Every other NRC is about the moment — conditions not correct (22) with the engine off,
+    /// a general reject, a session — and says nothing about whether the DID exists.
+    static let absentNRCs: Set<UInt8> = [0x31]
+    /// Busy / still pending: the ECU is there, the answer is not. Not "unsupported".
+    static let busyNRCs: Set<UInt8> = [0x21, 0x78]
+
+    /// The requests for `dids`: value DIDs of known length (F4xx, F5xx, F7xx) in groups of up to `size`,
+    /// in the order given; anything else (support bitmaps, F6xx, F8xx, unknown length) alone
+    /// (J1979-2 6.3.1.1 and its one-MID / one-InfoType rule).
+    static func batches(_ dids: [UInt16], lengths: [UInt16: Int], size: Int = maxDIDsPhysical) -> [[UInt16]] {
+        func grouped(_ did: UInt16) -> Bool {
+            lengths[did] != nil && [0xF4, 0xF5, 0xF7].contains(Int(did >> 8)) && did & 0x1F != 0
+        }
+        let group = dids.filter(grouped)
+        let per = max(1, size)
+        return stride(from: 0, to: group.count, by: per).map { Array(group[$0..<min($0 + per, group.count)]) }
+            + dids.filter { !grouped($0) }.map { [$0] }
+    }
+
     /// `22 DID DID …`: several DIDs in one physical request.
     static func readRequest(_ dids: [UInt16]) -> [UInt8] {
         [readDID] + dids.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xFF)] }

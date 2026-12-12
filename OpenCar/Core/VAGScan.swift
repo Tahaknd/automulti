@@ -61,6 +61,13 @@ enum VAGScan {
     static let dtcRequest: [UInt8] = [0x19, 0x02, 0x2D]
     static let dtcRequestAll: [UInt8] = UDS.readByStatusMask
 
+    /// The adapter's own wait for a module's probe and reads in the VW-group scan: the ELM327 default
+    /// (`ATST32`, 0.2 s), so no timing command is needed per module. Enough for a module that is there —
+    /// on the reference car every one answered `22 F197` within about 0.1 s, the slow ones with "response
+    /// pending" first — and a catalogue address that stays silent under it is asked once more under the
+    /// long wait before it is called absent.
+    static let quickWait: TimeInterval = 0.2
+
     /// True when the module refused a 19 request outright (`7F 19 <nrc>`, not "response pending").
     static func refused(_ responses: [EcuResponse]) -> Bool {
         responses.contains { $0.payload.count >= 3 && $0.payload[0] == 0x7F && $0.payload[1] == 0x19 && $0.payload[2] != 0x78 }
@@ -202,15 +209,15 @@ struct VAGModuleResult: Identifiable, Equatable {
     let friendlyName: String
     let friendlyNameTR: String
     /// DID F197, authoritative.
-    let systemName: String?
+    var systemName: String?
     /// DID F187.
-    let partNumber: String?
+    var partNumber: String?
     /// DID F189.
-    let software: String?
+    var software: String?
     /// DID F191.
-    let hardware: String?
+    var hardware: String?
     /// DID F190. Shown as read: this app shows the owner their own car, and does not mask the local display.
-    let vin: String?
+    var vin: String?
     var coding: VAGScan.Coding
     var faults: [UDSFault]
     /// True when service 0x19 returned a positive answer, so an empty `faults` means "none reported".
@@ -233,11 +240,54 @@ struct VAGModuleResult: Identifiable, Equatable {
     /// Other makes: F18A supplier and F18C serial, as the module sent them.
     var supplier: String? = nil
     var serial: String? = nil
+    /// The identification DIDs (F180-F19F) read from this module on request, in ISO order. Empty until asked for.
+    var identification: [UDSIdent.Entry] = []
 
     var id: String { req }
 
+    /// This (newer) reading on top of an earlier one of the same module in the same session: what the new scan
+    /// read wins, what it did not get an answer for stays as it was last read.
+    func merged(over old: VAGModuleResult) -> VAGModuleResult {
+        var r = self
+        r.systemName = systemName ?? old.systemName
+        r.partNumber = partNumber ?? old.partNumber
+        r.software = software ?? old.software
+        r.hardware = hardware ?? old.hardware
+        if vinStored == nil { r.vin = vin ?? old.vin; r.vinStored = old.vinStored }
+        r.supplier = supplier ?? old.supplier
+        r.serial = serial ?? old.serial
+        r.bmw = bmw ?? old.bmw
+        if coding == .unsupported { r.coding = old.coding }
+        if !faultsRead, old.faultsRead {
+            r.faults = old.faults
+            r.faultsRead = true
+            r.dtcMask = old.dtcMask
+            r.dtcRecords = old.dtcRecords
+            r.dtcFormat = old.dtcFormat
+        }
+        // The detail reads are separate requests: one that went unanswered does not erase the earlier answer
+        // for a fault whose status byte has not changed.
+        let unchanged = Set(r.faults.filter { f in old.faults.contains { $0.raw == f.raw && $0.status.raw == f.status.raw } }.map(\.raw))
+        r.environments = environments.merging(old.environments.filter { unchanged.contains($0.key) }) { new, _ in new }
+        r.snapshots = snapshots.merging(old.snapshots.filter { unchanged.contains($0.key) }) { new, _ in new }
+        if identification.isEmpty { r.identification = old.identification }
+        return r
+    }
+
     /// Faults that are failing now, ordered first in the UI.
     var activeFaults: Int { faults.filter { $0.status.isActive }.count }
+}
+
+extension Array where Element == VAGModuleResult {
+    /// Adds a module a scan has read, or merges it into the entry an earlier scan of this session left for the
+    /// same address. Scans cover different addresses (the sweep does not ask 7E1), so one never replaces another.
+    mutating func record(_ module: VAGModuleResult) {
+        if let i = firstIndex(where: { $0.req == module.req && $0.resp == module.resp }) {
+            self[i] = module.merged(over: self[i])
+        } else {
+            append(module)
+        }
+    }
 }
 
 /// What a BMW module said about itself (see `BMWScan`). `ident` keeps the display order of `BMWScan.DID`;

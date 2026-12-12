@@ -85,7 +85,7 @@ struct VehicleDetailView: View {
                     }
                     if let std = vehicle.obdStandard {
                         Hairline()
-                        DataRow(label: "obd standard", value: std, source: "01 1C")
+                        DataRow(label: "obd standard", value: VehicleID.obdStandardName(std), source: "01 1C")
                     }
                     ForEach(detail?.ecus ?? [], id: \.address) { e in
                         Hairline()

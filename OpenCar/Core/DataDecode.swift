@@ -21,6 +21,8 @@ enum DataDecode {
         let label: String?
         /// Keys of the flags that are set. Nil when the field is not a bit set.
         let flags: [String]?
+        /// The same flags by name, in the app's language, for display.
+        var flagNames: [String]? = nil
     }
 
     private static let cacheLock = NSLock()
@@ -71,13 +73,16 @@ enum DataDecode {
             var whole: Int64?
             if value.isFinite, abs(value) < 9_007_199_254_740_992, value == value.rounded(.towardZero) { whole = Int64(value) }
             var label: String?
-            if let labels = field.labels, let whole { label = labels[String(whole)] }
+            if let whole { label = field.label(String(whole)) }
             var flags: [String]?
+            var flagNames: [String]?
             if let defined = field.flags {
                 let bits = whole.map { $0 >= 0 ? $0 : 0 } ?? 0
-                flags = defined.filter { $0.bit >= 0 && $0.bit < 63 && bits & (Int64(1) << Int64($0.bit)) != 0 }.map(\.key)
+                let set = defined.filter { $0.bit >= 0 && $0.bit < 63 && bits & (Int64(1) << Int64($0.bit)) != 0 }
+                flags = set.map(\.key)
+                flagNames = set.map { AppLanguage.pick($0.name, $0.nameTR) }
             }
-            return Value(key: field.key, number: value, text: nil, unit: field.unit, label: label, flags: flags)
+            return Value(key: field.key, number: value, text: nil, unit: field.unit, label: label, flags: flags, flagNames: flagNames)
         } catch Formula.Failure.insufficientData {
             return nil
         }

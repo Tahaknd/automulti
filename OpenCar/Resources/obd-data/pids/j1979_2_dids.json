@@ -244,6 +244,7 @@
       "sid": "22",
       "key": "read_current_data",
       "name": "Current data by DID (service 01 replacement)",
+      "name_tr": "DID ile anlık veriler (servis 01 karşılığı)",
       "request": "22 <DID>{1-6}",
       "response": "62 {<DID> <data>}*",
       "layout": "read_dids",
@@ -263,6 +264,7 @@
       "sid": "22",
       "key": "read_supported_dids",
       "name": "Supported-DID bitmaps",
+      "name_tr": "Desteklenen DID bit haritaları",
       "request": "22 F4 00 [F4 20 ...]",
       "response": "62 {<bitmap DID> <4 bytes>}*",
       "layout": "supported_bitmap",
@@ -282,6 +284,7 @@
       "sub": "04",
       "key": "read_freeze_frame",
       "name": "Freeze frame of one DTC (service 02 replacement)",
+      "name_tr": "Bir arıza kodunun dondurulmuş verisi (servis 02 karşılığı)",
       "request": "19 04 <DTC 3 bytes> <00|F0>",
       "response": "59 04 <DTC> <status> [<record> <count> {<DID> <data>}*]",
       "layout": "snapshot",
@@ -302,6 +305,7 @@
       "sub": "42",
       "key": "read_confirmed_dtcs",
       "name": "Confirmed emission DTCs (service 03 replacement)",
+      "name_tr": "Onaylanmış emisyon arıza kodları (servis 03 karşılığı)",
       "request": "19 42 33 08 02",
       "response": "59 42 33 <status avail> <severity avail> <format> {<severity> <DTC> <status>}*",
       "layout": "dtc_by_severity",
@@ -322,6 +326,7 @@
       "sub": "42",
       "key": "read_pending_dtcs",
       "name": "Pending emission DTCs (service 07 replacement)",
+      "name_tr": "Bekleyen emisyon arıza kodları (servis 07 karşılığı)",
       "request": "19 42 33 04 02",
       "response": "as read_confirmed_dtcs",
       "layout": "dtc_by_severity",
@@ -341,6 +346,7 @@
       "sub": "55",
       "key": "read_permanent_dtcs",
       "name": "Permanent DTCs (service 0A replacement)",
+      "name_tr": "Kalıcı arıza kodları (servis 0A karşılığı)",
       "request": "19 55 33",
       "response": "59 55 33 <status avail> <format> {<DTC> <status>}*",
       "layout": "dtc_permanent",
@@ -360,6 +366,7 @@
       "sub": "56",
       "key": "read_readiness_group_dtcs",
       "name": "DTCs of one readiness group",
+      "name_tr": "Bir hazır olma grubunun arıza kodları",
       "request": "19 56 33 <RGID>",
       "response": "59 56 33 <status avail> <format> <RGID> {<DTC> <status>}*",
       "layout": "dtc_readiness_group",
@@ -380,6 +387,7 @@
       "sub": "1A",
       "key": "read_dtcs_with_ext_record",
       "name": "DTCs that support one extended data record",
+      "name_tr": "Bir genişletilmiş veri kaydını destekleyen arıza kodları",
       "request": "19 1A <EDRN 90-9F>",
       "response": "59 1A <status avail> <EDRN> {<DTC> <status>}*",
       "layout": "dtc_by_record",
@@ -400,6 +408,7 @@
       "sub": "06",
       "key": "read_ext_data_record",
       "name": "One extended data record of one DTC",
+      "name_tr": "Bir arıza kodunun bir genişletilmiş veri kaydı",
       "request": "19 06 <DTC 3 bytes> <EDRN>",
       "response": "59 06 <DTC> <status> <EDRN> <data>",
       "layout": "extended_data",
@@ -418,6 +427,7 @@
       "sid": "14",
       "key": "clear_emission_dtcs",
       "name": "Clear emission-related diagnostic information (service 04 replacement)",
+      "name_tr": "Emisyonla ilgili arıza kayıtlarını silme (servis 04 karşılığı)",
       "request": "14 FF FF 33",
       "response": "54",
       "layout": "clear",
@@ -439,6 +449,7 @@
       "sid": "22",
       "key": "read_test_results",
       "name": "Monitor test results (service 06 replacement)",
+      "name_tr": "Monitör test sonuçları (servis 06 karşılığı)",
       "request": "22 F6 <MID>",
       "response": "62 F6 <MID> {<TID> <UASID> <value 2> <min 2> <max 2>}*",
       "layout": "test_results",
@@ -458,6 +469,7 @@
       "sid": "22",
       "key": "read_vehicle_info",
       "name": "Vehicle information (service 09 replacement)",
+      "name_tr": "Araç bilgileri (servis 09 karşılığı)",
       "request": "22 F8 <ITID>",
       "response": "62 F8 <ITID> <data>",
       "layout": "read_dids",
@@ -480,6 +492,7 @@
       "sub": "01",
       "key": "read_supported_routines",
       "name": "Supported routine IDs",
+      "name_tr": "Desteklenen rutin kimlikleri",
       "request": "31 01 E0 00",
       "response": "71 01 E0 00 00 <A B C D>",
       "layout": "routine_supported",
@@ -503,6 +516,7 @@
       "sub": "01",
       "key": "start_routine",
       "name": "Start an on-board test (service 08 replacement)",
+      "name_tr": "Araç üstü testi başlatma (servis 08 karşılığı)",
       "request": "31 01 <RID E001-E1FF> [<options>]",
       "response": "71 01 <RID> <info> [<status>]",
       "layout": "routine_start",
@@ -1085,6 +1099,7 @@
       "bit": 0,
       "key": "test_failed",
       "name": "Test failed now",
+      "name_tr": "Test şu anda başarısız",
       "use": "mandatory",
       "source": "sae_j1979_2#6.1.1.1",
       "confidence": "standard"
@@ -1093,6 +1108,7 @@
       "bit": 1,
       "key": "failed_this_cycle",
       "name": "Test failed during this operation cycle",
+      "name_tr": "Bu çalışma çevriminde test başarısız oldu",
       "use": "mandatory",
       "source": "sae_j1979_2#6.1.1.1",
       "confidence": "standard"
@@ -1101,6 +1117,7 @@
       "bit": 2,
       "key": "pending",
       "name": "Pending DTC",
+      "name_tr": "Bekleyen arıza kodu",
       "use": "mandatory",
       "source": "sae_j1979_2#6.1.1.1",
       "confidence": "standard"
@@ -1109,6 +1126,7 @@
       "bit": 3,
       "key": "confirmed",
       "name": "Confirmed DTC",
+      "name_tr": "Onaylanmış (kayıtlı) arıza kodu",
       "use": "mandatory",
       "source": "sae_j1979_2#6.1.1.1",
       "confidence": "standard"
@@ -1117,6 +1135,7 @@
       "bit": 4,
       "key": "not_completed_since_clear",
       "name": "Test not completed since last clear",
+      "name_tr": "Son silmeden beri test tamamlanmadı",
       "use": "mandatory",
       "source": "sae_j1979_2#6.1.1.1",
       "confidence": "standard"
@@ -1125,6 +1144,7 @@
       "bit": 5,
       "key": "failed_since_clear",
       "name": "Test failed since last clear",
+      "name_tr": "Son silmeden beri test başarısız oldu",
       "use": "optional",
       "source": "sae_j1979_2#6.1.1.1",
       "confidence": "standard",
@@ -1134,6 +1154,7 @@
       "bit": 6,
       "key": "not_completed_this_cycle",
       "name": "Test not completed this operation cycle",
+      "name_tr": "Bu çalışma çevriminde test tamamlanmadı",
       "use": "mandatory",
       "source": "sae_j1979_2#6.1.1.1",
       "confidence": "standard"
@@ -1142,6 +1163,7 @@
       "bit": 7,
       "key": "warning_indicator",
       "name": "Warning indicator (MIL) requested",
+      "name_tr": "Uyarı lambası (MIL) isteniyor",
       "use": "optional",
       "source": "sae_j1979_2#6.1.1.1",
       "confidence": "standard",
@@ -1153,6 +1175,7 @@
       "id": "F400",
       "key": "supported_f400",
       "name": "Supported DIDs F401-F420",
+      "name_tr": "Desteklenen DID'ler F401-F420",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1164,6 +1187,7 @@
       "id": "F420",
       "key": "supported_f420",
       "name": "Supported DIDs F421-F440",
+      "name_tr": "Desteklenen DID'ler F421-F440",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1175,6 +1199,7 @@
       "id": "F440",
       "key": "supported_f440",
       "name": "Supported DIDs F441-F460",
+      "name_tr": "Desteklenen DID'ler F441-F460",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1186,6 +1211,7 @@
       "id": "F460",
       "key": "supported_f460",
       "name": "Supported DIDs F461-F480",
+      "name_tr": "Desteklenen DID'ler F461-F480",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1197,6 +1223,7 @@
       "id": "F480",
       "key": "supported_f480",
       "name": "Supported DIDs F481-F4A0",
+      "name_tr": "Desteklenen DID'ler F481-F4A0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1208,6 +1235,7 @@
       "id": "F4A0",
       "key": "supported_f4a0",
       "name": "Supported DIDs F4A1-F4C0",
+      "name_tr": "Desteklenen DID'ler F4A1-F4C0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1219,6 +1247,7 @@
       "id": "F4C0",
       "key": "supported_f4c0",
       "name": "Supported DIDs F4C1-F4E0",
+      "name_tr": "Desteklenen DID'ler F4C1-F4E0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1230,6 +1259,7 @@
       "id": "F4E0",
       "key": "supported_f4e0",
       "name": "Supported DIDs F4E1-F500",
+      "name_tr": "Desteklenen DID'ler F4E1-F500",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1241,6 +1271,7 @@
       "id": "F500",
       "key": "supported_f500",
       "name": "Supported DIDs F501-F520",
+      "name_tr": "Desteklenen DID'ler F501-F520",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1252,6 +1283,7 @@
       "id": "F520",
       "key": "supported_f520",
       "name": "Supported DIDs F521-F540",
+      "name_tr": "Desteklenen DID'ler F521-F540",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1263,6 +1295,7 @@
       "id": "F540",
       "key": "supported_f540",
       "name": "Supported DIDs F541-F560",
+      "name_tr": "Desteklenen DID'ler F541-F560",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1274,6 +1307,7 @@
       "id": "F560",
       "key": "supported_f560",
       "name": "Supported DIDs F561-F580",
+      "name_tr": "Desteklenen DID'ler F561-F580",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1285,6 +1319,7 @@
       "id": "F580",
       "key": "supported_f580",
       "name": "Supported DIDs F581-F5A0",
+      "name_tr": "Desteklenen DID'ler F581-F5A0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1296,6 +1331,7 @@
       "id": "F5A0",
       "key": "supported_f5a0",
       "name": "Supported DIDs F5A1-F5C0",
+      "name_tr": "Desteklenen DID'ler F5A1-F5C0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1307,6 +1343,7 @@
       "id": "F5C0",
       "key": "supported_f5c0",
       "name": "Supported DIDs F5C1-F5E0",
+      "name_tr": "Desteklenen DID'ler F5C1-F5E0",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1318,6 +1355,7 @@
       "id": "F5E0",
       "key": "supported_f5e0",
       "name": "Supported DIDs F5E1-F600",
+      "name_tr": "Desteklenen DID'ler F5E1-F600",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1329,6 +1367,7 @@
       "id": "F600",
       "key": "supported_f600",
       "name": "Supported DIDs F601-F620",
+      "name_tr": "Desteklenen DID'ler F601-F620",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1340,6 +1379,7 @@
       "id": "F700",
       "key": "supported_f700",
       "name": "Supported DIDs F701-F720",
+      "name_tr": "Desteklenen DID'ler F701-F720",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1351,6 +1391,7 @@
       "id": "F800",
       "key": "supported_f800",
       "name": "Supported DIDs F801-F820",
+      "name_tr": "Desteklenen DID'ler F801-F820",
       "bytes": 4,
       "decoder": "uds_supported_dids",
       "category": "status",
@@ -1362,11 +1403,13 @@
       "id": "F501",
       "key": "im_readiness",
       "name": "I/M readiness, MIL and DTC count (J1979-2 extended form of PID 01)",
+      "name_tr": "Muayene (I/M) hazır olma durumu, MIL ve arıza kodu sayısı (PID 01'in J1979-2 genişletilmiş biçimi)",
       "bytes": 6,
       "fields": [
         {
           "key": "mil_on",
           "name": "MIL on",
+          "name_tr": "Arıza lambası (MIL) yanıyor",
           "formula": "bit(A,7)",
           "min": 0,
           "max": 1
@@ -1374,6 +1417,7 @@
         {
           "key": "dtc_count",
           "name": "Emission DTCs confirmed",
+          "name_tr": "Onaylanmış emisyon arıza kodu sayısı",
           "formula": "band(A,127)",
           "unit": "count",
           "min": 0,
@@ -1382,270 +1426,320 @@
         {
           "key": "readiness_supported_b",
           "name": "Monitors supported (byte B)",
+          "name_tr": "Desteklenen monitörler (bayt B)",
           "formula": "band(B,15)",
           "flags": [
             {
               "bit": 0,
               "key": "misfire",
-              "name": "Misfire"
+              "name": "Misfire",
+              "name_tr": "Ateşleme kaçırma (tekleme)"
             },
             {
               "bit": 1,
               "key": "fuel_system",
-              "name": "Fuel system"
+              "name": "Fuel system",
+              "name_tr": "Yakıt sistemi"
             },
             {
               "bit": 2,
               "key": "components",
-              "name": "Comprehensive components"
+              "name": "Comprehensive components",
+              "name_tr": "Kapsamlı bileşenler"
             },
             {
               "bit": 3,
               "key": "cooling",
-              "name": "Engine cooling system"
+              "name": "Engine cooling system",
+              "name_tr": "Motor soğutma sistemi"
             }
           ]
         },
         {
           "key": "readiness_incomplete_b",
           "name": "Monitors not complete since clear (byte B)",
+          "name_tr": "Silmeden beri tamamlanmayan monitörler (bayt B)",
           "formula": "shr(B,4)",
           "flags": [
             {
               "bit": 0,
               "key": "misfire",
-              "name": "Misfire"
+              "name": "Misfire",
+              "name_tr": "Ateşleme kaçırma (tekleme)"
             },
             {
               "bit": 1,
               "key": "fuel_system",
-              "name": "Fuel system"
+              "name": "Fuel system",
+              "name_tr": "Yakıt sistemi"
             },
             {
               "bit": 2,
               "key": "components",
-              "name": "Comprehensive components"
+              "name": "Comprehensive components",
+              "name_tr": "Kapsamlı bileşenler"
             },
             {
               "bit": 3,
               "key": "cooling",
-              "name": "Engine cooling system"
+              "name": "Engine cooling system",
+              "name_tr": "Motor soğutma sistemi"
             }
           ]
         },
         {
           "key": "readiness_supported_c",
           "name": "Monitors supported (byte C)",
+          "name_tr": "Desteklenen monitörler (bayt C)",
           "formula": "band(C,15)",
           "flags": [
             {
               "bit": 0,
               "key": "catalyst",
-              "name": "Catalyst"
+              "name": "Catalyst",
+              "name_tr": "Katalizör"
             },
             {
               "bit": 1,
               "key": "heated_catalyst",
-              "name": "Heated catalyst"
+              "name": "Heated catalyst",
+              "name_tr": "Isıtmalı katalizör"
             },
             {
               "bit": 2,
               "key": "nmhc_catalyst",
-              "name": "NMHC catalyst"
+              "name": "NMHC catalyst",
+              "name_tr": "NMHC katalizörü"
             },
             {
               "bit": 3,
               "key": "nox_catalyst",
-              "name": "NOx catalyst / SCR"
+              "name": "NOx catalyst / SCR",
+              "name_tr": "NOx katalizörü / SCR"
             }
           ]
         },
         {
           "key": "readiness_incomplete_c",
           "name": "Monitors not complete since clear (byte C)",
+          "name_tr": "Silmeden beri tamamlanmayan monitörler (bayt C)",
           "formula": "shr(C,4)",
           "flags": [
             {
               "bit": 0,
               "key": "catalyst",
-              "name": "Catalyst"
+              "name": "Catalyst",
+              "name_tr": "Katalizör"
             },
             {
               "bit": 1,
               "key": "heated_catalyst",
-              "name": "Heated catalyst"
+              "name": "Heated catalyst",
+              "name_tr": "Isıtmalı katalizör"
             },
             {
               "bit": 2,
               "key": "nmhc_catalyst",
-              "name": "NMHC catalyst"
+              "name": "NMHC catalyst",
+              "name_tr": "NMHC katalizörü"
             },
             {
               "bit": 3,
               "key": "nox_catalyst",
-              "name": "NOx catalyst / SCR"
+              "name": "NOx catalyst / SCR",
+              "name_tr": "NOx katalizörü / SCR"
             }
           ]
         },
         {
           "key": "readiness_supported_d",
           "name": "Monitors supported (byte D)",
+          "name_tr": "Desteklenen monitörler (bayt D)",
           "formula": "band(D,15)",
           "flags": [
             {
               "bit": 0,
               "key": "evap",
-              "name": "Evaporative system"
+              "name": "Evaporative system",
+              "name_tr": "Buharlaşma (EVAP) sistemi"
             },
             {
               "bit": 1,
               "key": "secondary_air",
-              "name": "Secondary air"
+              "name": "Secondary air",
+              "name_tr": "İkincil hava sistemi"
             },
             {
               "bit": 2,
               "key": "boost_pressure",
-              "name": "Boost pressure"
+              "name": "Boost pressure",
+              "name_tr": "Turbo basıncı"
             },
             {
               "bit": 3,
               "key": "pm_filter",
-              "name": "Particulate filter"
+              "name": "Particulate filter",
+              "name_tr": "Partikül filtresi"
             }
           ]
         },
         {
           "key": "readiness_incomplete_d",
           "name": "Monitors not complete since clear (byte D)",
+          "name_tr": "Silmeden beri tamamlanmayan monitörler (bayt D)",
           "formula": "shr(D,4)",
           "flags": [
             {
               "bit": 0,
               "key": "evap",
-              "name": "Evaporative system"
+              "name": "Evaporative system",
+              "name_tr": "Buharlaşma (EVAP) sistemi"
             },
             {
               "bit": 1,
               "key": "secondary_air",
-              "name": "Secondary air"
+              "name": "Secondary air",
+              "name_tr": "İkincil hava sistemi"
             },
             {
               "bit": 2,
               "key": "boost_pressure",
-              "name": "Boost pressure"
+              "name": "Boost pressure",
+              "name_tr": "Turbo basıncı"
             },
             {
               "bit": 3,
               "key": "pm_filter",
-              "name": "Particulate filter"
+              "name": "Particulate filter",
+              "name_tr": "Partikül filtresi"
             }
           ]
         },
         {
           "key": "readiness_supported_e",
           "name": "Monitors supported (byte E)",
+          "name_tr": "Desteklenen monitörler (bayt E)",
           "formula": "band(E,15)",
           "flags": [
             {
               "bit": 0,
               "key": "exhaust_sensor",
-              "name": "Exhaust gas sensor"
+              "name": "Exhaust gas sensor",
+              "name_tr": "Egzoz gazı sensörü"
             },
             {
               "bit": 1,
               "key": "pcv",
-              "name": "Crankcase ventilation"
+              "name": "Crankcase ventilation",
+              "name_tr": "Karter havalandırma"
             },
             {
               "bit": 2,
               "key": "egr",
-              "name": "EGR"
+              "name": "EGR",
+              "name_tr": "EGR"
             },
             {
               "bit": 3,
               "key": "vvt",
-              "name": "Variable valve timing"
+              "name": "Variable valve timing",
+              "name_tr": "Değişken supap zamanlaması (VVT)"
             }
           ]
         },
         {
           "key": "readiness_incomplete_e",
           "name": "Monitors not complete since clear (byte E)",
+          "name_tr": "Silmeden beri tamamlanmayan monitörler (bayt E)",
           "formula": "shr(E,4)",
           "flags": [
             {
               "bit": 0,
               "key": "exhaust_sensor",
-              "name": "Exhaust gas sensor"
+              "name": "Exhaust gas sensor",
+              "name_tr": "Egzoz gazı sensörü"
             },
             {
               "bit": 1,
               "key": "pcv",
-              "name": "Crankcase ventilation"
+              "name": "Crankcase ventilation",
+              "name_tr": "Karter havalandırma"
             },
             {
               "bit": 2,
               "key": "egr",
-              "name": "EGR"
+              "name": "EGR",
+              "name_tr": "EGR"
             },
             {
               "bit": 3,
               "key": "vvt",
-              "name": "Variable valve timing"
+              "name": "Variable valve timing",
+              "name_tr": "Değişken supap zamanlaması (VVT)"
             }
           ]
         },
         {
           "key": "readiness_supported_f",
           "name": "Monitors supported (byte F)",
+          "name_tr": "Desteklenen monitörler (bayt F)",
           "formula": "band(F,15)",
           "flags": [
             {
               "bit": 0,
               "key": "dor",
-              "name": "Direct ozone reduction"
+              "name": "Direct ozone reduction",
+              "name_tr": "Doğrudan ozon azaltma"
             },
             {
               "bit": 1,
               "key": "cold_start",
-              "name": "Cold start emission reduction"
+              "name": "Cold start emission reduction",
+              "name_tr": "Soğuk çalıştırma emisyon azaltma"
             },
             {
               "bit": 2,
               "key": "nox_adsorber",
-              "name": "NOx adsorber"
+              "name": "NOx adsorber",
+              "name_tr": "NOx tutucu"
             },
             {
               "bit": 3,
               "key": "other",
-              "name": "Other"
+              "name": "Other",
+              "name_tr": "Diğer"
             }
           ]
         },
         {
           "key": "readiness_incomplete_f",
           "name": "Monitors not complete since clear (byte F)",
+          "name_tr": "Silmeden beri tamamlanmayan monitörler (bayt F)",
           "formula": "shr(F,4)",
           "flags": [
             {
               "bit": 0,
               "key": "dor",
-              "name": "Direct ozone reduction"
+              "name": "Direct ozone reduction",
+              "name_tr": "Doğrudan ozon azaltma"
             },
             {
               "bit": 1,
               "key": "cold_start",
-              "name": "Cold start emission reduction"
+              "name": "Cold start emission reduction",
+              "name_tr": "Soğuk çalıştırma emisyon azaltma"
             },
             {
               "bit": 2,
               "key": "nox_adsorber",
-              "name": "NOx adsorber"
+              "name": "NOx adsorber",
+              "name_tr": "NOx tutucu"
             },
             {
               "bit": 3,
               "key": "other",
-              "name": "Other"
+              "name": "Other",
+              "name_tr": "Diğer"
             }
           ]
         }
@@ -1660,11 +1754,13 @@
       "id": "F502",
       "key": "misfire_cyl1_8_current",
       "name": "Misfire counts cylinders 1-8 (current cycle)",
+      "name_tr": "Ateşleme kaçırma (tekleme) sayıları, silindir 1-8 (güncel çevrim)",
       "bytes": 17,
       "fields": [
         {
           "key": "misfire_cyl1",
           "name": "Cylinder 1 misfire count (current cycle)",
+          "name_tr": "Silindir 1 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(B,C)",
           "unit": "count",
           "min": 0,
@@ -1674,6 +1770,7 @@
         {
           "key": "misfire_cyl2",
           "name": "Cylinder 2 misfire count (current cycle)",
+          "name_tr": "Silindir 2 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(D,E)",
           "unit": "count",
           "min": 0,
@@ -1683,6 +1780,7 @@
         {
           "key": "misfire_cyl3",
           "name": "Cylinder 3 misfire count (current cycle)",
+          "name_tr": "Silindir 3 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(F,G)",
           "unit": "count",
           "min": 0,
@@ -1692,6 +1790,7 @@
         {
           "key": "misfire_cyl4",
           "name": "Cylinder 4 misfire count (current cycle)",
+          "name_tr": "Silindir 4 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(H,I)",
           "unit": "count",
           "min": 0,
@@ -1701,6 +1800,7 @@
         {
           "key": "misfire_cyl5",
           "name": "Cylinder 5 misfire count (current cycle)",
+          "name_tr": "Silindir 5 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(J,K)",
           "unit": "count",
           "min": 0,
@@ -1710,6 +1810,7 @@
         {
           "key": "misfire_cyl6",
           "name": "Cylinder 6 misfire count (current cycle)",
+          "name_tr": "Silindir 6 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(L,M)",
           "unit": "count",
           "min": 0,
@@ -1719,6 +1820,7 @@
         {
           "key": "misfire_cyl7",
           "name": "Cylinder 7 misfire count (current cycle)",
+          "name_tr": "Silindir 7 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(N,O)",
           "unit": "count",
           "min": 0,
@@ -1728,6 +1830,7 @@
         {
           "key": "misfire_cyl8",
           "name": "Cylinder 8 misfire count (current cycle)",
+          "name_tr": "Silindir 8 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(P,Q)",
           "unit": "count",
           "min": 0,
@@ -1745,11 +1848,13 @@
       "id": "F503",
       "key": "misfire_cyl9_16_current",
       "name": "Misfire counts cylinders 9-16 (current cycle)",
+      "name_tr": "Ateşleme kaçırma (tekleme) sayıları, silindir 9-16 (güncel çevrim)",
       "bytes": 17,
       "fields": [
         {
           "key": "misfire_cyl9",
           "name": "Cylinder 9 misfire count (current cycle)",
+          "name_tr": "Silindir 9 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(B,C)",
           "unit": "count",
           "min": 0,
@@ -1759,6 +1864,7 @@
         {
           "key": "misfire_cyl10",
           "name": "Cylinder 10 misfire count (current cycle)",
+          "name_tr": "Silindir 10 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(D,E)",
           "unit": "count",
           "min": 0,
@@ -1768,6 +1874,7 @@
         {
           "key": "misfire_cyl11",
           "name": "Cylinder 11 misfire count (current cycle)",
+          "name_tr": "Silindir 11 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(F,G)",
           "unit": "count",
           "min": 0,
@@ -1777,6 +1884,7 @@
         {
           "key": "misfire_cyl12",
           "name": "Cylinder 12 misfire count (current cycle)",
+          "name_tr": "Silindir 12 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(H,I)",
           "unit": "count",
           "min": 0,
@@ -1786,6 +1894,7 @@
         {
           "key": "misfire_cyl13",
           "name": "Cylinder 13 misfire count (current cycle)",
+          "name_tr": "Silindir 13 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(J,K)",
           "unit": "count",
           "min": 0,
@@ -1795,6 +1904,7 @@
         {
           "key": "misfire_cyl14",
           "name": "Cylinder 14 misfire count (current cycle)",
+          "name_tr": "Silindir 14 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(L,M)",
           "unit": "count",
           "min": 0,
@@ -1804,6 +1914,7 @@
         {
           "key": "misfire_cyl15",
           "name": "Cylinder 15 misfire count (current cycle)",
+          "name_tr": "Silindir 15 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(N,O)",
           "unit": "count",
           "min": 0,
@@ -1813,6 +1924,7 @@
         {
           "key": "misfire_cyl16",
           "name": "Cylinder 16 misfire count (current cycle)",
+          "name_tr": "Silindir 16 ateşleme kaçırma (tekleme) sayısı (güncel çevrim)",
           "formula": "u16(P,Q)",
           "unit": "count",
           "min": 0,
@@ -1830,11 +1942,13 @@
       "id": "F504",
       "key": "misfire_cyl1_8_ewma",
       "name": "Misfire counts cylinders 1-8 (EWMA)",
+      "name_tr": "Ateşleme kaçırma (tekleme) sayıları, silindir 1-8 (EWMA)",
       "bytes": 17,
       "fields": [
         {
           "key": "misfire_cyl1",
           "name": "Cylinder 1 misfire count (EWMA)",
+          "name_tr": "Silindir 1 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(B,C)",
           "unit": "count",
           "min": 0,
@@ -1844,6 +1958,7 @@
         {
           "key": "misfire_cyl2",
           "name": "Cylinder 2 misfire count (EWMA)",
+          "name_tr": "Silindir 2 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(D,E)",
           "unit": "count",
           "min": 0,
@@ -1853,6 +1968,7 @@
         {
           "key": "misfire_cyl3",
           "name": "Cylinder 3 misfire count (EWMA)",
+          "name_tr": "Silindir 3 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(F,G)",
           "unit": "count",
           "min": 0,
@@ -1862,6 +1978,7 @@
         {
           "key": "misfire_cyl4",
           "name": "Cylinder 4 misfire count (EWMA)",
+          "name_tr": "Silindir 4 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(H,I)",
           "unit": "count",
           "min": 0,
@@ -1871,6 +1988,7 @@
         {
           "key": "misfire_cyl5",
           "name": "Cylinder 5 misfire count (EWMA)",
+          "name_tr": "Silindir 5 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(J,K)",
           "unit": "count",
           "min": 0,
@@ -1880,6 +1998,7 @@
         {
           "key": "misfire_cyl6",
           "name": "Cylinder 6 misfire count (EWMA)",
+          "name_tr": "Silindir 6 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(L,M)",
           "unit": "count",
           "min": 0,
@@ -1889,6 +2008,7 @@
         {
           "key": "misfire_cyl7",
           "name": "Cylinder 7 misfire count (EWMA)",
+          "name_tr": "Silindir 7 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(N,O)",
           "unit": "count",
           "min": 0,
@@ -1898,6 +2018,7 @@
         {
           "key": "misfire_cyl8",
           "name": "Cylinder 8 misfire count (EWMA)",
+          "name_tr": "Silindir 8 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(P,Q)",
           "unit": "count",
           "min": 0,
@@ -1915,11 +2036,13 @@
       "id": "F505",
       "key": "misfire_cyl9_16_ewma",
       "name": "Misfire counts cylinders 9-16 (EWMA)",
+      "name_tr": "Ateşleme kaçırma (tekleme) sayıları, silindir 9-16 (EWMA)",
       "bytes": 17,
       "fields": [
         {
           "key": "misfire_cyl9",
           "name": "Cylinder 9 misfire count (EWMA)",
+          "name_tr": "Silindir 9 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(B,C)",
           "unit": "count",
           "min": 0,
@@ -1929,6 +2052,7 @@
         {
           "key": "misfire_cyl10",
           "name": "Cylinder 10 misfire count (EWMA)",
+          "name_tr": "Silindir 10 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(D,E)",
           "unit": "count",
           "min": 0,
@@ -1938,6 +2062,7 @@
         {
           "key": "misfire_cyl11",
           "name": "Cylinder 11 misfire count (EWMA)",
+          "name_tr": "Silindir 11 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(F,G)",
           "unit": "count",
           "min": 0,
@@ -1947,6 +2072,7 @@
         {
           "key": "misfire_cyl12",
           "name": "Cylinder 12 misfire count (EWMA)",
+          "name_tr": "Silindir 12 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(H,I)",
           "unit": "count",
           "min": 0,
@@ -1956,6 +2082,7 @@
         {
           "key": "misfire_cyl13",
           "name": "Cylinder 13 misfire count (EWMA)",
+          "name_tr": "Silindir 13 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(J,K)",
           "unit": "count",
           "min": 0,
@@ -1965,6 +2092,7 @@
         {
           "key": "misfire_cyl14",
           "name": "Cylinder 14 misfire count (EWMA)",
+          "name_tr": "Silindir 14 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(L,M)",
           "unit": "count",
           "min": 0,
@@ -1974,6 +2102,7 @@
         {
           "key": "misfire_cyl15",
           "name": "Cylinder 15 misfire count (EWMA)",
+          "name_tr": "Silindir 15 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(N,O)",
           "unit": "count",
           "min": 0,
@@ -1983,6 +2112,7 @@
         {
           "key": "misfire_cyl16",
           "name": "Cylinder 16 misfire count (EWMA)",
+          "name_tr": "Silindir 16 ateşleme kaçırma (tekleme) sayısı (EWMA)",
           "formula": "u16(P,Q)",
           "unit": "count",
           "min": 0,
@@ -2000,14 +2130,19 @@
       "id": "F810",
       "key": "protocol_id",
       "name": "Protocol identification",
+      "name_tr": "Protokol tanımlama",
       "bytes": 1,
       "fields": [
         {
           "key": "protocol_id",
           "name": "Protocol",
+          "name_tr": "Protokol",
           "formula": "A",
           "enum": {
             "1": "OBDonUDS or ZEVonUDS"
+          },
+          "enum_tr": {
+            "1": "OBDonUDS veya ZEVonUDS"
           }
         }
       ],
@@ -2021,11 +2156,13 @@
       "id": "F879",
       "key": "monitor_activity_denominator",
       "name": "Monitor activity denominator",
+      "name_tr": "Monitör etkinliği paydası",
       "bytes": 1,
       "fields": [
         {
           "key": "mad",
           "name": "Monitor activity denominator",
+          "name_tr": "Monitör etkinliği paydası",
           "formula": "A",
           "unit": "count",
           "min": 0,
@@ -2042,11 +2179,13 @@
       "id": "F882",
       "key": "iumpr_general",
       "name": "In-use performance data for OBDonUDS",
+      "name_tr": "OBDonUDS için kullanım içi performans verisi",
       "bytes": 4,
       "fields": [
         {
           "key": "obd_conditions_count",
           "name": "General denominator (OBD monitoring conditions met)",
+          "name_tr": "Genel payda (OBD izleme koşulları sağlandı)",
           "formula": "u16(A,B)",
           "unit": "count",
           "min": 0,
@@ -2055,6 +2194,7 @@
         {
           "key": "ignition_cycles",
           "name": "Ignition cycle counter",
+          "name_tr": "Kontak çevrimi sayacı",
           "formula": "u16(C,D)",
           "unit": "count",
           "min": 0,

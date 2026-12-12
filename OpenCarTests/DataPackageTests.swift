@@ -46,7 +46,7 @@ enum TestData {
     }
 
     /// `brands/<brand>/*.json` as the package manifest lists them.
-    static var manifestBrandFiles: [String] { manifest(packageRoot).files.filter { $0.hasPrefix("brands/") && $0.hasSuffix(".json") } }
+    static var manifestBrandFiles: [String] { manifest(packageRoot).files.filter(DataPackage.isBrandModule) }
 
     /// `vectors/brands_*.json` as the vector manifest lists them.
     static var manifestBrandVectorFiles: [String] {

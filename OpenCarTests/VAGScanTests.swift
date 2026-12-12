@@ -14,11 +14,21 @@ final class VAGScanTests: XCTestCase {
 
     // MARK: - Fixture plumbing
 
+    /// A file of `OpenCarTests/Fixtures`: from the test bundle when Xcode built one (XcodeGen adds the
+    /// folder's files as resources), otherwise from the source tree beside this file. The second is what
+    /// the command-line harness has; without it these tests failed there for a missing bundle, not for
+    /// anything in the code.
+    static func fixture(_ name: String, _ ext: String) -> URL? {
+        if let url = Bundle(for: VAGScanTests.self).url(forResource: name, withExtension: ext) { return url }
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/\(name).\(ext)")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
     /// Rebuilds, per (module request header, data command), the reassembly input the app would see: the
     /// first frame plus any indented continuation frames, fed through the app's own parser.
     private func parse(_ name: String) throws -> [String: [String: String]] {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "out"),
-                                "fixture \(name).out missing from the test bundle")
+        let url = try XCTUnwrap(Self.fixture(name, "out"), "fixture \(name).out is in neither the test bundle nor the source tree")
         let text = try String(contentsOf: url, encoding: .utf8)
         var out: [String: [String: String]] = [:]
         var curReq = ""
@@ -95,7 +105,7 @@ final class VAGScanTests: XCTestCase {
     // MARK: - Catalogue
 
     func testBundledCatalogueDecodes() throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "vag-module-catalog", withExtension: "json"))
+        let url = try XCTUnwrap(Self.fixture("vag-module-catalog", "json"))
         let cat = try VAGCatalog.decode(Data(contentsOf: url))
         XCTAssertEqual(cat.family, "vag")
         XCTAssertEqual(cat.modules.count, 23)
