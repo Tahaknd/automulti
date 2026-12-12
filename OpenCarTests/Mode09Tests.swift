@@ -4,6 +4,12 @@ import XCTest
 /// Mode 09 beyond the VIN: the supported info types, and in-use performance tracking named from the
 /// data package (`pids/mode09.json`).
 final class Mode09Tests: XCTestCase {
+    /// The expectations here are the standard's own English wording, and the package carries a Turkish
+    /// name beside each one. Pinned so the test reads the side it was written against; the Turkish names
+    /// are checked in `TurkishNamesTests`.
+    override func setUp() { AppLanguage.forced = false }
+    override func tearDown() { AppLanguage.forced = nil }
+
     func testSupportedInfoTypes() throws {
         // 55 = types 02 04 06 08, 40 = type 0A.
         XCTAssertEqual(try OBD.supportedInfoTypes([0x49, 0x00, 0x55, 0x40, 0x00, 0x00]), [0x02, 0x04, 0x06, 0x08, 0x0A])

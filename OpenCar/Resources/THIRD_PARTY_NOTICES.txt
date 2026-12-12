@@ -21,11 +21,21 @@ obd-data/ — the shared AutoMulti OBD data package (PIDs, DTC rules and titles,
 obd-data/brands/*/obdb_*.json — manufacturer parameter data, adapted from OBDb (https://github.com/OBDb),
   (c) OBDb contributors, licensed CC-BY-SA-4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
   Changes: format conversion. These files remain under CC-BY-SA-4.0. The full notice, with every OBDb
-  repository and commit, is obd-data/brands/NOTICE.md; the app shows it under Profile > Data sources & licences.
+  repository and commit, is obd-data/brands/NOTICE.md, which ships inside the app bundle alongside this file.
 
 obd-data/brands/renault/can_ecus.json — Renault CAN addressing facts (request / response ids, diagnostic
   addresses, ECU names) taken from ddt4all (https://github.com/cedricp/ddt4all, GPL-3.0). No ddt4all code
   and none of its ECU definition files are included. See obd-data/brands/NOTICE.md.
+
+bmw-ecu-catalog.json — BMW ECU addressing facts per main series: diagnostic address, BMW variant name,
+  whether the variant is codable, and the chassis-code -> series table. The app shows these names in the
+  module scan and says where they came from.
+  Origin: BMW PSdZData 4.59.30 Lite (I-steps 26_03), extracted 2026-12-11.
+  Licence: none. PSdZData is BMW's own dealer-tool data and carries no licence permitting redistribution,
+  so unlike every other entry above there is no licence here to name, and this notice does not claim one.
+  What was taken is addressing facts only — no PSdZData files, no coding or programming definitions, no
+  diagnostic procedures. Kept on the owner's explicit decision of 2026-12-13, recorded here because a
+  reader is otherwise owed an answer this file cannot give.
 
 ------------------------------------------------------------------ orviwan/vibesODB2
 MIT License

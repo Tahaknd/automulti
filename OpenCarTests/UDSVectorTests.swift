@@ -7,6 +7,13 @@ import XCTest
 final class UDSVectorTests: XCTestCase {
     private var pack: DataPackage { TestData.package }
 
+    /// The vectors carry the reference decoder's English text, and the package now holds a Turkish name
+    /// beside every English one. `DataDecode` picks per language at decode time, so on a Turkish device
+    /// these comparisons would be English against Turkish — a failure that says nothing about decoding.
+    /// Pinned here rather than in the vectors: what is being checked is the arithmetic, not the wording.
+    override func setUp() { AppLanguage.forced = false }
+    override func tearDown() { AppLanguage.forced = nil }
+
     private func bytes(_ text: String) -> [UInt8] { TestData.bytes(text.replacingOccurrences(of: " ", with: "")) }
     private func hex(_ b: [UInt8]) -> String { Bytes.hex(b).uppercased() }
     private func did(_ d: UInt16) -> String { String(format: "%04X", d) }

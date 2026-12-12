@@ -198,6 +198,10 @@ final class SessionTests: XCTestCase {
     /// (One ECU answering in two formats is the script's shortcut for two kinds of ECU.)
     @MainActor
     func testOBDOnUDSFaultCodesKeepTheirFailureTypeAndFormat() async throws {
+        // The package names every DID in both languages and this test reads the English ones throughout,
+        // so the language is pinned for the whole test rather than from the first lookup that needs it.
+        defer { AppLanguage.forced = nil }
+        AppLanguage.forced = false
         let pack = TestData.package
         let stream = ScriptedStream()
         stream.script["ATZ"] = ok("ELM327 v2.2")
@@ -309,8 +313,6 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(pending.fullCode, "SPN 3226 FMI 4")
 
         // The detail: the title of the code and the name of its failure type, in the app's language.
-        defer { AppLanguage.forced = nil }
-        AppLanguage.forced = false
         let english = DTCInfo.lookup("P0142-11", package: pack, turkish: false)
         XCTAssertEqual(english.base, "P0142")
         XCTAssertEqual(english.failureType, pack.failureType(0x11)?.name)

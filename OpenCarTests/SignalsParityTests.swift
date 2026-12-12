@@ -14,6 +14,21 @@ final class SignalsParityTests: XCTestCase {
         _ = TestData.package
     }
 
+    /// `Signals.packOnly` is built once and its labels are frozen with it, in whatever language the device
+    /// was in when it was first read. The golden vectors are English. So the label checks below read a
+    /// table built here with the language pinned — the same production code path (`Signals.packSignals`),
+    /// in the vectors' language. Pinning in `setUp` would not do: by then the frozen table may already
+    /// exist. The Turkish names themselves are checked in `TurkishNamesTests`.
+    private static let englishPack: [SignalDef] = {
+        let was = AppLanguage.forced
+        AppLanguage.forced = false
+        defer { AppLanguage.forced = was }
+        return Signals.packSignals(.bundled, excluding: Signals.builtin)
+    }()
+
+    private static let englishByKey: [String: SignalDef] =
+        Dictionary(englishPack.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+
     /// Deterministic, so a failure reproduces: all-zero and all-FF answers of every length 0...13 (which
     /// covers every truncation), then seeded pseudo-random answers of random and of full length.
     static func corpus() -> [[UInt8]] {
@@ -129,7 +144,7 @@ final class SignalsParityTests: XCTestCase {
                   let dataText = v["data"] as? String, let want = v["expect"] as? [String: Any]
             else { continue }
             let payload = [0x41, id] + TestData.bytes(dataText)
-            for s in Signals.packOnly where s.pid == id {
+            for s in Self.englishPack where s.pid == id {
                 let got = try? Signals.decode(s, payload)
                 if let object = want[s.key] as? [String: Any] {
                     let expected = try XCTUnwrap(TestData.number(object["value"]), s.key)
@@ -150,7 +165,7 @@ final class SignalsParityTests: XCTestCase {
     }
 
     func testEnumeratedSignalCarriesItsLabel() throws {
-        let status = try XCTUnwrap(Signals.byKey["fuel_system_1"])
+        let status = try XCTUnwrap(Self.englishByKey["fuel_system_1"])
         XCTAssertEqual(try Signals.decode(status, [0x41, 0x03, 0x02, 0x00]), 2)
         XCTAssertEqual(Signals.label(status, 2), "Closed loop - using oxygen sensor feedback")
         XCTAssertNil(Signals.label(status, 3), "a value the table does not list has no label")

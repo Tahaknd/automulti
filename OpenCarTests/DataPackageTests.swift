@@ -96,6 +96,13 @@ enum TestData {
 final class DataPackageTests: XCTestCase {
     private var pack: DataPackage { TestData.package }
 
+    /// The golden vectors carry the reference decoder's English text, and the package now holds a Turkish
+    /// name beside every English one. Decoding picks per language as it runs, so on a Turkish device these
+    /// comparisons would be English against Turkish — a failure that says nothing about the decoding this
+    /// file is here to check. The Turkish side is checked in `TurkishNamesTests`.
+    override func setUp() { AppLanguage.forced = false }
+    override func tearDown() { AppLanguage.forced = nil }
+
     // MARK: - Loading
 
     #if !CORE_HARNESS
