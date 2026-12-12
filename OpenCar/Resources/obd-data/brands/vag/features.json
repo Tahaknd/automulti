@@ -1,0 +1,5148 @@
+{
+  "schema": 1,
+  "kind": "coding_features",
+  "title": "VAG (VW / Audi / Skoda / SEAT / CUPRA): named coding features",
+  "notes": "What a driver would recognise, mapped to bits of a module's long coding (DID 0600). 80 single-bit labels of the vibesODB2 packs (MQB, PQ25, PQ35) converted with their applicability unchanged (VAG address, coding length, VIN chassis codes); six functions of the Audi RMC head unit; researched MQB and MQB evo variants for the instrument cluster and for traffic sign recognition. Nothing here was written to a car by AutoMulti: `community` = published by a community source, `low` = single unverified source, disagreeing sources or evidence against it (see the variant's notes). Variants with `unresolved` parts are never offered as a switch. Functions that MQB and MQB evo cars set through adaptation channels known only by name (mirror folding, comfort closing, start-stop memory, seat-belt reminder and most of module 09 on MQB evo) are not in this file: docs/knowledge/72_coding_features.md lists them and what would be needed. Licences: the vibesODB2 rows are MIT data (attribution in brands/NOTICE.md); every other source was used for facts only.",
+  "sources": {
+    "vibesodb2": {
+      "name": "vibesODB2 community coding label definitions, as packaged by Bitwerk VAGKit label-packs.json (github.com/K1ngOfPugs/Bitwerk); 9 packs, 80 single-bit labels",
+      "url": "https://github.com/orviwan/vibesODB2",
+      "license": "MIT",
+      "use": "data",
+      "retrieved": "2026-12-11",
+      "notes": "Copyright (c) 2026 vibesODB2 Contributors; packaging copyright (c) 2026 Bitwerk contributors. Taken: module address, coding length, chassis codes, byte, bit and the label name (kept as an alias). Names and descriptions here are our own. The source calls its definitions community data, unverified; nothing was confirmed on a car by AutoMulti. Licence text: brands/NOTICE.md."
+    },
+    "audi_rmc": {
+      "name": "mrfixpl/audi-rmc-coding-adaptation-datasets (README: long coding of the Audi RMC head unit)",
+      "url": "https://github.com/mrfixpl/audi-rmc-coding-adaptation-datasets",
+      "license": "not stated (no licence file seen)",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Byte and bit positions only, re-expressed. The author's research car was a 2012 Audi Q3 with RMC2. Rows the author lists under 'to investigate' were not taken."
+    },
+    "vagcode_cluster_5g1": {
+      "name": "vagcode.info: scan of instrument cluster 5G1 920 741 B (VW Golf 2017), 20-byte coding with bit labels",
+      "url": "https://vagcode.info/components/8b5f994ca619c58a983c74d3c8412cf5.html",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Used: coding length; byte 1 bit 0 needle sweep, byte 1 bit 3 lap timer, byte 5 bit 2 traffic sign recognition, byte 10 bit 4 volume to be replenished. The labels on the page come from a diagnostic tool's label file; only the positions were taken."
+    },
+    "vagcode_camera_3q0": {
+      "name": "vagcode.info: scan of front camera 3Q0 980 654 H (VW Golf 2018), 22-byte coding with bit labels",
+      "url": "https://vagcode.info/en/components/51dfeeedc9b387fd22ce21c8345e785c.html",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Used: coding length; byte 16 bit 4 traffic sign recognition active."
+    },
+    "vagcode_camera_5q0": {
+      "name": "vagcode.info: scan of front camera 5Q0 980 653 C (Audi A3 2014), 17-byte coding with one value per byte",
+      "url": "https://vagcode.info/components/99291635bf5c530ff083f1452c722a2b.html",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Used: coding length; byte 1 = 01 traffic sign recognition active; byte 4 is the sign region."
+    },
+    "vagcoding_golf7_vze": {
+      "name": "vag-coding.net: Golf 7 (5G), traffic sign display in the on-board computer",
+      "url": "https://www.vag-coding.net/vw/golf-7-5g/golf-7-5g-panel-display-on-odb/",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Six-line recipe for the 5Q0 camera: three named adaptations in 5F, camera coding byte 1, one named camera adaptation, cluster byte 5 bit 2."
+    },
+    "obdeleven_forum_4870": {
+      "name": "OBDeleven forum thread 4870: Passat GTE 2017, traffic sign recognition (user report, 2018; a reply from 2021 names camera 3Q0 980 654 H)",
+      "url": "https://forum.obdeleven.com/thread/4870/passat-traffic-recognition-working-fixed",
+      "license": "not stated (forum post)",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "One user's working sequence on a car with EU (Swedish) signs: 5F adaptations, 5F byte 24 bit 6, A5 byte 16 bit 4, 17 byte 5 bit 2, A5 fusion mode. The user reports that an older recipe (A5 byte 1 bit 0) did not fit this camera."
+    },
+    "vagcoding_golf7_needle": {
+      "name": "vag-coding.net: Golf 7 (5G), needle check",
+      "url": "https://www.vag-coding.net/vw/golf-7-5g/golf-7-5g-needle-check/",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Module 17 coding byte 1 bit 0."
+    },
+    "vagcoding_golf7_lap": {
+      "name": "vag-coding.net: Golf 7 (5G), lap timer",
+      "url": "https://www.vag-coding.net/vw/golf-7-5g/golf-7-5g-lap-timer",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Module 17 coding byte 1 bit 3; fallback: adaptation 'Lap counter' = Display. Colour display required."
+    },
+    "vagcoding_golf8_lap": {
+      "name": "vag-coding.net: Golf 8 (5H), stopwatch display in the Virtual Cockpit",
+      "url": "https://www.vag-coding.net/vw/golf-8-5h/golf-8-5h-stopwatch-display-in-virtual-cockpit/",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Module 17 coding byte 1 bit 3 and a named adaptation; marked 'SFD: yes'."
+    },
+    "vagcoding_a3_8y_lap": {
+      "name": "vag-coding.net: Audi A3 (8Y), stopwatch display on the Virtual Cockpit",
+      "url": "https://www.vag-coding.net/audi/a3-8y/a3-8y-stopwatch-display-on-virtual-cockpit/",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Module 17 coding byte 1 bit 3 and a named adaptation; marked 'SFD: yes'."
+    },
+    "vagcoding_golf8_refuel": {
+      "name": "vag-coding.net: Golf 8 (5H), refuel quantity display in the Virtual Cockpit",
+      "url": "https://www.vag-coding.net/vw/golf-8-5h/golf-8-5h-add-on-quantity-display-in-virtual-cockpit/",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Module 17 coding byte 10 bit 4; marked 'SFD: no'."
+    },
+    "vagcoding_a3_8y_refuel": {
+      "name": "vag-coding.net: Audi A3 (8Y), refuel quantity display on the Virtual Cockpit",
+      "url": "https://www.vag-coding.net/audi/a3-8y/a3-8y-add-on-quantity-display-on-virtual-cockpit",
+      "license": "not stated",
+      "use": "facts",
+      "retrieved": "2026-12-11",
+      "notes": "Module 17 coding byte 10 bit 4; SFD not mentioned."
+    },
+    "own_a3_8y": {
+      "name": "AutoMulti on-car observation: Audi A3 8Y (MQB evo, 2024), read-only scans in docs/captures-audi-a3-8y/",
+      "url": "https://github.com/shibby/automulti.com",
+      "license": "own work",
+      "use": "own",
+      "retrieved": "2026-12-11",
+      "notes": "Instrument cluster 8Y0 920 790 D: 20-byte coding 8CA418406F9000081680A2402000000808000400. Front camera at 74F answers as 'MQB MFK 3.0' (coding not captured). Central electrics 5WA 937 086 BR answer the coding read with 7F 22 31."
+    }
+  },
+  "brand": "vag",
+  "features": [
+    {
+      "id": "vag.traffic_sign_recognition",
+      "name": "Traffic sign recognition",
+      "name_tr": "Trafik işareti tanıma",
+      "description": "The instrument cluster and the infotainment screen show the speed limits and no-overtaking signs the front camera reads.",
+      "description_tr": "Gösterge paneli ve bilgi-eğlence ekranı, ön kameranın okuduğu hız sınırı ve sollama yasağı işaretlerini gösterir.",
+      "aliases": [
+        "VZE",
+        "Verkehrszeichenerkennung",
+        "Sign Assist",
+        "Road sign identification",
+        "Traffic Sign Recognition (TSR/VZE) active",
+        "Traffic Sign Recognition installed",
+        "Coding_VZE coded"
+      ],
+      "category": "driver_assistance",
+      "risk": "high",
+      "confidence": "community",
+      "source": [
+        "vagcode_camera_3q0",
+        "vagcode_camera_5q0",
+        "vagcode_cluster_5g1",
+        "vagcoding_golf7_vze",
+        "obdeleven_forum_4870",
+        "own_a3_8y"
+      ],
+      "notes": "MQB only. No variant for MQB evo (Golf 8, A3 8Y, Octavia 4): no reliable layout is public; see docs/knowledge/72_coding_features.md section 6. The MQB variants cover the camera and cluster coding bits that two sources agree on; the infotainment part is known by channel name only, so the variants are listed as incomplete and are not offered as a switch.",
+      "requires": {
+        "hardware": [
+          "Front camera behind the windscreen (module A5)",
+          "Instrument cluster with a multifunction display"
+        ],
+        "hardware_tr": [
+          "Ön camın arkasındaki ön kamera (A5 modülü)",
+          "Çok fonksiyonlu ekranlı gösterge paneli"
+        ],
+        "notes": "The camera is coded for a region (its sign set) and can combine what it sees with the speed limits of the navigation map; without navigation it works from the camera alone. Sign sets differ by country, so a recipe reported for one market may not work in another. The sources report that the camera and the infotainment unit ask for a workshop login before they accept the change; the app does not supply one.",
+        "notes_tr": "Kamera bir bölgeye (o bölgenin işaret setine) göre kodlanır ve gördüklerini navigasyon haritasındaki hız sınırlarıyla birleştirebilir; navigasyon yoksa yalnızca kamerayla çalışır. İşaret setleri ülkeye göre değişir; bir pazar için bildirilen tarif başka bir pazarda çalışmayabilir. Kaynaklara göre kamera ve bilgi-eğlence ünitesi değişikliği kabul etmeden önce servis girişi (login) ister; uygulama bunu sağlamaz."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "platform": [
+              "MQB"
+            ]
+          },
+          "sfd": "not_required",
+          "source": [
+            "vagcode_camera_3q0",
+            "obdeleven_forum_4870",
+            "vagcode_cluster_5g1",
+            "vagcoding_golf7_vze"
+          ],
+          "notes": "Camera 3Q0 980 654 (22-byte coding, seen on Golf 7 facelift, Passat B8, Octavia 3, A3 8V, T-Roc): byte 16 bit 4 in a labelled scan and in a forum report that worked. Cluster byte 5 bit 2 in a labelled scan, a guide and the forum report.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "A5",
+                "name": "Front camera",
+                "name_tr": "Ön kamera"
+              },
+              "match": {
+                "part_number_prefix": [
+                  "3Q0980654"
+                ],
+                "coding_length": 22
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 16,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            },
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 20
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 5,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ],
+          "unresolved": [
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "what": "Infotainment adaptations known by name only (no DID): 'traffic_sign_recognition_0x21' = activated in the BAP function list, 'menu_display_road_sign_identification' = activated and, in one guide, 'menu_display_road_sign_identification_over_threshold_high' = activated.",
+              "what_tr": "Bilgi-eğlence sisteminde yalnızca adıyla bilinen adaptasyonlar (DID yok): BAP fonksiyon listesinde 'traffic_sign_recognition_0x21' = activated, 'menu_display_road_sign_identification' = activated ve bir kılavuza göre 'menu_display_road_sign_identification_over_threshold_high' = activated."
+            },
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "what": "Infotainment coding byte 24 bit 6: one forum report sets it, another guide is summarised as clearing it. Disputed, not included as a step.",
+              "what_tr": "Bilgi-eğlence kodlaması bayt 24 bit 6: bir forum raporu bu biti açıyor, başka bir kılavuz kapattığını söylüyor. Tartışmalı olduğu için adım olarak eklenmedi."
+            },
+            {
+              "module": {
+                "vag_address": "A5",
+                "name": "Front camera",
+                "name_tr": "Ön kamera"
+              },
+              "what": "Front camera adaptations known by name only: the road sign fusion mode (camera only or camera plus navigation data) and 'Display end of speed limit symbol'.",
+              "what_tr": "Ön kamerada yalnızca adıyla bilinen adaptasyonlar: trafik işareti füzyon modu (yalnızca kamera ya da kamera ve navigasyon verisi) ve 'Display end of speed limit symbol'."
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "platform": [
+              "MQB"
+            ]
+          },
+          "sfd": "not_required",
+          "confidence": "low",
+          "source": [
+            "vagcode_camera_5q0",
+            "vagcoding_golf7_vze",
+            "vagcode_cluster_5g1"
+          ],
+          "notes": "Camera 5Q0 980 653 (17-byte coding, one value per byte; seen on Golf 7 and A3 8V before the facelift): byte 1 = 01 in a labelled scan and a guide. Only the values 00 and 01 are documented; any other value reads as unknown. A forum user of a newer camera found that this byte did not carry the label, which is why the part number must match.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "A5",
+                "name": "Front camera",
+                "name_tr": "Ön kamera"
+              },
+              "match": {
+                "part_number_prefix": [
+                  "5Q0980653"
+                ],
+                "coding_length": 17
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0xFF",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            },
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 20
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 5,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ],
+          "unresolved": [
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "what": "Infotainment adaptations known by name only (no DID): 'traffic_sign_recognition_0x21' = activated in the BAP function list, 'menu_display_road_sign_identification' = activated and, in one guide, 'menu_display_road_sign_identification_over_threshold_high' = activated.",
+              "what_tr": "Bilgi-eğlence sisteminde yalnızca adıyla bilinen adaptasyonlar (DID yok): BAP fonksiyon listesinde 'traffic_sign_recognition_0x21' = activated, 'menu_display_road_sign_identification' = activated ve bir kılavuza göre 'menu_display_road_sign_identification_over_threshold_high' = activated."
+            },
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "what": "Infotainment coding byte 24 bit 6: one forum report sets it, another guide is summarised as clearing it. Disputed, not included as a step.",
+              "what_tr": "Bilgi-eğlence kodlaması bayt 24 bit 6: bir forum raporu bu biti açıyor, başka bir kılavuz kapattığını söylüyor. Tartışmalı olduğu için adım olarak eklenmedi."
+            },
+            {
+              "module": {
+                "vag_address": "A5",
+                "name": "Front camera",
+                "name_tr": "Ön kamera"
+              },
+              "what": "Front camera adaptations known by name only: the road sign fusion mode (camera only or camera plus navigation data) and 'Display end of speed limit symbol'.",
+              "what_tr": "Ön kamerada yalnızca adıyla bilinen adaptasyonlar: trafik işareti füzyon modu (yalnızca kamera ya da kamera ve navigasyon verisi) ve 'Display end of speed limit symbol'."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.drl",
+      "name": "Daytime running lights",
+      "name_tr": "Gündüz farları",
+      "description": "The front daytime running lights come on whenever the ignition is on.",
+      "description_tr": "Kontak açıkken ön gündüz farları kendiliğinden yanar.",
+      "aliases": [
+        "Daytime Running Lights (DRL) Active"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#drl_standard_active",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 11,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#drl_active",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 8,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.drl_rear_lights",
+      "name": "Tail lights on with daytime running lights",
+      "name_tr": "Gündüz farlarıyla birlikte arka lambalar",
+      "description": "The tail lights stay lit together with the daytime running lights during the day.",
+      "description_tr": "Gündüz farları yanarken arka lambalar da yanık kalır.",
+      "aliases": [
+        "Scandinavian DRL (Rear Tail Lights Active with DRL)"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "low",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#scandinavian_drl",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 12,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ],
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        }
+      ]
+    },
+    {
+      "id": "vag.drl_off_with_parking_brake",
+      "name": "Daytime running lights off with the parking brake",
+      "name_tr": "El freni çekiliyken gündüz farlarını kapat",
+      "description": "The daytime running lights switch off while the car stands with the parking brake applied.",
+      "description_tr": "Araç el freni çekili halde dururken gündüz farları söner.",
+      "aliases": [
+        "Deactivate DRL when Electronic Parking Brake (EPB) Set",
+        "Deactivate DRL with Parking Brake",
+        "Deactivate DRL with Handbrake"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#drl_off_with_handbrake",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 14,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#drl_handbrake_off",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 14,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#drl_handbrake_off",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 14,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.auto_lock_speed",
+      "name": "Lock doors when driving off",
+      "name_tr": "Hareket edince kapıları kilitle",
+      "description": "All doors lock by themselves once the car is faster than about 15 km/h.",
+      "description_tr": "Araç yaklaşık 15 km/s hızı geçince bütün kapılar kendiliğinden kilitlenir.",
+      "aliases": [
+        "Automatic Door Auto-Lock (>15 km/h)",
+        "Speed-Dependent Auto Locking (>15 km/h)",
+        "Auto-Locking (>15 km/h)"
+      ],
+      "category": "locking",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#auto_lock_speed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#auto_lock_15kmh",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#auto_lock_15kmh",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.auto_unlock_ignition_off",
+      "name": "Unlock doors when the ignition is switched off",
+      "name_tr": "Kontak kapanınca kapıların kilidini aç",
+      "description": "All doors unlock by themselves when the key is removed or the ignition is switched off.",
+      "description_tr": "Anahtar çıkarıldığında ya da kontak kapatıldığında bütün kapıların kilidi kendiliğinden açılır.",
+      "aliases": [
+        "Automatic Door Auto-Unlock on Key Removal",
+        "Auto-Unlock on Key Removal"
+      ],
+      "category": "locking",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#auto_unlock_key_removal",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x20",
+              "states": {
+                "on": "0x20",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#auto_unlock_key_removal",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#auto_unlock_key_removal",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.remote_central_locking",
+      "name": "Remote control central locking",
+      "name_tr": "Uzaktan kumandalı merkezi kilit",
+      "description": "The car reacts to the lock and unlock buttons of the remote key. Switching this off leaves only the key blade and the door buttons.",
+      "description_tr": "Araç, kumandalı anahtarın kilitleme ve açma düğmelerine tepki verir. Kapatılırsa yalnızca anahtar ucu ve kapı düğmeleri çalışır.",
+      "aliases": [
+        "Radio Remote Keyless Central Locking Active",
+        "Central Locking Remote Control Active"
+      ],
+      "category": "locking",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#central_locking_remote_active",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 2,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#central_locking_remote_active",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x20",
+              "states": {
+                "on": "0x20",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.comfort_windows_remote",
+      "name": "Open and close windows with the remote",
+      "name_tr": "Kumandayla camları aç ve kapat",
+      "description": "Holding the unlock or lock button of the remote opens or closes all electric windows.",
+      "description_tr": "Kumandanın açma ya da kilitleme düğmesini basılı tutmak bütün elektrikli camları açar ya da kapatır.",
+      "aliases": [
+        "Comfort Window Open / Close via Key Fob",
+        "Comfort Window Operation via Remote Key",
+        "Comfort Window Operation via Remote"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Electric windows"
+        ],
+        "hardware_tr": [
+          "Elektrikli camlar"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#comfort_windows_remote",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 2,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#comfort_windows_remote",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 3,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#comfort_windows_remote",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 3,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.comfort_sunroof_remote",
+      "name": "Open and close the sunroof with the remote",
+      "name_tr": "Kumandayla açılır tavanı aç ve kapat",
+      "description": "The sunroof moves together with the windows when the remote button is held.",
+      "description_tr": "Kumanda düğmesi basılı tutulduğunda açılır tavan da camlarla birlikte hareket eder.",
+      "aliases": [
+        "Panoramic Sunroof Comfort Open / Close via Key Fob"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "low",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Electric sunroof"
+        ],
+        "hardware_tr": [
+          "Elektrikli açılır tavan"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#sunroof_comfort_remote",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 2,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ],
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        }
+      ]
+    },
+    {
+      "id": "vag.mirror_dip_reverse",
+      "name": "Tilt the passenger mirror down in reverse",
+      "name_tr": "Geri viteste yolcu aynasını aşağı eğ",
+      "description": "The passenger-side mirror tilts down towards the kerb while reverse gear is engaged.",
+      "description_tr": "Geri vites takılıyken yolcu tarafındaki ayna kaldırıma doğru aşağı eğilir.",
+      "aliases": [
+        "Passenger Mirror Dip on Reverse Gear"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "low",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Electrically adjustable mirrors with memory"
+        ],
+        "hardware_tr": [
+          "Hafızalı, elektrik ayarlı aynalar"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#passenger_mirror_dip_reverse",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 4,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ],
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        }
+      ]
+    },
+    {
+      "id": "vag.heated_mirrors_with_rear_defrost",
+      "name": "Heat the mirrors with the rear window heater",
+      "name_tr": "Arka cam rezistansıyla aynaları ısıt",
+      "description": "The door mirrors are heated whenever the rear window heater is on.",
+      "description_tr": "Arka cam rezistansı açıkken yan aynalar da ısıtılır.",
+      "aliases": [
+        "Heated Exterior Mirrors Active with Defroster",
+        "Heated Mirrors Synced with Rear Defogger"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Heated door mirrors"
+        ],
+        "hardware_tr": [
+          "Isıtmalı yan aynalar"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#heated_exterior_mirrors",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 4,
+              "mask": "0x40",
+              "states": {
+                "on": "0x40",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#heated_mirror_defogger_sync",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 4,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.lock_flash",
+      "name": "Flash the indicators when locking",
+      "name_tr": "Kilitlerken sinyalleri yak",
+      "description": "The turn signals flash once when the car has locked.",
+      "description_tr": "Araç kilitlendiğinde sinyaller bir kez yanıp söner.",
+      "aliases": [
+        "Turn Indicator Flash Acknowledgment on Lock",
+        "Optical Confirmation on Locking",
+        "Optical Indicator Blink on Lock"
+      ],
+      "category": "locking",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#optical_lock_ack",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x20",
+              "states": {
+                "on": "0x20",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#optical_lock_flash",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x20",
+              "states": {
+                "on": "0x20",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#optical_lock_flash",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x20",
+              "states": {
+                "on": "0x20",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.unlock_flash",
+      "name": "Flash the indicators when unlocking",
+      "name_tr": "Kilit açılırken sinyalleri yak",
+      "description": "The turn signals flash twice when the car is unlocked with the remote.",
+      "description_tr": "Araç kumandayla açıldığında sinyaller iki kez yanıp söner.",
+      "aliases": [
+        "Turn Indicator Flash Acknowledgment on Unlock",
+        "Optical Confirmation on Unlocking"
+      ],
+      "category": "locking",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#optical_unlock_ack",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x80",
+              "states": {
+                "on": "0x80",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#optical_unlock_flash",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x80",
+              "states": {
+                "on": "0x80",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.acoustic_lock_confirmation",
+      "name": "Beep when locking",
+      "name_tr": "Kilitlerken sesli onay",
+      "description": "The car gives a short beep from the alarm siren when it locks or unlocks.",
+      "description_tr": "Araç kilitlenirken ya da açılırken alarm sireninden kısa bir bip sesi verir.",
+      "aliases": [
+        "Acoustic Lock Confirmation (Infotainment Menu)",
+        "Acoustic Lock Confirmation",
+        "Acoustic Lock Confirmation (Horn/Siren Chirp)"
+      ],
+      "category": "locking",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Factory alarm siren"
+        ],
+        "hardware_tr": [
+          "Fabrika çıkışlı alarm sireni"
+        ],
+        "notes": "Audible lock confirmation is not allowed in some countries.",
+        "notes_tr": "Sesli kilit onayına bazı ülkelerde izin verilmez."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#acoustic_lock_infotainment_menu",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#acoustic_lock_chirp",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#acoustic_lock_chirp",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.cornering_fog_lights",
+      "name": "Cornering lights with the fog lights",
+      "name_tr": "Sis farlarıyla viraj aydınlatması",
+      "description": "At low speed the fog light on the side you steer or indicate to comes on to light the corner.",
+      "description_tr": "Düşük hızda, direksiyonu çevirdiğiniz ya da sinyal verdiğiniz taraftaki sis farı virajı aydınlatmak için yanar.",
+      "aliases": [
+        "Dynamic Cornering Lights via Fog Lamps",
+        "Dynamic Cornering Fog Lights"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Front fog lights"
+        ],
+        "hardware_tr": [
+          "Ön sis farları"
+        ],
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#cornering_lights_via_fogs",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 12,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#cornering_fog_lights",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 12,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#cornering_fog_lights",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 12,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.front_fog_lights_installed",
+      "name": "Front fog lights fitted",
+      "name_tr": "Ön sis farları takılı",
+      "description": "Tells the central electrics that front fog lights are fitted. Only change this after a retrofit or removal.",
+      "description_tr": "Merkezi elektriğe ön sis farlarının takılı olduğunu bildirir. Yalnızca sonradan takma ya da sökme işleminden sonra değiştirin.",
+      "aliases": [
+        "Front Fog Lamps Installed",
+        "Front Fog Lights Installed"
+      ],
+      "category": "other",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Front fog lights"
+        ],
+        "hardware_tr": [
+          "Ön sis farları"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#front_fog_lights_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#front_fog_lights_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 21,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rear_fog_light_installed",
+      "name": "Rear fog light fitted",
+      "name_tr": "Arka sis lambası takılı",
+      "description": "Tells the central electrics that a rear fog light is fitted. Only change this after a retrofit or removal.",
+      "description_tr": "Merkezi elektriğe arka sis lambasının takılı olduğunu bildirir. Yalnızca sonradan takma ya da sökme işleminden sonra değiştirin.",
+      "aliases": [
+        "Rear Fog Lamp Installed"
+      ],
+      "category": "other",
+      "risk": "medium",
+      "confidence": "low",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#rear_fog_light_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ],
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        }
+      ]
+    },
+    {
+      "id": "vag.coming_home_via_fog_lights",
+      "name": "Coming home lights with the fog lights",
+      "name_tr": "Eve geliş aydınlatmasında sis farları",
+      "description": "The coming home / leaving home lighting uses the fog lights instead of the low beam.",
+      "description_tr": "Eve geliş / evden çıkış aydınlatmasında kısa farlar yerine sis farları kullanılır.",
+      "aliases": [
+        "Coming Home / Leaving Home with Fog Lights"
+      ],
+      "category": "lighting",
+      "risk": "low",
+      "confidence": "low",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Front fog lights"
+        ],
+        "hardware_tr": [
+          "Ön sis farları"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#coming_home_fog_lights",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ],
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        }
+      ]
+    },
+    {
+      "id": "vag.comfort_turn_signals",
+      "name": "Lane-change indicator (one tap)",
+      "name_tr": "Tek dokunuşla şerit değiştirme sinyali",
+      "description": "A light tap on the indicator stalk makes the turn signal flash several times.",
+      "description_tr": "Sinyal koluna hafifçe dokunmak sinyali birkaç kez yakıp söndürür.",
+      "aliases": [
+        "Highway Comfort Turn Signals",
+        "Highway Comfort Turn Signals (3 Flashes)"
+      ],
+      "category": "lighting",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#comfort_turn_signals_5_flashes",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 17,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#comfort_turn_signals",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 17,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#comfort_turn_signals",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 17,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.teardrop_wipe",
+      "name": "Extra wipe after washing the windscreen",
+      "name_tr": "Cam yıkamadan sonra ek silme",
+      "description": "A few seconds after washing the windscreen the wipers make one more pass to clear the drops that ran down.",
+      "description_tr": "Ön cam yıkandıktan birkaç saniye sonra silecekler süzülen damlaları almak için bir kez daha siler.",
+      "aliases": [
+        "Front Windscreen Teardrop Wipe",
+        "Windscreen Teardrop Wiping"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#teardrop_wipe_front",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 3,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#teardrop_wipe_front",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 3,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#teardrop_wipe_front",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 3,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rear_wiper_installed",
+      "name": "Rear wiper fitted",
+      "name_tr": "Arka silecek takılı",
+      "description": "Tells the central electrics that a rear window wiper is fitted. Only change this after a retrofit or removal.",
+      "description_tr": "Merkezi elektriğe arka cam sileceğinin takılı olduğunu bildirir. Yalnızca sonradan takma ya da sökme işleminden sonra değiştirin.",
+      "aliases": [
+        "Rear Window Wiper Installed"
+      ],
+      "category": "other",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Rear wiper"
+        ],
+        "hardware_tr": [
+          "Arka silecek"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#rear_window_wiper_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 14,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#rear_wiper_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 3,
+              "mask": "0x80",
+              "states": {
+                "on": "0x80",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rear_wiper_on_reverse",
+      "name": "Rear wipe when reversing",
+      "name_tr": "Geri viteste arka silecek",
+      "description": "The rear wiper runs when reverse gear is selected while the front wipers are on.",
+      "description_tr": "Ön silecekler çalışırken geri vitese takılınca arka silecek de çalışır.",
+      "aliases": [
+        "Rear Wiper on Reverse Gear Sync",
+        "Rear Wiper on Reverse Gear"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Rear wiper"
+        ],
+        "hardware_tr": [
+          "Arka silecek"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#rear_wiper_reverse_sync",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 14,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#rear_wipe_reverse",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 14,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#rear_wipe_reverse",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 14,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.heated_rear_window_installed",
+      "name": "Heated rear window fitted",
+      "name_tr": "Arka cam rezistansı takılı",
+      "description": "Tells the central electrics that the rear window heater is fitted. Normally left as delivered.",
+      "description_tr": "Merkezi elektriğe arka cam rezistansının takılı olduğunu bildirir. Normalde fabrika ayarında bırakılır.",
+      "aliases": [
+        "Heated Rear Defrost Window Installed"
+      ],
+      "category": "other",
+      "risk": "medium",
+      "confidence": "low",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#heated_rear_window_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 9,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ],
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        }
+      ]
+    },
+    {
+      "id": "vag.footwell_lights",
+      "name": "Footwell lights",
+      "name_tr": "Ayak bölmesi aydınlatması",
+      "description": "Switches on the outputs for the footwell lights of driver and front passenger.",
+      "description_tr": "Sürücü ve ön yolcu ayak bölmesi lambalarının çıkışlarını etkinleştirir.",
+      "aliases": [
+        "Interior Footwell Lighting Installed",
+        "Footwell Interior Lighting Installed",
+        "Footwell Ambient Lighting Active"
+      ],
+      "category": "lighting",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Footwell lamps and their wiring"
+        ],
+        "hardware_tr": [
+          "Ayak bölmesi lambaları ve kablo tesisatı"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_bcm_0x09#footwell_ambient_lighting",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 5,
+              "mask": "0x80",
+              "states": {
+                "on": "0x80",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Single unverified community source. Most public MQB guides change this kind of function through named adaptation channels of module 09 rather than through coding bits, and this bit position was not cross-checked against a second source."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#footwell_lights_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 23,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#footwell_lights_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 20,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.needle_sweep",
+      "name": "Needle sweep at start",
+      "name_tr": "Kontakta ibre süpürmesi",
+      "description": "When the ignition is switched on, the speedometer and rev counter needles swing to the end of the scale and back.",
+      "description_tr": "Kontak açıldığında hız ve devir ibreleri kadranın sonuna kadar gidip geri döner.",
+      "aliases": [
+        "Gauge Needle Sweep (Staging / Celebration)",
+        "Gauge Needle Sweep (Staging)",
+        "Gauge test / needle sweep (staging)"
+      ],
+      "category": "instrument",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2",
+        "vagcode_cluster_5g1",
+        "vagcoding_golf7_needle"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "platform": [
+              "MQB"
+            ]
+          },
+          "sfd": "not_required",
+          "source": [
+            "vagcode_cluster_5g1",
+            "vagcoding_golf7_needle"
+          ],
+          "notes": "Golf 7 instrument clusters 5G0/5G1 920 xxx with a 20-byte coding: byte 1 bit 0. Two independent sources agree.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 20,
+                "part_number_prefix": [
+                  "5G0920",
+                  "5G1920"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_cluster_0x17#gauge_staging_needle_sweep",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 3
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Converted as the pack defines it (3-byte cluster coding). Evidence against it: the MQB instrument clusters we have seen codings of are 20 bytes long (vagcode.info scans of 5G1 920 xxx clusters; our own A3 8Y), so this variant is not expected to match a real car; the 20-byte variant is the researched one."
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_cluster_0x17#needle_sweep_staging",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 3
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_cluster_0x17#needle_sweep_staging",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 3
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.lap_timer",
+      "name": "Lap timer",
+      "name_tr": "Tur zamanlayıcı",
+      "description": "Adds a stopwatch with lap times to the instrument cluster display.",
+      "description_tr": "Gösterge ekranına tur süreli bir kronometre ekler.",
+      "aliases": [
+        "Lap Timer & Oil Temperature Menu",
+        "Lap Timer active",
+        "Stopwatch display in Virtual Cockpit"
+      ],
+      "category": "instrument",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2",
+        "vagcode_cluster_5g1",
+        "vagcoding_golf7_lap",
+        "vagcoding_golf8_lap",
+        "vagcoding_a3_8y_lap"
+      ],
+      "requires": {
+        "hardware": [
+          "Colour multifunction display or digital cluster"
+        ],
+        "hardware_tr": [
+          "Renkli çok fonksiyonlu ekran ya da dijital gösterge"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "platform": [
+              "MQB"
+            ]
+          },
+          "sfd": "not_required",
+          "source": [
+            "vagcode_cluster_5g1",
+            "vagcoding_golf7_lap"
+          ],
+          "notes": "Golf 7 instrument clusters 5G0/5G1 920 xxx with a 20-byte coding: byte 1 bit 3. Two independent sources agree. One guide names an adaptation ('Lap counter' = Display) as the fallback when the bit alone does not bring the menu up; that channel is known by name only.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 20,
+                "part_number_prefix": [
+                  "5G0920",
+                  "5G1920"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "platform": [
+              "MQB_EVO"
+            ],
+            "vin_chassis": [
+              "CD"
+            ]
+          },
+          "sfd": "required",
+          "confidence": "low",
+          "source": [
+            "vagcoding_golf8_lap"
+          ],
+          "notes": "Golf 8: one guide (single source), which marks the change as SFD-protected. Coding length of the Golf 8 cluster is not known to us.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ],
+          "unresolved": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "what": "The guide also lists an adaptation of module 17, 'Displayable_content_configuration - Laptimer' set to Display/Activated, and does not say whether it is needed in addition to the coding bit. The channel is known by name only (no DID).",
+              "what_tr": "Kılavuz ayrıca 17 numaralı modülde 'Displayable_content_configuration - Laptimer' adaptasyonunun Display/Activated yapılmasını listeliyor ve bunun kodlama bitine ek olarak gerekip gerekmediğini söylemiyor. Kanal yalnızca adıyla biliniyor (DID yok)."
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "platform": [
+              "MQB_EVO"
+            ],
+            "vin_chassis": [
+              "8Y",
+              "GY"
+            ]
+          },
+          "sfd": "required",
+          "confidence": "low",
+          "source": [
+            "vagcoding_a3_8y_lap",
+            "own_a3_8y"
+          ],
+          "notes": "Audi A3 8Y: one guide (single source, same wording as its Golf 8 page), which marks the change as SFD-protected. Our A3 8Y cluster (8Y0 920 790 D) answers the coding read with 20 bytes and has byte 1 bit 3 clear; whether the bit has this meaning on that cluster is not verified.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 20,
+                "part_number_prefix": [
+                  "8Y0920"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ],
+          "unresolved": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "what": "The guide also lists an adaptation of module 17, 'Displayable_content_configuration - Laptimer' set to Display/Activated, and does not say whether it is needed in addition to the coding bit. The channel is known by name only (no DID).",
+              "what_tr": "Kılavuz ayrıca 17 numaralı modülde 'Displayable_content_configuration - Laptimer' adaptasyonunun Display/Activated yapılmasını listeliyor ve bunun kodlama bitine ek olarak gerekip gerekmediğini söylemiyor. Kanal yalnızca adıyla biliniyor (DID yok)."
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_cluster_0x17#lap_timer_active",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 3
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 1,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Converted as the pack defines it (3-byte cluster coding). Evidence against it: the MQB instrument clusters we have seen codings of are 20 bytes long (vagcode.info scans of 5G1 920 xxx clusters; our own A3 8Y), so this variant is not expected to match a real car; the 20-byte variant is the researched one."
+        }
+      ]
+    },
+    {
+      "id": "vag.refuel_quantity_display",
+      "name": "Fuel needed to fill up",
+      "name_tr": "Depoyu doldurmak için gereken yakıt",
+      "description": "The trip computer shows how many litres fit into the tank right now.",
+      "description_tr": "Yol bilgisayarı depoya şu anda kaç litre yakıt sığacağını gösterir.",
+      "aliases": [
+        "Refuel Volume Display (Quantity to Add)",
+        "Volume to be replenished",
+        "Refuel quantity display in Virtual Cockpit"
+      ],
+      "category": "instrument",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2",
+        "vagcode_cluster_5g1",
+        "vagcoding_golf8_refuel",
+        "vagcoding_a3_8y_refuel"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "platform": [
+              "MQB"
+            ]
+          },
+          "sfd": "not_required",
+          "source": [
+            "vagcode_cluster_5g1"
+          ],
+          "notes": "Golf 7 instrument clusters 5G0/5G1 920 xxx with a 20-byte coding: byte 10 bit 4. One labelled scan; the same byte and bit are published for other MQB and MQB evo clusters.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 20,
+                "part_number_prefix": [
+                  "5G0920",
+                  "5G1920"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "platform": [
+              "MQB_EVO"
+            ],
+            "vin_chassis": [
+              "CD"
+            ]
+          },
+          "sfd": "unknown",
+          "confidence": "low",
+          "source": [
+            "vagcoding_golf8_refuel"
+          ],
+          "notes": "Golf 8: one guide (single source). It marks this change 'SFD: no', while the same site marks another coding bit of the same module (lap timer) 'SFD: yes'; the sources disagree, so SFD is unknown. If the module refuses the write the feature becomes locked.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "platform": [
+              "MQB_EVO"
+            ],
+            "vin_chassis": [
+              "8Y",
+              "GY"
+            ]
+          },
+          "sfd": "unknown",
+          "confidence": "low",
+          "source": [
+            "vagcoding_a3_8y_refuel",
+            "own_a3_8y"
+          ],
+          "notes": "Audi A3 8Y: one guide (single source) that does not say whether SFD is needed. Our A3 8Y cluster (8Y0 920 790 D) answers the coding read with 20 bytes and has byte 10 bit 4 clear, which fits a car without the display; the meaning of the bit on that cluster is not verified. If the module refuses the write the feature becomes locked.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 20,
+                "part_number_prefix": [
+                  "8Y0920"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "5G",
+              "BA",
+              "AU",
+              "8V",
+              "5F",
+              "5E",
+              "3G",
+              "AD",
+              "BW",
+              "7L",
+              "NS",
+              "KH"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.mqb_cluster_0x17#refuel_quantity_display",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 3
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 2,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ],
+          "confidence": "low",
+          "notes": "Converted as the pack defines it (3-byte cluster coding). Evidence against it: the MQB instrument clusters we have seen codings of are 20 bytes long (vagcode.info scans of 5G1 920 xxx clusters; our own A3 8Y), so this variant is not expected to match a real car; the 20-byte variant is the researched one."
+        }
+      ]
+    },
+    {
+      "id": "vag.selective_unlock",
+      "name": "Unlock the driver's door first",
+      "name_tr": "Önce sürücü kapısını aç",
+      "description": "The first press on the remote unlocks only the driver's door; a second press unlocks the rest.",
+      "description_tr": "Kumandaya ilk basışta yalnızca sürücü kapısı, ikinci basışta diğer kapılar açılır.",
+      "aliases": [
+        "Selective Door Unlocking (Single Door)",
+        "Selective Door Unlocking"
+      ],
+      "category": "locking",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#selective_central_locking",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#selective_central_locking",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.alarm_siren_installed",
+      "name": "Alarm siren fitted",
+      "name_tr": "Alarm sireni takılı",
+      "description": "Tells the central electrics that the battery-backed alarm siren is fitted. Only change this after fitting or removing the siren.",
+      "description_tr": "Merkezi elektriğe kendi aküsü olan alarm sireninin takılı olduğunu bildirir. Yalnızca siren takıldıktan ya da söküldükten sonra değiştirin.",
+      "aliases": [
+        "Anti-Theft Alarm Siren Installed"
+      ],
+      "category": "other",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Alarm siren"
+        ],
+        "hardware_tr": [
+          "Alarm sireni"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#anti_theft_siren_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 2,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rain_closing",
+      "name": "Close windows when it rains",
+      "name_tr": "Yağmurda camları kapat",
+      "description": "Open windows (and the sunroof) close by themselves when the locked, parked car senses rain.",
+      "description_tr": "Kilitli ve park halindeki araç yağmur algılarsa açık camlar (ve açılır tavan) kendiliğinden kapanır.",
+      "aliases": [
+        "Rain-Closing Windows",
+        "Rain-Closing Windows & Sunroof"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Rain/light sensor"
+        ],
+        "hardware_tr": [
+          "Yağmur/ışık sensörü"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#rain_closing_windows",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 4,
+              "mask": "0x20",
+              "states": {
+                "on": "0x20",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#rain_closing_windows",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 4,
+              "mask": "0x20",
+              "states": {
+                "on": "0x20",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.drl_menu_option",
+      "name": "Daytime running lights switch in the cluster menu",
+      "name_tr": "Gösterge menüsünde gündüz farı seçeneği",
+      "description": "Adds an on/off option for the daytime running lights to the instrument cluster menu.",
+      "description_tr": "Gösterge paneli menüsüne gündüz farlarını açıp kapatma seçeneği ekler.",
+      "aliases": [
+        "DRL Toggle in Cluster Display (MFA)"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Instrument cluster with a multifunction display"
+        ],
+        "hardware_tr": [
+          "Çok fonksiyonlu ekranlı gösterge paneli"
+        ],
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#drl_selectable_in_mfa",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 8,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.headlight_washers_installed",
+      "name": "Headlight washers fitted",
+      "name_tr": "Far yıkama takılı",
+      "description": "Tells the central electrics that headlight washers are fitted. Only change this after a retrofit or removal.",
+      "description_tr": "Merkezi elektriğe far yıkama sisteminin takılı olduğunu bildirir. Yalnızca sonradan takma ya da sökme işleminden sonra değiştirin.",
+      "aliases": [
+        "Headlight Washer System Installed (SRA)"
+      ],
+      "category": "other",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Headlight washer pump and jets"
+        ],
+        "hardware_tr": [
+          "Far yıkama pompası ve memeleri"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#headlight_washers_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 9,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.leaving_home",
+      "name": "Leaving home lights",
+      "name_tr": "Evden çıkış aydınlatması",
+      "description": "The exterior lights come on when the car is unlocked with the remote in the dark.",
+      "description_tr": "Araç karanlıkta kumandayla açıldığında dış lambalar yanar.",
+      "aliases": [
+        "Leaving Home Illumination"
+      ],
+      "category": "lighting",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Rain/light sensor and a light switch with Auto position"
+        ],
+        "hardware_tr": [
+          "Yağmur/ışık sensörü ve Auto konumlu far anahtarı"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#leaving_home_active",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#leaving_home_active",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.coming_home",
+      "name": "Coming home lights",
+      "name_tr": "Eve geliş aydınlatması",
+      "description": "The exterior lights stay on for a short time after the ignition is switched off, to light the way to the door.",
+      "description_tr": "Kontak kapatıldıktan sonra dış lambalar kapıya kadar yolu aydınlatmak için kısa bir süre yanık kalır.",
+      "aliases": [
+        "Coming Home Illumination"
+      ],
+      "category": "lighting",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#coming_home_active",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.drl_via_low_beam",
+      "name": "Low beam as daytime running lights",
+      "name_tr": "Gündüz farı olarak kısa farlar",
+      "description": "The low-beam headlights are used as daytime running lights.",
+      "description_tr": "Gündüz farı olarak kısa farlar kullanılır.",
+      "aliases": [
+        "DRL via Dipped Beam Headlights"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#drl_via_low_beam",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 11,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.drl_via_fog_lights",
+      "name": "Fog lights as daytime running lights",
+      "name_tr": "Gündüz farı olarak sis farları",
+      "description": "The front fog lights are used as daytime running lights instead of the headlights.",
+      "description_tr": "Gündüz farı olarak farlar yerine ön sis farları kullanılır.",
+      "aliases": [
+        "DRL via Front Fog Lights (North America)",
+        "DRL via Front Fog Lights"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Front fog lights"
+        ],
+        "hardware_tr": [
+          "Ön sis farları"
+        ],
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#drl_via_fog_lights",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 11,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#drl_via_fog_lights",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 11,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.coming_home_by_stalk",
+      "name": "Coming home lights by pulling the stalk",
+      "name_tr": "Selektörle eve geliş aydınlatması",
+      "description": "Pulling the headlight flasher after switching off the ignition turns the coming home lights on for about 30 seconds.",
+      "description_tr": "Kontak kapatıldıktan sonra selektör yapmak eve geliş aydınlatmasını yaklaşık 30 saniye yakar.",
+      "aliases": [
+        "Coming Home (Stalk Triggered)"
+      ],
+      "category": "lighting",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#coming_home_flasher",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 12,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.single_side_parking_lights",
+      "name": "Parking lights on one side",
+      "name_tr": "Tek taraflı park lambası",
+      "description": "With the ignition off, leaving the indicator stalk up or down lights the parking lights on that side only.",
+      "description_tr": "Kontak kapalıyken sinyal kolu yukarıda ya da aşağıda bırakılırsa yalnızca o taraftaki park lambaları yanar.",
+      "aliases": [
+        "Single-Side Parking Lights"
+      ],
+      "category": "lighting",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#parking_lights_single_side",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 13,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.emergency_brake_hazard_flash",
+      "name": "Hazard lights on emergency braking",
+      "name_tr": "Acil frende dörtlüleri yak",
+      "description": "The hazard lights flash rapidly during very hard braking.",
+      "description_tr": "Çok sert frenlemede dörtlüler hızlı hızlı yanıp söner.",
+      "aliases": [
+        "Emergency Brake Hazard Flashing"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#emergency_brake_flash",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 16,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        },
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#emergency_brake_flash",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 16,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.emergency_brake_light_flash",
+      "name": "Flashing brake lights on emergency braking",
+      "name_tr": "Acil frende fren lambalarını yakıp söndür",
+      "description": "The brake lights flash rapidly during very hard braking.",
+      "description_tr": "Çok sert frenlemede fren lambaları hızlı hızlı yanıp söner.",
+      "aliases": [
+        "Emergency Brake Light Flashing"
+      ],
+      "category": "lighting",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "notes": "Exterior lighting rules differ by country; check what is allowed where the car is registered.",
+        "notes_tr": "Dış aydınlatma kuralları ülkeye göre değişir; aracın tescilli olduğu ülkede neye izin verildiğini kontrol edin."
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H",
+              "7J",
+              "6R",
+              "6C",
+              "6J",
+              "5J"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_bcm_0x09#emergency_brake_light_flash",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 16,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.recirculation_memory",
+      "name": "Remember air recirculation",
+      "name_tr": "İç hava dolaşımını hatırla",
+      "description": "The air conditioning keeps the recirculation setting from the last drive instead of resetting it.",
+      "description_tr": "Klima, iç hava dolaşımı ayarını sıfırlamak yerine son sürüşteki haliyle korur.",
+      "aliases": [
+        "Air Recirculation Memory State"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_climatronic_0x08#recirculation_memory",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "08",
+                "name": "Air conditioning",
+                "name_tr": "Klima"
+              },
+              "match": {
+                "coding_length": 4
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.gateway_trailer_module",
+      "name": "Trailer module in the installation list",
+      "name_tr": "Kurulum listesinde römork modülü",
+      "description": "Registers the trailer control module at the gateway. Only change this after fitting or removing a towbar module.",
+      "description_tr": "Römork kontrol modülünü ağ geçidine kaydeder. Yalnızca çeki demiri modülü takıldıktan ya da söküldükten sonra değiştirin.",
+      "aliases": [
+        "Trailer Detection Module (J345)"
+      ],
+      "category": "other",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Towbar wiring with trailer module"
+        ],
+        "hardware_tr": [
+          "Römork modüllü çeki demiri tesisatı"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_gateway_0x19#trailer_module_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "19",
+                "name": "Gateway",
+                "name_tr": "Ağ geçidi (gateway)"
+              },
+              "match": {
+                "coding_length": 6
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 3,
+              "mask": "0x04",
+              "states": {
+                "on": "0x04",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.gateway_navigation_module",
+      "name": "Navigation unit in the installation list",
+      "name_tr": "Kurulum listesinde navigasyon ünitesi",
+      "description": "Registers the navigation head unit at the gateway. Only change this after fitting or removing the unit.",
+      "description_tr": "Navigasyonlu multimedya ünitesini ağ geçidine kaydeder. Yalnızca ünite takıldıktan ya da söküldükten sonra değiştirin.",
+      "aliases": [
+        "Navigation System (RNS/Discover)"
+      ],
+      "category": "other",
+      "risk": "medium",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_gateway_0x19#navigation_module_installed",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "19",
+                "name": "Gateway",
+                "name_tr": "Ağ geçidi (gateway)"
+              },
+              "match": {
+                "coding_length": 6
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 2,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.optical_parking_display",
+      "name": "Parking sensor picture on the screen",
+      "name_tr": "Ekranda park sensörü görüntüsü",
+      "description": "Shows the distances measured by the parking sensors as a picture of the car on the infotainment screen.",
+      "description_tr": "Park sensörlerinin ölçtüğü mesafeleri bilgi-eğlence ekranında araç görseli üzerinde gösterir.",
+      "aliases": [
+        "Optical Parking System (OPS) Display"
+      ],
+      "category": "comfort",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Parking sensors and a compatible head unit"
+        ],
+        "hardware_tr": [
+          "Park sensörleri ve uyumlu multimedya ünitesi"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "7E",
+              "7F",
+              "7H"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq25_pdc_0x10#optical_parking_system",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "10",
+                "name": "Park assist",
+                "name_tr": "Park yardımcısı"
+              },
+              "match": {
+                "coding_length": 2
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 0,
+              "mask": "0x10",
+              "states": {
+                "on": "0x10",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.coming_home_automatic",
+      "name": "Coming home lights without pulling the stalk",
+      "name_tr": "Kolu çekmeden eve geliş aydınlatması",
+      "description": "In the dark the coming home lights start by themselves when the door is opened, without flashing the headlights first.",
+      "description_tr": "Karanlıkta eve geliş aydınlatması, önce selektör yapmaya gerek kalmadan kapı açılınca kendiliğinden başlar.",
+      "aliases": [
+        "Coming Home Automatic Mode"
+      ],
+      "category": "lighting",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Rain/light sensor and a light switch with Auto position"
+        ],
+        "hardware_tr": [
+          "Yağmur/ışık sensörü ve Auto konumlu far anahtarı"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_bcm_0x09#coming_home_automatic",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "09",
+                "name": "Central electrics (BCM)",
+                "name_tr": "Merkezi elektrik (BCM)"
+              },
+              "match": {
+                "coding_length": 30
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 10,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.digital_speed_display",
+      "name": "Digital speed in the cluster display",
+      "name_tr": "Gösterge ekranında dijital hız",
+      "description": "Shows the current speed as a large number in the cluster display.",
+      "description_tr": "Gösterge ekranında anlık hızı büyük rakamlarla gösterir.",
+      "aliases": [
+        "Large Digital Speed Display in MFA"
+      ],
+      "category": "instrument",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "vibesodb2"
+      ],
+      "requires": {
+        "hardware": [
+          "Multifunction display"
+        ],
+        "hardware_tr": [
+          "Çok fonksiyonlu ekran"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "1K",
+              "5K",
+              "AJ",
+              "2K",
+              "2C",
+              "1T",
+              "5N",
+              "13",
+              "8P",
+              "1P",
+              "1Z",
+              "3C",
+              "36"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vibesodb2.pq35_cluster_0x17#digital_speed_mfa",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "17",
+                "name": "Instrument cluster",
+                "name_tr": "Gösterge paneli"
+              },
+              "match": {
+                "coding_length": 3
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 2,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rmc_boot_screen",
+      "name": "Start-up screen of the radio",
+      "name_tr": "Radyonun açılış ekranı",
+      "description": "Chooses the logo the Audi radio shows while it starts: standard, S line, S or RS.",
+      "description_tr": "Audi radyosunun açılırken gösterdiği logoyu seçer: standart, S line, S ya da RS.",
+      "aliases": [
+        "Boot screen"
+      ],
+      "category": "infotainment",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "audi_rmc"
+      ],
+      "state_names": {
+        "standard": "Standard",
+        "s_line": "S line",
+        "s": "S",
+        "rs": "RS"
+      },
+      "state_names_tr": {
+        "standard": "Standart",
+        "s_line": "S line",
+        "s": "S",
+        "rs": "RS"
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "8X",
+              "4G",
+              "8U"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vag_coding.json#rmc_mmi.long_coding_bits",
+          "notes": "Audi RMC head units (part numbers 4G0/8X0 = RMC2, 4G1/8X1 = RMC4) of the A1 8X, A6/A7 4G and Q3 8U, researched by the source's author on a 2012 Q3. The source does not state the coding length and has no licence file; only the byte and bit positions were taken. Chassis codes are ours, derived from the models the source names.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "match": {
+                "part_number_prefix": [
+                  "4G0",
+                  "8X0",
+                  "4G1",
+                  "8X1"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 3,
+              "mask": "0x03",
+              "states": {
+                "standard": "0x00",
+                "s_line": "0x01",
+                "s": "0x02",
+                "rs": "0x03"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rmc_break_recommendation",
+      "name": "Break recommendation",
+      "name_tr": "Mola önerisi",
+      "description": "The car suggests taking a break after a long time at the wheel.",
+      "description_tr": "Araç, uzun süre direksiyon başında kalındığında mola vermeyi önerir.",
+      "aliases": [
+        "Pause recommendation"
+      ],
+      "category": "infotainment",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "audi_rmc"
+      ],
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "8X",
+              "4G",
+              "8U"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vag_coding.json#rmc_mmi.long_coding_bits",
+          "notes": "Audi RMC head units (part numbers 4G0/8X0 = RMC2, 4G1/8X1 = RMC4) of the A1 8X, A6/A7 4G and Q3 8U, researched by the source's author on a 2012 Q3. The source does not state the coding length and has no licence file; only the byte and bit positions were taken. Chassis codes are ours, derived from the models the source names.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "match": {
+                "part_number_prefix": [
+                  "4G0",
+                  "8X0",
+                  "4G1",
+                  "8X1"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 8,
+              "mask": "0x08",
+              "states": {
+                "on": "0x08",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rmc_lane_assist_menu",
+      "name": "Lane assist settings in the radio menu",
+      "name_tr": "Radyo menüsünde şerit asistanı ayarları",
+      "description": "Shows the lane assist settings in the car menu of the radio. It does not add the assistant itself.",
+      "description_tr": "Radyonun araç menüsünde şerit asistanı ayarlarını gösterir. Asistanın kendisini eklemez.",
+      "aliases": [
+        "Lane assist"
+      ],
+      "category": "infotainment",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "audi_rmc"
+      ],
+      "requires": {
+        "hardware": [
+          "Lane assist (front camera)"
+        ],
+        "hardware_tr": [
+          "Şerit asistanı (ön kamera)"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "8X",
+              "4G",
+              "8U"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vag_coding.json#rmc_mmi.long_coding_bits",
+          "notes": "Audi RMC head units (part numbers 4G0/8X0 = RMC2, 4G1/8X1 = RMC4) of the A1 8X, A6/A7 4G and Q3 8U, researched by the source's author on a 2012 Q3. The source does not state the coding length and has no licence file; only the byte and bit positions were taken. Chassis codes are ours, derived from the models the source names.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "match": {
+                "part_number_prefix": [
+                  "4G0",
+                  "8X0",
+                  "4G1",
+                  "8X1"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 8,
+              "mask": "0x01",
+              "states": {
+                "on": "0x01",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rmc_side_assist_menu",
+      "name": "Side assist settings in the radio menu",
+      "name_tr": "Radyo menüsünde şerit değiştirme asistanı ayarları",
+      "description": "Shows the side assist (blind spot) settings in the car menu of the radio. It does not add the assistant itself.",
+      "description_tr": "Radyonun araç menüsünde şerit değiştirme (kör nokta) asistanı ayarlarını gösterir. Asistanın kendisini eklemez.",
+      "aliases": [
+        "Side assist"
+      ],
+      "category": "infotainment",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "audi_rmc"
+      ],
+      "requires": {
+        "hardware": [
+          "Side assist radar sensors"
+        ],
+        "hardware_tr": [
+          "Şerit değiştirme asistanı radar sensörleri"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "8X",
+              "4G",
+              "8U"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vag_coding.json#rmc_mmi.long_coding_bits",
+          "notes": "Audi RMC head units (part numbers 4G0/8X0 = RMC2, 4G1/8X1 = RMC4) of the A1 8X, A6/A7 4G and Q3 8U, researched by the source's author on a 2012 Q3. The source does not state the coding length and has no licence file; only the byte and bit positions were taken. Chassis codes are ours, derived from the models the source names.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "match": {
+                "part_number_prefix": [
+                  "4G0",
+                  "8X0",
+                  "4G1",
+                  "8X1"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 8,
+              "mask": "0x02",
+              "states": {
+                "on": "0x02",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rmc_tpms_menu",
+      "name": "Tyre pressure menu in the radio",
+      "name_tr": "Radyoda lastik basıncı menüsü",
+      "description": "Shows the tyre pressure monitoring menu in the car menu of the radio.",
+      "description_tr": "Radyonun araç menüsünde lastik basıncı izleme menüsünü gösterir.",
+      "aliases": [
+        "Tire pressure monitoring (TPMS)"
+      ],
+      "category": "infotainment",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "audi_rmc"
+      ],
+      "requires": {
+        "hardware": [
+          "Tyre pressure monitoring"
+        ],
+        "hardware_tr": [
+          "Lastik basıncı izleme sistemi"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "8X",
+              "4G",
+              "8U"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vag_coding.json#rmc_mmi.long_coding_bits",
+          "notes": "Audi RMC head units (part numbers 4G0/8X0 = RMC2, 4G1/8X1 = RMC4) of the A1 8X, A6/A7 4G and Q3 8U, researched by the source's author on a 2012 Q3. The source does not state the coding length and has no licence file; only the byte and bit positions were taken. Chassis codes are ours, derived from the models the source names.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "match": {
+                "part_number_prefix": [
+                  "4G0",
+                  "8X0",
+                  "4G1",
+                  "8X1"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 5,
+              "mask": "0x40",
+              "states": {
+                "on": "0x40",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vag.rmc_ambient_light_menu",
+      "name": "Ambient lighting menu in the radio",
+      "name_tr": "Radyoda ortam aydınlatması menüsü",
+      "description": "Shows the ambient lighting settings in the car menu of the radio.",
+      "description_tr": "Radyonun araç menüsünde ortam aydınlatması ayarlarını gösterir.",
+      "aliases": [
+        "Ambient illumination"
+      ],
+      "category": "infotainment",
+      "risk": "low",
+      "confidence": "community",
+      "source": [
+        "audi_rmc"
+      ],
+      "requires": {
+        "hardware": [
+          "Ambient lighting package"
+        ],
+        "hardware_tr": [
+          "Ortam aydınlatması paketi"
+        ]
+      },
+      "variants": [
+        {
+          "applies_to": {
+            "vin_chassis": [
+              "8X",
+              "4G",
+              "8U"
+            ]
+          },
+          "sfd": "not_required",
+          "origin": "vag_coding.json#rmc_mmi.long_coding_bits",
+          "notes": "Audi RMC head units (part numbers 4G0/8X0 = RMC2, 4G1/8X1 = RMC4) of the A1 8X, A6/A7 4G and Q3 8U, researched by the source's author on a 2012 Q3. The source does not state the coding length and has no licence file; only the byte and bit positions were taken. Chassis codes are ours, derived from the models the source names.",
+          "steps": [
+            {
+              "module": {
+                "vag_address": "5F",
+                "name": "Infotainment",
+                "name_tr": "Bilgi-eğlence sistemi"
+              },
+              "match": {
+                "part_number_prefix": [
+                  "4G0",
+                  "8X0",
+                  "4G1",
+                  "8X1"
+                ]
+              },
+              "kind": "coding_bits",
+              "did": "0600",
+              "byte": 5,
+              "mask": "0x80",
+              "states": {
+                "on": "0x80",
+                "off": "0x00"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

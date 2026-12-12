@@ -9,7 +9,7 @@ import SwiftUI
 /// without that label reads as a measurement.
 ///
 /// This screen is the list: every module that matches the vehicle, by brand, each with its standing and
-/// its source and licence. It is drawn from the index (`BrandIndexEntry`), so nothing is decoded to show
+/// its source. It is drawn from the index (`BrandIndexEntry`), so nothing is decoded to show
 /// it. A module's rows are decoded when its own screen is opened (`BrandModuleDetailView`).
 struct BrandModulesView: View {
     @EnvironmentObject var session: VehicleSession
@@ -89,7 +89,7 @@ struct BrandModulesView: View {
 }
 
 /// How sure the data is and where it is from: the standing with its colour and its words, the source
-/// and licence line, and what the file says it applies to. Shown on the list and again on the module.
+/// line, and what the file says it applies to. Shown on the list and again on the module.
 struct BrandStanding: View {
     let entry: BrandIndexEntry
     let automatic: Bool
@@ -111,8 +111,7 @@ struct BrandStanding: View {
                     .foregroundStyle(entry.isCommunity ? Theme.ink : Theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // The licence and whose work it is, on the module, not only on a licences screen.
-            Text(String(format: String(localized: "BRAND_SOURCE_LICENCE"), entry.credit))
+            Text(String(format: String(localized: "BRAND_SOURCE"), entry.credit))
                 .provenance()
                 .fixedSize(horizontal: false, vertical: true)
             if note, let applies = entry.appliesTo {

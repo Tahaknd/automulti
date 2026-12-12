@@ -27,6 +27,9 @@ enum ElmReply {
         var idBits = 11
         /// ISO 15765-2 extended addressing (BMW D-CAN): each frame starts with this address byte, dropped.
         var extRx: UInt8?
+        /// The request was legislated OBD on CAN (a functional request): ISO 15765-4 §11 asks for DLC 8 on
+        /// every diagnostic frame there. A shorter frame is noted (`Parsed.shortDLC`) and read all the same.
+        var dlc8 = false
 
         var headerLen: Int { idBits == 29 ? 8 : 3 }
     }
@@ -42,6 +45,13 @@ enum ElmReply {
         /// Something was discarded (junk, a cut line, a broken or unfinished sequence) while the rest was
         /// delivered. With no messages and no error it is the caller's cue that an answer was lost.
         var partial = false
+        /// `dlc8` only. Senders that answered with a frame shorter than 8 bytes. A note, never a reason to
+        /// drop anything: real cars mix the two in one reply — an Audi A3 8Y's engine pads only the last
+        /// frame of a long answer while its gearbox never pads — and an earlier rule that dropped the short
+        /// sender "because another ECU pads" threw away every answer of that gearbox.
+        var shortSenders: [String] = []
+        /// `dlc8` only. Short frames were seen: not conformant, read anyway, and this says so.
+        var shortDLC = false
     }
 
     // MARK: - Lines
@@ -58,6 +68,16 @@ enum ElmReply {
     /// Upper case, every space removed: the form the error table is matched against.
     static func normalized(_ line: String) -> String {
         line.uppercased().filter { $0 != " " && $0 != "\t" }
+    }
+
+    /// Whether a block printed in answer to a request to the vehicle is no answer to such a request at
+    /// all: nothing but the prompt, an `OK`, or `STOPPED`. A request is answered with frames, `NO DATA`
+    /// or an error; an `OK` is the answer to an adapter command, and `STOPPED` means a command arrived
+    /// while the adapter was still busy with the one before. Either way the answers are one behind.
+    static func isOutOfStep(_ raw: String) -> Bool {
+        let all = lines(raw).map(normalized)
+        if all.isEmpty { return true }
+        return all.contains { $0 == "OK" || $0.contains("STOPPED") }
     }
 
     /// The first entry of the table that matches a normalized line.
@@ -142,6 +162,9 @@ enum ElmReply {
         // Headers off, CAN: the adapter's own segmented output, one message at a time.
         var segmented: Reception?
         var lastSingle: String?
+        // Legislated OBD: who sent a frame of fewer than 8 bytes, and who was seen to pad (an 8-byte
+        // frame that carries less than it could — a full frame alone proves nothing).
+        var short = Set<String>()
 
         func junk() { parsed.partial = true }
 
@@ -174,6 +197,8 @@ enum ElmReply {
                       var frame = Bytes.fromHex(String(line.dropFirst(idLen))), !frame.isEmpty
                 else { junk(); lastSingle = nil; continue }
                 let source = String(line.prefix(idLen))
+                let dlc = frame.count
+                if dlc < 8 { short.insert(source) }
                 var addressed = false
                 if let ext = settings.extRx {
                     // Extended addressing: a frame that does not start with the tester's address is not
@@ -275,6 +300,11 @@ enum ElmReply {
             } else {
                 messages.append(Message(source: "", payload: bytes, order: index))
             }
+        }
+
+        if settings.dlc8, settings.can, settings.headers {
+            parsed.shortSenders = Set(messages.map(\.source)).filter { short.contains($0) }.sorted()
+            parsed.shortDLC = !parsed.shortSenders.isEmpty
         }
 
         // What never finished is not delivered.

@@ -435,7 +435,7 @@ enum Signals {
                         return value
                     },
                     notes: field.notes ?? pid.notes ?? "")
-                def.labels = field.labels
+                def.labels = field.shownLabels
                 out.append(def)
             }
         }
@@ -462,16 +462,31 @@ enum Signals {
         return labels[String(Int64(value))]
     }
 
+    /// The key of commanded lambda (PID 44).
+    static let lambdaKey = "lambda_commanded"
+
+    /// What to say beside a number that is the end of its PID's range rather than a measurement.
+    ///
+    /// PID 44 (commanded equivalence ratio) is two bytes, 0 to just under 2. An engine in overrun fuel
+    /// cut-off commands no mixture at all, and ECUs send the top of the range (`FF FF`) for it: on the
+    /// Audi A3 8Y sessions of 2026-12-11 the value stood at 2.0 on every lift-off. Shown bare, that reads
+    /// as an absurdly lean mixture. Only the exact top value is labelled; 1.99 is a number like any other.
+    static func rangeNote(_ s: SignalDef, data: [UInt8]) -> String? {
+        guard s.key == lambdaKey, s.pid == 0x44, data.count >= 2, data[0] == 0xFF, data[1] == 0xFF else { return nil }
+        return String(localized: "LAMBDA_FUEL_CUT")
+    }
+
     static let pollable: [SignalDef] = all.filter { $0.status != .unavailable }
 
     /// Decodes a full positive response (`41 PID ...` / `46 MID ...`).
     static func decode(_ s: SignalDef, _ payload: [UInt8]) throws -> Double {
         if let mid = s.mid {
-            let tests = try OBD.monitorTests(payload, mid: mid)
-            guard let tid = s.tid, let rec = tests[tid] else {
+            // The same decoder as the monitor-test screen: a record for another monitor in the same answer
+            // is skipped, and the value is scaled by its Unit-and-Scaling ID (24 = counts, as sent).
+            guard let tid = s.tid, let test = try Mode06.tests(payload, mid: mid).first(where: { $0.tid == tid }) else {
                 throw ObdError.unexpected("MID 0x\(Bytes.hx(Int(mid))) has no TID 0x\(Bytes.hx(Int(s.tid ?? 0)))")
             }
-            return Double(rec.1)
+            return test.value ?? Double(test.rawValue)
         }
         guard let pid = s.pid, let decoder = s.decoder else {
             throw ObdError.unexpected("signal '\(s.key)' has no decoder")
@@ -481,13 +496,6 @@ enum Signals {
 
     static var registeredPids: Set<UInt8> { Set(pollable.compactMap { $0.pid }) }
     static var registeredMids: Set<UInt8> { Set(pollable.compactMap { $0.mid }) }
-
-    /// Idle diagnostics defaults. Only those the vehicle actually reports get polled.
-    static let idleSignals = [
-        "rpm", "coolant_temp", "module_voltage", "engine_load", "stft_b1", "ltft_b1", "timing_advance",
-        "maf", "o2s1_lambda", "vehicle_speed", "intake_air_temp",
-        "misfire_cyl1", "misfire_cyl2", "misfire_cyl3", "misfire_cyl4",
-    ]
 }
 
 /// An ECU's own maximum values (PIDs 4F and 50, SAE J1979-DA): a non-zero byte replaces the default

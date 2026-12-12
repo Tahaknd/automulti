@@ -21,6 +21,26 @@ struct ReadinessRead: Equatable {
         byECU = out
     }
 
+    /// From statuses already decoded per ECU (DID F501 on an OBD-on-UDS vehicle).
+    init(byECU: [String: MonitorStatus]) { self.byECU = byECU }
+
+    /// One ECU's status with its address, for the list under the summary.
+    struct Entry: Equatable, Identifiable {
+        let ecu: String
+        let status: MonitorStatus
+        var id: String { ecu }
+        /// Self-tests done and self-tests this ECU runs.
+        var done: Int { status.supported.count - status.incomplete.count }
+        var total: Int { status.supported.count }
+    }
+
+    /// Every other ECU that answered, lowest address first. The summary is one ECU's (the one that runs
+    /// the most self-tests); a transmission or hybrid ECU has its own warning-light bit, its own count of
+    /// stored codes and its own tests, and they are shown beside it rather than dropped (AUD-30).
+    var others: [Entry] {
+        byECU.filter { $0.key != primaryECU }.map { Entry(ecu: $0.key, status: $0.value) }.sorted { $0.ecu < $1.ecu }
+    }
+
     /// The ECU whose answer is shown.
     var primaryECU: String? {
         byECU.sorted { ($1.value.supported.count, $0.key) < ($0.value.supported.count, $1.key) }.first?.key

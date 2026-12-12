@@ -28,8 +28,9 @@ final class TrafficLog: ObservableObject {
     private(set) var head: [TrafficLine] = []
     private(set) var tail: [TrafficLine] = []
     private(set) var dropped = 0
-    private let headLimit = 3000
-    private let tailLimit = 27000
+    // Together just under the contract's 100 000 traffic lines: a long drive reaches 30 000 in well under an hour.
+    private let headLimit = 5000
+    private let tailLimit = 93_000
 
     func record(_ direction: TrafficLine.Direction, _ text: String) {
         let line = TrafficLine(at: Date(), direction: direction, text: text)

@@ -4,10 +4,15 @@
 ///
 /// Default is read-only, exactly as today: standard OBD, ReadDataByIdentifier (0x22), ReadDTCInformation
 /// (0x19) and the other read services are always allowed; a write is refused. When the owner turns **Pro
-/// mode** on, the generic write/reprogramming primitives become *approvable* — each still needs an explicit,
+/// mode** on, the generic write primitives become *approvable* — each still needs an explicit,
 /// per-action user confirmation before it is sent (the UI gate), just like the desktop's one-request-at-a-time
 /// approval. Pro mode widens *what may be approved*; it never makes anything fire on its own, and a service is
 /// never sent unless it is either a read service or an individually approved write.
+///
+/// Never approvable, in any mode (the owner's rule; the desktop's `NEVER_APPROVABLE_UDS` and
+/// `PROGRAMMING_SESSION`): memory write (3D), download / upload / transfer (34–38), communication control
+/// (28), authentication (29), DTC-setting control (85), and the programming session (10 02, with or
+/// without the suppress-response bit). `neverApprovable` is checked before anything else in `mayApprove`.
 ///
 /// Deliberately NOT provided at any tier (this is Claude's standing boundary, see obd-core.md): the turnkey
 /// immobilizer key / EEPROM-virginize and airbag/SRS crash-reset procedures, and the key/access-code
@@ -32,11 +37,28 @@ enum WritePolicy {
     ]
 
     /// DiagnosticSessionControl. Only the two read sessions go out without approval: the default session
-    /// (10 01) and the extended diagnostic session (10 03), which by themselves change nothing. Every other
-    /// session — programming (10 02), safety system (10 04), a manufacturer's own — needs Pro mode and an
-    /// individual approval (`mayApprove`).
+    /// (10 01) and the extended diagnostic session (10 03), which by themselves change nothing. The
+    /// programming session (10 02) is never sent. Every other session — safety system (10 04), a
+    /// manufacturer's own — needs Pro mode and an individual approval (`mayApprove`).
     static let sessionService: UInt8 = 0x10
     static let readSessions: Set<UInt8> = [0x01, 0x03]
+    /// 10 02: the way into reprogramming. Never approvable, whatever the suppress-response bit says.
+    static let programmingSession: UInt8 = 0x02
+
+    /// Services that are never sent, approved or not, Pro mode or not. Exactly the desktop's
+    /// `NEVER_APPROVABLE_UDS` (`opencar/safety/policy.py`); a test holds the two lists together.
+    static let neverApprovable: Set<UInt8> = [
+        0x28,  // CommunicationControl
+        0x29,  // Authentication
+        0x34, 0x35, 0x36, 0x37, 0x38,  // RequestDownload / Upload, TransferData, TransferExit, FileTransfer
+        0x3d,  // WriteMemoryByAddress
+        0x85,  // ControlDTCSetting
+    ]
+
+    /// `10 02` / `10 82`, with or without further bytes.
+    static func isProgrammingSession(_ payload: [UInt8]) -> Bool {
+        payload.count >= 2 && payload[0] == sessionService && payload[1] & 0x7f == programmingSession
+    }
 
     /// `10 01` or `10 03`, exactly two bytes. The suppress-positive-response bit is not accepted here: a
     /// session change whose answer is suppressed cannot be confirmed.
@@ -44,8 +66,9 @@ enum WritePolicy {
         payload.count == 2 && payload[0] == sessionService && readSessions.contains(payload[1])
     }
 
-    /// Generic write / reprogramming / configuration primitives. Approvable only when Pro mode is on, and
-    /// only one explicitly-confirmed request at a time. Mirrors the desktop `APPROVABLE_UDS | PRO_ONLY_UDS`.
+    /// Generic write / configuration primitives. Approvable only when Pro mode is on, and only one
+    /// explicitly-confirmed request at a time. The non-read services of the desktop's
+    /// `APPROVABLE_UDS | PRO_ONLY_UDS`; nothing of `neverApprovable` is in it.
     static let proWriteServices: Set<UInt8> = [
         0x14,  // ClearDiagnosticInformation
         0x23,  // ReadMemoryByAddress: a read by name, a way to copy keys out of an ECU in practice (`security`)
@@ -55,8 +78,6 @@ enum WritePolicy {
         0x2e,  // WriteDataByIdentifier (coding / adaptation)
         0x2f,  // InputOutputControlByIdentifier (actuator tests)
         0x31,  // RoutineControl (service functions / basic settings)
-        0x34, 0x35, 0x36, 0x37,  // RequestDownload/Upload, TransferData, RequestTransferExit (reprogramming)
-        0x3d,  // WriteMemoryByAddress
     ]
 
     /// SAE J1979 Mode 04, clear the emission fault codes on every OBD ECU (owner, 2026-12-10: like every
@@ -71,8 +92,9 @@ enum WritePolicy {
     static func classify(_ service: UInt8) -> Access {
         if readServices.contains(service) { return .read }
         if service == sessionService { return .session }
+        if neverApprovable.contains(service) { return .prohibited }
         if proWriteServices.contains(service) { return .writePro }
-        return .prohibited  // 0x28/0x29/0x83/0x84/0x85/0x86/0x87 etc.
+        return .prohibited  // 0x83/0x84/0x86/0x87 and everything not listed above
     }
 
     /// Whether a request may be sent with no approval. This is the always-on read-only behaviour: the read
@@ -86,9 +108,11 @@ enum WritePolicy {
     /// Whether the owner may approve this exact request. Reads and read sessions: always. Mode 04: the
     /// confirmation is the gate. Everything else — writes, clears, resets, actuation, security access,
     /// memory reads, any other session — only in Pro mode. Security-access level 0 is not a real request.
-    /// Mirrors desktop `SafetyPolicy.check_approvable(req, pro:)`.
+    /// `neverApprovable` and the programming session: never. Mirrors desktop
+    /// `SafetyPolicy.check_approvable(req, pro:)`.
     static func mayApprove(_ payload: [UInt8], pro: Bool) -> Bool {
         guard let service = payload.first else { return false }
+        if neverApprovable.contains(service) || isProgrammingSession(payload) { return false }
         if service == obdClear { return payload.count == 1 }  // Mode 04: the user's confirmation is the gate
         // The OBD-on-UDS emission clear, exactly `14 FF FF 33`: Mode 04 by another name, same gate.
         if payload == udsEmissionClear { return true }
@@ -99,7 +123,7 @@ enum WritePolicy {
             return true
         case .session:
             if isReadSession(payload) { return true }
-            // 10 02 (programming) and every other session: Pro only, and a session type must be named.
+            // Every other session (10 02 was refused above): Pro only, and a session type must be named.
             return pro && payload.count >= 2
         case .writePro:
             if !pro { return false }

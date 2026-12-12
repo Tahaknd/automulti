@@ -135,15 +135,19 @@ struct VAGCatalog: Decodable, Equatable {
 
     /// BMW over D-CAN (the OBD port's CAN, an ELM327 with ATCEA such as a Vgate iCar Pro): request id 6F1 with the
     /// module's address as the first data byte, reply on 600 + address starting with F1. Addresses 0x01–0xEF
-    /// without the functional DF — the desktop's ENET/D-CAN set. Shown by address; names are not guessed.
-    static func bmwDCAN() -> [VAGModule] {
-        (0x01...0xEF).filter { $0 != 0xDF }.map { a in
-            VAGModule(
+    /// without the functional DF — the desktop's ENET/D-CAN set. With a chassis code (G20 -> S18A) each address is
+    /// labelled from the BMW catalogue (`BMWCatalog`): one variant by name, several as candidates; else by address.
+    static func bmwDCAN(chassis: String? = nil, catalog: BMWCatalog? = BMWCatalog.bundled) -> [VAGModule] {
+        let series = catalog?.series(forChassis: chassis)
+        return (0x01...0xEF).filter { $0 != 0xDF }.map { a in
+            let addr = "BMW 0x\(String(format: "%02X", a))"
+            let label = series.flatMap { catalog?.label(series: $0, address: a) }.map { "\(addr) · \($0)" } ?? addr
+            return VAGModule(
                 req: String(format: "6F1:%02X", a),
                 resp: String(format: "6%02X:F1", a),
                 vagAddress: nil,
-                name: "BMW 0x\(String(format: "%02X", a))",
-                nameTR: "BMW 0x\(String(format: "%02X", a))",
+                name: label,
+                nameTR: label,
                 obdRange: false)
         }
     }

@@ -1,6 +1,6 @@
 {
   "files": {
-    "brands/NOTICE.md": "fa234b04b2bcf6f5dd8cdee929f62852e553113f48ffe0adf8d0ed477548fb81",
+    "brands/NOTICE.md": "5a2607a96ff675b5fe02a37a46e8b6cfb5fa2a984759b7cafb97b95897b0f612",
     "brands/bmw/i3.json": "58bf481e724202b86356ce7a6df3552dbf81b86e2fcd61019d5b54841e23f9dd",
     "brands/bmw/identification.json": "a9f5cad206aae7be6af5574f16b473d4257ac7967c65f7597f89160e0e2031bd",
     "brands/bmw/obdb_bmw.json": "b7d079383af2d910a5c6f28cfae8da88c695d388cdb1083a0c74b22f0f787fb2",
@@ -38,6 +38,7 @@
     "brands/toyota/bz4x_etnga.json": "bf5882f5a19cb1e2788ec22ab94cce5c40ecb4739cf08b56b402ef4f5958ab44",
     "brands/toyota/obdb_toyota.json": "3eece4f6a763fa5cc58e21e0bfc33150e74415c95a63e84cf3c97510771c1e58",
     "brands/vag/eup_ev.json": "27aabb33ab6d52149c8e2f5a6a61bf5ea618a2695c665ae01f0843fcafb649d6",
+    "brands/vag/features.json": "b6c652532c69dde27101a240dbfe7512550bc524aabeca8b63e4005f5af436fc",
     "brands/vag/identification.json": "f14af2f9be0f5958fa0f1c6940e13883fbcbdd81dc7edf514e73d535b70d9a3c",
     "brands/vag/meb_id.json": "304a6ed82b3cb17e81e16fecd5c1610c7b3c7becfc27257447b24b6cb7feacef",
     "brands/vag/obdb_vag_engine.json": "867faf135eed31cc2aecf36b4eaf2d051b45d1fb01337bd90f82132f6814a13f",
@@ -50,16 +51,16 @@
     "elm327/adapters.json": "5728db1c3513dc13e99b8b6174a88b96d9321584f8c914833826ac0741af2c81",
     "elm327/commands.json": "a47fae96f8cb5f723e7e589c79c171a85cf8f901aabdc853c7fc001d2ce33b36",
     "elm327/errors.json": "9807bbc709b3668577c8bb65a59c2843092a4a3cefa73de760bb7ac0c176593c",
-    "pids/j1979_2_dids.json": "7de62bf9f2b0ae23896e5f93640db5c8efb06e367ac27e6810bd57535ea2e707",
-    "pids/j1979_3_zev.json": "158d5c9feed4d8733cd2f738f67a43297e6b49af001be82168ac5151e39b8f48",
-    "pids/j1979_da_tables.json": "ed6997655c2ed2f76f16162920a2c8071e20a8636576e0197115dd10b601dcec",
-    "pids/mode06.json": "815a5b615a8215dca531f10b58658d686005cc56a0ada137c48e3d032cdb1e2b",
-    "pids/mode09.json": "d5ee2c5ead65a755c526622b08d99f40d0ef8df90edd551d43b4b06b967515d2",
-    "pids/sae_j1979_mode01.json": "253e91cbcb705e19072d2b28181da5bb8c0494510c4ff62b6335e3e7312674f8",
+    "pids/j1979_2_dids.json": "80d26dfaf04d8e256b21a28ce54add93611f3d0b6756d751ae04ee40309f4b96",
+    "pids/j1979_3_zev.json": "554191f578901f6a57f95a87d20752a8530962ac825ffdba3e07fe5dbead99c8",
+    "pids/j1979_da_tables.json": "5b5922d2b960b71d28376e6014e8627fc07b2f58d2d8f1606258e32ca17d68ac",
+    "pids/mode06.json": "077920b578a529bbf9a4fe8b48c5ba4421bfe4d07abd5c7ac4c371d5ab642805",
+    "pids/mode09.json": "81a4406bb2551adfdf79c99d4dfce18b31cac0b5cf3a39579d397aa7f7bab890",
+    "pids/sae_j1979_mode01.json": "1ee963cc44acaa61a5d5c6f33b743e5e3225d9a211ad7a19af1187a2dce5700d",
     "uds/dids.json": "80275e589414eb34960dd2b159a41936964856d047fac0e462eb0d56300bc0ba",
     "uds/nrc.json": "17d3da4f6a07b9075fd90a0cf20902aab4647d18fc9f3dcdf61e1a6e08361c8a",
     "uds/services.json": "888086a7d29a5a468a530e5e6814055ca9e2739853a2ca6a593e4e6a7beb2399"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.3"
+  "version": "2026.12.6"
 }

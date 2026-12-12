@@ -105,20 +105,14 @@ enum BrandCredit {
         return text.trimmingCharacters(in: .whitespaces)
     }
 
-    /// `CC-BY-SA-4.0 — OBDb contributors` for a share-alike pack; for the other files the licences and
-    /// names of their sources, in the order of the source keys (`MIT — evDash, Open Vehicle Monitoring System 3`).
+    /// Whose work a file is: the names of its sources, in the order of the source keys
+    /// (`evDash, Open Vehicle Monitoring System 3`). Licences are not shown in the app.
     static func line(license: String?, sources: [String: BrandHeader.Source]) -> String {
-        let ordered = sources.keys.sorted().compactMap { sources[$0] }
         var holders: [String] = []
-        var licences: [String] = []
-        for source in ordered {
+        for source in sources.keys.sorted().compactMap({ sources[$0] }) {
             if let name = source.name.map(holder), !name.isEmpty, !holders.contains(name) { holders.append(name) }
-            if let licence = source.license, !licence.isEmpty, !licences.contains(licence) { licences.append(licence) }
         }
-        let licence = license ?? licences.joined(separator: " / ")
-        let who = holders.joined(separator: ", ")
-        if licence.isEmpty { return who }
-        return who.isEmpty ? licence : "\(licence) — \(who)"
+        return holders.joined(separator: ", ")
     }
 }
 

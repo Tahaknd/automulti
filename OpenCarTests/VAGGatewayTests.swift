@@ -5,8 +5,13 @@ import XCTest
 /// tests/test_write_hardening.py. Also run outside Xcode with `swiftc` and an XCTest shim.
 final class VAGGatewayTests: XCTestCase {
     func testInstallationListCodec() {
-        let ids = [0x70A, 0x70C, 0x70E, 0x712, 0x713, 0x714, 0x715, 0x746, 0x74A, 0x74B, 0x767, 0x773]
+        // Bit n is request id 0x710 + n (the reading an Audi A3 8Y's list supports, see `VAGGateway`);
+        // the bits for 776 / 777 are the engine and gearbox.
+        let ids = [0x710, 0x712, 0x713, 0x714, 0x715, 0x746, 0x74A, 0x74B, 0x767, 0x773, 0x7E0, 0x7E1]
         XCTAssertEqual(VAGGateway.decode(VAGGateway.encode(ids)), ids)
+        XCTAssertEqual(VAGGateway.decode([0x01]), [0x710])
+        XCTAssertEqual(VAGGateway.decode([0x00, 0x80]), [0x71F])
+        XCTAssertEqual(VAGGateway.encode([0x70A, 0x70E]), [UInt8](repeating: 0, count: 24), "below 710: the list cannot name them")
         XCTAssertEqual(VAGGateway.responseID(0x710), 0x77A)
         XCTAssertEqual(VAGGateway.responseID(0x7E1), 0x7E9)
         XCTAssertNil(VAGGateway.responseID(0x7A0))
