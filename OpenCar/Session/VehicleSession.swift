@@ -1790,6 +1790,22 @@ final class VehicleSession: ObservableObject {
                 answered.append(module.req)
             }
 
+            /// A module that refuses identity reads altogether (`7F 22 11`) is still a module: on an Audi A3 8Y
+            /// the engine answers that on the OBD port, and it is where a drivetrain warning is stored. Its
+            /// fault memory is asked for on its own (19 01, 19 02, read-only like the rest); it is recorded
+            /// only when it answers that, so an address that refuses everything stays out of the list.
+            @MainActor func faultsOnly(_ module: VAGModule, probe: [EcuResponse]) async -> Bool {
+                guard VAGScan.identityRefused(probe),
+                      let got = try? await a.scanModule(request: module.req, reply: module.resp,
+                                                        reads: [UDS.formatRequest, VAGScan.dtcRequest], timeout: 2.0),
+                      got.count == 2, VAGScan.faultMemoryAnswered(got[1])
+                else { return false }
+                log.record(.info, "\(module.req): identity refused (service not supported), fault memory read on its own")
+                await record(module, systemName: .silent,
+                             answers: Array(repeating: [], count: bodyDIDs.count) + got)
+                return true
+            }
+
             /// One address. `quick`: the probe and the reads in one set-up, under the adapter's default
             /// wait (`VAGScan.quickWait`). Otherwise a probe with `probeTimeout`, then the reads under the
             /// long wait, as before. False when the module did not answer; nil when the scan must stop.
@@ -1802,7 +1818,11 @@ final class VehicleSession: ObservableObject {
                             reads: reads, timeout: VAGScan.quickWait, restore: false)
                         // An answer that is not a module's (the engine's "service not supported" on the
                         // OBD port) is an answer: only silence is asked again under the long wait.
-                        guard let answers = got.reads else { failures = 0; return !got.probe.isEmpty }
+                        guard let answers = got.reads else {
+                            failures = 0
+                            if !got.probe.isEmpty { _ = await faultsOnly(module, probe: got.probe) }
+                            return !got.probe.isEmpty
+                        }
                         await record(module, systemName: VAGScan.classify(got.probe, did: .systemName), answers: answers)
                     } else {
                         // A cheap one-request probe. A sweep across empty addresses gets a short timeout; the
@@ -1812,7 +1832,10 @@ final class VehicleSession: ObservableObject {
                             reads: [VAGScan.DID.systemName.request], timeout: probeTimeout)
                         let systemName = VAGScan.classify(probe[0], did: .systemName)
                         guard renaultPairs.contains("\(module.req)>\(module.resp)")
-                                ? RenaultECUs.isPresent(probe[0]) : VAGScan.isPresent(systemName) else { failures = 0; return false }
+                                ? RenaultECUs.isPresent(probe[0]) : VAGScan.isPresent(systemName) else {
+                            failures = 0
+                            return await faultsOnly(module, probe: probe[0])
+                        }
                         let answers = try await a.scanModule(
                             request: module.req, reply: module.resp, reads: reads, timeout: 2.0)
                         await record(module, systemName: systemName, answers: answers)
