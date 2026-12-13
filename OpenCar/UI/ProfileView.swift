@@ -337,17 +337,22 @@ struct ProfileView: View {
 /// two cannot drift by eye: outer edges and counter run at the same slope, the letter is cut by a gap just
 /// below the counter, and the bar floats free between the legs rather than touching them.
 ///
-/// One difference, on purpose: the bar is `Theme.signal`, the amber the rest of the instrument uses, not
-/// the icon's hotter orange. Inside the app the mark is one more element on a screen full of amber, and a
-/// second orange would read as a different state rather than as the same brand.
+/// The bar is the icon's own orange, not `Theme.signal`. It is deliberately not a theme token and nothing
+/// else may use it: everywhere else in this app an orange means a live reading or something that needs
+/// attention, and this one means neither. It is the brand's colour, held here so that reading the mark
+/// cannot quietly turn it into a state.
 struct AppMark: View {
+    /// The icon's orange, as the artwork has it. Fixed in both appearances — a logo does not change colour
+    /// with the system theme, and on the light base it still carries.
+    private static let markOrange = Color(hex: 0xFC5000)
+
     var body: some View {
         GeometryReader { geo in
             let box = CGRect(origin: .zero, size: geo.size)
             Path { $0.addPath(Self.letter(in: box)) }
                 .fill(Theme.ink)
             Path { $0.addPath(Self.bar(in: box)) }
-                .fill(Theme.signal)
+                .fill(Self.markOrange)
         }
         .frame(width: 30, height: 30)
         .accessibilityHidden(true)
