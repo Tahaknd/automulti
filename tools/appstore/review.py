@@ -1,6 +1,11 @@
 import os, urllib.error
 from asc import call, app_id
+# App Store Connect refuses notes over this length with a 409, after the rest of the script has run.
+NOTES_LIMIT = 4000
+
 from texts import REVIEW_NOTES
+
+assert len(REVIEW_NOTES) <= NOTES_LIMIT, f"review notes are {len(REVIEW_NOTES)} characters, limit {NOTES_LIMIT}"
 
 aid = app_id()
 vid = call("GET", f"/v1/apps/{aid}/appStoreVersions?limit=1")["data"][0]["id"]

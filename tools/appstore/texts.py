@@ -69,36 +69,30 @@ PROMO = {
     "en-US": "The module scan now reaches every make: ABS, airbag, body and comfort units, each with its own part number, software version and fault memory. Read-only by default.",
     "tr": "Modül taraması artık her markada: ABS, airbag, gövde ve konfor üniteleri, her biri kendi parça numarası, yazılım sürümü ve arıza hafızasıyla. Varsayılan salt-okunur.",
 }
-REVIEW_NOTES = """AutoMulti reads a car through a separate OBD-II adapter (Bluetooth LE or Wi-Fi) plugged into the car's diagnostic port. The adapter is third-party hardware and is not included with the app. Hardware is required to see live vehicle data.
+REVIEW_NOTES = """AutoMulti reads a car through a separate OBD-II adapter (Bluetooth LE or Wi-Fi) plugged into the car's diagnostic port. The adapter is third-party hardware, is not included, and is required to see any live vehicle data.
 
 WITHOUT AN ADAPTER, which is how you will see the app:
-- The app opens to the Garage tab and shows three steps explaining how to begin.
-- "Scan" starts a real Bluetooth LE scan. It finds no OBD adapter because none is present; any other BLE device in range is listed with the reason it is not considered an adapter.
-- The Reports and Profile tabs work fully. Profile states in the app itself what the app can and cannot do, and holds the Pro mode switch described below.
-- Wi-Fi adapter: tapping "Wi-Fi adapter" in the Garage tab opens a host and port field. Any TCP endpoint speaking the ELM327 command set will connect.
+- It opens to the Garage tab and shows three steps explaining how to begin.
+- "Scan" runs a real Bluetooth LE scan and finds no OBD adapter, because none is present; any other BLE device in range is listed with the reason it is not one.
+- Reports and Profile work fully; Profile holds the Pro mode switch described below.
 
 WHAT IT SENDS TO THE VEHICLE, BY DEFAULT:
-Read requests only. Standard SAE J1979 / ISO 15031-5 — mode 01 (current data), 02 (freeze frame), 06 (test results), 09 (vehicle information) and the readiness bytes — and, in the optional module scan, the ISO 14229 read services 0x22 (ReadDataByIdentifier) and 0x19 (ReadDTCInformation). All of these are reads and change nothing in the vehicle.
+Read requests only. Standard SAE J1979 modes 01, 02, 06, 09 and the readiness bytes, plus ISO 14229 read services 0x22 and 0x19 in the optional module scan. All are reads and change nothing.
 
-NEW IN THIS VERSION — AN OPTIONAL WRITE PATH:
-This release adds "Pro mode": a switch in Profile that is OFF by default and that only the user can turn on. While it is on, and only then, two kinds of action become available:
-- clearing one control module's fault memory (ISO 14229 service 0x14);
-- writing a coding value or a data identifier (service 0x2E): as raw bytes under "Advanced" on the module-scan screen, as a named setting on the Features screen (a catalogue entry that changes documented bits of such a value), or as a restore of values from a backup of the car the user took earlier (Backups; taking a backup only reads).
+THE OPTIONAL WRITE PATH (added in 1.3; unchanged in this version):
+"Pro mode" is a switch in Profile, OFF by default, that only the user can turn on. While it is on, and only then, two actions become available: clearing one module's fault memory (0x14), and writing a coding value or data identifier (0x2E) — as raw bytes under "Advanced", as a named setting on Features, or as a restore from a backup the user took earlier (taking a backup only reads).
 
-Each one is gated, in this order, every single time:
+Each is gated, in this order, every time:
 1. Pro mode must be on; the controls do not exist in the interface otherwise.
 2. The user confirms that exact action in a dialog naming the module and listing the bytes that will change.
-3. The app asks the vehicle for its road speed at that moment (01 0D) and refuses if the car is moving or does not answer. A speed that is not known is not treated as a speed of zero.
+3. The app asks the vehicle for its road speed (01 0D) at that moment and refuses if the car is moving or does not answer. An unknown speed is not treated as zero.
 4. A safety-relevant module (engine, gearbox, steering, brakes, airbag) needs a second, separate acknowledgement.
-5. The current value is read and stored on the device before anything is sent, so the user can put it back, and the written value is read back and verified afterwards.
+5. The old value is read and stored on the device first, and the written value is read back and verified afterwards.
 
-No write is ever sent on its own or in the background. A confirmation covers exactly the writes it lists (one for a raw value; a named setting or a restore can list several), is valid once and for one minute, and each listed write is still checked on its own: the speed, a stored backup of the value it replaces, the read-back. All of this is enforced at a single point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. A request that is not a read service and was not approved by the user is not sent.
+No write is ever sent on its own or in the background. A confirmation is valid once, for one minute, and each write it lists is still checked on its own. All of it is enforced at one point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. Security access (0x27) is seed/key transport only, used when the user types in their own code: no key solver, and no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
 
-BACKGROUND MODE (bluetooth-central): used only while a session the user started is reading their Bluetooth LE adapter, so a drive recording does not stop when the phone locks. Reads only; nothing scans or connects in the background. See Profile > Recording.
+BACKGROUND MODE (bluetooth-central): only while a session the user started is reading their BLE adapter, so a drive recording does not stop when the phone locks. Reads only; nothing scans or connects in the background. Fault-code reading in the standard OBD range is built but switched off, so the "Codes" tab is not shown; the module scan reads each module's own fault memory instead.
 
-Security access (0x27) is seed/key transport only, used solely when the user types in their own access code. The app contains no key solver, and no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
+BUNDLED REFERENCE DATA (why content rights says third-party content is used): the app ships and displays tables it did not author — fault-code titles, parameter definitions and ECU addressing facts. Each is named, with its licence and what was taken, in THIRD_PARTY_NOTICES.txt in the bundle. No carmaker software, repair procedure or coding definition is included, and nothing claims to come from or be endorsed by a manufacturer.
 
-Fault-code reading in the standard OBD range is built but still switched off, so the "Codes" tab is not shown; the module scan reads each module's own fault memory instead.
-
-PRIVACY:
-There is no account. Everything stays on the device unless the user turns on optional session sharing (off by default; the offer appears on the live screen and the switch is in Profile), which sends diagnostic sessions to api.automulti.com carrying no personal identifier — no account, no device or advertising identifier, no location, and no stored IP address. The VIN is sent over HTTPS only to be turned into a keyed hash on the server and is not stored; its serial number is removed from the traffic on the phone before it is sent. The user can switch sharing off and delete everything this install has sent, from Profile. Sharing a report is the other way data leaves the phone."""
+PRIVACY: no account. Everything stays on the device unless the user turns on optional session sharing (off by default, switch in Profile), which sends diagnostic sessions to api.automulti.com with no account, device or advertising identifier, no location and no stored IP address. The switch lists in full what a session carries before it is turned on: control-unit scans, readings, fault codes, raw adapter traffic, and now also failed connections with their error and any Pro-mode writes with the values they replaced. The VIN is sent over HTTPS only to be turned into a keyed hash on the server and is not stored; its serial is removed from the traffic on the phone before sending. Sharing can be switched off and everything this install sent deleted, from Profile."""

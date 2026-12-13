@@ -9,38 +9,61 @@
 import sys
 from asc import call, app_id
 
-WHAT_TO_TEST = """Build {build} — the same app as 13, with a new icon and one question.
+WHAT_TO_TEST = """Build {build} — every mobile branch at once. This one needs a car.
 
-Nothing in the diagnostic path changed between 13 and 14. If you already tested 13, there is
-nothing new on the car to try.
+Builds 13 and 14 were small. This is not: module naming on BMW, named coding settings, backups,
+session compare, a recording that survives the lock screen, and faster live polling. If you have
+an adapter and a car, this is the build to take out.
 
-What is different:
-1. The app icon. It is now an A with an orange crossbar instead of the connector drawing. Check
-   that it looks right on your home screen, light and dark wallpaper, and in Spotlight.
-2. The app may ask you to rate it, once. It only asks after a session that ran at least a minute,
-   wrote at least 120 readings and did not end in an error — and only on the third such session.
-   It never asks after a connection that failed. If it asks you at a moment that feels wrong,
-   that is the bug we want to hear about.
+READ IS STILL THE DEFAULT. Pro mode is off until you turn it on in Profile, and every write still
+asks the car for its speed first and shows you the bytes before it sends anything.
 
-Everything else from build 13 still stands, Pro mode included: read is the default, Pro mode is
-off until you turn it on in Profile, every write asks the car for its speed first, and that path
-still has had no real-car testing."""
+What to try, roughly in order of how likely it is to be wrong:
+1. Module scan on a BMW. Enter the chassis code (G20, F30, …) when it asks. Each address should be
+   titled with its ECU name, or with the candidates where generations share an address. Tell us any
+   name that is wrong for your car — this table has not been checked against many cars.
+2. Named settings (Features), Volkswagen group only. Read one. Do not write unless you are willing
+   to put it back.
+3. Backups: take one before anything else. Taking a backup only reads. Restoring needs Pro mode.
+4. Lock the phone mid-session, or walk out of range for a few seconds. The recording should carry
+   on, or pick up again, rather than end.
+5. Live tab: readings should arrive faster than in 13. Each one carries the time it was taken.
+   Electric or hybrid: battery state should appear where the car reports it.
+6. In Turkish, readings and fault titles should now be Turkish. A stray English one is a bug.
+7. Compare two recordings of the same car (Reports).
 
-WHAT_TO_TEST_TR = """Build {build} — 13 ile aynı uygulama, yeni simge ve tek bir soru.
+If you share sessions, failed connections now go too, with the error. That is deliberate: a
+connection that never worked is the one we most need to see.
 
-13 ile 14 arasında teşhis tarafında hiçbir şey değişmedi. 13'ü zaten denediysen araçta yeni
-denenecek bir şey yok.
+Still true from 13: Pro mode has had no real-car testing beyond the owner's own two cars."""
 
-Farklı olan:
-1. Uygulama simgesi. Konnektör çizimi yerine artık turuncu çizgili bir A. Ana ekranında, açık ve
-   koyu duvar kâğıdında ve Spotlight'ta doğru göründüğüne bak.
-2. Uygulama bir kez puan isteyebilir. Yalnızca en az bir dakika süren, en az 120 okuma yazan ve
-   hatayla bitmeyen bir oturumdan sonra, üstelik bu şartı sağlayan üçüncü oturumda soruyor.
-   Başarısız bir bağlantının ardından asla sormuyor. Sana yanlış bir anda sorarsa, duymak
-   istediğimiz hata tam olarak odur.
+WHAT_TO_TEST_TR = """Build {build} — bütün mobil dallar bir arada. Bu build araba istiyor.
 
-Build 13'ten gelen her şey geçerli, Pro mod dahil: varsayılan okuma, Pro mod sen Profil'den
-açana kadar kapalı, her yazma önce araca hızını soruyor ve o yol gerçek araçta hâlâ denenmedi."""
+13 ve 14 küçüktü, bu değil: BMW'de modül adları, adlandırılmış kodlama ayarları, yedekler, oturum
+karşılaştırma, kilit ekranında sürem kaydı ve daha hızlı canlı veri. Adaptörün ve araban varsa
+yola çıkılacak build bu.
+
+VARSAYILAN HÂLÂ OKUMA. Pro mod sen Profil'den açana kadar kapalı; her yazma yine önce araca hızını
+soruyor ve göndermeden önce değişecek baytları gösteriyor.
+
+Denenecekler, yanlış olma ihtimaline göre sıralı:
+1. BMW'de modül taraması. Sorduğunda kasa kodunu gir (G20, F30, …). Her adres kendi ECU adıyla
+   başlıklanmalı, nesiller adresi paylaşıyorsa adaylarla. Aracın için yanlış olan her adı bize
+   söyle — bu tablo çok sayıda araçta denenmedi.
+2. Adlandırılmış ayarlar (Özellikler), yalnızca Volkswagen grubu. Birini oku. Geri koymaya razı
+   değilsen yazma.
+3. Yedekler: her şeyden önce bir tane al. Yedek almak yalnızca okur. Geri yükleme Pro mod ister.
+4. Oturum ortasında telefonu kilitle ya da birkaç saniye menzilden çık. Kayıt bitmemeli; devam
+   etmeli ya da yeniden bağlanmalı.
+5. Canlı sekmesi: ölçümler 13'tekinden hızlı gelmeli ve her biri alındığı anı taşımalı.
+   Elektrikli ya da hibritsen araç bildiriyorsa batarya durumu görünmeli.
+6. Türkçede ölçüm ve arıza başlıkları artık Türkçe olmalı. Arada kalan bir İngilizce hata demektir.
+7. Aynı aracın iki kaydını karşılaştır (Raporlar).
+
+Paylaşımı açtıysan başarısız bağlantılar da hatasıyla gidiyor. Bu bilerek: hiç çalışmamış bir
+bağlantı en çok görmemiz gereken şey.
+
+13'ten beri değişmeyen: Pro mod, sahibinin kendi iki aracı dışında gerçek araçta denenmedi."""
 
 WHAT_TO_TEST = {"en-US": WHAT_TO_TEST, "tr": WHAT_TO_TEST_TR}
 
