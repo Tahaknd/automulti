@@ -152,8 +152,14 @@ mainland only, neither blocking review of 1.5:
   UIKit and UniformTypeIdentifiers, there is no ML framework and no model, and the one network destination is
   api.automulti.com. Selected but **not saved** — saving was refused as an action the owner should take.
 - **Security Assessment** — a filing with the Chinese authorities. Nobody has done one, so this cannot be
-  answered from here. The realistic choice is to make the filing or to drop China mainland from the
-  territories; the app is currently in all 175.
+  answered from here.
+
+**Settled on 2026-12-13: China mainland is off.** Rather than declare into a regime nobody has filed under,
+the territory was switched off — `tools/appstore/territories.py --off CHN`. 174 of 175 stores remain, CHN is
+`PROCESSING_TO_NOT_AVAILABLE`, and the unanswered AIGC and Security Assessment items now apply to a store the
+app is not in. Availability is per app, not per version, so this took effect on the live 1.4 and not on the
+1.5 waiting in review. Putting China back is `--on CHN` and needs no new review — but the two compliance
+items come back with it, so do the filing first.
 
 The listing text also said there is no server, and that stopped being true with this build. The
 description's closing line, the promotional text and the review notes have all been rewritten in
