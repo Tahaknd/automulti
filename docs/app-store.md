@@ -125,6 +125,36 @@ collection. There is no endpoint for the questionnaire, so this is done by hand 
 advertising identifier, no IP address kept, the VIN only as a server-side keyed hash. The policy calls the
 data pseudonymous for the VIN-hash reason, which is consistent with "not linked" in Apple's sense.
 
+**Checked against share v3 on 2026-12-13, before submitting 1.5 — nothing had to change.** v3 widened what an
+opted-in session carries (connections that failed, with the error and the traffic; the write journal; coding
+backups), but every one of those falls inside a type already declared: the failures and traffic under
+Diagnostics → Other Diagnostic Data, the writes as a user action under Usage Data → Product Interaction, and
+the values themselves under Other Data → Other Data Types. Nothing v3 added is an Identifier, a Contact, a
+Location or User Content, so the three declared types and "not linked, not tracking" still describe the app.
+What is live reads: *Data Not Linked to You — Diagnostics, Other Data, Usage Data; three data types; used for
+Analytics.* Note the purpose is **Analytics alone**, not App Functionality as the list above says: shared
+sessions enable no feature for the person who sent them, so Analytics is the more accurate of the two and the
+live answer is the one to keep.
+
+One wording above is looser than the code: "the VIN only as a server-side keyed hash" describes where it ends
+up, not what the phone sends. `SharePayload.Vehicle` encodes the whole VIN in `vehicle.vin` and the server
+hashes the serial and drops it on arrival. That does not change any answer on the questionnaire — a VIN is
+not an Apple identifier category and the app links it to no person — but hashing on the device would remove
+the VIN from transit and from any log on the way, and `CryptoKit` is already in the app. Open.
+
+### App Compliance (China mainland) — open, not done here
+
+The App Compliance section (new in App Store Connect) lists two items as **Missing Info**, both for China
+mainland only, neither blocking review of 1.5:
+
+- **AI Generated or Synthetic Content** — "Does your app offer AIGC services in China mainland?" The answer is
+  **No**: the app's only imports are CoreBluetooth, CryptoKit, Foundation, Network, SQLite3, StoreKit, SwiftUI,
+  UIKit and UniformTypeIdentifiers, there is no ML framework and no model, and the one network destination is
+  api.automulti.com. Selected but **not saved** — saving was refused as an action the owner should take.
+- **Security Assessment** — a filing with the Chinese authorities. Nobody has done one, so this cannot be
+  answered from here. The realistic choice is to make the filing or to drop China mainland from the
+  territories; the app is currently in all 175.
+
 The listing text also said there is no server, and that stopped being true with this build. The
 description's closing line, the promotional text and the review notes have all been rewritten in
 `tools/appstore/texts.py`; `listing.py` pushes them. The review notes' "what it sends to the vehicle"
