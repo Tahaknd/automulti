@@ -1791,19 +1791,37 @@ final class VehicleSession: ObservableObject {
             }
 
             /// A module that refuses identity reads altogether (`7F 22 11`) is still a module: on an Audi A3 8Y
-            /// the engine answers that on the OBD port, and it is where a drivetrain warning is stored. Its
-            /// fault memory is asked for on its own (19 01, 19 02, read-only like the rest); it is recorded
-            /// only when it answers that, so an address that refuses everything stays out of the list.
-            @MainActor func faultsOnly(_ module: VAGModule, probe: [EcuResponse]) async -> Bool {
-                guard VAGScan.identityRefused(probe),
-                      let got = try? await a.scanModule(request: module.req, reply: module.resp,
-                                                        reads: [UDS.formatRequest, VAGScan.dtcRequest], timeout: 2.0),
-                      got.count == 2, VAGScan.faultMemoryAnswered(got[1])
-                else { return false }
-                log.record(.info, "\(module.req): identity refused (service not supported), fault memory read on its own")
+            /// the engine answers that on the OBD port, and it is where a drivetrain warning is stored. So
+            /// its fault memory is asked for (19 01, 19 02, read-only like the rest) and it is recorded only
+            /// when it answers that, so an address that refuses everything stays out of the list.
+            let faultsOnlyReads = [UDS.formatRequest, VAGScan.dtcRequest]
+
+            /// What to ask an address that the identity probe says is not a module. Only an explicit refusal
+            /// gets the fault-memory read: silence means nothing is there, and asking anyway would put two
+            /// more requests on every empty address of the sweep.
+            @Sendable func whenIdentityRefused(_ probe: [EcuResponse]) -> [[UInt8]] {
+                VAGScan.identityRefused(probe) ? faultsOnlyReads : []
+            }
+
+            /// Records what `whenIdentityRefused` brought back, in the set-up the probe already paid for.
+            @MainActor func recordFaultsOnly(_ module: VAGModule, got: [[EcuResponse]], sameSetup: Bool) async -> Bool {
+                guard got.count == faultsOnlyReads.count, VAGScan.faultMemoryAnswered(got[1]) else { return false }
+                log.record(.info, "\(module.req): identity refused (service not supported), fault memory read "
+                                  + (sameSetup ? "in the same set-up" : "on its own"))
                 await record(module, systemName: .silent,
                              answers: Array(repeating: [], count: bodyDIDs.count) + got)
                 return true
+            }
+
+            /// The slow pass's own version: it probes in a call of its own, so a refusal found there costs a
+            /// second set-up. It is reached only by an address that stayed silent under the quick wait and
+            /// then refused under the long one, which is rare; the quick pass pays nothing for this.
+            @MainActor func faultsOnly(_ module: VAGModule, probe: [EcuResponse]) async -> Bool {
+                guard VAGScan.identityRefused(probe),
+                      let got = try? await a.scanModule(request: module.req, reply: module.resp,
+                                                        reads: faultsOnlyReads, timeout: 2.0)
+                else { return false }
+                return await recordFaultsOnly(module, got: got, sameSetup: false)
             }
 
             /// One address. `quick`: the probe and the reads in one set-up, under the adapter's default
@@ -1815,12 +1833,13 @@ final class VehicleSession: ObservableObject {
                         let got = try await a.scanModule(
                             request: module.req, reply: module.resp, probe: VAGScan.DID.systemName.request,
                             isPresent: { VAGScan.isPresent(VAGScan.classify($0, did: .systemName)) },
-                            reads: reads, timeout: VAGScan.quickWait, restore: false)
+                            reads: reads, timeout: VAGScan.quickWait, restore: false,
+                            whenAbsent: whenIdentityRefused)
                         // An answer that is not a module's (the engine's "service not supported" on the
                         // OBD port) is an answer: only silence is asked again under the long wait.
                         guard let answers = got.reads else {
                             failures = 0
-                            if !got.probe.isEmpty { _ = await faultsOnly(module, probe: got.probe) }
+                            if let extra = got.absent { _ = await recordFaultsOnly(module, got: extra, sameSetup: true) }
                             return !got.probe.isEmpty
                         }
                         await record(module, systemName: VAGScan.classify(got.probe, did: .systemName), answers: answers)

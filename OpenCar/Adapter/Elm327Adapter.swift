@@ -1522,13 +1522,19 @@ actor Elm327Adapter {
     /// be slow to answer and a many-module scan should not give up on it too early. The returned array is
     /// parallel to `reads`: one reassembled set of ECU responses per request, empty where the module stayed
     /// silent (which is not an error — most addresses hold nothing).
+    /// The module scan's own gate, in front of the policy `transmit` applies: nothing but a read leaves
+    /// here, whatever a caller asked for.
+    private static func requireReadOnly(_ payload: [UInt8]) throws {
+        guard VAGScan.isReadOnly(payload) else {
+            throw TransportError.failed(
+                "service 0x\(Bytes.hx(Int(payload.first ?? 0))) is not permitted by the module scan and will not be sent")
+        }
+    }
+
     func scanModule(request: String, reply: String, reads: [[UInt8]],
                     timeout: TimeInterval = 2.0) async throws -> [[EcuResponse]] {
         for payload in reads {
-            guard VAGScan.isReadOnly(payload) else {
-                throw TransportError.failed(
-                    "service 0x\(Bytes.hx(Int(payload.first ?? 0))) is not permitted by the module scan and will not be sent")
-            }
+            try Self.requireReadOnly(payload)
         }
         guard fits(request), fits(reply) else {
             throw TransportError.failed("the module scan needs ids of this bus's width (11- or 29-bit CAN)")
@@ -1570,14 +1576,20 @@ actor Elm327Adapter {
     /// scan ends with `endModuleScan()` on every path.
     ///
     /// Returns nil for `reads` when the module was judged absent.
+    ///
+    /// `whenAbsent` is asked what to read when `isPresent` says no, and is given the probe's own answer so
+    /// the caller can tell silence from a refusal. Those reads go out in the same set-up, which is the
+    /// point: an address that answers "service not supported" to the identity DIDs can still have a fault
+    /// memory worth reading, and asking for it in a second call would pay for a second ATSH, ATCRA and
+    /// flow-control frame on an address the scan has already set up. Empty (the default) ends the set-up
+    /// there, as before. They are read under the same `timeout` as everything else in this call: a module
+    /// too slow to answer within it is simply not picked up here, the same as any other read in this pass.
     func scanModule(request: String, reply: String, probe: [UInt8], isPresent: ([EcuResponse]) -> Bool,
-                    reads: [[UInt8]], timeout: TimeInterval, restore: Bool = true)
-        async throws -> (probe: [EcuResponse], reads: [[EcuResponse]]?) {
+                    reads: [[UInt8]], timeout: TimeInterval, restore: Bool = true,
+                    whenAbsent: ([EcuResponse]) -> [[UInt8]] = { _ in [] })
+        async throws -> (probe: [EcuResponse], reads: [[EcuResponse]]?, absent: [[EcuResponse]]?) {
         for payload in [probe] + reads {
-            guard VAGScan.isReadOnly(payload) else {
-                throw TransportError.failed(
-                    "service 0x\(Bytes.hx(Int(payload.first ?? 0))) is not permitted by the module scan and will not be sent")
-            }
+            try Self.requireReadOnly(payload)
         }
         guard fits(request), fits(reply) else {
             throw TransportError.failed("the module scan needs ids of this bus's width (11- or 29-bit CAN)")
@@ -1589,6 +1601,7 @@ actor Elm327Adapter {
             try await setTarget(module, timeout: timeout)
             let first = try await scanRead(probe, module: module, timeout: timeout)
             var rest: [[EcuResponse]]?
+            var absent: [[EcuResponse]]?
             if isPresent(first) {
                 var out: [[EcuResponse]] = []
                 out.reserveCapacity(reads.count)
@@ -1598,9 +1611,22 @@ actor Elm327Adapter {
                     out.append(try await scanRead(payload, module: module, timeout: timeout))
                 }
                 rest = out
+            } else {
+                // Built from the probe's answer, so the allowlist is checked here rather than above: these
+                // payloads did not exist when the call was made.
+                let extra = whenAbsent(first)
+                if !extra.isEmpty {
+                    var out: [[EcuResponse]] = []
+                    out.reserveCapacity(extra.count)
+                    for payload in extra {
+                        try Self.requireReadOnly(payload)
+                        out.append(try await scanRead(payload, module: module, timeout: timeout))
+                    }
+                    absent = out
+                }
             }
             if restore { try await restoreScanState(extended: module.ext != nil) }
-            return (first, rest)
+            return (first, rest, absent)
         } catch {
             try? await restoreScanState(extended: module.ext != nil)
             throw error
