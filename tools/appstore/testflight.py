@@ -9,59 +9,65 @@
 import sys
 from asc import call, app_id
 
-WHAT_TO_TEST = """Build {build} — every mobile branch at once. This one needs a car.
+WHAT_TO_TEST = """Build {build} — the module scan goes deeper, and nothing is lost when the phone locks.
 
-Builds 13 and 14 were small. This is not: module naming on BMW, named coding settings, backups,
-session compare, a recording that survives the lock screen, and faster live polling. If you have
-an adapter and a car, this is the build to take out.
+Build 15 was the big one. This is narrower, but two of its parts only show themselves on a real car,
+so if you have an adapter and somewhere to park, these are worth the trip.
 
 READ IS STILL THE DEFAULT. Pro mode is off until you turn it on in Profile, and every write still
-asks the car for its speed first and shows you the bytes before it sends anything.
+asks the car for its speed first and shows you the bytes before it sends anything. The clutch card
+below is a read, like the rest of the scan.
 
 What to try, roughly in order of how likely it is to be wrong:
-1. Module scan on a BMW. Enter the chassis code (G20, F30, …) when it asks. Each address should be
-   titled with its ECU name, or with the candidates where generations share an address. Tell us any
-   name that is wrong for your car — this table has not been checked against many cars.
-2. Named settings (Features), Volkswagen group only. Read one. Do not write unless you are willing
-   to put it back.
-3. Backups: take one before anything else. Taking a backup only reads. Restoring needs Pro mode.
-4. Lock the phone mid-session, or walk out of range for a few seconds. The recording should carry
-   on, or pick up again, rather than end.
-5. Live tab: readings should arrive faster than in 13. Each one carries the time it was taken.
-   Electric or hybrid: battery state should appear where the car reports it.
-6. In Turkish, readings and fault titles should now be Turkish. A stray English one is a bug.
-7. Compare two recordings of the same car (Reports).
+1. Module scan, VW group. An address that refuses to identify itself is now asked for its fault
+   memory instead, so the scan may list a module it used to skip — on some cars the engine. Tell us
+   if a module appears that plainly is not there, or if the scan now takes noticeably longer.
+2. DQ200 only (seven-speed dry DSG — Golf, Polo, A3 and the like, not the wet seven-speed and not
+   the DQ250 six-speed). A clutch card reads the gearbox's own adaptations. Read it twice, a few
+   days and some driving apart: the second reading should show which way each value moved. It will
+   not tell you how much clutch is left, and it is not supposed to.
+3. Fault times from a module. If your car has a stored fault with a time, it should read in your own
+   clock — the time you would have seen on the dashboard, not three hours off.
+4. Lock the phone, or let the desktop app take the adapter, in the middle of a long session. The
+   session should still be there afterwards. Open its report: it now says whether it was sent, and
+   offers to send it again.
+5. A cheap adapter that shows up as "Unnamed device" in the Bluetooth list should now be found on
+   its own. If you have a clone that the app used to miss, this is the build to try it on.
 
-If you share sessions, failed connections now go too, with the error. That is deliberate: a
-connection that never worked is the one we most need to see.
+If you share sessions: text a control unit stored about you — a paired phone's name, an address —
+is now kept out of what is sent. Nothing you have to do; it is mentioned because it changes what
+leaves the phone.
 
 Still true from 13: Pro mode has had no real-car testing beyond the owner's own two cars."""
 
-WHAT_TO_TEST_TR = """Build {build} — bütün mobil dallar bir arada. Bu build araba istiyor.
+WHAT_TO_TEST_TR = """Build {build} — modül taraması derinleşti, telefon kilitlenince hiçbir şey kaybolmuyor.
 
-13 ve 14 küçüktü, bu değil: BMW'de modül adları, adlandırılmış kodlama ayarları, yedekler, oturum
-karşılaştırma, kilit ekranında sürem kaydı ve daha hızlı canlı veri. Adaptörün ve araban varsa
-yola çıkılacak build bu.
+Büyük olan 15'ti. Bu daha dar, ama iki parçası ancak gerçek araçta kendini gösteriyor; adaptörün ve
+park edecek yerin varsa bunlar yola çıkmaya değer.
 
 VARSAYILAN HÂLÂ OKUMA. Pro mod sen Profil'den açana kadar kapalı; her yazma yine önce araca hızını
-soruyor ve göndermeden önce değişecek baytları gösteriyor.
+soruyor ve göndermeden önce değişecek baytları gösteriyor. Aşağıdaki kavrama kartı da taramanın
+geri kalanı gibi bir okuma.
 
 Denenecekler, yanlış olma ihtimaline göre sıralı:
-1. BMW'de modül taraması. Sorduğunda kasa kodunu gir (G20, F30, …). Her adres kendi ECU adıyla
-   başlıklanmalı, nesiller adresi paylaşıyorsa adaylarla. Aracın için yanlış olan her adı bize
-   söyle — bu tablo çok sayıda araçta denenmedi.
-2. Adlandırılmış ayarlar (Özellikler), yalnızca Volkswagen grubu. Birini oku. Geri koymaya razı
-   değilsen yazma.
-3. Yedekler: her şeyden önce bir tane al. Yedek almak yalnızca okur. Geri yükleme Pro mod ister.
-4. Oturum ortasında telefonu kilitle ya da birkaç saniye menzilden çık. Kayıt bitmemeli; devam
-   etmeli ya da yeniden bağlanmalı.
-5. Canlı sekmesi: ölçümler 13'tekinden hızlı gelmeli ve her biri alındığı anı taşımalı.
-   Elektrikli ya da hibritsen araç bildiriyorsa batarya durumu görünmeli.
-6. Türkçede ölçüm ve arıza başlıkları artık Türkçe olmalı. Arada kalan bir İngilizce hata demektir.
-7. Aynı aracın iki kaydını karşılaştır (Raporlar).
+1. Modül taraması, VW grubu. Kimliğini vermeyi reddeden adrese artık arıza belleği soruluyor, yani
+   tarama eskiden atladığı bir modülü listeleyebilir — bazı araçlarda motoru. Orada olmadığı belli
+   bir modül çıkarsa ya da tarama gözle görülür biçimde uzadıysa söyle.
+2. Yalnızca DQ200 (yedi ileri kuru DSG — Golf, Polo, A3 ve benzeri; ıslak yedi ileri değil, DQ250
+   altı ileri hiç değil). Kavrama kartı şanzımanın kendi adaptasyonlarını okuyor. Arada birkaç gün
+   ve biraz yol olacak şekilde iki kez oku: ikinci okuma her değerin hangi yöne gittiğini
+   göstermeli. Kaç kilometre kavraman kaldığını söylemez, söylemesi de gerekmiyor.
+3. Modülün verdiği arıza saatleri. Aracında saatli kayıtlı bir arıza varsa kendi saatinle okunmalı —
+   gösterge panelinde göreceğin saat, üç saat kaymış hâli değil.
+4. Uzun bir oturumun ortasında telefonu kilitle ya da adaptörü masaüstü uygulamaya kaptır. Oturum
+   sonrasında yerinde durmalı. Raporunu aç: artık gönderilip gönderilmediğini söylüyor ve yeniden
+   göndermeyi öneriyor.
+5. Bluetooth listesinde "Adlandırılmamış cihaz" olarak çıkan ucuz adaptör artık kendiliğinden
+   bulunmalı. Uygulamanın eskiden göremediği bir klonun varsa deneyeceğin build bu.
 
-Paylaşımı açtıysan başarısız bağlantılar da hatasıyla gidiyor. Bu bilerek: hiç çalışmamış bir
-bağlantı en çok görmemiz gereken şey.
+Paylaşımı açtıysan: kumanda ünitesinin senin hakkında sakladığı metin — eşleştirilmiş telefonun adı,
+bir adres — artık gönderilenin dışında tutuluyor. Yapman gereken bir şey yok; telefondan çıkanı
+değiştirdiği için yazıyorum.
 
 13'ten beri değişmeyen: Pro mod, sahibinin kendi iki aracı dışında gerçek araçta denenmedi."""
 
