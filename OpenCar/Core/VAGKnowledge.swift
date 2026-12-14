@@ -94,13 +94,14 @@ struct FaultEnvironment: Equatable {
     var occurrences: Int?
     var aging: Int?
     var mileageKm: Int?
-    /// ISO 8601 UTC, as the module stored it; nil when its clock was unset.
+    /// ISO 8601 UTC; nil when the module's clock was unset. The module stores the car's wall-clock time
+    /// with no zone, so it is turned into UTC with the zone the car was read in (`VWTimestamp.decode`).
     var date: String?
     var raw: [UInt8]
 
     static func request(dtc: [UInt8]) -> [UInt8] { [0x19, 0x06] + dtc + [0xFF] }
 
-    static func parse(_ records: [UInt8]) -> FaultEnvironment {
+    static func parse(_ records: [UInt8], timeZone: TimeZone = .current) -> FaultEnvironment {
         var env = FaultEnvironment(raw: records)
         var i = 0
         while i < records.count {
@@ -113,7 +114,7 @@ struct FaultEnvironment: Equatable {
                 env.mileageKm = Int(records[i + 2]) << 16 | Int(records[i + 3]) << 8 | Int(records[i + 4])
                 let t = UInt32(records[i + 7]) << 24 | UInt32(records[i + 8]) << 16
                     | UInt32(records[i + 9]) << 8 | UInt32(records[i + 10])
-                env.date = VWTimestamp.decode(t)
+                env.date = VWTimestamp.decode(t, timeZone: timeZone)
                 i += 11
             } else {
                 break  // unknown record: its layout is not known
@@ -123,33 +124,63 @@ struct FaultEnvironment: Equatable {
     }
 
     /// From the module's answers to `19 06 <dtc> FF`; nil when it did not offer it.
-    static func from(_ responses: [EcuResponse], dtc: [UInt8]) -> FaultEnvironment? {
+    static func from(_ responses: [EcuResponse], dtc: [UInt8], timeZone: TimeZone = .current) -> FaultEnvironment? {
         for r in responses {
             let p = r.payload
             if p.count >= 6, p[0] == 0x59, p[1] == 0x06, Array(p[2..<5]) == dtc {
-                return parse(Array(p.dropFirst(6)))
+                return parse(Array(p.dropFirst(6)), timeZone: timeZone)
             }
         }
         return nil
     }
 
-    /// "7× · priority 2 · 123,456 km · 2025-10-09 08:53" — whatever the module stored.
-    var summary: String {
+    /// "7× · priority 2 · 123,456 km · 2025-10-09 08:53" — whatever the module stored, the time in the
+    /// person's own zone.
+    var summary: String { summary(in: .current) }
+
+    func summary(in timeZone: TimeZone) -> String {
         var parts: [String] = []
         if let occurrences { parts.append("\(occurrences)×") }
         if let priority { parts.append("prio \(priority)") }
         if let mileageKm { parts.append("\(mileageKm.formatted()) km") }
-        if let date { parts.append(String(date.prefix(16)).replacingOccurrences(of: "T", with: " ")) }
+        if let date { parts.append(VWTimestamp.local(date, in: timeZone)) }
         return parts.joined(separator: " · ")
     }
 }
 
+/// A VW control unit's packed fault time. It is the car's own clock, a wall-clock time with no zone: on an
+/// Audi A3 8Y in Turkey a fault set at 18:25 UTC was stored as 21:25. Stored and shared as UTC, converted
+/// with the zone the car is read in (the phone's, which is where the car is); shown in the person's zone.
 enum VWTimestamp {
-    static func decode(_ v: UInt32) -> String? {
+    static func decode(_ v: UInt32, timeZone: TimeZone = .current) -> String? {
         let year = 2000 + Int(v >> 26 & 0x3F), month = Int(v >> 22 & 0x0F), day = Int(v >> 17 & 0x1F)
         let hour = Int(v >> 12 & 0x1F), minute = Int(v >> 6 & 0x3F), second = Int(v & 0x3F)
         guard (1...12).contains(month), (1...31).contains(day), hour < 24, minute < 60, second < 60 else { return nil }
-        return String(format: "%04d-%02d-%02dT%02d:%02d:%02dZ", year, month, day, hour, minute, second)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: second)
+        // A day the month does not have (31 April) is not a time the clock could have stored.
+        guard parts.isValidDate(in: calendar), let date = calendar.date(from: parts) else { return nil }
+        return utc.string(from: date)
+    }
+
+    /// "2025-10-09 11:53" in `timeZone` for a stored UTC time; the stored text when it does not parse.
+    static func local(_ iso: String, in timeZone: TimeZone = .current) -> String {
+        guard let date = utc.date(from: iso) else {
+            return String(iso.prefix(16)).replacingOccurrences(of: "T", with: " ")
+        }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = timeZone
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.string(from: date)
+    }
+
+    private static var utc: ISO8601DateFormatter {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f
     }
 
     static func encode(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) -> UInt32 {
