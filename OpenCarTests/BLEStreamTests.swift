@@ -26,3 +26,32 @@ final class BLEStreamTests: XCTestCase {
                        "nothing is a reply before the channel is chosen")
     }
 }
+
+final class ProbePolicyTests: XCTestCase {
+    func testProbesOnlySilentNearbyConnectableDevices() {
+        XCTAssertTrue(ProbePolicy.shouldProbe(evidence: nil, connectable: true, rssi: -60, alreadyTried: false,
+                                              triedThisScan: 0))
+        XCTAssertTrue(ProbePolicy.shouldProbe(evidence: nil, connectable: nil, rssi: -60, alreadyTried: false,
+                                              triedThisScan: 0), "a missing flag is not a no")
+        XCTAssertFalse(ProbePolicy.shouldProbe(evidence: "name contains OBD", connectable: true, rssi: -60,
+                                               alreadyTried: false, triedThisScan: 0), "already explained")
+        XCTAssertFalse(ProbePolicy.shouldProbe(evidence: nil, connectable: false, rssi: -60, alreadyTried: false,
+                                               triedThisScan: 0))
+        XCTAssertFalse(ProbePolicy.shouldProbe(evidence: nil, connectable: true, rssi: -90, alreadyTried: false,
+                                               triedThisScan: 0), "too far to be the car's")
+        XCTAssertFalse(ProbePolicy.shouldProbe(evidence: nil, connectable: true, rssi: 127, alreadyTried: false,
+                                               triedThisScan: 0), "127 means no reading")
+        XCTAssertFalse(ProbePolicy.shouldProbe(evidence: nil, connectable: true, rssi: -60, alreadyTried: true,
+                                               triedThisScan: 0))
+        XCTAssertFalse(ProbePolicy.shouldProbe(evidence: nil, connectable: true, rssi: -60, alreadyTried: false,
+                                               triedThisScan: ProbePolicy.maxPerScan))
+    }
+
+    func testEvidenceFromProbedServices() {
+        XCTAssertEqual(ProbePolicy.evidence(services: [CBUUID(string: "180A"), CBUUID(string: "FFF0")]),
+                       "serial service FFF0 (probed)")
+        XCTAssertNotNil(ProbePolicy.evidence(services: [CBUUID(string: "E7810A71-73AE-499D-8C15-FAA9AEF0C3F2")]))
+        XCTAssertNil(ProbePolicy.evidence(services: [CBUUID(string: "180A"), CBUUID(string: "180F")]))
+        XCTAssertNil(ProbePolicy.evidence(services: []))
+    }
+}

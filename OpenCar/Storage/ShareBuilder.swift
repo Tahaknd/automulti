@@ -10,9 +10,12 @@
 /// they describe the person.
 import Foundation
 
-/// The parts of a session that exist only in memory, taken when it ends.
-struct ShareCapture {
-    struct Line {
+/// The parts of a session that exist only in memory, taken when it ends. Written to disk as it is taken
+/// (`SharePending`), so a session whose payload was not built before iOS suspended or closed the app is
+/// still built at the next launch: the module results go in already turned into their payload form
+/// (`storedModules`), the rest as it is.
+struct ShareCapture: Codable {
+    struct Line: Codable {
         let at: Date
         let dir: String
         let text: String
@@ -36,7 +39,7 @@ struct ShareCapture {
     let supportedMids: Set<UInt8>
     /// The VAG module-scan results. Empty either when no scan ran or when one ran and no module answered;
     /// `moduleScanRan` tells the two apart. The raw scan traffic is already in `lines`, redacted with the rest.
-    let modules: [VAGModuleResult]
+    var modules: [VAGModuleResult] = []
     /// Whether a VAG module scan was run in this session at all. Drives whether the payload carries a
     /// `modules` key (present, possibly empty, when a scan ran; absent when none did).
     let moduleScanRan: Bool
@@ -48,6 +51,38 @@ struct ShareCapture {
     /// Set when there is no stored session: what kind of contact this was. `sessionID` is then a fresh UUID.
     var attempt: String? = nil
     var transport: String? = nil
+    /// `modules` in payload form, set by `persistable()`; when present it is used instead of `modules`.
+    var storedModules: [SharePayload.Module]? = nil
+    /// Rebuilt from the database for a session the person sends again: nothing of its live state is known,
+    /// so its support bitmaps are left out rather than sent as "nothing supported".
+    var fromStore = false
+
+    private enum CodingKeys: String, CodingKey {
+        case sessionID, lines, linesDropped, marks, identity, vin, calibrationID, calibrationVerification,
+             calibrationIDsAll, cvnsAll, respondingECUs, supportedPids, supportedMids, moduleScanRan, startedAt,
+             endReason, host, attempt, transport, storedModules, fromStore
+    }
+
+    /// This capture as it is written to disk: the module results in their payload form (VIN serial masked).
+    func persistable() -> ShareCapture {
+        var c = self
+        if storedModules == nil {
+            c.storedModules = ShareBuilder.modulePayload(modules, scanRan: moduleScanRan, vin: vin, otherVIN: vin)
+        }
+        c.modules = []
+        return c
+    }
+
+    /// A stored session sent again from its report: what the database holds, without the in-memory parts
+    /// (traffic, marks, module results, support bitmaps), which ended with the app.
+    static func fromStore(sessionID: String, startedAt: Date) -> ShareCapture {
+        var c = ShareCapture(
+            sessionID: sessionID, lines: [], marks: [], identity: [:], vin: nil, calibrationID: nil,
+            calibrationVerification: nil, respondingECUs: [], supportedPids: [], supportedMids: [],
+            moduleScanRan: false, startedAt: startedAt)
+        c.fromStore = true
+        return c
+    }
 }
 
 enum ShareBuilder {
@@ -124,7 +159,7 @@ enum ShareBuilder {
         // The vehicle's own support bitmaps, against every signal this app knows. Not supported is as much
         // an answer as supported. The bitmaps are merged across ECUs as the session reads them, so which
         // ECU claimed a signal is not known here.
-        let capabilities = Signals.pollable.compactMap { s -> SharePayload.Capability? in
+        let capabilities = capture.fromStore ? [] : Signals.pollable.compactMap { s -> SharePayload.Capability? in
             if let pid = s.pid { return .init(signal: s.key, supported: capture.supportedPids.contains(pid), ecu: nil) }
             if let mid = s.mid { return .init(signal: s.key, supported: capture.supportedMids.contains(mid), ecu: nil) }
             return nil
@@ -172,7 +207,7 @@ enum ShareBuilder {
 
         // VAG module-scan results, when a scan ran. The VIN as the car reported it in this session too,
         // in case the stored one differs — same as the traffic above.
-        let modules = modulePayload(
+        let modules = capture.storedModules ?? modulePayload(
             capture.modules, scanRan: capture.moduleScanRan, vin: vin, otherVIN: capture.vin)
 
         var payload = SharePayload(
@@ -245,7 +280,8 @@ enum ShareBuilder {
                            cvns: allValues(capture.cvnsAll, fallback: capture.calibrationVerification)),
             ecus: capture.respondingECUs.map { .init(address: $0, name: nil, scope: "emissions_only") },
             capabilities: [], dtcs: [], samples: [], events: [], traffic: traffic,
-            modules: modulePayload(capture.modules, scanRan: capture.moduleScanRan, vin: vin, otherVIN: nil))
+            modules: capture.storedModules
+                ?? modulePayload(capture.modules, scanRan: capture.moduleScanRan, vin: vin, otherVIN: nil))
         payload.record = "attempt"
         payload.attempt = .init(event: event, detail: reason)
         payload.truncated = capture.linesDropped > 0
@@ -270,6 +306,9 @@ enum ShareBuilder {
         if let other = capture.vin, other.uppercased() != vin?.uppercased() {
             traffic = VINRedaction.sanitize(traffic, vin: other)
         }
+        // A fault snapshot can hold the paired phone's name or an address (`PrivateText`).
+        // The owner's own uploads (an owner key) keep it.
+        if ShareSettings.ownerKey == nil { traffic = PrivateText.redactSnapshots(traffic) }
         // The app's own lines and the system's errors can name the adapter's address; the address of a box on
         // someone's local network, or the id iOS gave a peripheral, is not something the server needs.
         return traffic.map {
@@ -308,7 +347,8 @@ enum ShareBuilder {
     /// The returned value's presence is the signal that a scan was run: nil (so the key is omitted) only
     /// when `scanRan` is false, and an empty array — not nil — when a scan ran but no module answered.
     static func modulePayload(_ results: [VAGModuleResult], scanRan: Bool, vin: String?,
-                              otherVIN: String?) -> [SharePayload.Module]? {
+                              otherVIN: String?,
+                              ownerRaw: Bool = ShareSettings.ownerKey != nil) -> [SharePayload.Module]? {
         guard scanRan else { return nil }
         func maskText(_ s: String?) -> String? {
             guard var t = s else { return nil }
@@ -338,9 +378,10 @@ enum ShareBuilder {
                                                        aging: $0.aging, mileageKm: $0.mileageKm, date: $0.date)
                 }
                 let snap = m.snapshots[f.raw].map {
-                    SharePayload.ModuleDTC.Snapshot(
+                    let hex = UDSIdent.hex($0.raw, separator: " ")
+                    return SharePayload.ModuleDTC.Snapshot(
                         record: $0.record, identifiers: $0.identifiers, firstDID: $0.firstDID,
-                        raw: String(UDSIdent.hex($0.raw, separator: " ").prefix(SharePayload.ModuleDTC.Snapshot.maxChars)))
+                        raw: String((ownerRaw ? hex : PrivateText.maskTextRuns(hex)).prefix(SharePayload.ModuleDTC.Snapshot.maxChars)))
                 }
                 return SharePayload.ModuleDTC(
                     code: f.code, raw: f.raw,

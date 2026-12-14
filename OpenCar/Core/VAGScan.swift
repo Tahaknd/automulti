@@ -120,6 +120,21 @@ enum VAGScan {
     /// a positive response, or any negative response other than NRC 0x11 (serviceNotSupported). Silence, and
     /// a bare serviceNotSupported, mean nothing is there to answer the manufacturer UDS DIDs — which is how
     /// the engine behaves on the OBD port, and is not treated as an error.
+    /// `7F 22 11` to the identity probe: an ECU is there, but it offers no identity reads at all here.
+    static func identityRefused(_ probe: [EcuResponse]) -> Bool {
+        classify(probe, did: .systemName) == .negative(0x11)
+    }
+
+    /// A positive answer to `19 02`, or a refusal other than "response pending" (which `record` answers
+    /// by asking for every status). Silence and a refusal of service 19 itself (`7F 19 11`) are not.
+    static func faultMemoryAnswered(_ responses: [EcuResponse]) -> Bool {
+        responses.contains { r in
+            let p = r.payload
+            if p.count >= 2, p[0] == 0x59, p[1] == 0x02 { return true }
+            return p.count >= 3 && p[0] == 0x7F && p[1] == 0x19 && p[2] != 0x78 && p[2] != 0x11
+        }
+    }
+
     static func isPresent(_ systemName: DIDOutcome) -> Bool {
         switch systemName {
         case .positive: return true

@@ -211,6 +211,9 @@ struct ReportView: View {
     let source: Source
     let title: String
     @State private var input: ReportInput?
+    @ObservedObject private var sharing = DataSharing.shared
+    /// What happened to this session's share (`ShareJournal`); read when the report opens and after a send.
+    @State private var shareState: ShareJournal.Entry?
     @State private var failure: String?
     /// One session's report: the same vehicle's other sessions, to compare this one with.
     @State private var others: [ReportListItem] = []
@@ -252,10 +255,25 @@ struct ReportView: View {
                 if let i = input { shareMenu(i) }
             }
         }
-        .task { load() }
+        .task {
+            load()
+            if case .session(let id) = source { shareState = sharing.journal.latest(id) }
+        }
     }
 
     // MARK: - Sharing
+
+    /// One line on what became of this session's anonymous share.
+    private var shareStateText: String {
+        guard let e = shareState else { return String(localized: "SHARE_STATE_NONE") }
+        let when = Date(timeIntervalSince1970: e.at).formatted(date: .abbreviated, time: .shortened)
+        switch e.outcome {
+        case .sent: return String(format: String(localized: "SHARE_STATE_SENT"), when)
+        case .queued: return String(format: String(localized: "SHARE_STATE_QUEUED"), when)
+        case .skipped: return String(localized: "SHARE_STATE_SKIPPED")
+        case .failed: return String(format: String(localized: "SHARE_STATE_FAILED"), e.detail ?? "—")
+        }
+    }
 
     private func shareMenu(_ i: ReportInput) -> some View {
         Menu {
@@ -264,6 +282,19 @@ struct ReportView: View {
             }
             if let url = jsonFile(i) {
                 ShareLink(item: url) { Label("Share as JSON", systemImage: "curlybraces") }
+            }
+            if case .session(let id) = source, sharing.enabled, let s = i.sessions.first {
+                Section(shareStateText) {
+                    Button {
+                        sharing.shareAgain(sessionID: id, startedAt: Date(timeIntervalSince1970: s.startedAt))
+                        Task {
+                            try? await Task.sleep(for: .seconds(3))
+                            shareState = sharing.journal.latest(id)
+                        }
+                    } label: {
+                        Label("SHARE_SEND_AGAIN", systemImage: "icloud.and.arrow.up")
+                    }
+                }
             }
         } label: {
             Image(systemName: "square.and.arrow.up")

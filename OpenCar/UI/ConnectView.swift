@@ -238,7 +238,7 @@ struct DeviceRow: View {
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     // Never "this is an adapter" — always the reason, so a wrong guess is visible.
-                    Text(device.evidence.map { LocalizedStringKey($0) } ?? "NO_EVIDENCE")
+                    Text(device.probing ? "PROBING" : (device.evidence.map { LocalizedStringKey($0) } ?? "NO_EVIDENCE"))
                         .font(.text(.footnote))
                         .foregroundStyle(Theme.inkTertiary)
                         .lineLimit(1)

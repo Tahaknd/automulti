@@ -29,7 +29,7 @@ final class VAGKnowledgeTests: XCTestCase {
         let km = 123_456
         let rec: [UInt8] = [0x01, 0x02, 7, 0x02, 0x00, UInt8(km >> 16), UInt8(km >> 8 & 0xFF), UInt8(km & 0xFF), 0, 0,
                             UInt8(t >> 24), UInt8(t >> 16 & 0xFF), UInt8(t >> 8 & 0xFF), UInt8(t & 0xFF)]
-        let env = FaultEnvironment.parse(rec)
+        let env = FaultEnvironment.parse(rec, timeZone: TimeZone(identifier: "UTC")!)
         XCTAssertEqual(env.priority, 2)
         XCTAssertEqual(env.occurrences, 7)
         XCTAssertEqual(env.mileageKm, 123_456)
@@ -41,6 +41,24 @@ final class VAGKnowledgeTests: XCTestCase {
         let answer = [EcuResponse(source: "77D", payload: [0x59, 0x06] + dtc + [0x08, 0x01, 0x03, 0x05])]
         XCTAssertEqual(FaultEnvironment.from(answer, dtc: dtc)?.occurrences, 5)
         XCTAssertNil(FaultEnvironment.from([EcuResponse(source: "77D", payload: [0x7F, 0x19, 0x12])], dtc: dtc))
+    }
+
+    /// The car's clock has no zone: read in Turkey, the airbag fault the A3 8Y stored as 21:25:43 was set at
+    /// 18:25:43 UTC. Stored as UTC, shown back in the person's zone.
+    func testFaultTimeIsTheCarsWallClockTurnedIntoUTC() {
+        let istanbul = TimeZone(identifier: "Europe/Istanbul")!
+        let t = VWTimestamp.encode(year: 2026, month: 12, day: 13, hour: 21, minute: 25, second: 43)
+        XCTAssertEqual(VWTimestamp.decode(t, timeZone: istanbul), "2026-12-13T18:25:43Z")
+        XCTAssertEqual(VWTimestamp.local("2026-12-13T18:25:43Z", in: istanbul), "2026-12-13 21:25")
+        XCTAssertEqual(VWTimestamp.local("2026-12-13T18:25:43Z", in: TimeZone(identifier: "UTC")!), "2026-12-13 18:25")
+        // Across midnight and a day the month does not have.
+        let late = VWTimestamp.encode(year: 2026, month: 1, day: 1, hour: 1, minute: 0, second: 0)
+        XCTAssertEqual(VWTimestamp.decode(late, timeZone: istanbul), "2025-12-31T22:00:00Z")
+        XCTAssertNil(VWTimestamp.decode(VWTimestamp.encode(year: 2026, month: 4, day: 31, hour: 0, minute: 0, second: 0)))
+        var env = FaultEnvironment(raw: [])
+        env.occurrences = 1
+        env.date = "2026-12-13T18:25:43Z"
+        XCTAssertEqual(env.summary(in: istanbul), "1× · 2026-12-13 21:25")
     }
 
     func testLabelPacksChosenByChassis() throws {

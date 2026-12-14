@@ -21,6 +21,30 @@ struct BrandModulesView: View {
                     Banner(message: String(localized: "BRAND_NOTE"), tone: Theme.inkSecondary, icon: "info.circle.fill")
                         .inset()
 
+                    // The DQ200 clutch card, for a car whose gearbox file is in its list.
+                    if session.brandModules.contains(where: { $0.id == ClutchHealth.moduleID }) {
+                        Panel(inset: false) {
+                            NavigationLink {
+                                ClutchHealthView()
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "gearshape.2").foregroundStyle(Theme.signal)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("CLUTCH_TITLE").font(.text(.subheadline, .semibold)).foregroundStyle(Theme.ink)
+                                        Text("CLUTCH_ENTRY_NOTE").font(.text(.footnote)).foregroundStyle(Theme.inkSecondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    Spacer(minLength: 8)
+                                    Image(systemName: "chevron.right").font(.text(.footnote)).foregroundStyle(Theme.inkTertiary)
+                                }
+                                .padding(.horizontal, Theme.page)
+                                .padding(.vertical, Theme.row)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
                     if session.brandModules.isEmpty {
                         Text("BRAND_NONE_FOR_VEHICLE")
                             .font(.text(.subheadline))
