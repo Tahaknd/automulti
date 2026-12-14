@@ -17,6 +17,7 @@
 "NO_ADAPTER_FOUND" = "Devices are in range, but none of them announces itself as an OBD adapter. If yours is here under an unfamiliar name, show all and pick it.";
 "SHOW_ALL" = "other devices hidden — show all";
 "show only adapters" = "Show only adapters";
+"PROBING" = "checking whether it is an OBD adapter…";
 "NO_EVIDENCE" = "nothing in its advertisement names an OBD adapter";
 "READ_ONLY_NOTE" = "Read-only by default: on its own AutoMulti sends read requests and nothing else. A write (clearing fault codes, coding, an adaptation) is sent only after you confirm it on screen, with the car standing still; coding and module writes also need Pro mode.";
 "last attempt failed" = "last attempt failed";
