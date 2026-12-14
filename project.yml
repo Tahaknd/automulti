@@ -57,7 +57,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSBluetoothAlwaysUsageDescription: "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It reads by default; it changes something in the vehicle only in Pro mode, after you approve each change."
+        NSBluetoothAlwaysUsageDescription: "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. While you look for an adapter it may also connect for a moment to a nearby unnamed device, only to see whether it is one. It reads by default; it changes something in the vehicle only in Pro mode, after you approve each change."
         NSLocalNetworkUsageDescription: "AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It reads by default; it changes something in the vehicle only in Pro mode, after you approve each change."
 
   # Unit tests, including the VAG module-scan decoders and the read-only gate.
