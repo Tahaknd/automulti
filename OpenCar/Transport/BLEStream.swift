@@ -76,13 +76,51 @@ enum OBDSignature {
     }
 }
 
+/// Deciding which silent devices to look inside.
+///
+/// Some cheap dual-mode adapters (an "OBDII" clone that the desktop reaches over Bluetooth Classic, for one)
+/// also offer the ELM327 over BLE, but advertise neither a name nor a service there: in the list they are
+/// just "Unnamed device". Other apps find them by connecting and reading the GATT services, so the scanner
+/// does the same — but only for devices nothing else explains, that accept a connection and are close
+/// enough to be the one in the car, a few at a time, and never the same one twice.
+enum ProbePolicy {
+    /// About an arm's length to a dashboard; a parked car next door is usually weaker.
+    static let minRSSI = -80
+    /// Probes per scan. Each costs a connection of up to `timeout` seconds.
+    static let maxPerScan = 8
+    static let timeout: TimeInterval = 4
+
+    static func shouldProbe(evidence: String?, connectable: Bool?, rssi: Int, alreadyTried: Bool,
+                            triedThisScan: Int) -> Bool {
+        guard evidence == nil, !alreadyTried, triedThisScan < maxPerScan else { return false }
+        // An advertisement without the flag says nothing either way; only an explicit "no" rules it out.
+        if connectable == false { return false }
+        // 127 is CoreBluetooth's "not available".
+        return rssi >= minRSSI && rssi != 127
+    }
+
+    /// The evidence a probe found, or nil when none of the device's services is a known serial port.
+    static func evidence(services: [CBUUID]) -> String? {
+        // Named by the table's entry, so the long and short forms of one UUID read the same.
+        for service in services {
+            if let known = KnownGATT.serviceFilter.first(where: { $0 == service }) {
+                return "serial service \(known.uuidString) (probed)"
+            }
+        }
+        return nil
+    }
+}
+
 struct BLEDevice: Identifiable, Equatable {
     let id: UUID
     let name: String
     let rssi: Int
     /// Why this looks like an OBD adapter. Nil means nothing in the advertisement said so — which is not
     /// proof that it is not one.
-    let evidence: String?
+    var evidence: String?
+
+    /// Whether the scanner is connecting to it right now to read its services.
+    var probing = false
 
     var isOBD: Bool { evidence != nil }
 
@@ -111,7 +149,19 @@ final class BLEScanner: NSObject, ObservableObject {
 
     private var manager: CBCentralManager?
     private var seen: [UUID: BLEDevice] = [:]
+    /// CoreBluetooth only lets us connect to a peripheral object it handed us, so keep them.
+    private var peripherals: [UUID: CBPeripheral] = [:]
     private var lastPublish = Date.distantPast
+    /// Devices waiting to be probed, nearest first when picked.
+    private var probeQueue: [UUID] = []
+    private var probing: CBPeripheral?
+    private var probeTimer: Timer?
+    private var probesThisScan = 0
+    /// Probed in this run of the app, found or not: a probe is never repeated for the same device.
+    private var probed: Set<UUID> = []
+    /// Devices an earlier probe found to be adapters, so the next scan lists them at once.
+    private var knownAdapters: [String: String] =
+        UserDefaults.standard.dictionary(forKey: "probedAdapters") as? [String: String] ?? [:]
     /// Duplicate advertisements arrive many times a second; republishing each one would thrash the list.
     private let publishEvery: TimeInterval = 0.5
 
@@ -148,6 +198,9 @@ final class BLEScanner: NSObject, ObservableObject {
         if manager == nil { manager = CBCentralManager(delegate: self, queue: .main) }
         seen.removeAll()
         devices = []
+        cancelProbe()
+        probeQueue.removeAll()
+        probesThisScan = 0
         guard manager?.state == .poweredOn else { return }
         scanning = true
         // No service filter: most OBD adapters advertise only a name, so filtering here would hide them.
@@ -159,7 +212,60 @@ final class BLEScanner: NSObject, ObservableObject {
     func stop() {
         manager?.stopScan()
         scanning = false
+        cancelProbe()
+        probeQueue.removeAll()
         publish(force: true)
+    }
+
+    // MARK: Probing
+
+    private func probeNext() {
+        guard probing == nil, scanning, let manager, manager.state == .poweredOn else { return }
+        // Nearest first: the adapter in the car is the likeliest of the silent devices.
+        probeQueue.sort { (seen[$0]?.rssi ?? -127) > (seen[$1]?.rssi ?? -127) }
+        while let id = probeQueue.first {
+            probeQueue.removeFirst()
+            guard let p = peripherals[id], seen[id]?.isOBD == false else { continue }
+            probing = p
+            probed.insert(id)
+            probesThisScan += 1
+            seen[id]?.probing = true
+            publish(force: true)
+            p.delegate = self
+            manager.connect(p, options: nil)
+            probeTimer = Timer.scheduledTimer(withTimeInterval: ProbePolicy.timeout, repeats: false) { [weak self] _ in
+                Task { @MainActor in self?.finishProbe(id, evidence: nil) }
+            }
+            return
+        }
+    }
+
+    private func finishProbe(_ id: UUID, evidence: String?) {
+        guard let p = probing, p.identifier == id else { return }
+        probeTimer?.invalidate()
+        probeTimer = nil
+        manager?.cancelPeripheralConnection(p)
+        probing = nil
+        if var d = seen[id] {
+            d.probing = false
+            if let evidence {
+                d.evidence = evidence
+                knownAdapters[id.uuidString] = evidence
+                UserDefaults.standard.set(knownAdapters, forKey: "probedAdapters")
+            }
+            seen[id] = d
+        }
+        publish(force: true)
+        probeNext()
+    }
+
+    private func cancelProbe() {
+        guard let p = probing else { return }
+        probeTimer?.invalidate()
+        probeTimer = nil
+        manager?.cancelPeripheralConnection(p)
+        probing = nil
+        seen[p.identifier]?.probing = false
     }
 
     private func publish(force: Bool = false) {
@@ -182,16 +288,57 @@ extension BLEScanner: CBCentralManagerDelegate {
         _ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
         advertisementData: [String: Any], rssi RSSI: NSNumber
     ) {
-        let advertised = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []
+        let id = peripheral.identifier
+        let advertised = ((advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? [])
+            + ((advertisementData[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID]) ?? [])
+        let previous = seen[id]
+        // The name often comes only in the scan response; a later packet without it must not erase it.
         let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
             ?? peripheral.name
+            ?? previous.flatMap { $0.name == "Unnamed device" ? nil : $0.name }
             ?? "Unnamed device"
-        seen[peripheral.identifier] = BLEDevice(
-            id: peripheral.identifier,
-            name: name,
+        let evidence = OBDSignature.evidence(name: name, services: advertised)
+            ?? previous?.evidence
+            ?? knownAdapters[id.uuidString]
+        var device = BLEDevice(id: id, name: name, rssi: RSSI.intValue, evidence: evidence)
+        device.probing = previous?.probing ?? false
+        seen[id] = device
+        peripherals[id] = peripheral
+
+        if ProbePolicy.shouldProbe(
+            evidence: evidence,
+            connectable: advertisementData[CBAdvertisementDataIsConnectable] as? Bool,
             rssi: RSSI.intValue,
-            evidence: OBDSignature.evidence(name: name, services: advertised))
+            alreadyTried: probed.contains(id) || probeQueue.contains(id),
+            triedThisScan: probesThisScan + probeQueue.count)
+        {
+            probeQueue.append(id)
+            probeNext()
+        }
         publish()
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        guard peripheral.identifier == probing?.identifier else { return }
+        // Only the known serial services: cheaper than reading everything, and all a probe needs to know.
+        peripheral.discoverServices(KnownGATT.serviceFilter)
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        finishProbe(peripheral.identifier, evidence: nil)
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral,
+                        error: Error?) {
+        finishProbe(peripheral.identifier, evidence: nil)
+    }
+}
+
+extension BLEScanner: CBPeripheralDelegate {
+    // The scanner's manager runs on the main queue, like the central-manager callbacks above.
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        let services = (peripheral.services ?? []).map(\.uuid)
+        finishProbe(peripheral.identifier, evidence: ProbePolicy.evidence(services: services))
     }
 }
 

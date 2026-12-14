@@ -17,6 +17,7 @@
 "NO_ADAPTER_FOUND" = "Menzilde cihaz var ama hiçbiri kendini OBD adaptörü olarak tanıtmıyor. Seninki tanımadığım bir isimle buradaysa, hepsini göster ve elle seç.";
 "SHOW_ALL" = "cihaz daha gizlendi — hepsini göster";
 "show only adapters" = "Sadece adaptörleri göster";
+"PROBING" = "OBD adaptörü mü diye bakılıyor…";
 "NO_EVIDENCE" = "yayınında OBD adaptörü olduğuna dair bir şey yok";
 "READ_ONLY_NOTE" = "Varsayılan olarak salt okuma: AutoMulti kendiliğinden yalnızca okuma isteği gönderir. Bir yazma (arıza kodu silme, kodlama, adaptasyon) ancak siz ekranda onayladıktan sonra ve araç dururken gönderilir; kodlama ve modül yazmaları ayrıca Pro mod ister.";
 "last attempt failed" = "son deneme başarısız";
