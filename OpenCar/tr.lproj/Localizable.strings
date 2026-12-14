@@ -494,6 +494,12 @@
 "SHARE_OFFER_NOTE" = "İşaretlersen paylaşım bu oturum ve sonrakiler için açılır. Oturum bittiğinde gönderilir. Profil'den kapatabilir, gönderilenleri silebilirsin.";
 "SHARE_TOGGLE" = "Oturumları AutoMulti ile anonim olarak paylaş";
 "SHARE_EXPLAIN" = "Oturumları AutoMulti ile anonim paylaş. Gerçek bir araçla yapılan her oturumdan sonra uygulama kaydettiklerini gönderir: kontrol ünitesi taramaları (tanımlama, kodlama, arıza hafızası), kodlama ve adaptasyon değerlerinin yedekleri, adlandırılmış ayarların durumu, yaptığın her yazma (eski ve yeni değer, sonuç), canlı değerler, arıza kodları ve ham adaptör trafiği (sıkıştırılmış, en fazla yaklaşık 1,5 MB). Başarısız bağlantılar da hatası ve ham trafiğiyle gönderilir. Adaptörün türü ve Bluetooth adı gönderilir. Kısmi VIN saklanır: ilk 11 karakteri (üretici, model, kasa kodu, model yılı, fabrika) uygulamayı ve kodlama haritalarımızı geliştirmek için açık olarak; son 6 karakteri (aracının seri numarası) yalnızca tek yönlü bir karma olarak, yani tam VIN hiçbir zaman saklanmaz. VIN tescil kayıtları üzerinden araç sahibine bağlanabileceği için seri numarası asla açık saklanmaz. Asla gönderilmez: adın veya hesap bilgisi, konum, aracın takma adı, notlar, fotoğraf veya plaka, adaptör adresleri. Veriler sana değil, rastgele bir kurulum kimliğine bağlıdır. Buradan istediğin an kapatabilir, \"Paylaşılan verilerimi sil\" ile gönderilenleri sildirebilirsin.";
+"SHARE_SEND_AGAIN" = "AutoMulti'ye gönder";
+"SHARE_STATE_NONE" = "Bu telefondan henüz paylaşılmadı";
+"SHARE_STATE_SENT" = "Paylaşıldı: %@";
+"SHARE_STATE_QUEUED" = "Gönderilmeyi bekliyor (%@)";
+"SHARE_STATE_SKIPPED" = "Paylaşılmadı: gerçek bir araç değil";
+"SHARE_STATE_FAILED" = "Paylaşılamadı: %@";
 "SHARE_DELETE" = "Paylaşılan verilerimi sil";
 "SHARE_DELETE_TITLE" = "Paylaşılan veriler silinsin mi?";
 "SHARE_DELETE_BODY" = "Bu telefonun AutoMulti'ye gönderdiği her oturum sunucudan silinir, gönderilmeyi bekleyenler de atılır. Bu telefondaki verilere dokunulmaz. Bundan sonra yeni bir rastgele kimlik kullanılır.";

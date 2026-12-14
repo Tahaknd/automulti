@@ -34,6 +34,7 @@
 		261ED158B3D972D9D9DA0139 /* MonitorTestText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39816B60196A9909169E6EED /* MonitorTestText.swift */; };
 		266F47DA37273BB24D8EC294 /* VAGGatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF00C642B7D19237407C99D /* VAGGatewayTests.swift */; };
 		286DBC4E9D06E425D813EE12 /* ShareAttemptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5E8BE5E8CB99B9AD5883224 /* ShareAttemptTests.swift */; };
+		674D1E478CB6E3B1FC6B37A2 /* SharePendingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B4DFC21517092C54904902 /* SharePendingTests.swift */; };
 		28E069776D75C90D2A2EACE6 /* ZEVBatteryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3599FA40E32090EC5031A9F7 /* ZEVBatteryTests.swift */; };
 		295E9AA33A2E815F8DEC01FC /* SupportedValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44EE1DE595B2D3B4CCB33784 /* SupportedValues.swift */; };
 		2C623DB714D84B6521E61D48 /* VAGToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A855FCF27108C3C74C2AB21 /* VAGToolsTests.swift */; };
@@ -174,6 +175,7 @@
 		EFCD8718E495186C336A174D /* MonitorTestsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1FF6DDC2A11A632B9AB52DE /* MonitorTestsView.swift */; };
 		F00EB8EED2F0D457D17AA8E0 /* FreezeFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DE83D9DA7F8E97F33773B3E /* FreezeFrame.swift */; };
 		F38C63D13AA774FD33414576 /* ShareQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D8DEBD7892C7888F0130CD1 /* ShareQueue.swift */; };
+		DACE4FA35A3D6528CC07A942 /* SharePending.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30D543571300B2D7758D9769 /* SharePending.swift */; };
 		F3A98F7629E927C479944522 /* ElmReplyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AEE34255573138A2C1F611D /* ElmReplyTests.swift */; };
 		F4FFE5DD79C74799E5470B90 /* RenaultECUTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86474CDB17002A415813EC64 /* RenaultECUTests.swift */; };
 		F71BCE7FE7B50B2324962657 /* SupportedValuesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF36992499E331E28958D990 /* SupportedValuesTests.swift */; };
@@ -212,6 +214,7 @@
 		0CB9158383DF6F5E8090B55E /* LearnedSignalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnedSignalsView.swift; sourceTree = "<group>"; };
 		0D7703694A636B1B461BFAB7 /* BrandLargeModuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandLargeModuleTests.swift; sourceTree = "<group>"; };
 		0D8DEBD7892C7888F0130CD1 /* ShareQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareQueue.swift; sourceTree = "<group>"; };
+		30D543571300B2D7758D9769 /* SharePending.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePending.swift; sourceTree = "<group>"; };
 		0E2D48C8718B7B40E2685449 /* VAGScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGScan.swift; sourceTree = "<group>"; };
 		0F86ECFB112AFC97CFCD353C /* BrandModules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandModules.swift; sourceTree = "<group>"; };
 		1450460B32C58F01CDE2D204 /* ModuleScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleScanView.swift; sourceTree = "<group>"; };
@@ -314,6 +317,7 @@
 		A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCarApp.swift; sourceTree = "<group>"; };
 		A403F31B7574E98C0CE7C77D /* CodingFeaturesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingFeaturesTests.swift; sourceTree = "<group>"; };
 		A5E8BE5E8CB99B9AD5883224 /* ShareAttemptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareAttemptTests.swift; sourceTree = "<group>"; };
+		E9B4DFC21517092C54904902 /* SharePendingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePendingTests.swift; sourceTree = "<group>"; };
 		A689152CD6405FE29E2B67A4 /* OpenCar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenCar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A70AFB15ADDB948910D2BC14 /* Mode09Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mode09Tests.swift; sourceTree = "<group>"; };
 		A8BE68D40E7197934BA698FC /* SessionCompareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCompareTests.swift; sourceTree = "<group>"; };
@@ -502,6 +506,7 @@
 				9A91F1042C59894654056EB4 /* SessionStore.swift */,
 				C6B7AE011B9D635B10AAFFEA /* ShareBuilder.swift */,
 				0D8DEBD7892C7888F0130CD1 /* ShareQueue.swift */,
+				30D543571300B2D7758D9769 /* SharePending.swift */,
 				1EAAB68F2E50FDFC7FAD593F /* WriteJournal.swift */,
 			);
 			path = Storage;
@@ -556,6 +561,7 @@
 				881F7A96832708F7B4A9C7AA /* SessionResumeTests.swift */,
 				0A16ABF2FE4DF8802324BE88 /* SessionTests.swift */,
 				A5E8BE5E8CB99B9AD5883224 /* ShareAttemptTests.swift */,
+				E9B4DFC21517092C54904902 /* SharePendingTests.swift */,
 				DE8F40E7DA1D9668035DE3AF /* SharePayloadModuleTests.swift */,
 				200C71531BAF3BA9F7A4ADE1 /* ShareV2Tests.swift */,
 				0A5A296BD7510EDA7E580DC5 /* SignalsParityTests.swift */,
@@ -808,6 +814,7 @@
 				153CDB6FCA097D95BA5A03C2 /* SessionResumeTests.swift in Sources */,
 				9F14E709FEB0553A2B72BADF /* SessionTests.swift in Sources */,
 				286DBC4E9D06E425D813EE12 /* ShareAttemptTests.swift in Sources */,
+				674D1E478CB6E3B1FC6B37A2 /* SharePendingTests.swift in Sources */,
 				C1C5684800906077C368EA9A /* SharePayloadModuleTests.swift in Sources */,
 				C993E8538436821F1D90E010 /* ShareV2Tests.swift in Sources */,
 				4B826F4A328B0568F7C30D52 /* SignalsParityTests.swift in Sources */,
@@ -913,6 +920,7 @@
 				B85A558799C3D495FF516684 /* ShareBuilder.swift in Sources */,
 				F7EDB3ED8F15326A1686AE38 /* SharePayload.swift in Sources */,
 				F38C63D13AA774FD33414576 /* ShareQueue.swift in Sources */,
+				DACE4FA35A3D6528CC07A942 /* SharePending.swift in Sources */,
 				8E207D20CD197E091F579987 /* Signals.swift in Sources */,
 				E33CA14A06E9D89A1D3792A0 /* Stationary.swift in Sources */,
 				295E9AA33A2E815F8DEC01FC /* SupportedValues.swift in Sources */,
