@@ -494,6 +494,12 @@
 "SHARE_OFFER_NOTE" = "Ticking this turns sharing on, for this session and later ones. A session is sent when it ends. You can turn it off, and delete what was sent, in Profile.";
 "SHARE_TOGGLE" = "Share sessions anonymously with AutoMulti";
 "SHARE_EXPLAIN" = "Share sessions anonymously with AutoMulti. After each session with a real car, the app sends what it recorded: control-unit scans (identification, coding, fault memory), backups of coding and adaptation values, the state of named settings, every write you make with its old and new value and outcome, live values, fault codes and the raw adapter traffic (compressed, at most about 1.5 MB). Connections that fail are sent too, with the error and the raw traffic. The adapter's type and Bluetooth name are sent. A partial VIN is stored: its first 11 characters (manufacturer, model, chassis code, model year, plant) in clear, to develop the app and our coding maps; the last 6 characters (your car's serial number) only as a one-way hash, so the full VIN is never stored. A VIN can be linked to a car's owner through registration records, which is why the serial is never stored in clear. Never sent: your name or any account, location, the car's nickname, notes, photo or licence plate, adapter addresses. The data is linked to a random installation ID, not to you. Turn it off here at any time; \"Delete my shared data\" removes what was sent.";
+"SHARE_SEND_AGAIN" = "Send to AutoMulti";
+"SHARE_STATE_NONE" = "Not shared from this phone yet";
+"SHARE_STATE_SENT" = "Shared %@";
+"SHARE_STATE_QUEUED" = "Waiting to be sent (%@)";
+"SHARE_STATE_SKIPPED" = "Not shared: not a real car";
+"SHARE_STATE_FAILED" = "Not shared: %@";
 "SHARE_DELETE" = "Delete my shared data";
 "SHARE_DELETE_TITLE" = "Delete shared data?";
 "SHARE_DELETE_BODY" = "Every session this phone has sent to AutoMulti is deleted from the server, and anything still waiting to be sent is dropped. The data on this phone is not touched. A new random ID is used from now on.";

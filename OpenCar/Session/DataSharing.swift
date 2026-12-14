@@ -30,6 +30,8 @@ final class DataSharing: ObservableObject {
     @Published private(set) var deleting = false
 
     let queue = ShareQueue()
+    let pending = SharePending()
+    let journal = ShareJournal.shared
     private let uploader: ShareUploader
 
     private init() {
@@ -47,6 +49,7 @@ final class DataSharing: ObservableObject {
         } else {
             // Off means nothing waiting to go, not just nothing new.
             queue.purge()
+            pending.purge()
         }
     }
 
@@ -71,39 +74,115 @@ final class DataSharing: ObservableObject {
         let client = Self.client()
         let installID = ShareSettings.installID
         let queue = self.queue
+        let pending = self.pending
+        let journal = self.journal
         let uploader = self.uploader
         // Asked for here, before anything else: when the app is being suspended, this call is still inside
         // the scene-phase change, and a moment later it would be too late to ask.
         let time = BackgroundTime("share.send")
         Task.detached(priority: .utility) {
-            await Self.queueAndSend(capture, installID: installID, client: client, queue: queue, uploader: uploader)
+            // To disk first (a moment), so that a suspension or a closed app during the build (seconds) does
+            // not lose the session: what is left in `pending` is built at the next launch or return.
+            let stored = capture.persistable()
+            do {
+                try pending.save(stored)
+            } catch {
+                journal.record(capture.sessionID, .queued, "not saved before building: \(error.localizedDescription)")
+            }
+            Self.buildAndQueue(stored, installID: installID, client: client,
+                               queue: queue, pending: pending, journal: journal)
+            await uploader.flush()
             await time.end()
         }
         #endif
     }
 
-    private nonisolated static func queueAndSend(
+    /// One capture into the queue. Its `pending` file goes once the payload is queued, or once it is clear
+    /// it never will be (said so in the journal); a failed build is tried again, a few times.
+    nonisolated static func buildAndQueue(
         _ capture: ShareCapture, installID: String, client: SharePayload.Client,
-        queue: ShareQueue, uploader: ShareUploader
-    ) async {
+        queue: ShareQueue, pending: SharePending, journal: ShareJournal
+    ) {
+        let id = capture.sessionID
         do {
-            guard let payload = try ShareBuilder.build(capture, installID: installID, client: client),
-                  let fitted = try ShareEncoding.fit(payload)
-            else { return }
+            guard let payload = try ShareBuilder.build(capture, installID: installID, client: client) else {
+                pending.remove(id)
+                journal.record(id, .skipped, "simulated, a test adapter, or no stored session")
+                return
+            }
+            guard let fitted = try ShareEncoding.fit(payload) else {
+                pending.remove(id)
+                journal.record(id, .failed, "too large to send even after cutting")
+                return
+            }
             // Sharing may have been turned off while this was being built.
-            guard ShareSettings.enabled else { return }
+            guard ShareSettings.enabled else { pending.remove(id); return }
             try queue.enqueue(fitted.payload)
+            pending.remove(id)
+            journal.record(id, .queued)
         } catch {
-            return
+            let tries = pending.recordFailure(id)
+            if tries >= SharePending.maxTries {
+                pending.remove(id)
+                journal.record(id, .failed, "could not be built (\(tries)×): \(error.localizedDescription)")
+            } else {
+                journal.record(id, .queued, "build failed, tried again later: \(error.localizedDescription)")
+            }
         }
-        await uploader.flush()
     }
 
-    /// Tries whatever is queued. At launch, when the app comes back to the front, and after each session.
+    /// Builds what an earlier run left unbuilt, then tries whatever is queued. At launch, when the app comes
+    /// back to the front, and after each session.
     func flush() {
         guard enabled else { return }
         let uploader = self.uploader
-        Task.detached(priority: .utility) { await uploader.flush() }
+        let queue = self.queue
+        let pending = self.pending
+        let journal = self.journal
+        let installID = ShareSettings.installID
+        let client = Self.client()
+        Task.detached(priority: .utility) {
+            Self.buildPending(installID: installID, client: client, queue: queue, pending: pending, journal: journal)
+            await uploader.flush()
+        }
+    }
+
+    nonisolated static func buildPending(installID: String, client: SharePayload.Client,
+                                         queue: ShareQueue, pending: SharePending, journal: ShareJournal,
+                                         now: Double = Date().timeIntervalSince1970) {
+        for (id, savedAt) in pending.pending() {
+            guard ShareSettings.enabled else { return }
+            if now - savedAt >= SharePending.maxAge {
+                pending.remove(id)
+                journal.record(id, .failed, "waited more than 7 days to be built")
+                continue
+            }
+            guard let capture = pending.load(id) else {
+                pending.remove(id)
+                journal.record(id, .failed, "its saved copy could not be read")
+                continue
+            }
+            buildAndQueue(capture, installID: installID, client: client, queue: queue, pending: pending, journal: journal)
+        }
+    }
+
+    /// Sends one stored session again, from its report: for a session that ended before it could be
+    /// shared (or was not, for any reason). What is in the database goes; the traffic and module results,
+    /// which lived only in memory, cannot. A session the server already has is answered as a duplicate.
+    func shareAgain(sessionID: String, startedAt: Date) {
+        guard enabled else { return }
+        let capture = ShareCapture.fromStore(sessionID: sessionID, startedAt: startedAt)
+        let installID = ShareSettings.installID
+        let client = Self.client()
+        let queue = self.queue
+        let pending = self.pending
+        let journal = self.journal
+        let uploader = self.uploader
+        Task.detached(priority: .userInitiated) {
+            Self.buildAndQueue(capture, installID: installID, client: client,
+                               queue: queue, pending: pending, journal: journal)
+            await uploader.flush()
+        }
     }
 
     // MARK: - Deleting
@@ -129,6 +208,7 @@ final class DataSharing: ObservableObject {
         defer { deleting = false }
         // Nothing queued may go out under the old id after its data was deleted.
         queue.purge()
+        pending.purge()
         guard ShareSettings.hasInstallID else { return }
         let id = ShareSettings.installID
         var request = URLRequest(url: Self.endpoint.appendingPathComponent("v1/installs/\(id)"))
@@ -146,6 +226,7 @@ final class DataSharing: ObservableObject {
             throw DeleteError.network(error.localizedDescription)
         }
         ShareSettings.resetInstallID()
+        journal.clear()
     }
 
     // MARK: - Who is asking
@@ -220,6 +301,7 @@ actor ShareUploader {
     }()
 
     private let queue: ShareQueue
+    private let journal: ShareJournal
     private let send: Send
     private var running: Task<Void, Never>?
     private var again = false
@@ -227,12 +309,13 @@ actor ShareUploader {
     /// The status code, or nil if nothing came back; and Retry-After in seconds if the server sent one.
     typealias Send = @Sendable (Data) async -> (Int?, Double?)
 
-    init(queue: ShareQueue, endpoint: URL) {
-        self.init(queue: queue, send: { await Self.post($0, to: endpoint) })
+    init(queue: ShareQueue, endpoint: URL, journal: ShareJournal = .shared) {
+        self.init(queue: queue, journal: journal, send: { await Self.post($0, to: endpoint) })
     }
 
-    init(queue: ShareQueue, send: @escaping Send) {
+    init(queue: ShareQueue, journal: ShareJournal = .shared, send: @escaping Send) {
         self.queue = queue
+        self.journal = journal
         self.send = send
     }
 
@@ -271,12 +354,21 @@ actor ShareUploader {
             var offline = false
             // A 413 is answered by cutting and sending again straight away, a few times at most.
             attempt: for _ in 0..<6 {
-                guard let fitted = try? ShareEncoding.fit(payload) else { queue.remove(id); break }
+                guard let fitted = try? ShareEncoding.fit(payload) else {
+                    queue.remove(id)
+                    journal.record(id, .failed, "too large to send")
+                    break
+                }
                 let (status, retryAfter) = await send(fitted.body)
                 switch ShareRetry.decide(
                     status: status, retryAfter: retryAfter, meta: meta, now: Date().timeIntervalSince1970) {
-                case .done, .drop:
+                case .done:
                     queue.remove(id)
+                    journal.record(id, .sent)
+                case .drop:
+                    queue.remove(id)
+                    journal.record(id, .failed, status == 400 ? "refused by the server (HTTP 400)"
+                                                              : "not sent within 7 days")
                 case .retry(let at):
                     meta.attempts += 1
                     meta.nextAttemptAt = at
@@ -285,6 +377,7 @@ actor ShareUploader {
                 case .shrink:
                     guard let smaller = ShareEncoding.shrink(fitted.payload, by: 0.5) else {
                         queue.remove(id)
+                        journal.record(id, .failed, "too large for the server even after cutting")
                         break attempt
                     }
                     payload = smaller
