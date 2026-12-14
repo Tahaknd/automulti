@@ -29,7 +29,7 @@ final class SharePendingTests: XCTestCase {
 
     func testACaptureSurvivesTheTripToDiskAndBack() throws {
         let pending = SharePending(directory: dir)
-        let stored = capture("a").persistable()
+        let stored = capture("a").persistable(storedVIN: nil)
         try pending.save(stored)
         let back = try XCTUnwrap(pending.load("a"))
         XCTAssertEqual(back.sessionID, "a")
@@ -93,4 +93,44 @@ final class SharePendingTests: XCTestCase {
         XCTAssertNil(c.attempt)
         XCTAssertFalse(c.moduleScanRan)
     }
+
+    /// The module text is masked when the capture is written, because `VAGModuleResult` cannot go to disk
+    /// and `build()` only ever sees the payload form. So the VIN it masks with has to be the one `build()`
+    /// would have used — the vehicle's stored VIN first — and not merely the one the car answered with this
+    /// session, which on a car whose VIN was read once and stored is nothing at all.
+    func testAModuleIsMaskedWithTheStoredVINWhenTheCarDidNotSayItThisSession() throws {
+        // Serial (characters 12-17): 123456.
+        let c = Self.coded("b", vin: nil, coding: "12 34 123456 00")
+
+        let withStored = try XCTUnwrap(c.persistable(storedVIN: "WAUZZZGYXRA123456").storedModules?.first)
+        XCTAssertFalse(try XCTUnwrap(withStored.coding).contains("123456"),
+                       "the stored VIN's serial is masked out of the module's coding")
+
+        let without = try XCTUnwrap(c.persistable(storedVIN: nil).storedModules?.first)
+        XCTAssertTrue(try XCTUnwrap(without.coding).contains("123456"),
+                      "with no VIN to mask with there is nothing to find: this is what the stored VIN is for")
+    }
+
+    /// The VIN the car did report this session is masked too, the way `build()` passes it as `otherVIN`.
+    func testTheSessionVINIsMaskedAsWellAsTheStoredOne() throws {
+        let c = Self.coded("c", vin: "WAUZZZGYXRA999888", coding: "999888 and 123456")
+        let m = try XCTUnwrap(c.persistable(storedVIN: "WAUZZZGYXRA123456").storedModules?.first)
+        let coding = try XCTUnwrap(m.coding)
+        XCTAssertFalse(coding.contains("999888"), "the VIN the car reported this session")
+        XCTAssertFalse(coding.contains("123456"), "the VIN the database holds")
+    }
+
+    /// A capture of one module whose coding carries whatever the test wants to look for.
+    private static func coded(_ id: String, vin: String?, coding: String) -> ShareCapture {
+        let module = VAGModuleResult(
+            req: "7E0", resp: "7E8", vagAddress: "01", friendlyName: "Engine", friendlyNameTR: "Motor",
+            systemName: "ENGINE", partNumber: nil, software: nil, hardware: nil, vin: nil,
+            coding: .bytes(coding), faults: [], faultsRead: true)
+        return ShareCapture(
+            sessionID: id, lines: [], marks: [], identity: [:], vin: vin,
+            calibrationID: nil, calibrationVerification: nil,
+            respondingECUs: [], supportedPids: [], supportedMids: [],
+            modules: [module], moduleScanRan: true, startedAt: Date(timeIntervalSince1970: 90))
+    }
+
 }

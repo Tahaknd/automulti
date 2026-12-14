@@ -64,10 +64,25 @@ struct ShareCapture: Codable {
     }
 
     /// This capture as it is written to disk: the module results in their payload form (VIN serial masked).
-    func persistable() -> ShareCapture {
+    ///
+    /// The masking has to happen here and cannot be left to `build()`, because `VAGModuleResult` is not
+    /// `Codable` and the payload form is what survives to disk. So the VIN is resolved the same way
+    /// `build()` resolves it — the vehicle's stored VIN first, the one the car answered with this session
+    /// second — rather than with the session's alone: a car whose VIN was read on an earlier session and
+    /// not this one would otherwise have nothing to mask with, and a module's coding or declared name can
+    /// carry the serial.
+    ///
+    /// Whether the owner's own text is kept (`ownerRaw`) is likewise decided here, at the end of the
+    /// session, not when the payload is finally built: a pending capture can be built days later, and what
+    /// matters is whether this session was recorded under the owner's key.
+    /// `storedVIN` is what the database holds for this session's vehicle (`ShareBuilder.storedVIN`). It has
+    /// no default on purpose: forgetting it at a new call site is the bug this parameter exists to stop, and
+    /// a nil that was meant to be a VIN masks nothing.
+    func persistable(storedVIN: String?) -> ShareCapture {
         var c = self
         if storedModules == nil {
-            c.storedModules = ShareBuilder.modulePayload(modules, scanRan: moduleScanRan, vin: vin, otherVIN: vin)
+            c.storedModules = ShareBuilder.modulePayload(modules, scanRan: moduleScanRan,
+                                                         vin: storedVIN ?? vin, otherVIN: vin)
         }
         c.modules = []
         return c
@@ -96,6 +111,19 @@ enum ShareBuilder {
     static let codingLimit = 4096
     /// Characters of one identification value.
     static let identificationLimit = 512
+
+    /// The VIN the database holds for this session's vehicle. `build()` prefers it over the one the car
+    /// answered with this session, and `persistable()` has to know it for the same reason, before a payload
+    /// exists. Nil when the session or its vehicle is not in the database, or the vehicle has no VIN.
+    static func storedVIN(sessionID: String) -> String? {
+        let db = Database.shared
+        guard let head = try? db.first("SELECT vehicle_id FROM diagnostic_sessions WHERE id = ?",
+                                       [.text(sessionID)]),
+              let vehicleID = head["vehicle_id"]?.stringValue,
+              let car = try? db.first("SELECT vin FROM vehicles WHERE id = ?", [.text(vehicleID)])
+        else { return nil }
+        return car["vin"]?.stringValue
+    }
 
     /// Nil when the session must not be sent at all: simulated, a developer's fake adapter, or not found.
     static func build(_ capture: ShareCapture, installID: String,

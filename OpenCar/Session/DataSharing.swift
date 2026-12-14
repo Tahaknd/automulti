@@ -83,7 +83,7 @@ final class DataSharing: ObservableObject {
         Task.detached(priority: .utility) {
             // To disk first (a moment), so that a suspension or a closed app during the build (seconds) does
             // not lose the session: what is left in `pending` is built at the next launch or return.
-            let stored = capture.persistable()
+            let stored = capture.persistable(storedVIN: ShareBuilder.storedVIN(sessionID: capture.sessionID))
             do {
                 try pending.save(stored)
             } catch {
