@@ -51,6 +51,21 @@
     "elm327/adapters.json": "5728db1c3513dc13e99b8b6174a88b96d9321584f8c914833826ac0741af2c81",
     "elm327/commands.json": "a47fae96f8cb5f723e7e589c79c171a85cf8f901aabdc853c7fc001d2ce33b36",
     "elm327/errors.json": "9807bbc709b3668577c8bb65a59c2843092a4a3cefa73de760bb7ac0c176593c",
+    "fingerprints/NOTICE.md": "42c60d3c530982a79c36466df678abf88f2642090541d884833efdd05b72b4a0",
+    "fingerprints/README.md": "cf7cde817c0108432d9305bc8608320e4dc511c3f7389b2be2590b36817dd64b",
+    "fingerprints/chrysler.json": "1aa66144cb94b1a0c29b520117a96663a6656191e8068282385a0f70292f0c95",
+    "fingerprints/ford.json": "ee8b7bcafeefbefe7dc2f8756d2e0915c5acc7ee518503a4bc64f53653595a8e",
+    "fingerprints/honda.json": "4f5d7307debad6052d058fb5b4964c5857d0cfb12557271ea6fb11c9640c47de",
+    "fingerprints/hyundai_kia.json": "b8634bf21471488aa6e8f6d2cf2bf9038b92a848488c36aba67c0795edaa21df",
+    "fingerprints/mazda.json": "63803276b518b5e5afb0a236ca6bf9321b48753901651a75d822190c083b0791",
+    "fingerprints/mg.json": "ce3b886b281ecf35e4fc947b976a3df72b613544f14b1fc67acaf29455413cc3",
+    "fingerprints/nissan.json": "e39472242ce7f2180b2bd3a517190de6a2088d4e59e66f811cfe3fcc9733dc19",
+    "fingerprints/psa_opel.json": "e3a383c1c74ce20b32943f809198e1c3dd8d8306c8e4aa1724124ec0b092c4f1",
+    "fingerprints/rivian.json": "062d8951f3af0b4ae78a6d78e07f5227a4d7f525af35a4909af02a345fa5be30",
+    "fingerprints/subaru.json": "9046d27c7b176748a003cb2ad11b5eb053188e9c833198b44094c3a15659df49",
+    "fingerprints/tesla.json": "ca2e413121fb32d793ed058d938df51eee06127fbdf211c9da3c6442f0bd2782",
+    "fingerprints/toyota.json": "7faa6f6b41837458ef83c5eb1458fed60a623fa9262e319ee1d0a7e764e94021",
+    "fingerprints/vag.json": "97d136c8d4e72a377f5c9bce1c06b8e82496271e7f2b8e942aed2419a65b188f",
     "pids/j1979_2_dids.json": "80d26dfaf04d8e256b21a28ce54add93611f3d0b6756d751ae04ee40309f4b96",
     "pids/j1979_3_zev.json": "554191f578901f6a57f95a87d20752a8530962ac825ffdba3e07fe5dbead99c8",
     "pids/j1979_da_tables.json": "5b5922d2b960b71d28376e6014e8627fc07b2f58d2d8f1606258e32ca17d68ac",
@@ -62,5 +77,5 @@
     "uds/services.json": "888086a7d29a5a468a530e5e6814055ca9e2739853a2ca6a593e4e6a7beb2399"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.6"
+  "version": "2026.12.7"
 }
