@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "kind": "fw_fingerprints",
+ "title": "Rivian: model identification from control-unit firmware (opendbc)",
+ "notes": "Imported by tools/import_opendbc.py from opendbc (MIT) at commit 8dfad633185787d992a6a36338124e0620210083; see fingerprints/NOTICE.md. 1 models, 1 control units, 3 firmware answers. `firmware` values are the bytes after the query's `response` prefix, as opendbc stores them (hex). Matching rules: fingerprints/README.md and tools/fw_match.py. opendbc's coverage is mostly North-American 2016+ models with driver assistance; a car that is not listed is simply not recognised. Nothing here was verified on a car by AutoMulti.",
+ "default_source": "opendbc",
+ "sources": {
+  "opendbc": {
+   "name": "commaai/opendbc, opendbc/car/rivian/fingerprints.py and values.py (FW_QUERY_CONFIG) at commit 8dfad633185787d992a6a36338124e0620210083",
+   "url": "https://github.com/commaai/opendbc",
+   "license": "MIT",
+   "use": "data",
+   "retrieved": "2026-12-17"
+  }
+ },
+ "brand": "rivian",
+ "opendbc_brand": "rivian",
+ "makes": [
+  "Rivian"
+ ],
+ "queries": [
+  {
+   "key": "q0",
+   "request": "22F195",
+   "response": "62F195",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 64,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/rivian/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q1",
+   "request": "22F191",
+   "response": "62F191",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 64,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/rivian/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q2",
+   "request": "22F1A0",
+   "response": "62",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 64,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/rivian/values.py FW_QUERY_CONFIG.requests"
+  }
+ ],
+ "ecus": [
+  {
+   "key": "eps_733",
+   "type": "eps",
+   "name": "Electric power steering",
+   "name_tr": "Elektrikli direksiyon",
+   "tx": "733",
+   "rx": "773",
+   "sub": null
+  }
+ ],
+ "models": [
+  {
+   "id": "RIVIAN_R1",
+   "names": [
+    "Rivian R1S 2022-24",
+    "Rivian R1T 2022-24"
+   ],
+   "firmware": {
+    "eps_733": [
+     "523154535F76332E342E31283531292C332E342E3100",
+     "523154535F76342E342E31283633292C342E342E3100",
+     "523154535F76342E352E31283639292C342E352E3100"
+    ]
+   },
+   "source": "opendbc#opendbc/car/rivian/fingerprints.py FW_VERSIONS[RIVIAN_R1]",
+   "wmis": [
+    "7FC",
+    "7PD"
+   ]
+  }
+ ]
+}

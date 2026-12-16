@@ -44,6 +44,7 @@
     "vectors/dtc.json": "821b0063e82b411cfebd8eae267b27b06c6c85d90fa3bde67e5a19de5acf6cf0",
     "vectors/elm_responses.json": "670fd39be4d721cd658ca4edd6b4e46578d302392f5da9ac98aadb5c5132e3a5",
     "vectors/formula_conformance.json": "5f6b15512ff67ff01a5f38477f4db6ad6a54628b98f07cc4b4eac03206d72eb7",
+    "vectors/fw_fingerprints.json": "d45221ce394e2de9075d5cc7b2548b7c541253ab0abd4b7119db7d06d8272852",
     "vectors/j1979_da_tables.json": "42c43d0a36db3a77bb146da13f8c41a350fff44de49f2f6498238a0796e0747b",
     "vectors/mode01_pids.json": "011a1d29012c4d90875ab97d38348bf7a9cb02e96a00bce6da098c5e89c0628f",
     "vectors/mode06_units.json": "a5bbeab5f72b9e88d21e8b9677a26faf6deb8bec7a1b52ba189128868116a4ce",
@@ -53,5 +54,5 @@
     "vectors/zev_on_uds.json": "2b853c352d30b6f6843dfbdccbc507b89e2c39dfae50e4fd01d69e2bb1ca6ab5"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.6"
+  "version": "2026.12.7"
 }

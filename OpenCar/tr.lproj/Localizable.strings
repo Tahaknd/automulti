@@ -1060,3 +1060,6 @@
 "CLUTCH_ROW_22107E" = "2. kavrama: koruma devreye girdi";
 "CLUTCH_ROW_22102B" = "1. kavrama: şu anki sıcaklık";
 "CLUTCH_ROW_22102C" = "2. kavrama: şu anki sıcaklık";
+"MODEL_MATCH_RECOGNISED" = "Model, kontrol ünitelerinin yazılımından tanındı: %1$@ (%2$d cevap karşılaştırıldı; parmak izleri opendbc'den).";
+"MODEL_MATCH_AMBIGUOUS" = "Kontrol ünitelerinin yazılımı birkaç modele uyuyor: %1$@ (%2$d cevap karşılaştırıldı; parmak izleri opendbc'den).";
+"MODEL_MATCH_NONE" = "Model, kontrol ünitelerinin yazılımından tanınamadı (%d cevap karşılaştırıldı). Parmak izi listesi çoğunlukla 2016 ve sonrası modelleri kapsıyor.";

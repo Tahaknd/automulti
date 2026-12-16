@@ -1,0 +1,838 @@
+{
+ "schema": 1,
+ "kind": "fw_fingerprints",
+ "title": "Subaru: model identification from control-unit firmware (opendbc)",
+ "notes": "Imported by tools/import_opendbc.py from opendbc (MIT) at commit 8dfad633185787d992a6a36338124e0620210083; see fingerprints/NOTICE.md. 15 models, 7 control units, 404 firmware answers. `firmware` values are the bytes after the query's `response` prefix, as opendbc stores them (hex). Matching rules: fingerprints/README.md and tools/fw_match.py. opendbc's coverage is mostly North-American 2016+ models with driver assistance; a car that is not listed is simply not recognised. Nothing here was verified on a car by AutoMulti.",
+ "default_source": "opendbc",
+ "sources": {
+  "opendbc": {
+   "name": "commaai/opendbc, opendbc/car/subaru/fingerprints.py and values.py (FW_QUERY_CONFIG) at commit 8dfad633185787d992a6a36338124e0620210083",
+   "url": "https://github.com/commaai/opendbc",
+   "license": "MIT",
+   "use": "data",
+   "retrieved": "2026-12-17"
+  }
+ },
+ "brand": "subaru",
+ "opendbc_brand": "subaru",
+ "makes": [
+  "Subaru"
+ ],
+ "queries": [
+  {
+   "key": "q0",
+   "request": "22F182",
+   "response": "62F182",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "abs",
+    "engine",
+    "eps",
+    "fwdCamera",
+    "transmission"
+   ],
+   "source": "opendbc#opendbc/car/subaru/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q1",
+   "request": "22F182",
+   "response": "62F182",
+   "prelude": [],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/subaru/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q2",
+   "request": "22F100",
+   "response": "62F100",
+   "prelude": [],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/subaru/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q3",
+   "request": "22F182",
+   "response": "62F182",
+   "prelude": [
+    "1001",
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/subaru/values.py FW_QUERY_CONFIG.requests"
+  }
+ ],
+ "ecus": [
+  {
+   "key": "eps_746",
+   "type": "eps",
+   "name": "Electric power steering",
+   "name_tr": "Elektrikli direksiyon",
+   "tx": "746",
+   "rx": "74E",
+   "sub": null
+  },
+  {
+   "key": "fwdCamera_787",
+   "type": "fwdCamera",
+   "name": "Front camera",
+   "name_tr": "Ön kamera",
+   "tx": "787",
+   "rx": "78F",
+   "sub": null
+  },
+  {
+   "key": "engine_7A2",
+   "type": "engine",
+   "name": "Engine",
+   "name_tr": "Motor",
+   "tx": "7A2",
+   "rx": "7AA",
+   "sub": null
+  },
+  {
+   "key": "transmission_7A3",
+   "type": "transmission",
+   "name": "Transmission",
+   "name_tr": "Şanzıman",
+   "tx": "7A3",
+   "rx": "7AB",
+   "sub": null
+  },
+  {
+   "key": "abs_7B0",
+   "type": "abs",
+   "name": "ABS / stability control",
+   "name_tr": "ABS / denge kontrolü",
+   "tx": "7B0",
+   "rx": "7B8",
+   "sub": null
+  },
+  {
+   "key": "engine_7E0",
+   "type": "engine",
+   "name": "Engine",
+   "name_tr": "Motor",
+   "tx": "7E0",
+   "rx": "7E8",
+   "sub": null
+  },
+  {
+   "key": "transmission_7E1",
+   "type": "transmission",
+   "name": "Transmission",
+   "name_tr": "Şanzıman",
+   "tx": "7E1",
+   "rx": "7E9",
+   "sub": null
+  }
+ ],
+ "models": [
+  {
+   "id": "SUBARU_ASCENT",
+   "names": [
+    "Subaru Ascent 2019-21"
+   ],
+   "firmware": {
+    "eps_746": [
+     "05C0D000",
+     "85C0D000",
+     "95C0D000"
+    ],
+    "fwdCamera_787": [
+     "000064B900000000",
+     "000064B91F402010",
+     "0000654000000000",
+     "000065401F402024",
+     "0000657E1F402027"
+    ],
+    "abs_7B0": [
+     "A520190200",
+     "A520210200"
+    ],
+    "engine_7E0": [
+     "BB2CA07407",
+     "D12CA07107"
+    ],
+    "transmission_7E1": [
+     "003EF00000",
+     "00FEF70000",
+     "01FEF70000",
+     "01FEF90000",
+     "01FEFA0000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_ASCENT]"
+  },
+  {
+   "id": "SUBARU_ASCENT_2023",
+   "names": [
+    "Subaru Ascent 2023"
+   ],
+   "firmware": {
+    "eps_746": [
+     "25C0D011"
+    ],
+    "fwdCamera_787": [
+     "0521081D4B052108012F"
+    ],
+    "engine_7A2": [
+     "E52CA05007"
+    ],
+    "transmission_7A3": [
+     "04FEF30000"
+    ],
+    "abs_7B0": [
+     "A520230300"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_ASCENT_2023]"
+  },
+  {
+   "id": "SUBARU_CROSSTREK_HYBRID",
+   "names": [
+    "Subaru Crosstrek Hybrid 2020"
+   ],
+   "firmware": {
+    "eps_746": [
+     "0AC20100",
+     "9AC20100"
+    ],
+    "fwdCamera_787": [
+     "0000656C1F402023"
+    ],
+    "abs_7B0": [
+     "A220196501",
+     "A220216501"
+    ],
+    "engine_7E0": [
+     "D721604007",
+     "D721607007",
+     "F421603007"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_CROSSTREK_HYBRID]"
+  },
+  {
+   "id": "SUBARU_FORESTER",
+   "names": [
+    "Subaru Forester 2019-21"
+   ],
+   "firmware": {
+    "eps_746": [
+     "8DC00000",
+     "8DC00400"
+    ],
+    "fwdCamera_787": [
+     "0000652100000000",
+     "000065211F402011",
+     "0000655E00000000",
+     "0000655E1F402021",
+     "0000656000000000",
+     "000065601F402020",
+     "0000659700000000",
+     "000065971F402030"
+    ],
+    "abs_7B0": [
+     "A320181400",
+     "A320182600",
+     "A320191400",
+     "A320192600",
+     "A320196800",
+     "A320201400",
+     "A320201401"
+    ],
+    "engine_7E0": [
+     "B622604107",
+     "B6A2604107",
+     "CB22604007",
+     "CB22607007",
+     "CF22603007",
+     "CF22607007"
+    ],
+    "transmission_7E1": [
+     "1AE6423100",
+     "1AE6463100",
+     "1AF6423000",
+     "1AF6426000",
+     "1AF6466000",
+     "1AF6623000",
+     "1AF6626000",
+     "1AF6666000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_FORESTER]"
+  },
+  {
+   "id": "SUBARU_FORESTER_2022",
+   "names": [
+    "Subaru Forester 2022-24"
+   ],
+   "firmware": {
+    "eps_746": [
+     "2DC00430",
+     "2DC02530",
+     "3DC02502",
+     "3DC03402"
+    ],
+    "fwdCamera_787": [
+     "0421011E44072100042C",
+     "042108012E0721080232",
+     "0D210801370000000000",
+     "0D210801370A21080033"
+    ],
+    "abs_7B0": [
+     "A320217600",
+     "A320217800",
+     "A320227600",
+     "A320227800"
+    ],
+    "engine_7E0": [
+     "D522603007",
+     "D522613007",
+     "F122607107",
+     "F122617107",
+     "FA22607007",
+     "FA22617007"
+    ],
+    "transmission_7E1": [
+     "1D86423000",
+     "1DF6423000",
+     "1E86423000",
+     "1E86463000",
+     "1EF6443000",
+     "1FF6423100"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_FORESTER_2022]"
+  },
+  {
+   "id": "SUBARU_FORESTER_HYBRID",
+   "names": [
+    "Subaru Forester Hybrid 2020"
+   ],
+   "firmware": {
+    "eps_746": [
+     "8DC20000"
+    ],
+    "fwdCamera_787": [
+     "000065591F402021"
+    ],
+    "abs_7B0": [
+     "A320195400"
+    ],
+    "engine_7E0": [
+     "D2A1607207"
+    ],
+    "transmission_7E1": [
+     "1BA7406100"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_FORESTER_HYBRID]"
+  },
+  {
+   "id": "SUBARU_FORESTER_PREGLOBAL",
+   "names": [
+    "Subaru Forester 2017-18"
+   ],
+   "firmware": {
+    "eps_746": [
+     "6DC01000",
+     "7DC01000"
+    ],
+    "fwdCamera_787": [
+     "000063E900000000",
+     "000063E91F402003",
+     "000064351F402009",
+     "000064D31F402009"
+    ],
+    "abs_7B0": [
+     "6D971440",
+     "7D971440"
+    ],
+    "engine_7E0": [
+     "A722403007",
+     "A722407007",
+     "A729A07107",
+     "BA22404007",
+     "BA22407007"
+    ],
+    "transmission_7E1": [
+     "1AF6466000",
+     "DAF2607000",
+     "DAF2608000",
+     "DAFDE08000",
+     "DCF2406000",
+     "DCF2606000",
+     "DCF2608000",
+     "DCF2608100"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_FORESTER_PREGLOBAL]"
+  },
+  {
+   "id": "SUBARU_IMPREZA",
+   "names": [
+    "Subaru Impreza 2017-19",
+    "Subaru Crosstrek 2018-19",
+    "Subaru XV 2018-19"
+   ],
+   "firmware": {
+    "eps_746": [
+     "7AC00000",
+     "7AC00400",
+     "7AC00800",
+     "7AC00A00",
+     "7AC00C00",
+     "8AC00000",
+     "8AC01000",
+     "9AC00800"
+    ],
+    "fwdCamera_787": [
+     "000063F400000000",
+     "000063F41F402007",
+     "0000642900000000",
+     "000064291F402007",
+     "0000646400000000",
+     "000064641F40200E",
+     "000064B51F40200E",
+     "000064DC00000000",
+     "000064DC1F40200E",
+     "000065021F402014",
+     "0000651C00000000",
+     "0000651C1F402014",
+     "0000652B00000000",
+     "0000652B1F402014",
+     "000065711F402022"
+    ],
+    "abs_7B0": [
+     "7A84199000",
+     "7A94089000",
+     "7A94089001",
+     "7A940C9000",
+     "7A940C9001",
+     "7A942E9000",
+     "7A943F9000",
+     "7A9C198001",
+     "A220183500",
+     "A220193300",
+     "A220193400",
+     "A220196000",
+     "A220203500"
+    ],
+    "engine_7E0": [
+     "AA00427507",
+     "AA01627407",
+     "AA01667207",
+     "AA21607507",
+     "AA21617507",
+     "AA21617607",
+     "AA21617707",
+     "AA21647107",
+     "AA21647307",
+     "AA21647407",
+     "AA61667307",
+     "BE21617307",
+     "BE21617407",
+     "BE61637207",
+     "C521607207",
+     "C521607307",
+     "C521617007",
+     "C521617207",
+     "C521617307",
+     "C521617507",
+     "C521647207",
+     "C521647307",
+     "CA01623007"
+    ],
+    "transmission_7E1": [
+     "E3D0083100",
+     "E3D5163100",
+     "E3D5463100",
+     "E3E5463100",
+     "E3F5060000",
+     "E3F5070000",
+     "E3F5430000",
+     "E3F5460000",
+     "E3F5470000",
+     "E4E5023100",
+     "E4E5063100",
+     "E4F5020000",
+     "E4F5070000",
+     "E5F5040000",
+     "E5F5240000",
+     "E5F5420000",
+     "E6D5043100"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_IMPREZA]"
+  },
+  {
+   "id": "SUBARU_IMPREZA_2020",
+   "names": [
+    "Subaru Impreza 2020-22",
+    "Subaru Crosstrek 2020-23",
+    "Subaru XV 2020-21"
+   ],
+   "firmware": {
+    "eps_746": [
+     "0AC00400",
+     "0AC00401",
+     "9AC00000",
+     "9AC00400",
+     "9AC00A01"
+    ],
+    "fwdCamera_787": [
+     "000065621F402022",
+     "0000657100000000",
+     "000065711F402022",
+     "0000658F00000000",
+     "0000658F1F402029",
+     "0000659200000000",
+     "000065A400000000",
+     "000065A41F402028"
+    ],
+    "abs_7B0": [
+     "A220193300",
+     "A220193400",
+     "A220206000",
+     "A220213300",
+     "A220213600",
+     "A220216000",
+     "A220216900"
+    ],
+    "engine_7E0": [
+     "CA21603007",
+     "CA21607007",
+     "CA21607407",
+     "CA21613007",
+     "CA21617007",
+     "CA21664007",
+     "CA21667007",
+     "CA61637007",
+     "CC21607007",
+     "CC21667007",
+     "CC22663007",
+     "E621604007",
+     "E621667007",
+     "E622663007",
+     "E622667007",
+     "F322664007",
+     "F322667007",
+     "F322667207"
+    ],
+    "transmission_7E1": [
+     "E615043200",
+     "E6F5040000",
+     "E6F5240000",
+     "E6F5443000",
+     "E7F5040000",
+     "E7F5443000",
+     "E7F6423000",
+     "E9F5220000",
+     "E9F5423000",
+     "E9F6423000",
+     "E9F6463000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_IMPREZA_2020]"
+  },
+  {
+   "id": "SUBARU_LEGACY",
+   "names": [
+    "Subaru Legacy 2020-22"
+   ],
+   "firmware": {
+    "eps_746": [
+     "9BC01100",
+     "9BC01102"
+    ],
+    "fwdCamera_787": [
+     "0000654A001F40201900",
+     "00006580001F40201900",
+     "0000659A000000000000"
+    ],
+    "abs_7B0": [
+     "A120200201",
+     "A120200202",
+     "A120200302",
+     "A120200303",
+     "A120200400",
+     "A120200401",
+     "A120200402"
+    ],
+    "engine_7E0": [
+     "BC22614007",
+     "DE22613007",
+     "DE2CA04007",
+     "E222613007",
+     "E222617007",
+     "E222617107",
+     "E22CA04007"
+    ],
+    "transmission_7E1": [
+     "A5F6054000",
+     "A5FEC74000",
+     "A7F6044000",
+     "A7FEC44000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_LEGACY]"
+  },
+  {
+   "id": "SUBARU_LEGACY_PREGLOBAL",
+   "names": [
+    "Subaru Legacy 2015-18"
+   ],
+   "firmware": {
+    "eps_746": [
+     "4BB00001",
+     "5BB00001",
+     "6BB00000"
+    ],
+    "fwdCamera_787": [
+     "000063941F401008",
+     "000063B71F401016",
+     "000063EC1F402004"
+    ],
+    "abs_7B0": [
+     "5B974400",
+     "5BBAC403",
+     "6B974400",
+     "6B9A4400",
+     "7B974400"
+    ],
+    "engine_7E0": [
+     "A022407107",
+     "A02B407007",
+     "AB2A407207",
+     "AB2B407007",
+     "B422403007"
+    ],
+    "transmission_7E1": [
+     "BDF2006000",
+     "BEF2007000",
+     "BEFBC07000",
+     "BFF2008000",
+     "BFFBC08000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_LEGACY_PREGLOBAL]"
+  },
+  {
+   "id": "SUBARU_OUTBACK",
+   "names": [
+    "Subaru Outback 2020-22"
+   ],
+   "firmware": {
+    "eps_746": [
+     "1BC01000",
+     "9BC01000",
+     "9BC01002",
+     "9BC02000"
+    ],
+    "fwdCamera_787": [
+     "0000654A000000000000",
+     "0000654A001F40201900",
+     "00006580001F40201900",
+     "0000659A000000000000",
+     "0000659A001F40203100"
+    ],
+    "abs_7B0": [
+     "A120200600",
+     "A120200601",
+     "A120200602",
+     "A120200603",
+     "A120200700",
+     "A120200701",
+     "A120200702",
+     "A120200703",
+     "A120200800",
+     "A120200801",
+     "A120200802",
+     "A120220900",
+     "A120220901"
+    ],
+    "engine_7E0": [
+     "BC22604007",
+     "BC22607107",
+     "BC2CA07107",
+     "BC2CA07507",
+     "DE22603007",
+     "DE2CA04007",
+     "E222603007",
+     "E222607007",
+     "E222607107",
+     "E222607407",
+     "E22CA04007",
+     "E22CA07007",
+     "E32CA04007"
+    ],
+    "transmission_7E1": [
+     "A5F6444000",
+     "A5FEF64000",
+     "A5FEF74000",
+     "A5FEF84000",
+     "A78EF43000",
+     "A7F6444000",
+     "A7FEF44000",
+     "A7FEF64000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_OUTBACK]"
+  },
+  {
+   "id": "SUBARU_OUTBACK_2023",
+   "names": [
+    "Subaru Outback 2023"
+   ],
+   "firmware": {
+    "eps_746": [
+     "2BC0101100",
+     "2BC0121100"
+    ],
+    "fwdCamera_787": [
+     "0921080436052108012F"
+    ],
+    "engine_7A2": [
+     "ED2CA07107",
+     "ED2CA27107"
+    ],
+    "transmission_7A3": [
+     "A88EF43100",
+     "A8FEF43100"
+    ],
+    "abs_7B0": [
+     "A120231400",
+     "A120231700"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_OUTBACK_2023]"
+  },
+  {
+   "id": "SUBARU_OUTBACK_PREGLOBAL",
+   "names": [
+    "Subaru Outback 2015-17"
+   ],
+   "firmware": {
+    "eps_746": [
+     "4BB00000",
+     "4BB00002",
+     "5BB00000",
+     "6BB00000",
+     "7BB00001"
+    ],
+    "fwdCamera_787": [
+     "000063901F40100E",
+     "0000639400000000",
+     "000063941F401008",
+     "000063B71F401016",
+     "000063D11F401017",
+     "000063EC1F402004"
+    ],
+    "abs_7B0": [
+     "5BBAAC03",
+     "5BF7AC00",
+     "5BF7AC03",
+     "5BF7BC03",
+     "6B97AC00",
+     "6B9AAC00",
+     "7B97AC00",
+     "7B9AAC00"
+    ],
+    "engine_7E0": [
+     "A022408007",
+     "A02A407107",
+     "A02A407507",
+     "A02B404007",
+     "A062417107",
+     "AB22404007",
+     "AB22407307",
+     "AB2A404007",
+     "AB2B404007",
+     "B422403007",
+     "B422407007",
+     "B422407207",
+     "B42B407007"
+    ],
+    "transmission_7E1": [
+     "BDF2406000",
+     "BDF2408100",
+     "BDFBE08000",
+     "BEF2407000",
+     "BEF2408000",
+     "BEFBE07000",
+     "BFE2408000",
+     "BFF2408000",
+     "BFFBE06200"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_OUTBACK_PREGLOBAL]"
+  },
+  {
+   "id": "SUBARU_OUTBACK_PREGLOBAL_2018",
+   "names": [
+    "Subaru Outback 2018-19"
+   ],
+   "firmware": {
+    "eps_746": [
+     "7BB00000",
+     "7BB00001"
+    ],
+    "fwdCamera_787": [
+     "000064661F40200A",
+     "0000649500000000",
+     "000064951F40200F",
+     "000064FE00000000",
+     "000064FE1F402015",
+     "000065191F402015"
+    ],
+    "abs_7B0": [
+     "8B97AC00",
+     "8B97BC00",
+     "8B99AC00",
+     "8B9AAC00",
+     "9B97AC00",
+     "9B97BE10",
+     "9B9AAC00"
+    ],
+    "engine_7E0": [
+     "B522405007",
+     "B522407007",
+     "B52B404007",
+     "B562403107",
+     "B571E04007",
+     "C422403007",
+     "C42B403007",
+     "C462407007"
+    ],
+    "transmission_7E1": [
+     "BBF2406000",
+     "BBFBE06000",
+     "BCAFE06000",
+     "BCE2408000",
+     "BCF2408000",
+     "BCF2408100",
+     "BCFBE06000",
+     "BCFBE08000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/subaru/fingerprints.py FW_VERSIONS[SUBARU_OUTBACK_PREGLOBAL_2018]"
+  }
+ ]
+}

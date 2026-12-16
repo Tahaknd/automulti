@@ -1,0 +1,267 @@
+{
+ "schema": 1,
+ "kind": "fw_fingerprints",
+ "title": "Nissan / Infiniti: model identification from control-unit firmware (opendbc)",
+ "notes": "Imported by tools/import_opendbc.py from opendbc (MIT) at commit 8dfad633185787d992a6a36338124e0620210083; see fingerprints/NOTICE.md. 4 models, 6 control units, 57 firmware answers. `firmware` values are the bytes after the query's `response` prefix, as opendbc stores them (hex). Matching rules: fingerprints/README.md and tools/fw_match.py. opendbc's coverage is mostly North-American 2016+ models with driver assistance; a car that is not listed is simply not recognised. Nothing here was verified on a car by AutoMulti.",
+ "default_source": "opendbc",
+ "sources": {
+  "opendbc": {
+   "name": "commaai/opendbc, opendbc/car/nissan/fingerprints.py and values.py (FW_QUERY_CONFIG) at commit 8dfad633185787d992a6a36338124e0620210083",
+   "url": "https://github.com/commaai/opendbc",
+   "license": "MIT",
+   "use": "data",
+   "retrieved": "2026-12-17"
+  }
+ },
+ "brand": "nissan",
+ "opendbc_brand": "nissan",
+ "makes": [
+  "Nissan",
+  "Infiniti"
+ ],
+ "queries": [
+  {
+   "key": "q0",
+   "request": "2183",
+   "response": "6183",
+   "prelude": [
+    "1081"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/nissan/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q1",
+   "request": "2183",
+   "response": "6183",
+   "prelude": [
+    "1081"
+   ],
+   "session": "default",
+   "rx_offset": 32,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/nissan/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q2",
+   "request": "2183",
+   "response": "6183",
+   "prelude": [
+    "10DA"
+   ],
+   "session": "non_default",
+   "rx_offset": 8,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/nissan/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q3",
+   "request": "22F188",
+   "response": "62F188",
+   "prelude": [],
+   "session": "default",
+   "rx_offset": 32,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/nissan/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q4",
+   "request": "22F188",
+   "response": "62F188",
+   "prelude": [],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/nissan/values.py FW_QUERY_CONFIG.requests"
+  }
+ ],
+ "ecus": [
+  {
+   "key": "fwdCamera_707",
+   "type": "fwdCamera",
+   "name": "Front camera",
+   "name_tr": "Ön kamera",
+   "tx": "707",
+   "rx": "70F",
+   "sub": null
+  },
+  {
+   "key": "abs_740",
+   "type": "abs",
+   "name": "ABS / stability control",
+   "name_tr": "ABS / denge kontrolü",
+   "tx": "740",
+   "rx": "748",
+   "sub": null
+  },
+  {
+   "key": "eps_742",
+   "type": "eps",
+   "name": "Electric power steering",
+   "name_tr": "Elektrikli direksiyon",
+   "tx": "742",
+   "rx": "74A",
+   "sub": null
+  },
+  {
+   "key": "combinationMeter_743",
+   "type": "combinationMeter",
+   "name": "Instrument cluster",
+   "name_tr": "Gösterge paneli",
+   "tx": "743",
+   "rx": "74B",
+   "sub": null
+  },
+  {
+   "key": "engine_7E0",
+   "type": "engine",
+   "name": "Engine",
+   "name_tr": "Motor",
+   "tx": "7E0",
+   "rx": "7E8",
+   "sub": null
+  },
+  {
+   "key": "gateway_18DAD0F1",
+   "type": "gateway",
+   "name": "Gateway",
+   "name_tr": "Ağ geçidi",
+   "tx": "18DAD0F1",
+   "rx": "18DAF1D0",
+   "sub": null
+  }
+ ],
+ "models": [
+  {
+   "id": "NISSAN_ALTIMA",
+   "names": [
+    "Nissan Altima 2019-24"
+   ],
+   "firmware": {
+    "fwdCamera_707": [
+     "3238344E383643413144"
+    ],
+    "eps_742": [
+     "3643413242A9410202473841383950393044364100000180",
+     "3643413243A9410202473841383950393044364100000180"
+    ],
+    "engine_7E0": [
+     "32333731303647553342",
+     "32333731303647563341",
+     "32333731303948453242"
+    ],
+    "gateway_18DAD0F1": [
+     "32383455323948453041",
+     "32383455323948463041"
+    ]
+   },
+   "source": "opendbc#opendbc/car/nissan/fingerprints.py FW_VERSIONS[NISSAN_ALTIMA]"
+  },
+  {
+   "id": "NISSAN_LEAF",
+   "names": [
+    "Nissan Leaf 2018-23"
+   ],
+   "firmware": {
+    "fwdCamera_707": [
+     "35534130414442041800000000005F2A3604946100000080",
+     "35534132414442041800000000005F2A3604946100000080",
+     "36574B3241444204180000000000523B3118991000000080",
+     "36574B3242444204180000000000523B3118991000000080",
+     "36574B3243444204180000000000523D3118991000000080"
+    ],
+    "abs_740": [
+     "34373636303553413143",
+     "34373636303553413744",
+     "34373636303553433244",
+     "343736363036574B3742",
+     "343736363036574B3942"
+    ],
+    "eps_742": [
+     "3553413241994105024E3132334615620000000000000080",
+     "3553413241B74105024E3132334615A20000000000000080",
+     "35534E3241B74105024E3132334615A20000000000000080",
+     "35534E3241B74105024E3132364615B20000000000000080"
+    ],
+    "gateway_18DAD0F1": [
+     "32383455323553413343",
+     "32383455323553503043",
+     "32383455323553503143",
+     "323834553236574B3041",
+     "323834553236574B3043"
+    ]
+   },
+   "source": "opendbc#opendbc/car/nissan/fingerprints.py FW_VERSIONS[NISSAN_LEAF]"
+  },
+  {
+   "id": "NISSAN_LEAF_IC",
+   "names": [
+    "NISSAN_LEAF_IC"
+   ],
+   "firmware": {
+    "fwdCamera_707": [
+     "35534831424442041800000000005F2D3F0491F200000080",
+     "35534833424442041800000000005F2D3F0491F200000080",
+     "35534834424442041800000000005F2D3F0491F200000080",
+     "35534B30414442041800000000005F2835079A5100000080"
+    ],
+    "abs_740": [
+     "34373636303553443244",
+     "34373636303553443245",
+     "34373636303553483144",
+     "34373636303553483744",
+     "34373636303553483745",
+     "343736363035534B3241"
+    ],
+    "eps_742": [
+     "3553483241994105024E3132334615810000000000000080",
+     "3553483241B74105024E3132334615A30000000000000080",
+     "3553483243B74105024E3132334615A30000000000000080",
+     "3553483341994105024E3132334615810000000000000080",
+     "3553483343B74105024E3132334615A30000000000000080",
+     "35534B3341994105024E3132334615750000000000000080"
+    ],
+    "gateway_18DAD0F1": [
+     "32383455323553463043",
+     "32383455323553483341",
+     "32383455323553483342",
+     "323834553235534B3244",
+     "32383455323553523042",
+     "32383455323553523043"
+    ]
+   },
+   "source": "opendbc#opendbc/car/nissan/fingerprints.py FW_VERSIONS[NISSAN_LEAF_IC]"
+  },
+  {
+   "id": "NISSAN_XTRAIL",
+   "names": [
+    "Nissan X-Trail 2017"
+   ],
+   "firmware": {
+    "fwdCamera_707": [
+     "3238344E383646523241"
+    ],
+    "abs_740": [
+     "364655304144110200026595658069512301000000000080",
+     "364655314244110200026595658069582301000000000080"
+    ],
+    "eps_742": [
+     "3646503241994105024E3132334618020000000000000080"
+    ],
+    "combinationMeter_743": [
+     "364652324118420517000000000000000000000000000080"
+    ],
+    "engine_7E0": [
+     "3646523941A0410604000000000000000000000000000080",
+     "3646553942A0410604000000000000000000000000000080"
+    ],
+    "gateway_18DAD0F1": [
+     "32383455323646523045"
+    ]
+   },
+   "source": "opendbc#opendbc/car/nissan/fingerprints.py FW_VERSIONS[NISSAN_XTRAIL]"
+  }
+ ]
+}
