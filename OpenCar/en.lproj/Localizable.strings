@@ -520,6 +520,10 @@
 "VAG_SYSTEM_NAME" = "System name";
 "VAG_SYSTEM_UNREADABLE" = "the module answered but did not give its name";
 "VAG_PART_NUMBER" = "Part number";
+/* Under a part number: where else this exact string has been written down. "%1$@" is a vehicle name,
+   "%2$lld" how many more. It says recorded, not identified — see FirmwareSightings.swift. */
+"FW_SEEN_ONE" = "opendbc recorded this part number on the %1$@ — on that car, not a reading of yours";
+"FW_SEEN_MORE" = "opendbc recorded this part number on the %1$@ and %2$lld other vehicles — on those cars, not a reading of yours";
 "VAG_SOFTWARE" = "Software";
 "VAG_HARDWARE" = "Hardware";
 "VAG_CODING" = "Coding";

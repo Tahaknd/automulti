@@ -520,6 +520,8 @@
 "VAG_SYSTEM_NAME" = "Sistem adı";
 "VAG_SYSTEM_UNREADABLE" = "modül cevap verdi ama adını vermedi";
 "VAG_PART_NUMBER" = "Parça numarası";
+"FW_SEEN_ONE" = "opendbc bu parça numarasını %1$@ aracında kaydetmiş — o araçta kayıtlı, seninkinin tespiti değil";
+"FW_SEEN_MORE" = "opendbc bu parça numarasını %1$@ ve %2$lld araçta daha kaydetmiş — o araçlarda kayıtlı, seninkinin tespiti değil";
 "VAG_SOFTWARE" = "Yazılım";
 "VAG_HARDWARE" = "Donanım";
 "VAG_CODING" = "Kodlama";
