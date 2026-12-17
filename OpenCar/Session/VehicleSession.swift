@@ -151,6 +151,9 @@ final class VehicleSession: ObservableObject {
     /// The model the last module scan's firmware answers point to (`FWFingerprint`); nil when the make has no
     /// fingerprints or no scan ran.
     @Published var modelMatch: FWFingerprint.Result?
+    /// The last CAN listen (`CANSignals`): broadcast frames heard on the OBD port, matched to a catalogue.
+    @Published var canReading: CANSignals.Reading?
+    @Published var canListening = false
     /// Whether a module scan was started in this session at all. Stays true once set, so a scan that found
     /// nothing or was cancelled still marks the session as having been scanned — which is what decides
     /// whether the shared payload carries a (possibly empty) `modules` array.
@@ -292,6 +295,7 @@ final class VehicleSession: ObservableObject {
         vagScanTask = nil
         vagModules = []
         modelMatch = nil
+        canReading = nil
         vagScanning = false
         vagProgress = nil
         vagNote = nil
@@ -1694,6 +1698,35 @@ final class VehicleSession: ObservableObject {
     /// Without a VIN there is no make to go by, so the generic ISO 14229 scan runs, not the VW-group one
     /// (whose catalogue and gateway list would be guesses about the car; AUD-54).
     var vagOtherMake: Bool { ScanFamily.of(vin: vin).map { $0 != .vag } ?? true }
+
+    /// Listens to the frames the car broadcasts by itself (`CANSignals`) and reads them with the package's CAN
+    /// catalogues. Nothing is sent to the car; the poll is paused for the few seconds it takes. Works on cars whose
+    /// powertrain CAN reaches the OBD port; a gatewayed car gives `noTraffic`.
+    func listenCAN() {
+        guard let a = adapter, isLive, a.isCAN, !vagScanning, !canListening, !watchingSignals else { return }
+        canListening = true
+        pollPaused = true
+        let brand = FWFingerprint.brand(vin: vin, manufacturer: vin.flatMap { VehicleID.vinFacts($0)?.manufacturer })
+        let width = a.headerLen
+        Task { @MainActor in
+            defer {
+                canListening = false
+                pollPaused = false
+            }
+            do {
+                let census = try await CANSignals.census(headerLen: width) { filter, mask in
+                    try await a.listen(filter: filter, mask: mask, seconds: CANSignals.windowSeconds)
+                }
+                let reading = CANSignals.read(census, brand: brand)
+                canReading = reading
+                log.record(.info, "CAN listen: \(reading.match.status.rawValue) \(reading.match.best ?? "-") "
+                           + "(\(reading.match.observed) ids, \(reading.windows) windows, \(reading.overflowed) overflowed)")
+            } catch {
+                log.record(.info, "CAN listen failed: \(error.localizedDescription)")
+                canReading = nil
+            }
+        }
+    }
 
     /// Runs the manufacturer (VAG) module scan: for each module in the catalogue (or, when `sweep` is set,
     /// every request id 0x700–0x775), probe `22 F197` to see whether anything is there, and if so read its

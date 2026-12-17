@@ -1063,3 +1063,10 @@
 "MODEL_MATCH_RECOGNISED" = "Model, kontrol ünitelerinin yazılımından tanındı: %1$@ (%2$d cevap karşılaştırıldı; parmak izleri opendbc'den).";
 "MODEL_MATCH_AMBIGUOUS" = "Kontrol ünitelerinin yazılımı birkaç modele uyuyor: %1$@ (%2$d cevap karşılaştırıldı; parmak izleri opendbc'den).";
 "MODEL_MATCH_NONE" = "Model, kontrol ünitelerinin yazılımından tanınamadı (%d cevap karşılaştırıldı). Parmak izi listesi çoğunlukla 2016 ve sonrası modelleri kapsıyor.";
+
+"CAN_LISTEN" = "CAN dinle (eski araçlar)";
+"CAN_LISTENING" = "Dinleniyor…";
+"CAN_LISTEN_NOTE" = "Aracın kendi kontrol ünitelerinin yayınladığı çerçeveleri (tekerlek hızları, direksiyon açısı, pedallar, vites, kapılar) dinler ve opendbc kataloglarıyla çözer. Araca hiçbir şey gönderilmez. Motor CAN hattı OBD soketine geliyorsa çalışır: kabaca 2005–2015 Toyota, Honda, Hyundai/Kia, Nissan, Subaru, Mazda, Ford, GM, VW PQ.";
+"CAN_LISTEN_MATCHED" = "CAN kataloğu %1$@: duyulan %3$d çerçeve kimliğinin %2$d tanesi biliniyor, %4$d değer. Sinyal adları opendbc'nin; AutoMulti tarafından araçta doğrulanmadı.";
+"CAN_LISTEN_NONE" = "%d çerçeve kimliği duyuldu ama bu araca uyan CAN kataloğu yok.";
+"CAN_LISTEN_NO_TRAFFIC" = "Hiçbir şey duyulmadı: bu aracın OBD soketinde yayın çerçevesi yok, genellikle merkezi gateway yüzünden. Bu normal, arıza değil.";
