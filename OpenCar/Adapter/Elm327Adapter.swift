@@ -1560,6 +1560,91 @@ actor Elm327Adapter {
         }
     }
 
+    /// The frames the car broadcasts by itself (`CANSignals`), heard with `ATMA` for `seconds` or until `maxFrames`.
+    /// Nothing is sent to the vehicle: every command here is adapter-local. `filter`/`mask` (`ATCF` / `ATCM`) keep a
+    /// clone's buffer from overflowing. Returns the frames heard and whether the buffer overflowed (`BUFFER FULL`).
+    /// Afterwards formatting, the receive filter and the broadcast header are back at their defaults.
+    func listen(filter: Int, mask: Int, seconds: TimeInterval,
+                maxFrames: Int = 600) async throws -> (frames: [(String, [UInt8])], overflow: Bool) {
+        guard isCAN else { throw TransportError.failed("listening to broadcast frames needs a CAN vehicle") }
+        let width = headerLen
+        await acquire()
+        defer { release() }
+        var frames: [(String, [UInt8])] = []
+        var overflow = false
+        do {
+            _ = try? await at("ATCSM1")  // silent monitoring where the chip knows it; a "?" is fine
+            try await atOK("ATCAF0")
+            try await atOK("ATCF" + String(format: "%0\(width)X", filter))
+            try await atOK("ATCM" + String(format: "%0\(width)X", mask))
+            log.log(.tx, "ATMA")
+            try await stream.write(Bytes.ascii("ATMA\r"))
+            let end = Date().addingTimeInterval(seconds)
+            var ended = false
+            while frames.count < maxFrames {
+                let left = end.timeIntervalSinceNow
+                if left <= 0 { break }
+                guard let raw = try? await stream.readUntil(0x0D, timeout: left) else { break }
+                let chunk = Bytes.asciiString(raw)
+                for line in ElmReply.lines(chunk.replacingOccurrences(of: ">", with: "")) {
+                    if line.uppercased().contains("BUFFER") { overflow = true }
+                    else if let f = CANSignals.frame(line, headerLen: width) { frames.append(f) }
+                }
+                if chunk.contains(">") { ended = true; break }  // monitoring stopped by itself
+            }
+            if !ended {
+                do {  // any character ends monitoring
+                    try await stream.write(Bytes.ascii(" "))
+                    _ = try await stream.readUntil(elmPrompt, timeout: 1.0)
+                } catch {
+                    outOfStep = true
+                }
+            }
+        } catch {
+            await endListen()
+            throw error
+        }
+        await endListen()
+        log.log(.info, "listen \(String(format: "%X/%X", filter, mask)): \(frames.count) frames\(overflow ? ", buffer full" : "")")
+        return (frames, overflow)
+    }
+
+    /// Raw frames off, receive filters (CRA and CF/CM) and the broadcast header back. Caller holds the queue.
+    private func endListen() async {
+        _ = try? await at("ATCAF1")
+        _ = try? await at("ATCRA")
+        await restoreBroadcast()
+    }
+
+    /// Model identification (`FWFingerprint`): one control unit's identification reads, nothing else — `22` with
+    /// one DID, KWP `1A`/`21` with an identifier, OBD `09` with an InfoType. Its own gate, in front of the policy
+    /// `transmit` applies, like `scanModule`.
+    func identificationReads(request: String, reply: String, reads: [[UInt8]],
+                             timeout: TimeInterval = 1.0) async throws -> [[EcuResponse]] {
+        for payload in reads where !FWFingerprint.isIdentificationRead(payload) {
+            throw TransportError.failed(
+                "\(Bytes.hex(payload)) is not an identification read and will not be sent")
+        }
+        guard fits(request), fits(reply) else {
+            throw TransportError.failed("the identification reads need ids of this bus's width (11- or 29-bit CAN)")
+        }
+        let module = Module(request: request, reply: reply)
+        await acquire()
+        defer { release() }
+        do {
+            try await setTarget(module, timeout: timeout)
+            var out: [[EcuResponse]] = []
+            for payload in reads {
+                out.append(try await scanRead(payload, module: module, timeout: timeout))
+            }
+            try await restoreScanState(extended: module.ext != nil)
+            return out
+        } catch {
+            try? await restoreScanState(extended: module.ext != nil)
+            throw error
+        }
+    }
+
     /// A module's presence probe and, when it is there, the rest of its reads, in one hold of the command
     /// queue and one set-up of the adapter: the probe goes out first, `isPresent` judges its answer, and
     /// only then are `reads` sent. Used by the VW-group scan, where a probe and a read each used to pay for

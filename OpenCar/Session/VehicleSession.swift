@@ -148,6 +148,12 @@ final class VehicleSession: ObservableObject {
     @Published var vagScanning = false
     @Published var vagProgress: (done: Int, total: Int)?
     @Published var vagNote: String?
+    /// The model the last module scan's firmware answers point to (`FWFingerprint`); nil when the make has no
+    /// fingerprints or no scan ran.
+    @Published var modelMatch: FWFingerprint.Result?
+    /// The last CAN listen (`CANSignals`): broadcast frames heard on the OBD port, matched to a catalogue.
+    @Published var canReading: CANSignals.Reading?
+    @Published var canListening = false
     /// Whether a module scan was started in this session at all. Stays true once set, so a scan that found
     /// nothing or was cancelled still marks the session as having been scanned — which is what decides
     /// whether the shared payload carries a (possibly empty) `modules` array.
@@ -288,6 +294,8 @@ final class VehicleSession: ObservableObject {
         vagScanTask?.cancel()
         vagScanTask = nil
         vagModules = []
+        modelMatch = nil
+        canReading = nil
         vagScanning = false
         vagProgress = nil
         vagNote = nil
@@ -1691,6 +1699,35 @@ final class VehicleSession: ObservableObject {
     /// (whose catalogue and gateway list would be guesses about the car; AUD-54).
     var vagOtherMake: Bool { ScanFamily.of(vin: vin).map { $0 != .vag } ?? true }
 
+    /// Listens to the frames the car broadcasts by itself (`CANSignals`) and reads them with the package's CAN
+    /// catalogues. Nothing is sent to the car; the poll is paused for the few seconds it takes. Works on cars whose
+    /// powertrain CAN reaches the OBD port; a gatewayed car gives `noTraffic`.
+    func listenCAN() {
+        guard let a = adapter, isLive, a.isCAN, !vagScanning, !canListening, !watchingSignals else { return }
+        canListening = true
+        pollPaused = true
+        let brand = FWFingerprint.brand(vin: vin, manufacturer: vin.flatMap { VehicleID.vinFacts($0)?.manufacturer })
+        let width = a.headerLen
+        Task { @MainActor in
+            defer {
+                canListening = false
+                pollPaused = false
+            }
+            do {
+                let census = try await CANSignals.census(headerLen: width) { filter, mask in
+                    try await a.listen(filter: filter, mask: mask, seconds: CANSignals.windowSeconds)
+                }
+                let reading = CANSignals.read(census, brand: brand)
+                canReading = reading
+                log.record(.info, "CAN listen: \(reading.match.status.rawValue) \(reading.match.best ?? "-") "
+                           + "(\(reading.match.observed) ids, \(reading.windows) windows, \(reading.overflowed) overflowed)")
+            } catch {
+                log.record(.info, "CAN listen failed: \(error.localizedDescription)")
+                canReading = nil
+            }
+        }
+    }
+
     /// Runs the manufacturer (VAG) module scan: for each module in the catalogue (or, when `sweep` is set,
     /// every request id 0x700–0x775), probe `22 F197` to see whether anything is there, and if so read its
     /// identity, part/software/hardware numbers, VIN, coding and fault memory. Read-only throughout — only
@@ -1715,7 +1752,11 @@ final class VehicleSession: ObservableObject {
         // A Renault or Dacia: after the generic addresses, the package's id pairs that scan walks past.
         let renault = !vw && RenaultECUs.applies(vin: vin) ? RenaultECUs.extra(headerLen: is29Bit ? 8 : 3) : []
         let renaultPairs = Set(renault.map { "\($0.req)>\($0.resp)" })
-        let catalogue = !vw ? VAGCatalog.generic(headerLen: is29Bit ? 8 : 3) + renault
+        // Another make with opendbc fingerprints: its known units (real reply ids, names) first, then the rest.
+        let fpBrand = FWFingerprint.brand(vin: vin, manufacturer: vin.flatMap { VehicleID.vinFacts($0)?.manufacturer })
+        let named = vw ? [] : FWFingerprint.namedModules(fpBrand, headerLen: is29Bit ? 8 : 3)
+        let namedReqs = Set(named.map(\.req))
+        let catalogue = !vw ? named + VAGCatalog.generic(headerLen: is29Bit ? 8 : 3).filter { !namedReqs.contains($0.req) } + renault
                             : (sweep ? VAGCatalog.sweep() : vagCatalog.modules)
         if !renault.isEmpty { log.record(.info, "Renault / Dacia: \(renault.count) more request / reply pairs from the data package") }
         let wide = sweep || !vw
@@ -1934,6 +1975,25 @@ final class VehicleSession: ObservableObject {
             }
             log.record(.info, "VAG module scan: \(present) module(s) answered of \(done) addresses"
                 + (answered.count <= 40 ? " (\(answered.joined(separator: " ")))" : ""))
+            if !Task.isCancelled, let fpBrand, let doc = FWFingerprint.brandFiles()[fpBrand] {
+                var observations = FWFingerprint.textObservations(doc, modules: vagModules)
+                let planned = FWFingerprint.plannedReads(doc, answered: Set(answered.map { $0.uppercased() }))
+                for read in planned where !Task.isCancelled {
+                    let answer = try? await a.identificationReads(request: read.unit.tx, reply: read.reply,
+                                                                  reads: [FWFingerprint.hexBytes(read.query.request)])
+                    // The final answer from the unit's reply id, past any "response pending" (7F xx 78).
+                    let payload = answer?.first?.last {
+                        $0.source.uppercased() == read.reply && !($0.payload.count >= 3 && $0.payload[0] == 0x7F && $0.payload[2] == 0x78)
+                    }?.payload
+                    if let o = FWFingerprint.observation(read.unit, read.query, answer: payload) { observations.append(o) }
+                }
+                var match = FWFingerprint.match(doc, observations, vin: vin)
+                match.requests = planned.count
+                match.observations = observations.count
+                modelMatch = match
+                log.record(.info, "model from firmware: \(match.status.rawValue) \(match.bestNames.joined(separator: " / ")) "
+                    + "(\(observations.count) answers, \(planned.count) identification reads)")
+            }
             if vw, !silent.isEmpty { log.record(.info, "silent addresses: \(silent.joined(separator: " "))") }
             pollPaused = false
             vagScanning = false

@@ -24,6 +24,19 @@ struct ModuleScanView: View {
     /// The series the car itself gave in the last scan; the typed code is only needed without it.
     @AppStorage(BMWCatalog.readSeriesKey) private var bmwSeriesRead = ""
 
+    /// What the firmware answers say about the model (`FWFingerprint`, opendbc's fingerprints).
+    static func modelText(_ m: FWFingerprint.Result) -> String {
+        switch m.status {
+        case .recognised:
+            return String(format: String(localized: "MODEL_MATCH_RECOGNISED"),
+                          m.candidates.first?.names.joined(separator: ", ") ?? "", m.observations)
+        case .ambiguous:
+            return String(format: String(localized: "MODEL_MATCH_AMBIGUOUS"), m.bestNames.joined(separator: " / "), m.observations)
+        case .none:
+            return String(format: String(localized: "MODEL_MATCH_NONE"), m.observations)
+        }
+    }
+
     var body: some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.section) {
@@ -36,6 +49,14 @@ struct ModuleScanView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .inset()
                 }
+
+                if let match = session.modelMatch, !session.vagScanning {
+                    Banner(message: Self.modelText(match), tone: Theme.inkSecondary,
+                           icon: match.status == .none ? "car" : "car.fill")
+                        .inset()
+                }
+
+                canSection
 
                 if session.vagOtherMake {
                     Banner(message: session.vin == nil ? String(localized: "VAG_SCAN_NO_VIN")
@@ -110,6 +131,56 @@ struct ModuleScanView: View {
 
     /// The VIN the modules reported (F190): it picks the platform for named coding bits.
     private var scanVIN: String? { session.vagModules.lazy.compactMap(\.vin).first }
+
+    static func canText(_ r: CANSignals.Reading) -> String {
+        switch r.match.status {
+        case .matched:
+            return String(format: String(localized: "CAN_LISTEN_MATCHED"), r.match.best ?? "",
+                          r.match.candidates.first?.hits ?? 0, r.match.observed, r.rows.count)
+        case .none:
+            return String(format: String(localized: "CAN_LISTEN_NONE"), r.match.observed)
+        case .noTraffic:
+            return String(localized: "CAN_LISTEN_NO_TRAFFIC")
+        }
+    }
+
+    static func canValue(_ row: CANSignals.Row) -> String {
+        let n = row.value == row.value.rounded() && abs(row.value) < 1e15 ? String(Int64(row.value))
+                                                                          : String(format: "%.3f", row.value)
+        if let text = row.text { return "\(text) (\(n))" }
+        if let unit = row.unit, unit != "tbd" { return "\(n) \(unit)" }
+        return n
+    }
+
+    /// Listening to the car's own broadcast frames (older cars without a gateway).
+    @ViewBuilder private var canSection: some View {
+        if session.isLive, !session.vagScanning {
+            VStack(alignment: .leading, spacing: 8) {
+                Button(session.canListening ? "CAN_LISTENING" : "CAN_LISTEN") { session.listenCAN() }
+                    .buttonStyle(SecondaryButton())
+                    .disabled(session.canListening || session.watchingSignals)
+                if let r = session.canReading {
+                    Banner(message: Self.canText(r), tone: Theme.inkSecondary,
+                           icon: r.match.status == .matched ? "antenna.radiowaves.left.and.right" : "info.circle.fill")
+                    ForEach(r.rows, id: \.key) { row in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(row.message) · \(row.signal)")
+                                .font(.text(.footnote))
+                                .foregroundStyle(Theme.inkSecondary)
+                            Spacer()
+                            Text(Self.canValue(row)).font(.text(.footnote)).monospacedDigit()
+                        }
+                    }
+                } else {
+                    Text("CAN_LISTEN_NOTE")
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .inset()
+        }
+    }
 
     @ViewBuilder private var controls: some View {
         VStack(spacing: 10) {

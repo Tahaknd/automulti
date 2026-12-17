@@ -1,0 +1,621 @@
+{
+ "schema": 1,
+ "kind": "fw_fingerprints",
+ "title": "Ford / Lincoln: model identification from control-unit firmware (opendbc)",
+ "notes": "Imported by tools/import_opendbc.py from opendbc (MIT) at commit 8dfad633185787d992a6a36338124e0620210083; see fingerprints/NOTICE.md. 11 models, 7 control units, 116 firmware answers. `firmware` values are the bytes after the query's `response` prefix, as opendbc stores them (hex). Matching rules: fingerprints/README.md and tools/fw_match.py. opendbc's coverage is mostly North-American 2016+ models with driver assistance; a car that is not listed is simply not recognised. Nothing here was verified on a car by AutoMulti.",
+ "default_source": "opendbc",
+ "sources": {
+  "opendbc": {
+   "name": "commaai/opendbc, opendbc/car/ford/fingerprints.py and values.py (FW_QUERY_CONFIG) at commit 8dfad633185787d992a6a36338124e0620210083",
+   "url": "https://github.com/commaai/opendbc",
+   "license": "MIT",
+   "use": "data",
+   "retrieved": "2026-12-17"
+  }
+ },
+ "brand": "ford",
+ "opendbc_brand": "ford",
+ "makes": [
+  "Ford",
+  "Lincoln"
+ ],
+ "queries": [
+  {
+   "key": "q0",
+   "request": "22F188",
+   "response": "62F188",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "abs",
+    "debug",
+    "engine",
+    "eps",
+    "fwdCamera",
+    "fwdRadar",
+    "shiftByWire"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q1",
+   "request": "22DE00",
+   "response": "62DE00",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "debug",
+    "eps",
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q2",
+   "request": "22DE01",
+   "response": "62DE01",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "abs",
+    "debug",
+    "eps"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q3",
+   "request": "22DE02",
+   "response": "62DE02",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "abs",
+    "debug",
+    "eps"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q4",
+   "request": "22DE03",
+   "response": "62DE03",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "debug",
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q5",
+   "request": "22DE04",
+   "response": "62DE04",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "debug"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q6",
+   "request": "22DE05",
+   "response": "62DE05",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "debug"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q7",
+   "request": "22DE06",
+   "response": "62DE06",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "debug"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q8",
+   "request": "22DE07",
+   "response": "62DE07",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "debug"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q9",
+   "request": "22DE08",
+   "response": "62DE08",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "debug"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q10",
+   "request": "22DE0F",
+   "response": "62DE0F",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "debug",
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q11",
+   "request": "22DE11",
+   "response": "62DE11",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q12",
+   "request": "22DE13",
+   "response": "62DE13",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  },
+  {
+   "key": "q13",
+   "request": "22DE14",
+   "response": "62DE14",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [
+    "fwdCamera"
+   ],
+   "source": "opendbc#opendbc/car/ford/values.py FW_QUERY_CONFIG.requests"
+  }
+ ],
+ "ecus": [
+  {
+   "key": "fwdCamera_706",
+   "type": "fwdCamera",
+   "name": "Front camera",
+   "name_tr": "Ön kamera",
+   "tx": "706",
+   "rx": "70E",
+   "sub": null
+  },
+  {
+   "key": "eps_730",
+   "type": "eps",
+   "name": "Electric power steering",
+   "name_tr": "Elektrikli direksiyon",
+   "tx": "730",
+   "rx": "738",
+   "sub": null
+  },
+  {
+   "key": "shiftByWire_732",
+   "type": "shiftByWire",
+   "name": "Shift-by-wire",
+   "name_tr": "Elektronik vites seçici",
+   "tx": "732",
+   "rx": "73A",
+   "sub": null
+  },
+  {
+   "key": "abs_760",
+   "type": "abs",
+   "name": "ABS / stability control",
+   "name_tr": "ABS / denge kontrolü",
+   "tx": "760",
+   "rx": "768",
+   "sub": null
+  },
+  {
+   "key": "fwdRadar_764",
+   "type": "fwdRadar",
+   "name": "Front radar",
+   "name_tr": "Ön radar",
+   "tx": "764",
+   "rx": "76C",
+   "sub": null
+  },
+  {
+   "key": "debug_7D0",
+   "type": "debug",
+   "name": "Debug unit",
+   "name_tr": "Hata ayıklama ünitesi",
+   "tx": "7D0",
+   "rx": "7D8",
+   "sub": null
+  },
+  {
+   "key": "engine_7E0",
+   "type": "engine",
+   "name": "Engine",
+   "name_tr": "Motor",
+   "tx": "7E0",
+   "rx": "7E8",
+   "sub": null
+  }
+ ],
+ "models": [
+  {
+   "id": "FORD_BRONCO_SPORT_MK1",
+   "names": [
+    "Ford Bronco Sport 2021-24"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4D3150542D3134463339372D414300000000000000000000",
+     "4D3150542D3134463339372D414400000000000000000000"
+    ],
+    "eps_730": [
+     "4C5836432D3134443030332D414800000000000000000000",
+     "4C5836432D3134443030332D414B00000000000000000000",
+     "4C5836432D3134443030332D414C00000000000000000000"
+    ],
+    "abs_760": [
+     "4C5836432D32443035332D52440000000000000000000000",
+     "4C5836432D32443035332D52450000000000000000000000",
+     "4C5836432D32443035332D52460000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4C4235542D3134443034392D414200000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_BRONCO_SPORT_MK1]"
+  },
+  {
+   "id": "FORD_ESCAPE_MK4",
+   "names": [
+    "Ford Escape 2020-22",
+    "Ford Kuga 2020-23",
+    "Ford Escape Hybrid 2020-22",
+    "Ford Escape Plug-in Hybrid 2020-22",
+    "Ford Kuga Hybrid 2020-23",
+    "Ford Kuga Plug-in Hybrid 2020-23"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4C4A36542D3134463339372D414400000000000000000000",
+     "4C4A36542D3134463339372D414500000000000000000000",
+     "4C5634542D3134463339372D474700000000000000000000"
+    ],
+    "eps_730": [
+     "4C5836432D3134443030332D414600000000000000000000",
+     "4C5836432D3134443030332D414800000000000000000000",
+     "4C5836432D3134443030332D414B00000000000000000000",
+     "4C5836432D3134443030332D414C00000000000000000000"
+    ],
+    "abs_760": [
+     "4C5836432D32443035332D4E530000000000000000000000",
+     "4C5836432D32443035332D4E540000000000000000000000",
+     "4C5836432D32443035332D4E590000000000000000000000",
+     "4C5836432D32443035332D53410000000000000000000000",
+     "4C5836432D32443035332D53440000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4C4235542D3134443034392D414200000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_ESCAPE_MK4]"
+  },
+  {
+   "id": "FORD_ESCAPE_MK4_5",
+   "names": [
+    "Ford Escape 2023-24",
+    "Ford Kuga Hybrid 2024",
+    "Ford Kuga Plug-in Hybrid 2024",
+    "Ford Escape Hybrid 2023-24",
+    "Ford Escape Plug-in Hybrid 2023-24"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "504A36542D3134483130322D41424C000000000000000000"
+    ],
+    "eps_730": [
+     "505A31312D3134443030332D454100000000000000000000"
+    ],
+    "abs_760": [
+     "505A31432D32443035332D454A0000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4D4C33542D3134443034392D414C00000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_ESCAPE_MK4_5]"
+  },
+  {
+   "id": "FORD_EXPEDITION_MK4",
+   "names": [
+    "Ford Expedition 2022-24"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4D4C33542D3134483130322D414254000000000000000000"
+    ],
+    "eps_730": [
+     "4E4C31342D3134443030332D414500000000000000000000"
+    ],
+    "abs_760": [
+     "524C31342D32443035332D41410000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4D4C33542D3134443034392D414C00000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_EXPEDITION_MK4]"
+  },
+  {
+   "id": "FORD_EXPLORER_MK6",
+   "names": [
+    "Ford Explorer 2020-24",
+    "Lincoln Aviator 2020-24",
+    "Ford Explorer Hybrid 2020-24",
+    "Lincoln Aviator Plug-in Hybrid 2020-24"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4C4235542D3134463339372D414400000000000000000000",
+     "4C4235542D3134463339372D414500000000000000000000",
+     "4C4235542D3134463339372D414600000000000000000000",
+     "4C4335542D3134463339372D414500000000000000000000",
+     "4C4335542D3134463339372D414800000000000000000000"
+    ],
+    "eps_730": [
+     "4C314D432D3134443030332D414A00000000000000000000",
+     "4C314D432D3134443030332D414B00000000000000000000",
+     "4C314D432D3134443030332D414C00000000000000000000",
+     "4D314D432D3134443030332D414200000000000000000000",
+     "4D314D432D3134443030332D414300000000000000000000",
+     "50314D432D3134443030332D414100000000000000000000"
+    ],
+    "abs_760": [
+     "4C314D432D32443035332D414A0000000000000000000000",
+     "4C314D432D32443035332D42410000000000000000000000",
+     "4C314D432D32443035332D42420000000000000000000000",
+     "4C314D432D32443035332D42440000000000000000000000",
+     "4C314D432D32443035332D42460000000000000000000000",
+     "4C314D432D32443035332D424A0000000000000000000000",
+     "4C314D432D32443035332D4B420000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4C4235542D3134443034392D414200000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_EXPLORER_MK6]"
+  },
+  {
+   "id": "FORD_FOCUS_MK4",
+   "names": [
+    "Ford Focus 2018-22",
+    "Ford Focus Hybrid 2018-22"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4A5837542D3134463339372D414800000000000000000000",
+     "4E3142542D3134463339372D414100000000000000000000"
+    ],
+    "eps_730": [
+     "4A5836432D3134443030332D414800000000000000000000",
+     "4E5836432D3134443030332D414C00000000000000000000"
+    ],
+    "abs_760": [
+     "4A5836312D32443035332D434A0000000000000000000000",
+     "4C5836312D32443035332D41440000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4A5837542D3134443034392D414300000000000000000000",
+     "4A5837542D3134443034392D414400000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_FOCUS_MK4]"
+  },
+  {
+   "id": "FORD_F_150_LIGHTNING_MK1",
+   "names": [
+    "FORD_F_150_LIGHTNING_MK1"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4D4C33542D3134483130322D414254000000000000000000",
+     "524A36542D3134483130322D41434A000000000000000000",
+     "524A36542D3134483130322D424243000000000000000000"
+    ],
+    "eps_730": [
+     "524C33382D3134443030332D414100000000000000000000"
+    ],
+    "abs_760": [
+     "504C33382D32443035332D41410000000000000000000000",
+     "524C33382D32443035332D42440000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4D4C33542D3134443034392D414C00000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_F_150_LIGHTNING_MK1]"
+  },
+  {
+   "id": "FORD_F_150_MK14",
+   "names": [
+    "Ford F-150 2021-23",
+    "Ford F-150 Hybrid 2021-23"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4D4C33542D3134483130322D414252000000000000000000",
+     "4D4C33542D3134483130322D414253000000000000000000",
+     "4D4C33542D3134483130322D414254000000000000000000",
+     "4D4C33542D3134483130322D414341000000000000000000",
+     "504A36542D3134483130322D41424A000000000000000000",
+     "504A36542D3134483130322D414253000000000000000000",
+     "524A36542D3134483130322D41434A000000000000000000",
+     "524A36542D3134483130322D424243000000000000000000"
+    ],
+    "eps_730": [
+     "4D4C33562D3134443030332D424100000000000000000000",
+     "4D4C33562D3134443030332D424300000000000000000000",
+     "4D4C33562D3134443030332D424400000000000000000000"
+    ],
+    "abs_760": [
+     "4D4C33342D32443035332D414A0000000000000000000000",
+     "4E4C33342D32443035332D43410000000000000000000000",
+     "504C33342D32443035332D43410000000000000000000000",
+     "504C33342D32443035332D43430000000000000000000000",
+     "504C33342D32443035332D43440000000000000000000000",
+     "504C33562D32443035332D42410000000000000000000000",
+     "504C33562D32443035332D42420000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4D4C33542D3134443034392D414800000000000000000000",
+     "4D4C33542D3134443034392D414B00000000000000000000",
+     "4D4C33542D3134443034392D414C00000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_F_150_MK14]"
+  },
+  {
+   "id": "FORD_MAVERICK_MK1",
+   "names": [
+    "Ford Maverick 2022",
+    "Ford Maverick 2023-24",
+    "Ford Maverick Hybrid 2022",
+    "Ford Maverick Hybrid 2023-24"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4E5A36542D3134463339372D414300000000000000000000"
+    ],
+    "eps_730": [
+     "4E5A36432D3134443030332D414B00000000000000000000",
+     "4E5A36432D3134443030332D414C00000000000000000000"
+    ],
+    "abs_760": [
+     "4E5A36432D32443035332D41450000000000000000000000",
+     "4E5A36432D32443035332D41460000000000000000000000",
+     "4E5A36432D32443035332D41470000000000000000000000",
+     "505A36432D32443035332D45440000000000000000000000",
+     "505A36432D32443035332D45450000000000000000000000",
+     "505A36432D32443035332D45460000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4E5A36542D3134443034392D414100000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_MAVERICK_MK1]"
+  },
+  {
+   "id": "FORD_MUSTANG_MACH_E_MK1",
+   "names": [
+    "Ford Mustang Mach-E 2021-24"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "4D4C33542D3134483130322D414253000000000000000000",
+     "524A36542D3134483130322D424145000000000000000000",
+     "524A36542D3134483130322D424148000000000000000000"
+    ],
+    "eps_730": [
+     "4C4A39432D3134443030332D414D00000000000000000000",
+     "4C4A39432D3134443030332D434300000000000000000000",
+     "4C4A39432D3134443030332D464100000000000000000000",
+     "4C4A39432D3134443030332D474100000000000000000000",
+     "4C4A39432D3134443030332D484100000000000000000000"
+    ],
+    "abs_760": [
+     "4C4B39432D32443035332D434B0000000000000000000000",
+     "4C4B39432D32443035332D434E0000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4D4C33542D3134443034392D414C00000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_MUSTANG_MACH_E_MK1]"
+  },
+  {
+   "id": "FORD_RANGER_MK2",
+   "names": [
+    "Ford Ranger 2024"
+   ],
+   "firmware": {
+    "fwdCamera_706": [
+     "504A36542D3134483130322D41424A000000000000000000",
+     "524A36542D3134483130322D424242000000000000000000"
+    ],
+    "eps_730": [
+     "4E4233432D3134443030332D414200000000000000000000",
+     "4E4C31342D3134443030332D414500000000000000000000",
+     "524233432D3134443030332D414100000000000000000000"
+    ],
+    "abs_760": [
+     "504233432D32443035332D5A440000000000000000000000",
+     "504233432D32443035332D5A470000000000000000000000",
+     "504233432D32443035332D5A4A0000000000000000000000",
+     "524233432D32443035332D414B0000000000000000000000"
+    ],
+    "fwdRadar_764": [
+     "4D4C33542D3134443034392D414C00000000000000000000"
+    ]
+   },
+   "source": "opendbc#opendbc/car/ford/fingerprints.py FW_VERSIONS[FORD_RANGER_MK2]"
+  }
+ ]
+}

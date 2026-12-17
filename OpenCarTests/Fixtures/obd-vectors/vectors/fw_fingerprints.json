@@ -1,0 +1,395 @@
+{
+ "schema": 1,
+ "kind": "vectors",
+ "title": "Model identification from firmware answers (tools/fw_match.py)",
+ "notes": "Each vector names a fingerprints/<file>.json, the observations (tx, sub, data hex or text) and optionally a VIN, and the expected status, best models and first candidate. Both apps run these with their own matcher.",
+ "target": "fingerprints",
+ "sources": {
+  "own": {
+   "name": "AutoMulti: vectors built from the opendbc-derived fingerprint files with tools/fw_match.py",
+   "url": "https://automulti.com",
+   "license": "same as the package",
+   "use": "own"
+  }
+ },
+ "vectors": [
+  {
+   "note": "VW Golf Mk7: every unit answers 22 F187 F189 F182 exactly as stored",
+   "file": "vag",
+   "observations": [
+    {
+     "tx": "712",
+     "sub": null,
+     "data": "F1873351303930393134344620F18935303433F1820536314130313631324130"
+    },
+    {
+     "tx": "715",
+     "sub": null,
+     "data": "F1873551303935393635354141F18930333836F1821131343133303031313133313230303433313134333137313231433131314339313133"
+    },
+    {
+     "tx": "757",
+     "sub": null,
+     "data": "F1873551303930373536374720F18930333930F182013031"
+    },
+    {
+     "tx": "7E0",
+     "sub": null,
+     "data": "F1873034453930363031364120F18937363937"
+    },
+    {
+     "tx": "7E1",
+     "sub": null,
+     "data": "F1873039473932373734394150F18932393433"
+    }
+   ],
+   "expect": {
+    "status": "recognised",
+    "best": [
+     "VOLKSWAGEN_GOLF_MK7"
+    ],
+    "first": {
+     "id": "VOLKSWAGEN_GOLF_MK7",
+     "matched": [
+      {
+       "ecu": "engine_7E0",
+       "how": "exact"
+      },
+      {
+       "ecu": "eps_712",
+       "how": "exact"
+      },
+      {
+       "ecu": "fwdRadar_757",
+       "how": "exact"
+      },
+      {
+       "ecu": "srs_715",
+       "how": "exact"
+      },
+      {
+       "ecu": "transmission_7E1",
+       "how": "exact"
+      }
+     ],
+     "mismatched": [],
+     "vin": false
+    }
+   }
+  },
+  {
+   "note": "VW: only the engine part number read with 22 F187 (module scan), token match",
+   "file": "vag",
+   "observations": [
+    {
+     "tx": "7E0",
+     "text": "04E906016A"
+    }
+   ],
+   "expect": {
+    "status": "recognised",
+    "best": [
+     "VOLKSWAGEN_GOLF_MK7"
+    ],
+    "first": {
+     "id": "VOLKSWAGEN_GOLF_MK7",
+     "matched": [
+      {
+       "ecu": "engine_7E0",
+       "how": "part_number"
+      }
+     ],
+     "mismatched": [],
+     "vin": false
+    }
+   }
+  },
+  {
+   "note": "VW: engine and gearbox part numbers",
+   "file": "vag",
+   "observations": [
+    {
+     "tx": "7E0",
+     "text": "04E906016A "
+    },
+    {
+     "tx": "7E1",
+     "text": "09G927749AP"
+    }
+   ],
+   "expect": {
+    "status": "recognised",
+    "best": [
+     "VOLKSWAGEN_GOLF_MK7"
+    ],
+    "first": {
+     "id": "VOLKSWAGEN_GOLF_MK7",
+     "matched": [
+      {
+       "ecu": "engine_7E0",
+       "how": "part_number"
+      },
+      {
+       "ecu": "transmission_7E1",
+       "how": "part_number"
+      }
+     ],
+     "mismatched": [],
+     "vin": false
+    }
+   }
+  },
+  {
+   "note": "VW: VIN chassis code only (WVW + AU = Golf Mk7)",
+   "file": "vag",
+   "observations": [],
+   "vin": "WVWZZZAUZHW000001",
+   "expect": {
+    "status": "recognised",
+    "best": [
+     "VOLKSWAGEN_GOLF_MK7"
+    ],
+    "first": {
+     "id": "VOLKSWAGEN_GOLF_MK7",
+     "matched": [],
+     "mismatched": [],
+     "vin": true
+    }
+   }
+  },
+  {
+   "note": "VW: engine answers something no model lists",
+   "file": "vag",
+   "observations": [
+    {
+     "tx": "7E0",
+     "data": "F187303030303030303030303030F18930303031"
+    }
+   ],
+   "expect": {
+    "status": "none",
+    "best": [],
+    "first": null
+   }
+  },
+  {
+   "note": "VW: an address no fingerprint uses is ignored",
+   "file": "vag",
+   "observations": [
+    {
+     "tx": "710",
+     "text": "5WA907530AB"
+    }
+   ],
+   "expect": {
+    "status": "none",
+    "best": [],
+    "first": null
+   }
+  },
+  {
+   "note": "VW: a gearbox part number several models share",
+   "file": "vag",
+   "observations": [
+    {
+     "tx": "7E1",
+     "text": "0D9300041H"
+    }
+   ],
+   "expect": {
+    "status": "ambiguous",
+    "best": [
+     "SKODA_OCTAVIA_MK3",
+     "SKODA_SUPERB_MK3",
+     "VOLKSWAGEN_GOLF_MK7",
+     "VOLKSWAGEN_PASSAT_MK8"
+    ],
+    "first": {
+     "id": "SKODA_OCTAVIA_MK3",
+     "matched": [
+      {
+       "ecu": "transmission_7E1",
+       "how": "part_number"
+      }
+     ],
+     "mismatched": [],
+     "vin": false
+    }
+   }
+  },
+  {
+   "note": "Toyota LEXUS_CTH: answers incl. sub-addressed units behind 750",
+   "file": "toyota",
+   "observations": [
+    {
+     "tx": "750",
+     "sub": "0F",
+     "data": "38383231463437303233303000000000"
+    },
+    {
+     "tx": "750",
+     "sub": "6D",
+     "data": "38363436463736303132303000000000"
+    },
+    {
+     "tx": "791",
+     "sub": null,
+     "data": "38383135313736303230303000000000"
+    },
+    {
+     "tx": "7B0",
+     "sub": null,
+     "data": "46313532363736313434000000000000"
+    },
+    {
+     "tx": "7E0",
+     "sub": null,
+     "data": "023337363431303030000000000000000041343730313030300000000000000000"
+    }
+   ],
+   "expect": {
+    "status": "recognised",
+    "best": [
+     "LEXUS_CTH"
+    ],
+    "first": {
+     "id": "LEXUS_CTH",
+     "matched": [
+      {
+       "ecu": "abs_7B0",
+       "how": "exact"
+      },
+      {
+       "ecu": "dsu_791",
+       "how": "exact"
+      },
+      {
+       "ecu": "engine_7E0",
+       "how": "exact"
+      },
+      {
+       "ecu": "fwdCamera_750_6D",
+       "how": "exact"
+      },
+      {
+       "ecu": "fwdRadar_750_0F",
+       "how": "exact"
+      }
+     ],
+     "mismatched": [],
+     "vin": false
+    }
+   }
+  },
+  {
+   "note": "Honda ACURA_ADX: includes 29-bit units",
+   "file": "honda",
+   "observations": [
+    {
+     "tx": "18da1ef1",
+     "sub": null,
+     "data": "32383130312d36564d2d413032300000"
+    },
+    {
+     "tx": "18da28f1",
+     "sub": null,
+     "data": "35373131342d3342482d413032300000"
+    },
+    {
+     "tx": "18da2bf1",
+     "sub": null,
+     "data": "34363131342d3342482d413032300000"
+    },
+    {
+     "tx": "18da30f1",
+     "sub": null,
+     "data": "33393939302d3342482d413032300000"
+    },
+    {
+     "tx": "18da53f1",
+     "sub": null,
+     "data": "37373935392d3342482d413833300000"
+    },
+    {
+     "tx": "18dab0f1",
+     "sub": null,
+     "data": "38533130322d3342482d413032300000"
+    },
+    {
+     "tx": "18daeff1",
+     "sub": null,
+     "data": "33383839372d3342482d413332300000"
+    }
+   ],
+   "expect": {
+    "status": "recognised",
+    "best": [
+     "ACURA_ADX"
+    ],
+    "first": {
+     "id": "ACURA_ADX",
+     "matched": [
+      {
+       "ecu": "electricBrakeBooster_18DA2BF1",
+       "how": "exact"
+      },
+      {
+       "ecu": "eps_18DA30F1",
+       "how": "exact"
+      },
+      {
+       "ecu": "fwdRadar_18DAB0F1",
+       "how": "exact"
+      },
+      {
+       "ecu": "gateway_18DAEFF1",
+       "how": "exact"
+      },
+      {
+       "ecu": "srs_18DA53F1",
+       "how": "exact"
+      },
+      {
+       "ecu": "transmission_18DA1EF1",
+       "how": "exact"
+      },
+      {
+       "ecu": "vsa_18DA28F1",
+       "how": "exact"
+      }
+     ],
+     "mismatched": [],
+     "vin": false
+    }
+   }
+  },
+  {
+   "note": "Subaru: one binary answer (no tokens), exact only",
+   "file": "subaru",
+   "observations": [
+    {
+     "tx": "746",
+     "sub": null,
+     "data": "05C0D000"
+    }
+   ],
+   "expect": {
+    "status": "recognised",
+    "best": [
+     "SUBARU_ASCENT"
+    ],
+    "first": {
+     "id": "SUBARU_ASCENT",
+     "matched": [
+      {
+       "ecu": "eps_746",
+       "how": "exact"
+      }
+     ],
+     "mismatched": [],
+     "vin": false
+    }
+   }
+  }
+ ]
+}
