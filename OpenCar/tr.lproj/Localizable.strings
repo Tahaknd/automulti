@@ -1060,3 +1060,9 @@
 "CLUTCH_ROW_22107E" = "2. kavrama: koruma devreye girdi";
 "CLUTCH_ROW_22102B" = "1. kavrama: şu anki sıcaklık";
 "CLUTCH_ROW_22102C" = "2. kavrama: şu anki sıcaklık";
+
+/* Session report: values read from the car (share v4) */
+"REPORT_CAR_READS" = "Araçtan okunanlar";
+"REPORT_READ_CLUTCH_HEALTH" = "Kavrama sağlığı";
+"REPORT_READ_BRAND_READ" = "Marka modülü okuması";
+"REPORT_READ_MODULE_SCAN" = "Modül taraması";

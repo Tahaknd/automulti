@@ -1060,3 +1060,9 @@
 "CLUTCH_ROW_22107E" = "Clutch 2: protection function engaged";
 "CLUTCH_ROW_22102B" = "Clutch 1: temperature now";
 "CLUTCH_ROW_22102C" = "Clutch 2: temperature now";
+
+/* Session report: values read from the car (share v4) */
+"REPORT_CAR_READS" = "Read from the car";
+"REPORT_READ_CLUTCH_HEALTH" = "Clutch health";
+"REPORT_READ_BRAND_READ" = "Brand module read";
+"REPORT_READ_MODULE_SCAN" = "Module scan";

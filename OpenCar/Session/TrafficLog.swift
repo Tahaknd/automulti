@@ -32,8 +32,18 @@ final class TrafficLog: ObservableObject {
     private let headLimit = 5000
     private let tailLimit = 93_000
 
+    /// Every line of the current contact on disk, whole (`TrafficSpool`): what the head/tail above cannot keep.
+    private(set) var spool: TrafficSpool?
+
+    /// A new contact: its own spool file, named for now; `VehicleSession` renames it to the stored session.
+    func startSpool() {
+        spool?.close()
+        spool = TrafficSpool(name: UUID().uuidString)
+    }
+
     func record(_ direction: TrafficLine.Direction, _ text: String) {
         let line = TrafficLine(at: Date(), direction: direction, text: text)
+        spool?.append(at: line.at, dir: direction.rawValue, text: text)
         lines.append(line)
         if lines.count > limit { lines.removeFirst(lines.count - limit) }
         if head.count < headLimit {
@@ -57,6 +67,8 @@ final class TrafficLog: ObservableObject {
     }
 
     func clear() {
+        spool?.close()
+        spool = nil
         lines.removeAll()
         head.removeAll()
         tail.removeAll()

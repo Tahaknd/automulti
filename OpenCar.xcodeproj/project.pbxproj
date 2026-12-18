@@ -17,6 +17,8 @@
 		0873E5F6D947C56131FC3943 /* DTCTitleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EAFF032611F8D7BEE150FC9 /* DTCTitleStore.swift */; };
 		0A32B15F2158B877B4C08EFB /* vag-module-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 6F111A45994BDAC63BE88D98 /* vag-module-catalog.json */; };
 		0B1498EE2A8C02A774181F0E /* SharePending.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47F17AC3C3212F8F4DBF4260 /* SharePending.swift */; };
+		386111859A5724BCEC9F3792 /* SessionReadings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35A12FB7FFA136370A8EC807 /* SessionReadings.swift */; };
+		F60FF4EC157EFCAE6E096D83 /* TrafficSpool.swift in Sources */ = {isa = PBXBuildFile; fileRef = E869516288E381593B176C88 /* TrafficSpool.swift */; };
 		0D06220CD28D285EBFCA1D59 /* VAGKnowledgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED6229EB04FFAB2E76273589 /* VAGKnowledgeTests.swift */; };
 		10699693DF2B61979F9E392E /* LiveCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D4891796201F76685AD41CC /* LiveCards.swift */; };
 		11CD392D56B102F2BFE080BF /* SessionResume.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72E91A84C24939B6F2A5B77A /* SessionResume.swift */; };
@@ -38,6 +40,7 @@
 		28E069776D75C90D2A2EACE6 /* ZEVBatteryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3599FA40E32090EC5031A9F7 /* ZEVBatteryTests.swift */; };
 		295E9AA33A2E815F8DEC01FC /* SupportedValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44EE1DE595B2D3B4CCB33784 /* SupportedValues.swift */; };
 		2BB42E69B940C2C81AB8FF65 /* SharePendingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88190B02997F176CEB2482D7 /* SharePendingTests.swift */; };
+		2F91B5BA6FB4B6108369CB1B /* TrafficPartsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD5D127D7FBC72144E9A275 /* TrafficPartsTests.swift */; };
 		2C623DB714D84B6521E61D48 /* VAGToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A855FCF27108C3C74C2AB21 /* VAGToolsTests.swift */; };
 		2D02A12105B09B504C418C29 /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06454490BF8E9727BE8316EB /* ReportBuilder.swift */; };
 		2D8D60E3223FEE8EF878BE1B /* ObdOnUds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5F86645054C3B3D810EC30 /* ObdOnUds.swift */; };
@@ -257,6 +260,8 @@
 		44EE1DE595B2D3B4CCB33784 /* SupportedValues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportedValues.swift; sourceTree = "<group>"; };
 		479EFDCA5966E79DD1AA2EAC /* ResponsePending.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponsePending.swift; sourceTree = "<group>"; };
 		47F17AC3C3212F8F4DBF4260 /* SharePending.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePending.swift; sourceTree = "<group>"; };
+		35A12FB7FFA136370A8EC807 /* SessionReadings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionReadings.swift; sourceTree = "<group>"; };
+		E869516288E381593B176C88 /* TrafficSpool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficSpool.swift; sourceTree = "<group>"; };
 		4864C2936432BF79FBE58E7C /* Mode06Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mode06Tests.swift; sourceTree = "<group>"; };
 		49CA7EF674A28A2CEF1C6AD7 /* CarBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarBackup.swift; sourceTree = "<group>"; };
 		4B6F1410B8BF3AA4EFA548A3 /* CodingFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingFeatures.swift; sourceTree = "<group>"; };
@@ -302,6 +307,7 @@
 		86474CDB17002A415813EC64 /* RenaultECUTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenaultECUTests.swift; sourceTree = "<group>"; };
 		87199D89213EA199EF7195D4 /* ProtocolMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolMemory.swift; sourceTree = "<group>"; };
 		88190B02997F176CEB2482D7 /* SharePendingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePendingTests.swift; sourceTree = "<group>"; };
+		DDD5D127D7FBC72144E9A275 /* TrafficPartsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficPartsTests.swift; sourceTree = "<group>"; };
 		881F7A96832708F7B4A9C7AA /* SessionResumeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionResumeTests.swift; sourceTree = "<group>"; };
 		897F90AA954B61979F3D322D /* THIRD_PARTY_NOTICES.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = THIRD_PARTY_NOTICES.txt; sourceTree = "<group>"; };
 		8D290953D84344EDCCC0D18D /* AdapterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterTests.swift; sourceTree = "<group>"; };
@@ -513,6 +519,8 @@
 				9A91F1042C59894654056EB4 /* SessionStore.swift */,
 				C6B7AE011B9D635B10AAFFEA /* ShareBuilder.swift */,
 				47F17AC3C3212F8F4DBF4260 /* SharePending.swift */,
+				35A12FB7FFA136370A8EC807 /* SessionReadings.swift */,
+				E869516288E381593B176C88 /* TrafficSpool.swift */,
 				0D8DEBD7892C7888F0130CD1 /* ShareQueue.swift */,
 				1EAAB68F2E50FDFC7FAD593F /* WriteJournal.swift */,
 			);
@@ -571,6 +579,7 @@
 				A5E8BE5E8CB99B9AD5883224 /* ShareAttemptTests.swift */,
 				DE8F40E7DA1D9668035DE3AF /* SharePayloadModuleTests.swift */,
 				88190B02997F176CEB2482D7 /* SharePendingTests.swift */,
+				DDD5D127D7FBC72144E9A275 /* TrafficPartsTests.swift */,
 				200C71531BAF3BA9F7A4ADE1 /* ShareV2Tests.swift */,
 				0A5A296BD7510EDA7E580DC5 /* SignalsParityTests.swift */,
 				57D87D6A6347838F3144A1F8 /* StorageTests.swift */,
@@ -826,6 +835,7 @@
 				286DBC4E9D06E425D813EE12 /* ShareAttemptTests.swift in Sources */,
 				C1C5684800906077C368EA9A /* SharePayloadModuleTests.swift in Sources */,
 				2BB42E69B940C2C81AB8FF65 /* SharePendingTests.swift in Sources */,
+				2F91B5BA6FB4B6108369CB1B /* TrafficPartsTests.swift in Sources */,
 				C993E8538436821F1D90E010 /* ShareV2Tests.swift in Sources */,
 				4B826F4A328B0568F7C30D52 /* SignalsParityTests.swift in Sources */,
 				ADFEE3B048CFD28CF466B13E /* StorageTests.swift in Sources */,
@@ -932,6 +942,8 @@
 				B85A558799C3D495FF516684 /* ShareBuilder.swift in Sources */,
 				F7EDB3ED8F15326A1686AE38 /* SharePayload.swift in Sources */,
 				0B1498EE2A8C02A774181F0E /* SharePending.swift in Sources */,
+				386111859A5724BCEC9F3792 /* SessionReadings.swift in Sources */,
+				F60FF4EC157EFCAE6E096D83 /* TrafficSpool.swift in Sources */,
 				F38C63D13AA774FD33414576 /* ShareQueue.swift in Sources */,
 				8E207D20CD197E091F579987 /* Signals.swift in Sources */,
 				E33CA14A06E9D89A1D3792A0 /* Stationary.swift in Sources */,

@@ -145,7 +145,10 @@ final class VehicleSession: ObservableObject {
     @Published var vagModules: [VAGModuleResult] = [] {
         didSet { if let unified = ModuleFaultStyle.unified(vagModules) { vagModules = unified } }
     }
-    @Published var vagScanning = false
+    @Published var vagScanning = false {
+        // However a scan ends (finished, cancelled, failed), what it found is kept with the session.
+        didSet { if oldValue, !vagScanning { recordModuleScan() } }
+    }
     @Published var vagProgress: (done: Int, total: Int)?
     @Published var vagNote: String?
     /// Whether a module scan was started in this session at all. Stays true once set, so a scan that found
@@ -271,6 +274,7 @@ final class VehicleSession: ObservableObject {
         reopen = again
         self.minInterval = minInterval
         log.clear()
+        log.startSpool()
         identity = [:]  // the last adapter's answers do not describe this one
         contactOpen = true
         values = [:]
@@ -453,7 +457,8 @@ final class VehicleSession: ObservableObject {
 
     /// The session's in-memory part, as it stands now.
     private func shareCapture(id: String, reason: String?, attempt: String?) -> ShareCapture {
-        ShareCapture(
+        log.spool?.sync()
+        var capture = ShareCapture(
             sessionID: id,
             lines: log.archived.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
             linesDropped: log.dropped,
@@ -474,6 +479,15 @@ final class VehicleSession: ObservableObject {
             host: contactHost,
             attempt: attempt,
             transport: contactHost == nil ? "ble" : "wifi")
+        capture.trafficFile = log.spool?.name
+        return capture
+    }
+
+    private var isTurkish: Bool { Locale.current.language.languageCode?.identifier == "tr" }
+
+    private func recordModuleScan() {
+        guard let id = store.sessionID, !vagModules.isEmpty else { return }
+        SessionReadings.shared.add(ReadingBuilder.moduleScan(vagModules, at: Date(), tr: isTurkish), session: id)
     }
 
     /// The open stored session, if any: never shared from a checkpoint or from the database while it runs.
@@ -789,6 +803,7 @@ final class VehicleSession: ObservableObject {
             try store.begin(
                 vehicleID: record.id, dataSource: "vehicle",
                 transport: identity["transport"], proto: identity["protocol"], identity: identity)
+            if let id = store.sessionID { log.spool?.rename(to: id) }
             // One row per ECU that answered, with what it announced — not only the ECUs that gave a name.
             let addresses = Set(ecuNames.keys).union(pidSupport.byECU.keys).union(midSupport.byECU.keys).sorted()
             store.recordECUs(addresses.map {
@@ -1611,6 +1626,10 @@ final class VehicleSession: ObservableObject {
                 return false
             }.count
             log.record(.info, "\(module.id): \(read) of \(asked) row(s) asked gave a value; \(remaining.count) left for the next run")
+            if let id = store.sessionID {
+                SessionReadings.shared.add(ReadingBuilder.brand(module, outcomes: result.outcomes, keys: keys,
+                                                                at: Date(), tr: isTurkish), session: id)
+            }
             pollPaused = false
             readingBrand = nil
             brandProgress = nil
