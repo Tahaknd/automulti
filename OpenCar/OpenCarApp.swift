@@ -38,12 +38,12 @@ struct OpenCarApp: App {
                     if phase == .active {
                         session.becameActive()
                         // A send the suspension cut off goes out now, not at the next launch.
-                        DataSharing.shared.flush()
+                        DataSharing.shared.flush(openSession: session.openSessionID)
                     }
                 }
                 // Sessions the person chose to share that could not be sent at the time. Does nothing
                 // when sharing is off, because then there is no queue.
-                .task { DataSharing.shared.flush() }
+                .task { DataSharing.shared.flush(openSession: session.openSessionID) }
                 // The fault-code titles are a large file: parsed now, in the background, not in the
                 // middle of drawing the first list of codes.
                 .task { DTCTitleStore.shared.warm() }

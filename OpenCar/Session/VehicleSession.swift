@@ -384,7 +384,7 @@ final class VehicleSession: ObservableObject {
         switch SessionResume.onLock(linkRunsInBackground: a.linkRunsInBackground) {
         case .continues:
             log.record(.info, "the app left the screen: recording goes on over Bluetooth LE")
-            store.checkpoint()
+            checkpoint("ended in the background")
         case .pauses:
             guard reopen != nil else { suspend(); return }
             pause(note: String(localized: "PAUSED_NOTE"))
@@ -393,7 +393,7 @@ final class VehicleSession: ObservableObject {
 
     private func pause(note: String) {
         log.record(.info, "the app left the screen: this link does not work in the background; the session is paused")
-        store.checkpoint()
+        checkpoint("paused")
         pausedAt = Date()
         resuming = false
         loop?.cancel()
@@ -447,8 +447,14 @@ final class VehicleSession: ObservableObject {
             store.end()
             ReviewPrompt.record(span: Date().timeIntervalSince(startedAt), samples: samplesRead, failed: failed)
         }
-        DataSharing.shared.sessionEnded(ShareCapture(
-            sessionID: stored ?? UUID().uuidString.lowercased(),
+        DataSharing.shared.sessionEnded(shareCapture(id: stored ?? UUID().uuidString.lowercased(), reason: reason,
+                                                     attempt: stored != nil ? nil : (isLive || samplesRead > 0 ? "not_stored" : "connect_failed")))
+    }
+
+    /// The session's in-memory part, as it stands now.
+    private func shareCapture(id: String, reason: String?, attempt: String?) -> ShareCapture {
+        ShareCapture(
+            sessionID: id,
             lines: log.archived.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
             linesDropped: log.dropped,
             marks: marks.map(\.at),
@@ -466,8 +472,21 @@ final class VehicleSession: ObservableObject {
             startedAt: startedAt,
             endReason: reason,
             host: contactHost,
-            attempt: stored != nil ? nil : (isLive || samplesRead > 0 ? "not_stored" : "connect_failed"),
-            transport: contactHost == nil ? "ble" : "wifi"))
+            attempt: attempt,
+            transport: contactHost == nil ? "ble" : "wifi")
+    }
+
+    /// The open stored session, if any: never shared from a checkpoint or from the database while it runs.
+    var openSessionID: String? { store.sessionID }
+
+    /// A provisional end and, with it, a copy of the in-memory part for sharing: if iOS ends the app before
+    /// the session is finished (killed in the background after the link was lost or the phone locked),
+    /// `finishSession` never runs, and the next launch shares the session from this copy (traffic and all).
+    /// Seen on 2026-12-17: two Audi sessions ended this way and were never sent.
+    private func checkpoint(_ reason: String) {
+        store.checkpoint()
+        guard let id = store.sessionID else { return }
+        DataSharing.shared.checkpoint(shareCapture(id: id, reason: reason, attempt: nil))
     }
 
     // MARK: - Run
@@ -541,7 +560,7 @@ final class VehicleSession: ObservableObject {
         if case .failed(let m) = phase { message = m } else { message = String(localized: "LINK_LOST_NOTE") }
         await old?.disconnect()
         adapter = nil
-        store.checkpoint()
+        checkpoint("link lost")
         let lostAt = Date()
         resuming = true
         defer { resuming = false }
