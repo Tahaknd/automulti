@@ -45,6 +45,7 @@ final class DataSharing: ObservableObject {
         ShareSettings.enabled = on
         enabled = on
         if on {
+            ShareSettings.enabledSince = Date().timeIntervalSince1970
             flush()
         } else {
             // Off means nothing waiting to go, not just nothing new.
@@ -81,6 +82,8 @@ final class DataSharing: ObservableObject {
         // the scene-phase change, and a moment later it would be too late to ask.
         let time = BackgroundTime("share.send")
         Task.detached(priority: .utility) {
+            // The session ended normally: its checkpoint copy is replaced by the finished capture below.
+            pending.removeCheckpoint(capture.sessionID)
             // To disk first (a moment), so that a suspension or a closed app during the build (seconds) does
             // not lose the session: what is left in `pending` is built at the next launch or return.
             let stored = capture.persistable(storedVIN: ShareBuilder.storedVIN(sessionID: capture.sessionID))
@@ -131,9 +134,32 @@ final class DataSharing: ObservableObject {
         }
     }
 
+    /// A copy of an open session, written at its checkpoint (`SharePending.saveCheckpoint`). Nothing when
+    /// sharing is off. Shared only if the session never ends normally.
+    func checkpoint(_ capture: ShareCapture) {
+        #if targetEnvironment(simulator)
+        return
+        #else
+        guard enabled else { return }
+        let pending = self.pending
+        let journal = self.journal
+        let time = BackgroundTime("share.checkpoint")
+        Task.detached(priority: .utility) {
+            let stored = capture.persistable(storedVIN: ShareBuilder.storedVIN(sessionID: capture.sessionID))
+            do {
+                try pending.saveCheckpoint(stored)
+            } catch {
+                journal.record(capture.sessionID, .queued, "checkpoint copy not saved: \(error.localizedDescription)")
+            }
+            await time.end()
+        }
+        #endif
+    }
+
     /// Builds what an earlier run left unbuilt, then tries whatever is queued. At launch, when the app comes
-    /// back to the front, and after each session.
-    func flush() {
+    /// back to the front, and after each session. `openSession`: the stored session still running, if any;
+    /// its checkpoint copy is left alone and it is not taken for an unshared one.
+    func flush(openSession: String? = nil) {
         guard enabled else { return }
         let uploader = self.uploader
         let queue = self.queue
@@ -142,8 +168,41 @@ final class DataSharing: ObservableObject {
         let installID = ShareSettings.installID
         let client = Self.client()
         Task.detached(priority: .utility) {
+            // Sessions iOS ended before they could finish: their checkpoint copy, traffic and all.
+            // A copy written just after its session ended normally (it raced the end) is stale: dropped.
+            for id in pending.adoptCheckpoints(except: openSession, skip: { journal.latest($0) != nil }) {
+                journal.record(id, .queued, "the app was closed before the session ended; sent from its checkpoint")
+            }
             Self.buildPending(installID: installID, client: client, queue: queue, pending: pending, journal: journal)
+            // And any closed session with no copy at all and no share on record: from the database.
+            Self.recoverUnshared(openSession: openSession, installID: installID, client: client,
+                                 queue: queue, pending: pending, journal: journal)
             await uploader.flush()
+        }
+    }
+
+    /// Closed sessions on this phone that started while sharing was on, within the last 7 days, and that
+    /// were never queued, sent or skipped (no journal entry): built from the database, like "send again".
+    /// The safety net for a session ended in a way that took no copy (an app killed before its first
+    /// checkpoint, or a version older than the checkpoint copies).
+    nonisolated static func recoverUnshared(openSession: String?, installID: String, client: SharePayload.Client,
+                                            queue: ShareQueue, pending: SharePending, journal: ShareJournal,
+                                            now: Double = Date().timeIntervalSince1970,
+                                            database: Database = .shared) {
+        guard ShareSettings.enabled else { return }
+        let since = max(ShareSettings.enabledSinceOrNow, now - ShareRetry.maxAge)
+        guard let rows = try? database.query(
+            "SELECT id, started_at FROM diagnostic_sessions WHERE ended_at IS NOT NULL AND started_at >= ? "
+                + "AND COALESCE(data_source, '') <> 'simulator' ORDER BY started_at",
+            [.real(since)]) else { return }
+        let queued = Set(queue.pending().map { $0.lowercased() })
+        for row in rows {
+            guard let id = row["id"]?.stringValue, let started = row["started_at"]?.doubleValue else { continue }
+            if let openSession, openSession.caseInsensitiveCompare(id) == .orderedSame { continue }
+            if journal.latest(id) != nil || pending.holds(id) || queued.contains(id.lowercased()) { continue }
+            journal.record(id, .queued, "found unshared at launch; sent from the database (no traffic)")
+            buildAndQueue(ShareCapture.fromStore(sessionID: id, startedAt: Date(timeIntervalSince1970: started)),
+                          installID: installID, client: client, queue: queue, pending: pending, journal: journal)
         }
     }
 
@@ -209,6 +268,8 @@ final class DataSharing: ObservableObject {
         // Nothing queued may go out under the old id after its data was deleted.
         queue.purge()
         pending.purge()
+        // What was on this phone before the deletion is never picked up again as "unshared".
+        ShareSettings.enabledSince = Date().timeIntervalSince1970
         guard ShareSettings.hasInstallID else { return }
         let id = ShareSettings.installID
         var request = URLRequest(url: Self.endpoint.appendingPathComponent("v1/installs/\(id)"))
@@ -261,6 +322,23 @@ enum ShareSettings {
     static var enabled: Bool {
         get { UserDefaults.standard.bool(forKey: enabledKey) }
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
+    }
+
+    private static let enabledSinceKey = "share.enabledSince"
+
+    /// When sharing was last turned on. Sessions that started before it are never picked up as unshared.
+    static var enabledSince: Double? {
+        get { UserDefaults.standard.object(forKey: enabledSinceKey) as? Double }
+        set { UserDefaults.standard.set(newValue, forKey: enabledSinceKey) }
+    }
+
+    /// `enabledSince`, set to now the first time it is asked on an install that turned sharing on before it
+    /// was kept: that install's older sessions are left as they are.
+    static var enabledSinceOrNow: Double {
+        if let t = enabledSince { return t }
+        let now = Date().timeIntervalSince1970
+        enabledSince = now
+        return now
     }
 
     static var offersShown: Int {
