@@ -824,8 +824,8 @@
 "COMPARE_FAULTS_ONLY_B" = "Yalnızca B'de";
 
 /* Backup mode, named features, the write confirmation (2026-12-11) */
-"FEATURES_TAB" = "Özellikler";
-"FEATURES_TITLE" = "Özellikler";
+"FEATURES_TAB" = "Kodlama";
+"FEATURES_TITLE" = "Kodlama";
 "FEATURES_READ" = "Mevcut durumu oku";
 "FEATURES_READING" = "Okunuyor…";
 "FEATURES_VAG_ONLY" = "Adlandırılmış ayarlar CAN üzerindeki Volkswagen grubu araçlar (VW, Audi, Škoda, SEAT, Cupra) içindir. Katalogdaki hiçbir ayar bu araca uymuyor.";
