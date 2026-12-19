@@ -494,7 +494,7 @@
 "SHARE_OFFER" = "Share this session anonymously with AutoMulti";
 "SHARE_OFFER_NOTE" = "Ticking this turns sharing on, for this session and later ones. A session is sent when it ends. You can turn it off, and delete what was sent, in Profile.";
 "SHARE_TOGGLE" = "Share sessions anonymously with AutoMulti";
-"SHARE_EXPLAIN" = "Share sessions anonymously with AutoMulti. After each session with a real car, the app sends what it recorded: control-unit scans (identification, coding, fault memory), backups of coding and adaptation values, the state of named settings, every write you make with its old and new value and outcome, live values, fault codes and the raw adapter traffic (compressed, at most about 1.5 MB). Connections that fail are sent too, with the error and the raw traffic. The adapter's type and Bluetooth name are sent. A partial VIN is stored: its first 11 characters (manufacturer, model, chassis code, model year, plant) in clear, to develop the app and our coding maps; the last 6 characters (your car's serial number) only as a one-way hash, so the full VIN is never stored. A VIN can be linked to a car's owner through registration records, which is why the serial is never stored in clear. Never sent: your name or any account, location, the car's nickname, notes, photo or licence plate, adapter addresses. The data is linked to a random installation ID, not to you. Turn it off here at any time; \"Delete my shared data\" removes what was sent.";
+"SHARE_EXPLAIN" = "Share sessions anonymously with AutoMulti. After each session with a real car, the app sends what it recorded: control-unit scans (identification, coding, fault memory), backups of coding and adaptation values, the state of named settings, every write you make with its old and new value and outcome, live values, fault codes and all of the raw adapter traffic (compressed, sent in parts; it is no longer cut short). Values read and decoded during the session go too: clutch health, brand-module reads and the module scan. Connections that fail are sent too, with the error and the raw traffic. The adapter's type and Bluetooth name are sent. A partial VIN is stored: its first 11 characters (manufacturer, model, chassis code, model year, plant) in clear, to develop the app and our coding maps; the last 6 characters (your car's serial number) only as a one-way hash, so the full VIN is never stored. A VIN can be linked to a car's owner through registration records, which is why the serial is never stored in clear. Never sent: your name or any account, location, the car's nickname, notes, photo or licence plate, adapter addresses. The data is linked to a random installation ID, not to you. Turn it off here at any time; \"Delete my shared data\" removes what was sent.";
 "SHARE_SEND_AGAIN" = "Send to AutoMulti";
 "SHARE_STATE_NONE" = "Not shared from this phone yet";
 "SHARE_STATE_SENT" = "Shared %@";
@@ -520,6 +520,10 @@
 "VAG_SYSTEM_NAME" = "System name";
 "VAG_SYSTEM_UNREADABLE" = "the module answered but did not give its name";
 "VAG_PART_NUMBER" = "Part number";
+/* Under a part number: where else this exact string has been written down. "%1$@" is a vehicle name,
+   "%2$lld" how many more. It says recorded, not identified — see FirmwareSightings.swift. */
+"FW_SEEN_ONE" = "opendbc recorded this part number on the %1$@ — on that car, not a reading of yours";
+"FW_SEEN_MORE" = "opendbc recorded this part number on the %1$@ and %2$lld other vehicles — on those cars, not a reading of yours";
 "VAG_SOFTWARE" = "Software";
 "VAG_HARDWARE" = "Hardware";
 "VAG_CODING" = "Coding";
@@ -1070,3 +1074,8 @@
 "CAN_LISTEN_MATCHED" = "CAN catalogue %1$@: %2$d of %3$d heard frame ids known, %4$d values. Signal names are opendbc's; not verified on a car by AutoMulti.";
 "CAN_LISTEN_NONE" = "%d frame ids heard, but no CAN catalogue fits this car.";
 "CAN_LISTEN_NO_TRAFFIC" = "Nothing heard: this car's OBD port carries no broadcast frames, usually because of a central gateway. That is normal, not a fault.";
+/* Session report: values read from the car (share v4) */
+"REPORT_CAR_READS" = "Read from the car";
+"REPORT_READ_CLUTCH_HEALTH" = "Clutch health";
+"REPORT_READ_BRAND_READ" = "Brand module read";
+"REPORT_READ_MODULE_SCAN" = "Module scan";

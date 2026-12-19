@@ -250,7 +250,7 @@ final class ShareV2Tests: XCTestCase {
         for key in ["backups", "writes", "write_batches", "capture", "connection_log"] {
             XCTAssertFalse(text.contains("\"\(key)\""), "\(key) must be absent when there is nothing to send")
         }
-        XCTAssertTrue(text.contains("\"share_version\":3"))
+        XCTAssertTrue(text.contains("\"share_version\":4"))
     }
 
     func testTurningSharingOffEmptiesTheQueueIncludingTheNewParts() throws {

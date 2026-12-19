@@ -145,7 +145,10 @@ final class VehicleSession: ObservableObject {
     @Published var vagModules: [VAGModuleResult] = [] {
         didSet { if let unified = ModuleFaultStyle.unified(vagModules) { vagModules = unified } }
     }
-    @Published var vagScanning = false
+    @Published var vagScanning = false {
+        // However a scan ends (finished, cancelled, failed), what it found is kept with the session.
+        didSet { if oldValue, !vagScanning { recordModuleScan() } }
+    }
     @Published var vagProgress: (done: Int, total: Int)?
     @Published var vagNote: String?
     /// The model the last module scan's firmware answers point to (`FWFingerprint`); nil when the make has no
@@ -277,6 +280,7 @@ final class VehicleSession: ObservableObject {
         reopen = again
         self.minInterval = minInterval
         log.clear()
+        log.startSpool()
         identity = [:]  // the last adapter's answers do not describe this one
         contactOpen = true
         values = [:]
@@ -392,7 +396,7 @@ final class VehicleSession: ObservableObject {
         switch SessionResume.onLock(linkRunsInBackground: a.linkRunsInBackground) {
         case .continues:
             log.record(.info, "the app left the screen: recording goes on over Bluetooth LE")
-            store.checkpoint()
+            checkpoint("ended in the background")
         case .pauses:
             guard reopen != nil else { suspend(); return }
             pause(note: String(localized: "PAUSED_NOTE"))
@@ -401,7 +405,7 @@ final class VehicleSession: ObservableObject {
 
     private func pause(note: String) {
         log.record(.info, "the app left the screen: this link does not work in the background; the session is paused")
-        store.checkpoint()
+        checkpoint("paused")
         pausedAt = Date()
         resuming = false
         loop?.cancel()
@@ -455,8 +459,15 @@ final class VehicleSession: ObservableObject {
             store.end()
             ReviewPrompt.record(span: Date().timeIntervalSince(startedAt), samples: samplesRead, failed: failed)
         }
-        DataSharing.shared.sessionEnded(ShareCapture(
-            sessionID: stored ?? UUID().uuidString.lowercased(),
+        DataSharing.shared.sessionEnded(shareCapture(id: stored ?? UUID().uuidString.lowercased(), reason: reason,
+                                                     attempt: stored != nil ? nil : (isLive || samplesRead > 0 ? "not_stored" : "connect_failed")))
+    }
+
+    /// The session's in-memory part, as it stands now.
+    private func shareCapture(id: String, reason: String?, attempt: String?) -> ShareCapture {
+        log.spool?.sync()
+        var capture = ShareCapture(
+            sessionID: id,
             lines: log.archived.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
             linesDropped: log.dropped,
             marks: marks.map(\.at),
@@ -474,8 +485,30 @@ final class VehicleSession: ObservableObject {
             startedAt: startedAt,
             endReason: reason,
             host: contactHost,
-            attempt: stored != nil ? nil : (isLive || samplesRead > 0 ? "not_stored" : "connect_failed"),
-            transport: contactHost == nil ? "ble" : "wifi"))
+            attempt: attempt,
+            transport: contactHost == nil ? "ble" : "wifi")
+        capture.trafficFile = log.spool?.name
+        return capture
+    }
+
+    private var isTurkish: Bool { Locale.current.language.languageCode?.identifier == "tr" }
+
+    private func recordModuleScan() {
+        guard let id = store.sessionID, !vagModules.isEmpty else { return }
+        SessionReadings.shared.add(ReadingBuilder.moduleScan(vagModules, at: Date(), tr: isTurkish), session: id)
+    }
+
+    /// The open stored session, if any: never shared from a checkpoint or from the database while it runs.
+    var openSessionID: String? { store.sessionID }
+
+    /// A provisional end and, with it, a copy of the in-memory part for sharing: if iOS ends the app before
+    /// the session is finished (killed in the background after the link was lost or the phone locked),
+    /// `finishSession` never runs, and the next launch shares the session from this copy (traffic and all).
+    /// Seen on 2026-12-17: two Audi sessions ended this way and were never sent.
+    private func checkpoint(_ reason: String) {
+        store.checkpoint()
+        guard let id = store.sessionID else { return }
+        DataSharing.shared.checkpoint(shareCapture(id: id, reason: reason, attempt: nil))
     }
 
     // MARK: - Run
@@ -549,7 +582,7 @@ final class VehicleSession: ObservableObject {
         if case .failed(let m) = phase { message = m } else { message = String(localized: "LINK_LOST_NOTE") }
         await old?.disconnect()
         adapter = nil
-        store.checkpoint()
+        checkpoint("link lost")
         let lostAt = Date()
         resuming = true
         defer { resuming = false }
@@ -778,6 +811,7 @@ final class VehicleSession: ObservableObject {
             try store.begin(
                 vehicleID: record.id, dataSource: "vehicle",
                 transport: identity["transport"], proto: identity["protocol"], identity: identity)
+            if let id = store.sessionID { log.spool?.rename(to: id) }
             // One row per ECU that answered, with what it announced — not only the ECUs that gave a name.
             let addresses = Set(ecuNames.keys).union(pidSupport.byECU.keys).union(midSupport.byECU.keys).sorted()
             store.recordECUs(addresses.map {
@@ -1600,6 +1634,10 @@ final class VehicleSession: ObservableObject {
                 return false
             }.count
             log.record(.info, "\(module.id): \(read) of \(asked) row(s) asked gave a value; \(remaining.count) left for the next run")
+            if let id = store.sessionID {
+                SessionReadings.shared.add(ReadingBuilder.brand(module, outcomes: result.outcomes, keys: keys,
+                                                                at: Date(), tr: isTurkish), session: id)
+            }
             pollPaused = false
             readingBrand = nil
             brandProgress = nil

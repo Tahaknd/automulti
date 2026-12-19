@@ -35,11 +35,14 @@
 		261ED158B3D972D9D9DA0139 /* MonitorTestText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39816B60196A9909169E6EED /* MonitorTestText.swift */; };
 		266F47DA37273BB24D8EC294 /* VAGGatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF00C642B7D19237407C99D /* VAGGatewayTests.swift */; };
 		286DBC4E9D06E425D813EE12 /* ShareAttemptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5E8BE5E8CB99B9AD5883224 /* ShareAttemptTests.swift */; };
+		289842F2DEF847812BD6BBC7 /* opendbc-fw.json in Resources */ = {isa = PBXBuildFile; fileRef = 6858027EE66861C0CB876FED /* opendbc-fw.json */; };
 		28E069776D75C90D2A2EACE6 /* ZEVBatteryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3599FA40E32090EC5031A9F7 /* ZEVBatteryTests.swift */; };
 		295E9AA33A2E815F8DEC01FC /* SupportedValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44EE1DE595B2D3B4CCB33784 /* SupportedValues.swift */; };
 		2BB42E69B940C2C81AB8FF65 /* SharePendingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88190B02997F176CEB2482D7 /* SharePendingTests.swift */; };
 		2C623DB714D84B6521E61D48 /* VAGToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A855FCF27108C3C74C2AB21 /* VAGToolsTests.swift */; };
+		2CAE2DAC35C09761B807398E /* FirmwareSightings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80FC0753C345EF349CEF476 /* FirmwareSightings.swift */; };
 		2D02A12105B09B504C418C29 /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06454490BF8E9727BE8316EB /* ReportBuilder.swift */; };
+		2D4FE12F1D9B7D4DC906A49F /* TrafficPartsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 944F0C7342E0E1294482D3CB /* TrafficPartsTests.swift */; };
 		2D8D60E3223FEE8EF878BE1B /* ObdOnUds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5F86645054C3B3D810EC30 /* ObdOnUds.swift */; };
 		2F1A4C2BD721D4FBE3F1B309 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4B5E1AD530587E5305FA82 /* Report.swift */; };
 		314FFBA5707462DCE5A0D1B4 /* ElmReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E38362E2C9334BAA158BFB5 /* ElmReply.swift */; };
@@ -53,6 +56,7 @@
 		40189BC0C5380A36F264D7C8 /* AdapterCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8FBE033FD30E48369CF16D3 /* AdapterCheckView.swift */; };
 		40DF6C10C6AE491311C2DEBD /* VAGKnowledge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359B23FF4CD4F60F52EA7AD8 /* VAGKnowledge.swift */; };
 		413DEDD04FE09800EC16B47C /* Elm327Protocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */; };
+		42596BC5A4389CAF2A862453 /* FirmwareSightingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4FD6C3DAB633C4DD6C5745E /* FirmwareSightingsTests.swift */; };
 		43A619CAF2A910E2AF49074D /* FaultCodeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFECE69EB381A55A009517AD /* FaultCodeViews.swift */; };
 		446580942F0DF5992243D5FA /* SecondConnectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2544BC3002F6D612E312D6B1 /* SecondConnectTests.swift */; };
 		48389E9CEECF83F7660D1BCD /* obd-data in Resources */ = {isa = PBXBuildFile; fileRef = 66D827E49B66FE0624E7EE62 /* obd-data */; };
@@ -91,6 +95,7 @@
 		6D9BF83E8B4C22540EE2D9F6 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8463F7FA3EB74256B5428CB /* ConnectView.swift */; };
 		7046AFC14BFBF57E17E0050E /* Schema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3985128904030BA07A853432 /* Schema.swift */; };
 		707ACAFB9F900C65947CB185 /* DecodedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3958630909947A35216AE186 /* DecodedText.swift */; };
+		73819966C16E7E933E81A708 /* TrafficSpool.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9212497CC9E1B04E6A03C7A /* TrafficSpool.swift */; };
 		73D88A27DBB9A0F7D84C7362 /* BLEStreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34E5E148FDD2664F36E05C9 /* BLEStreamTests.swift */; };
 		74352961CD1A474A7CD4BE2C /* DataSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD56E456FC147D1CD1334DA /* DataSharing.swift */; };
 		759C0C534543E1E9CFEA4371 /* FeaturesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06375C153D9F17D07E2DACB0 /* FeaturesView.swift */; };
@@ -165,6 +170,7 @@
 		D0900B4E72E0D1EE6ED263CB /* bmw-ecu-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = E45D93BE583AA5457AB1CFAD /* bmw-ecu-catalog.json */; };
 		D2BF354DDB21A5C4119BA674 /* Readiness.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8FF98CA0CAAEB00E1BA5AD7 /* Readiness.swift */; };
 		D3F07CC0A857C9D21A1DBBFD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5AB1EE3143A3A46F0BBE1573 /* InfoPlist.strings */; };
+		D40CF01BA5CD93516ABBA57E /* SessionReadings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD2BBDA95775FAA70025C9EA /* SessionReadings.swift */; };
 		D46BAEE3D42D811838DFE13D /* vag-pr-codes.json in Resources */ = {isa = PBXBuildFile; fileRef = BE572EF9D67CB4536FC1E782 /* vag-pr-codes.json */; };
 		D71FD967A77B635EE21D5A83 /* AdapterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D290953D84344EDCCC0D18D /* AdapterTests.swift */; };
 		D76009176E9426617EE23B99 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B64AE8277A0BC6262D7C4D /* Theme.swift */; };
@@ -283,6 +289,7 @@
 		64ED6C418950E0AE64DFBE35 /* ReadinessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadinessTests.swift; sourceTree = "<group>"; };
 		661001151814E56C0F6870D0 /* DataPackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataPackage.swift; sourceTree = "<group>"; };
 		66D827E49B66FE0624E7EE62 /* obd-data */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "obd-data"; path = "OpenCar/Resources/obd-data"; sourceTree = SOURCE_ROOT; };
+		6858027EE66861C0CB876FED /* opendbc-fw.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "opendbc-fw.json"; sourceTree = "<group>"; };
 		68E81BA10E43F7A48CECFA78 /* AudiLikeCar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudiLikeCar.swift; sourceTree = "<group>"; };
 		6A3C346F1431C8FEFFC57F72 /* ReadinessRead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadinessRead.swift; sourceTree = "<group>"; };
 		6AB32783865D41A737D9D046 /* VehicleSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleSession.swift; sourceTree = "<group>"; };
@@ -313,6 +320,7 @@
 		8D8D64628CB20E2BA977293E /* BLEStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEStream.swift; sourceTree = "<group>"; };
 		90CC2F7B0BF67E76532685A1 /* OBDFaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OBDFaults.swift; sourceTree = "<group>"; };
 		9368D210FA9CDFD38FF69B25 /* WriteFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriteFlow.swift; sourceTree = "<group>"; };
+		944F0C7342E0E1294482D3CB /* TrafficPartsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficPartsTests.swift; sourceTree = "<group>"; };
 		94D4135DAB90F8E4E6CDFB4E /* ReviewPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPrompt.swift; sourceTree = "<group>"; };
 		94E1C4FA2A2143884B8C4172 /* CRC16Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRC16Tests.swift; sourceTree = "<group>"; };
 		989C93786022C06FCB0296D3 /* Features.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features.swift; sourceTree = "<group>"; };
@@ -324,12 +332,15 @@
 		A05B4E3F79EEC4CCD4F010B5 /* UDSIdentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UDSIdentTests.swift; sourceTree = "<group>"; };
 		A1024A8CAB053FB6EF65C0B5 /* OpenCarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCarApp.swift; sourceTree = "<group>"; };
 		A403F31B7574E98C0CE7C77D /* CodingFeaturesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingFeaturesTests.swift; sourceTree = "<group>"; };
+		A4FD6C3DAB633C4DD6C5745E /* FirmwareSightingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirmwareSightingsTests.swift; sourceTree = "<group>"; };
 		A5E8BE5E8CB99B9AD5883224 /* ShareAttemptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareAttemptTests.swift; sourceTree = "<group>"; };
 		A689152CD6405FE29E2B67A4 /* OpenCar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenCar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A70AFB15ADDB948910D2BC14 /* Mode09Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mode09Tests.swift; sourceTree = "<group>"; };
+		A80FC0753C345EF349CEF476 /* FirmwareSightings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirmwareSightings.swift; sourceTree = "<group>"; };
 		A8BE68D40E7197934BA698FC /* SessionCompareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCompareTests.swift; sourceTree = "<group>"; };
 		AA0EAAF345FC8AF2E1C2AC0A /* scan2.out */ = {isa = PBXFileReference; path = scan2.out; sourceTree = "<group>"; };
 		ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTCView.swift; sourceTree = "<group>"; };
+		AD2BBDA95775FAA70025C9EA /* SessionReadings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionReadings.swift; sourceTree = "<group>"; };
 		B0F09CF37F85367AA56BBF4E /* vag-vin.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "vag-vin.json"; sourceTree = "<group>"; };
 		B217BE642C633F5A2E6B127E /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B34E5E148FDD2664F36E05C9 /* BLEStreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEStreamTests.swift; sourceTree = "<group>"; };
@@ -363,6 +374,7 @@
 		D859232FE734F7FAE6BA4621 /* VAGScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGScanTests.swift; sourceTree = "<group>"; };
 		D871A0BCABACBC692861F1A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D8FBE033FD30E48369CF16D3 /* AdapterCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterCheckView.swift; sourceTree = "<group>"; };
+		D9212497CC9E1B04E6A03C7A /* TrafficSpool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficSpool.swift; sourceTree = "<group>"; };
 		DA892F6A0839575935EB6A5D /* Stationary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stationary.swift; sourceTree = "<group>"; };
 		DBF63F44727ADC7799DEE815 /* CodingWrite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingWrite.swift; sourceTree = "<group>"; };
 		DDE75E344FC0DEB9BDDA75E5 /* ModuleFaultStyleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleFaultStyleTests.swift; sourceTree = "<group>"; };
@@ -415,6 +427,7 @@
 			children = (
 				E45D93BE583AA5457AB1CFAD /* bmw-ecu-catalog.json */,
 				66D827E49B66FE0624E7EE62 /* obd-data */,
+				6858027EE66861C0CB876FED /* opendbc-fw.json */,
 				897F90AA954B61979F3D322D /* THIRD_PARTY_NOTICES.txt */,
 				CAD574554DA8D59726EB7411 /* vag-label-packs.json */,
 				6F111A45994BDAC63BE88D98 /* vag-module-catalog.json */,
@@ -452,6 +465,7 @@
 				3E38362E2C9334BAA158BFB5 /* ElmReply.swift */,
 				CE7C4BD717D93C3E492D199F /* FeatureEngine.swift */,
 				989C93786022C06FCB0296D3 /* Features.swift */,
+				A80FC0753C345EF349CEF476 /* FirmwareSightings.swift */,
 				8D6051CDA5AA57C6C390E88A /* Formula.swift */,
 				7DE83D9DA7F8E97F33773B3E /* FreezeFrame.swift */,
 				E74EEB0245B5E4CB80DDCDE7 /* Gzip.swift */,
@@ -520,10 +534,12 @@
 				E25019957A69B9B8897ED9F5 /* Garage.swift */,
 				06454490BF8E9727BE8316EB /* ReportBuilder.swift */,
 				3985128904030BA07A853432 /* Schema.swift */,
+				AD2BBDA95775FAA70025C9EA /* SessionReadings.swift */,
 				9A91F1042C59894654056EB4 /* SessionStore.swift */,
 				C6B7AE011B9D635B10AAFFEA /* ShareBuilder.swift */,
 				47F17AC3C3212F8F4DBF4260 /* SharePending.swift */,
 				0D8DEBD7892C7888F0130CD1 /* ShareQueue.swift */,
+				D9212497CC9E1B04E6A03C7A /* TrafficSpool.swift */,
 				1EAAB68F2E50FDFC7FAD593F /* WriteJournal.swift */,
 			);
 			path = Storage;
@@ -560,6 +576,7 @@
 				27F6F3A00953B8971D8580E1 /* DiscoveryTests.swift */,
 				B8C246B94FCDCED35EA21814 /* DTCInfoTests.swift */,
 				0AEE34255573138A2C1F611D /* ElmReplyTests.swift */,
+				A4FD6C3DAB633C4DD6C5745E /* FirmwareSightingsTests.swift */,
 				1902C412D7E45587CA6C2321 /* FreezeFrameTests.swift */,
 				3CF47FD2CCC726F0FFC0D316 /* GatewayScanTests.swift */,
 				6B6FC5315F06B783492ACC12 /* LearnedSignalsTests.swift */,
@@ -588,6 +605,7 @@
 				57D87D6A6347838F3144A1F8 /* StorageTests.swift */,
 				E0B0DAF2F6DAA1458B27364B /* StringsTests.swift */,
 				CF36992499E331E28958D990 /* SupportedValuesTests.swift */,
+				944F0C7342E0E1294482D3CB /* TrafficPartsTests.swift */,
 				E2455EB70AB0E699AB5ECE8C /* TurkishNamesTests.swift */,
 				A05B4E3F79EEC4CCD4F010B5 /* UDSIdentTests.swift */,
 				44DD0E9B27FF6B92D7DCE401 /* UDSVectorTests.swift */,
@@ -769,6 +787,7 @@
 				65CD12E9B03895D72D1FCD11 /* THIRD_PARTY_NOTICES.txt in Resources */,
 				D0900B4E72E0D1EE6ED263CB /* bmw-ecu-catalog.json in Resources */,
 				50A55FEA976D7604B5AEDFDD /* obd-data in Resources */,
+				289842F2DEF847812BD6BBC7 /* opendbc-fw.json in Resources */,
 				3A86AFB427FED3AC8E4BE61F /* vag-label-packs.json in Resources */,
 				0A32B15F2158B877B4C08EFB /* vag-module-catalog.json in Resources */,
 				D46BAEE3D42D811838DFE13D /* vag-pr-codes.json in Resources */,
@@ -817,6 +836,7 @@
 				DC2710D203BE127AEE250839 /* DataPackageTests.swift in Sources */,
 				E6C1BCFDBB5009F8B423CE7A /* DiscoveryTests.swift in Sources */,
 				F3A98F7629E927C479944522 /* ElmReplyTests.swift in Sources */,
+				42596BC5A4389CAF2A862453 /* FirmwareSightingsTests.swift in Sources */,
 				5E99139C820501C58EA8D531 /* FreezeFrameTests.swift in Sources */,
 				7E16B2682676642689DD9AA1 /* GatewayScanTests.swift in Sources */,
 				86A89FD4280873EADF66CEA4 /* LearnedSignalsTests.swift in Sources */,
@@ -845,6 +865,7 @@
 				ADFEE3B048CFD28CF466B13E /* StorageTests.swift in Sources */,
 				4AD2B37BC05B43220B66374A /* StringsTests.swift in Sources */,
 				F71BCE7FE7B50B2324962657 /* SupportedValuesTests.swift in Sources */,
+				2D4FE12F1D9B7D4DC906A49F /* TrafficPartsTests.swift in Sources */,
 				971159AB940CB5A0902EF8C2 /* TurkishNamesTests.swift in Sources */,
 				BB89882C991AC906C9E2455A /* UDSIdentTests.swift in Sources */,
 				598249E46CCFC3AF65B05DBC /* UDSVectorTests.swift in Sources */,
@@ -903,6 +924,7 @@
 				5C72084435C98F80A4170A1A /* FeatureEngine.swift in Sources */,
 				61E464B21CE071E5C8C48DD1 /* Features.swift in Sources */,
 				759C0C534543E1E9CFEA4371 /* FeaturesView.swift in Sources */,
+				2CAE2DAC35C09761B807398E /* FirmwareSightings.swift in Sources */,
 				924C7A3C873EBC73A9C5A575 /* Formula.swift in Sources */,
 				F00EB8EED2F0D457D17AA8E0 /* FreezeFrame.swift in Sources */,
 				9C2B7F496FF4A6BDE92160DB /* Garage.swift in Sources */,
@@ -943,6 +965,7 @@
 				7046AFC14BFBF57E17E0050E /* Schema.swift in Sources */,
 				F861955902D832F8082D8F76 /* SessionCompare.swift in Sources */,
 				DB5261A594AFCB6C48B20671 /* SessionCompareView.swift in Sources */,
+				D40CF01BA5CD93516ABBA57E /* SessionReadings.swift in Sources */,
 				11CD392D56B102F2BFE080BF /* SessionResume.swift in Sources */,
 				C4BEA8467A5F9DB0AAB77CF2 /* SessionStore.swift in Sources */,
 				B85A558799C3D495FF516684 /* ShareBuilder.swift in Sources */,
@@ -955,6 +978,7 @@
 				54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */,
 				D76009176E9426617EE23B99 /* Theme.swift in Sources */,
 				5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */,
+				73819966C16E7E933E81A708 /* TrafficSpool.swift in Sources */,
 				E693937A73B6F89782BEA69E /* UDS.swift in Sources */,
 				826E98806896F7E3B381C21A /* UDSIdent.swift in Sources */,
 				606FDAED18E8606035FDF58E /* VAGGateway.swift in Sources */,
@@ -1059,7 +1083,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = ZB2L72NPRS;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1079,7 +1103,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.6;
+				MARKETING_VERSION = 1.7;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1126,7 +1150,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = ZB2L72NPRS;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1140,7 +1164,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.6;
+				MARKETING_VERSION = 1.7;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

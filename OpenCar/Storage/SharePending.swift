@@ -88,7 +88,64 @@ final class SharePending {
         lock.lock()
         defer { lock.unlock() }
         try? FileManager.default.removeItem(at: directory)
+        try? FileManager.default.removeItem(at: checkpoints)
     }
+
+    // MARK: - Checkpoint copies
+
+    /// Copies of sessions still open, written at each checkpoint (`VehicleSession.checkpoint`) and dropped
+    /// when the session ends normally. One left here at launch belongs to a session iOS ended.
+    var checkpoints: URL { directory.deletingLastPathComponent().appendingPathComponent("checkpoint", isDirectory: true) }
+
+    func saveCheckpoint(_ capture: ShareCapture) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try FileManager.default.createDirectory(at: checkpoints, withIntermediateDirectories: true)
+        var dir = checkpoints
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? dir.setResourceValues(values)
+        try JSONEncoder().encode(capture).write(to: checkpointURL(capture.sessionID), options: [.atomic])
+    }
+
+    func removeCheckpoint(_ id: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        try? FileManager.default.removeItem(at: checkpointURL(id))
+    }
+
+    /// Moves every checkpoint copy but the open session's into the pending list, to be built like any
+    /// finished session. Returns the ids moved.
+    @discardableResult
+    func adoptCheckpoints(except open: String?, skip: (String) -> Bool = { _ in false }) -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: checkpoints.path) else { return [] }
+        var moved: [String] = []
+        for name in names where name.hasSuffix(".json") {
+            let id = String(name.dropLast(".json".count))
+            if let open, Self.safe(open).caseInsensitiveCompare(id) == .orderedSame { continue }
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let target = url(id)
+            if FileManager.default.fileExists(atPath: target.path) || skip(id) {
+                // The session did end and is already waiting: the copy is stale.
+                try? FileManager.default.removeItem(at: checkpointURL(id))
+                continue
+            }
+            if (try? FileManager.default.moveItem(at: checkpointURL(id), to: target)) != nil { moved.append(id) }
+        }
+        return moved
+    }
+
+    /// Whether this session is waiting here or as a checkpoint copy.
+    func holds(_ id: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return FileManager.default.fileExists(atPath: url(id).path)
+            || FileManager.default.fileExists(atPath: checkpointURL(id).path)
+    }
+
+    private func checkpointURL(_ id: String) -> URL { checkpoints.appendingPathComponent("\(Self.safe(id)).json") }
 
     private func url(_ id: String) -> URL { directory.appendingPathComponent("\(Self.safe(id)).json") }
     private func triesURL(_ id: String) -> URL { directory.appendingPathComponent("\(Self.safe(id)).tries") }

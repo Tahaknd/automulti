@@ -133,4 +133,60 @@ final class SharePendingTests: XCTestCase {
             modules: [module], moduleScanRan: true, startedAt: Date(timeIntervalSince1970: 90))
     }
 
+    func testACheckpointCopyIsAdoptedUnlessItsSessionIsOpenOrAlreadyHandled() throws {
+        let pending = SharePending(directory: dir.appendingPathComponent("pending"))
+        try pending.saveCheckpoint(capture("open"))
+        try pending.saveCheckpoint(capture("killed"))
+        try pending.saveCheckpoint(capture("ended"))
+        XCTAssertTrue(pending.holds("killed"))
+        XCTAssertTrue(pending.pending().isEmpty)
+        let moved = pending.adoptCheckpoints(except: "OPEN", skip: { $0 == "ended" })
+        XCTAssertEqual(moved, ["killed"])
+        XCTAssertEqual(pending.pending().map(\.id), ["killed"])
+        XCTAssertEqual(pending.load("killed")?.lines.first?.text, "0100")
+        // The open session's copy stays where it is; the stale one is gone.
+        XCTAssertTrue(pending.holds("open"))
+        XCTAssertFalse(pending.holds("ended"))
+        pending.removeCheckpoint("open")
+        XCTAssertFalse(pending.holds("open"))
+    }
+
+    func testAnUnsharedClosedSessionIsPickedUpAndNothingElse() throws {
+        let path = dir.appendingPathComponent("db.sqlite").path
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let db = Database(path: path)
+        try db.open()
+        defer { db.close() }
+        _ = try db.run("INSERT INTO vehicles (id, created_at, updated_at, manufacturer, model) VALUES ('v', 0, 0, 'Audi', 'A3')")
+        func session(_ id: String, start: Double, end: Double?, source: String = "vehicle") throws {
+            _ = try db.run("INSERT INTO diagnostic_sessions (id, vehicle_id, started_at, ended_at, data_source) VALUES (?, 'v', ?, ?, ?)",
+                           [.text(id), .real(start), end.map { .real($0) } ?? .null, .text(source)])
+        }
+        let now = 10_000_000.0
+        try session("lost", start: now - 3600, end: now - 3000)          // ended by a checkpoint, never shared
+        try session("shared", start: now - 3500, end: now - 3400)        // has a journal entry
+        try session("running", start: now - 100, end: now - 50)          // the open session
+        try session("waiting", start: now - 2000, end: now - 1900)       // a pending copy exists
+        try session("old", start: now - 8 * 86400, end: now - 8 * 86400 + 60)
+        try session("before", start: now - 7200, end: now - 7100)        // before sharing was turned on
+        try session("sim", start: now - 1000, end: now - 900, source: "simulator")
+        try session("open-no-end", start: now - 500, end: nil)
+
+        let pending = SharePending(directory: dir.appendingPathComponent("pending"))
+        try pending.save(capture("waiting"))
+        let queue = ShareQueue(directory: dir.appendingPathComponent("queue"))
+        let journal = ShareJournal(file: dir.appendingPathComponent("journal.json"))
+        journal.record("shared", .sent, now: now - 3300)
+
+        let wasOn = ShareSettings.enabled, wasSince = ShareSettings.enabledSince
+        defer { ShareSettings.enabled = wasOn; ShareSettings.enabledSince = wasSince }
+        ShareSettings.enabled = true
+        ShareSettings.enabledSince = now - 5000
+
+        DataSharing.recoverUnshared(openSession: "RUNNING", installID: "i", client: .init(appVersion: "t", osVersion: "t", locale: "tr"),
+                                    queue: queue, pending: pending, journal: journal, now: now, database: db)
+        XCTAssertNotNil(journal.latest("lost"))
+        for id in ["running", "waiting", "old", "before", "sim", "open-no-end"] { XCTAssertNil(journal.latest(id)) }
+        XCTAssertEqual(journal.latest("shared")?.outcome, .sent)
+    }
 }

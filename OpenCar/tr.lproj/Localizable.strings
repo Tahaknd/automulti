@@ -494,7 +494,7 @@
 "SHARE_OFFER" = "Bu oturumu AutoMulti ile anonim olarak paylaş";
 "SHARE_OFFER_NOTE" = "İşaretlersen paylaşım bu oturum ve sonrakiler için açılır. Oturum bittiğinde gönderilir. Profil'den kapatabilir, gönderilenleri silebilirsin.";
 "SHARE_TOGGLE" = "Oturumları AutoMulti ile anonim olarak paylaş";
-"SHARE_EXPLAIN" = "Oturumları AutoMulti ile anonim paylaş. Gerçek bir araçla yapılan her oturumdan sonra uygulama kaydettiklerini gönderir: kontrol ünitesi taramaları (tanımlama, kodlama, arıza hafızası), kodlama ve adaptasyon değerlerinin yedekleri, adlandırılmış ayarların durumu, yaptığın her yazma (eski ve yeni değer, sonuç), canlı değerler, arıza kodları ve ham adaptör trafiği (sıkıştırılmış, en fazla yaklaşık 1,5 MB). Başarısız bağlantılar da hatası ve ham trafiğiyle gönderilir. Adaptörün türü ve Bluetooth adı gönderilir. Kısmi VIN saklanır: ilk 11 karakteri (üretici, model, kasa kodu, model yılı, fabrika) uygulamayı ve kodlama haritalarımızı geliştirmek için açık olarak; son 6 karakteri (aracının seri numarası) yalnızca tek yönlü bir karma olarak, yani tam VIN hiçbir zaman saklanmaz. VIN tescil kayıtları üzerinden araç sahibine bağlanabileceği için seri numarası asla açık saklanmaz. Asla gönderilmez: adın veya hesap bilgisi, konum, aracın takma adı, notlar, fotoğraf veya plaka, adaptör adresleri. Veriler sana değil, rastgele bir kurulum kimliğine bağlıdır. Buradan istediğin an kapatabilir, \"Paylaşılan verilerimi sil\" ile gönderilenleri sildirebilirsin.";
+"SHARE_EXPLAIN" = "Oturumları AutoMulti ile anonim paylaş. Gerçek bir araçla yapılan her oturumdan sonra uygulama kaydettiklerini gönderir: kontrol ünitesi taramaları (tanımlama, kodlama, arıza hafızası), kodlama ve adaptasyon değerlerinin yedekleri, adlandırılmış ayarların durumu, yaptığın her yazma (eski ve yeni değer, sonuç), canlı değerler, arıza kodları ve ham adaptör trafiğinin tamamı (sıkıştırılmış, parçalar hâlinde gönderilir; artık kırpılmaz). Oturumda okunup çözümlenen değerler de gider: kavrama sağlığı, marka modülü okumaları ve modül taraması. Başarısız bağlantılar da hatası ve ham trafiğiyle gönderilir. Adaptörün türü ve Bluetooth adı gönderilir. Kısmi VIN saklanır: ilk 11 karakteri (üretici, model, kasa kodu, model yılı, fabrika) uygulamayı ve kodlama haritalarımızı geliştirmek için açık olarak; son 6 karakteri (aracının seri numarası) yalnızca tek yönlü bir karma olarak, yani tam VIN hiçbir zaman saklanmaz. VIN tescil kayıtları üzerinden araç sahibine bağlanabileceği için seri numarası asla açık saklanmaz. Asla gönderilmez: adın veya hesap bilgisi, konum, aracın takma adı, notlar, fotoğraf veya plaka, adaptör adresleri. Veriler sana değil, rastgele bir kurulum kimliğine bağlıdır. Buradan istediğin an kapatabilir, \"Paylaşılan verilerimi sil\" ile gönderilenleri sildirebilirsin.";
 "SHARE_SEND_AGAIN" = "AutoMulti'ye gönder";
 "SHARE_STATE_NONE" = "Bu telefondan henüz paylaşılmadı";
 "SHARE_STATE_SENT" = "Paylaşıldı: %@";
@@ -520,6 +520,8 @@
 "VAG_SYSTEM_NAME" = "Sistem adı";
 "VAG_SYSTEM_UNREADABLE" = "modül cevap verdi ama adını vermedi";
 "VAG_PART_NUMBER" = "Parça numarası";
+"FW_SEEN_ONE" = "opendbc bu parça numarasını %1$@ aracında kaydetmiş — o araçta kayıtlı, seninkinin tespiti değil";
+"FW_SEEN_MORE" = "opendbc bu parça numarasını %1$@ ve %2$lld araçta daha kaydetmiş — o araçlarda kayıtlı, seninkinin tespiti değil";
 "VAG_SOFTWARE" = "Yazılım";
 "VAG_HARDWARE" = "Donanım";
 "VAG_CODING" = "Kodlama";
@@ -1070,3 +1072,8 @@
 "CAN_LISTEN_MATCHED" = "CAN kataloğu %1$@: duyulan %3$d çerçeve kimliğinin %2$d tanesi biliniyor, %4$d değer. Sinyal adları opendbc'nin; AutoMulti tarafından araçta doğrulanmadı.";
 "CAN_LISTEN_NONE" = "%d çerçeve kimliği duyuldu ama bu araca uyan CAN kataloğu yok.";
 "CAN_LISTEN_NO_TRAFFIC" = "Hiçbir şey duyulmadı: bu aracın OBD soketinde yayın çerçevesi yok, genellikle merkezi gateway yüzünden. Bu normal, arıza değil.";
+/* Session report: values read from the car (share v4) */
+"REPORT_CAR_READS" = "Araçtan okunanlar";
+"REPORT_READ_CLUTCH_HEALTH" = "Kavrama sağlığı";
+"REPORT_READ_BRAND_READ" = "Marka modülü okuması";
+"REPORT_READ_MODULE_SCAN" = "Modül taraması";
