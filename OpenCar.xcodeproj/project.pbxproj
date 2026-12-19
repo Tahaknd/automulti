@@ -17,8 +17,6 @@
 		0873E5F6D947C56131FC3943 /* DTCTitleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EAFF032611F8D7BEE150FC9 /* DTCTitleStore.swift */; };
 		0A32B15F2158B877B4C08EFB /* vag-module-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 6F111A45994BDAC63BE88D98 /* vag-module-catalog.json */; };
 		0B1498EE2A8C02A774181F0E /* SharePending.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47F17AC3C3212F8F4DBF4260 /* SharePending.swift */; };
-		386111859A5724BCEC9F3792 /* SessionReadings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35A12FB7FFA136370A8EC807 /* SessionReadings.swift */; };
-		F60FF4EC157EFCAE6E096D83 /* TrafficSpool.swift in Sources */ = {isa = PBXBuildFile; fileRef = E869516288E381593B176C88 /* TrafficSpool.swift */; };
 		0D06220CD28D285EBFCA1D59 /* VAGKnowledgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED6229EB04FFAB2E76273589 /* VAGKnowledgeTests.swift */; };
 		10699693DF2B61979F9E392E /* LiveCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D4891796201F76685AD41CC /* LiveCards.swift */; };
 		11CD392D56B102F2BFE080BF /* SessionResume.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72E91A84C24939B6F2A5B77A /* SessionResume.swift */; };
@@ -41,10 +39,10 @@
 		28E069776D75C90D2A2EACE6 /* ZEVBatteryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3599FA40E32090EC5031A9F7 /* ZEVBatteryTests.swift */; };
 		295E9AA33A2E815F8DEC01FC /* SupportedValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44EE1DE595B2D3B4CCB33784 /* SupportedValues.swift */; };
 		2BB42E69B940C2C81AB8FF65 /* SharePendingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88190B02997F176CEB2482D7 /* SharePendingTests.swift */; };
-		2F91B5BA6FB4B6108369CB1B /* TrafficPartsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD5D127D7FBC72144E9A275 /* TrafficPartsTests.swift */; };
 		2C623DB714D84B6521E61D48 /* VAGToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A855FCF27108C3C74C2AB21 /* VAGToolsTests.swift */; };
 		2CAE2DAC35C09761B807398E /* FirmwareSightings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80FC0753C345EF349CEF476 /* FirmwareSightings.swift */; };
 		2D02A12105B09B504C418C29 /* ReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06454490BF8E9727BE8316EB /* ReportBuilder.swift */; };
+		2D4FE12F1D9B7D4DC906A49F /* TrafficPartsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 944F0C7342E0E1294482D3CB /* TrafficPartsTests.swift */; };
 		2D8D60E3223FEE8EF878BE1B /* ObdOnUds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5F86645054C3B3D810EC30 /* ObdOnUds.swift */; };
 		2F1A4C2BD721D4FBE3F1B309 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4B5E1AD530587E5305FA82 /* Report.swift */; };
 		314FFBA5707462DCE5A0D1B4 /* ElmReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E38362E2C9334BAA158BFB5 /* ElmReply.swift */; };
@@ -97,6 +95,7 @@
 		6D9BF83E8B4C22540EE2D9F6 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8463F7FA3EB74256B5428CB /* ConnectView.swift */; };
 		7046AFC14BFBF57E17E0050E /* Schema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3985128904030BA07A853432 /* Schema.swift */; };
 		707ACAFB9F900C65947CB185 /* DecodedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3958630909947A35216AE186 /* DecodedText.swift */; };
+		73819966C16E7E933E81A708 /* TrafficSpool.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9212497CC9E1B04E6A03C7A /* TrafficSpool.swift */; };
 		73D88A27DBB9A0F7D84C7362 /* BLEStreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34E5E148FDD2664F36E05C9 /* BLEStreamTests.swift */; };
 		74352961CD1A474A7CD4BE2C /* DataSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD56E456FC147D1CD1334DA /* DataSharing.swift */; };
 		759C0C534543E1E9CFEA4371 /* FeaturesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06375C153D9F17D07E2DACB0 /* FeaturesView.swift */; };
@@ -167,6 +166,7 @@
 		D0900B4E72E0D1EE6ED263CB /* bmw-ecu-catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = E45D93BE583AA5457AB1CFAD /* bmw-ecu-catalog.json */; };
 		D2BF354DDB21A5C4119BA674 /* Readiness.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8FF98CA0CAAEB00E1BA5AD7 /* Readiness.swift */; };
 		D3F07CC0A857C9D21A1DBBFD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5AB1EE3143A3A46F0BBE1573 /* InfoPlist.strings */; };
+		D40CF01BA5CD93516ABBA57E /* SessionReadings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD2BBDA95775FAA70025C9EA /* SessionReadings.swift */; };
 		D46BAEE3D42D811838DFE13D /* vag-pr-codes.json in Resources */ = {isa = PBXBuildFile; fileRef = BE572EF9D67CB4536FC1E782 /* vag-pr-codes.json */; };
 		D71FD967A77B635EE21D5A83 /* AdapterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D290953D84344EDCCC0D18D /* AdapterTests.swift */; };
 		D76009176E9426617EE23B99 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02B64AE8277A0BC6262D7C4D /* Theme.swift */; };
@@ -263,8 +263,6 @@
 		44EE1DE595B2D3B4CCB33784 /* SupportedValues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportedValues.swift; sourceTree = "<group>"; };
 		479EFDCA5966E79DD1AA2EAC /* ResponsePending.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponsePending.swift; sourceTree = "<group>"; };
 		47F17AC3C3212F8F4DBF4260 /* SharePending.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePending.swift; sourceTree = "<group>"; };
-		35A12FB7FFA136370A8EC807 /* SessionReadings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionReadings.swift; sourceTree = "<group>"; };
-		E869516288E381593B176C88 /* TrafficSpool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficSpool.swift; sourceTree = "<group>"; };
 		4864C2936432BF79FBE58E7C /* Mode06Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mode06Tests.swift; sourceTree = "<group>"; };
 		49CA7EF674A28A2CEF1C6AD7 /* CarBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarBackup.swift; sourceTree = "<group>"; };
 		4B6F1410B8BF3AA4EFA548A3 /* CodingFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingFeatures.swift; sourceTree = "<group>"; };
@@ -311,7 +309,6 @@
 		86474CDB17002A415813EC64 /* RenaultECUTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenaultECUTests.swift; sourceTree = "<group>"; };
 		87199D89213EA199EF7195D4 /* ProtocolMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolMemory.swift; sourceTree = "<group>"; };
 		88190B02997F176CEB2482D7 /* SharePendingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePendingTests.swift; sourceTree = "<group>"; };
-		DDD5D127D7FBC72144E9A275 /* TrafficPartsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficPartsTests.swift; sourceTree = "<group>"; };
 		881F7A96832708F7B4A9C7AA /* SessionResumeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionResumeTests.swift; sourceTree = "<group>"; };
 		897F90AA954B61979F3D322D /* THIRD_PARTY_NOTICES.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = THIRD_PARTY_NOTICES.txt; sourceTree = "<group>"; };
 		8D290953D84344EDCCC0D18D /* AdapterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterTests.swift; sourceTree = "<group>"; };
@@ -319,6 +316,7 @@
 		8D8D64628CB20E2BA977293E /* BLEStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEStream.swift; sourceTree = "<group>"; };
 		90CC2F7B0BF67E76532685A1 /* OBDFaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OBDFaults.swift; sourceTree = "<group>"; };
 		9368D210FA9CDFD38FF69B25 /* WriteFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriteFlow.swift; sourceTree = "<group>"; };
+		944F0C7342E0E1294482D3CB /* TrafficPartsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficPartsTests.swift; sourceTree = "<group>"; };
 		94D4135DAB90F8E4E6CDFB4E /* ReviewPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPrompt.swift; sourceTree = "<group>"; };
 		94E1C4FA2A2143884B8C4172 /* CRC16Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRC16Tests.swift; sourceTree = "<group>"; };
 		989C93786022C06FCB0296D3 /* Features.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features.swift; sourceTree = "<group>"; };
@@ -338,6 +336,7 @@
 		A8BE68D40E7197934BA698FC /* SessionCompareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCompareTests.swift; sourceTree = "<group>"; };
 		AA0EAAF345FC8AF2E1C2AC0A /* scan2.out */ = {isa = PBXFileReference; path = scan2.out; sourceTree = "<group>"; };
 		ACF8BB3B2B12E5158E430BF8 /* DTCView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTCView.swift; sourceTree = "<group>"; };
+		AD2BBDA95775FAA70025C9EA /* SessionReadings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionReadings.swift; sourceTree = "<group>"; };
 		B0F09CF37F85367AA56BBF4E /* vag-vin.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "vag-vin.json"; sourceTree = "<group>"; };
 		B217BE642C633F5A2E6B127E /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B34E5E148FDD2664F36E05C9 /* BLEStreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEStreamTests.swift; sourceTree = "<group>"; };
@@ -369,6 +368,7 @@
 		D859232FE734F7FAE6BA4621 /* VAGScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VAGScanTests.swift; sourceTree = "<group>"; };
 		D871A0BCABACBC692861F1A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D8FBE033FD30E48369CF16D3 /* AdapterCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterCheckView.swift; sourceTree = "<group>"; };
+		D9212497CC9E1B04E6A03C7A /* TrafficSpool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficSpool.swift; sourceTree = "<group>"; };
 		DA892F6A0839575935EB6A5D /* Stationary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stationary.swift; sourceTree = "<group>"; };
 		DBF63F44727ADC7799DEE815 /* CodingWrite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodingWrite.swift; sourceTree = "<group>"; };
 		DDE75E344FC0DEB9BDDA75E5 /* ModuleFaultStyleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleFaultStyleTests.swift; sourceTree = "<group>"; };
@@ -524,12 +524,12 @@
 				E25019957A69B9B8897ED9F5 /* Garage.swift */,
 				06454490BF8E9727BE8316EB /* ReportBuilder.swift */,
 				3985128904030BA07A853432 /* Schema.swift */,
+				AD2BBDA95775FAA70025C9EA /* SessionReadings.swift */,
 				9A91F1042C59894654056EB4 /* SessionStore.swift */,
 				C6B7AE011B9D635B10AAFFEA /* ShareBuilder.swift */,
 				47F17AC3C3212F8F4DBF4260 /* SharePending.swift */,
-				35A12FB7FFA136370A8EC807 /* SessionReadings.swift */,
-				E869516288E381593B176C88 /* TrafficSpool.swift */,
 				0D8DEBD7892C7888F0130CD1 /* ShareQueue.swift */,
+				D9212497CC9E1B04E6A03C7A /* TrafficSpool.swift */,
 				1EAAB68F2E50FDFC7FAD593F /* WriteJournal.swift */,
 			);
 			path = Storage;
@@ -588,12 +588,12 @@
 				A5E8BE5E8CB99B9AD5883224 /* ShareAttemptTests.swift */,
 				DE8F40E7DA1D9668035DE3AF /* SharePayloadModuleTests.swift */,
 				88190B02997F176CEB2482D7 /* SharePendingTests.swift */,
-				DDD5D127D7FBC72144E9A275 /* TrafficPartsTests.swift */,
 				200C71531BAF3BA9F7A4ADE1 /* ShareV2Tests.swift */,
 				0A5A296BD7510EDA7E580DC5 /* SignalsParityTests.swift */,
 				57D87D6A6347838F3144A1F8 /* StorageTests.swift */,
 				E0B0DAF2F6DAA1458B27364B /* StringsTests.swift */,
 				CF36992499E331E28958D990 /* SupportedValuesTests.swift */,
+				944F0C7342E0E1294482D3CB /* TrafficPartsTests.swift */,
 				E2455EB70AB0E699AB5ECE8C /* TurkishNamesTests.swift */,
 				A05B4E3F79EEC4CCD4F010B5 /* UDSIdentTests.swift */,
 				44DD0E9B27FF6B92D7DCE401 /* UDSVectorTests.swift */,
@@ -846,12 +846,12 @@
 				286DBC4E9D06E425D813EE12 /* ShareAttemptTests.swift in Sources */,
 				C1C5684800906077C368EA9A /* SharePayloadModuleTests.swift in Sources */,
 				2BB42E69B940C2C81AB8FF65 /* SharePendingTests.swift in Sources */,
-				2F91B5BA6FB4B6108369CB1B /* TrafficPartsTests.swift in Sources */,
 				C993E8538436821F1D90E010 /* ShareV2Tests.swift in Sources */,
 				4B826F4A328B0568F7C30D52 /* SignalsParityTests.swift in Sources */,
 				ADFEE3B048CFD28CF466B13E /* StorageTests.swift in Sources */,
 				4AD2B37BC05B43220B66374A /* StringsTests.swift in Sources */,
 				F71BCE7FE7B50B2324962657 /* SupportedValuesTests.swift in Sources */,
+				2D4FE12F1D9B7D4DC906A49F /* TrafficPartsTests.swift in Sources */,
 				971159AB940CB5A0902EF8C2 /* TurkishNamesTests.swift in Sources */,
 				BB89882C991AC906C9E2455A /* UDSIdentTests.swift in Sources */,
 				598249E46CCFC3AF65B05DBC /* UDSVectorTests.swift in Sources */,
@@ -949,13 +949,12 @@
 				7046AFC14BFBF57E17E0050E /* Schema.swift in Sources */,
 				F861955902D832F8082D8F76 /* SessionCompare.swift in Sources */,
 				DB5261A594AFCB6C48B20671 /* SessionCompareView.swift in Sources */,
+				D40CF01BA5CD93516ABBA57E /* SessionReadings.swift in Sources */,
 				11CD392D56B102F2BFE080BF /* SessionResume.swift in Sources */,
 				C4BEA8467A5F9DB0AAB77CF2 /* SessionStore.swift in Sources */,
 				B85A558799C3D495FF516684 /* ShareBuilder.swift in Sources */,
 				F7EDB3ED8F15326A1686AE38 /* SharePayload.swift in Sources */,
 				0B1498EE2A8C02A774181F0E /* SharePending.swift in Sources */,
-				386111859A5724BCEC9F3792 /* SessionReadings.swift in Sources */,
-				F60FF4EC157EFCAE6E096D83 /* TrafficSpool.swift in Sources */,
 				F38C63D13AA774FD33414576 /* ShareQueue.swift in Sources */,
 				8E207D20CD197E091F579987 /* Signals.swift in Sources */,
 				E33CA14A06E9D89A1D3792A0 /* Stationary.swift in Sources */,
@@ -963,6 +962,7 @@
 				54E7376A367A5D32E6152888 /* TCPStream.swift in Sources */,
 				D76009176E9426617EE23B99 /* Theme.swift in Sources */,
 				5F7AC63E3396CFA45A686FAA /* TrafficLog.swift in Sources */,
+				73819966C16E7E933E81A708 /* TrafficSpool.swift in Sources */,
 				E693937A73B6F89782BEA69E /* UDS.swift in Sources */,
 				826E98806896F7E3B381C21A /* UDSIdent.swift in Sources */,
 				606FDAED18E8606035FDF58E /* VAGGateway.swift in Sources */,

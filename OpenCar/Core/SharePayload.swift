@@ -20,8 +20,14 @@ struct SharePayload: Codable, Equatable {
     /// `docs/data-sharing.md`, "Paylaşım v2").
     ///
     /// v3 (2026-12-12): `record`/`attempt` (contact that never became a session), `dtc_reads`, `end_reason`.
+    ///
+    /// v4 (2026-12-19): `readings` (what was read and decoded in the session) and `traffic_parts`, the count
+    /// of full-traffic parts that follow the body as `PUT /v1/sessions/{id}/traffic/{n}`. Unlike v2 and v3
+    /// this number is load-bearing: the parts are a second request, so a server that gates them on the
+    /// version would take the body and silently drop the traffic if this still said 3.
+    ///
     /// Optional so a payload queued by an earlier version of the app still decodes and is sent.
-    var shareVersion: Int? = 3
+    var shareVersion: Int? = 4
     /// "session", or "attempt" for contact that never became one: a connection that failed or was given up.
     var record: String? = "session"
     var attempt: Attempt? = nil
