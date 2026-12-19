@@ -69,12 +69,12 @@ PROMO = {
     "en-US": "The module scan now reaches every make: ABS, airbag, body and comfort units, each with its own part number, software version and fault memory. Read-only by default.",
     "tr": "Modül taraması artık her markada: ABS, airbag, gövde ve konfor üniteleri, her biri kendi parça numarası, yazılım sürümü ve arıza hafızasıyla. Varsayılan salt-okunur.",
 }
-REVIEW_NOTES = """AutoMulti reads a car through a separate OBD-II adapter (Bluetooth LE or Wi-Fi) plugged into the car's diagnostic port. The adapter is third-party hardware, not included, and required to see any live vehicle data.
+REVIEW_NOTES = """AutoMulti reads a car through a separate OBD-II adapter (Bluetooth LE or Wi-Fi) plugged into the car's diagnostic port. The adapter is third-party hardware, not included, and required to see any live data.
 
 WITHOUT AN ADAPTER, which is how you will see the app:
-- It opens to the Garage tab and shows three steps explaining how to begin.
-- "Scan" runs a real Bluetooth LE scan and finds no OBD adapter, because none is present; any other BLE device in range is listed with the reason it is not one. A device that advertises nothing may be briefly connected to read its service list; that is how a silent adapter is found. Nothing is written.
-- Reports and Profile work fully; Profile holds the Pro mode switch below.
+- It opens to the Garage tab and shows three steps for how to begin.
+- "Scan" runs a real Bluetooth LE scan and finds no OBD adapter; any other BLE device in range is listed with the reason it is not one. A device that advertises nothing may be briefly connected to read its service list, which is how a silent adapter is found. Nothing is written.
+- Reports and Profile work fully; Profile has the Pro mode switch below.
 
 WHAT IT SENDS TO THE VEHICLE, BY DEFAULT:
 Read requests only. Standard SAE J1979 modes 01, 02, 06, 09 and the readiness bytes, plus ISO 14229 read services 0x22 and 0x19 in the optional module scan. All are reads and change nothing.
@@ -85,14 +85,14 @@ THE OPTIONAL WRITE PATH (added in 1.3; unchanged in this version):
 Each is gated, in this order, every time:
 1. Pro mode must be on; the controls do not exist otherwise.
 2. The user confirms that exact action in a dialog naming the module and the bytes that will change.
-3. The app asks the vehicle for its road speed (01 0D) then and refuses if the car is moving or does not answer; an unknown speed is not treated as zero.
+3. The app asks the vehicle for its road speed (01 0D) then, and refuses if the car is moving or does not answer; unknown speed is not treated as zero.
 4. A safety-relevant module (engine, gearbox, steering, brakes, airbag) needs a second, separate acknowledgement.
 5. The old value is read and stored on the device first; the written value is read back and verified.
 
-No write is ever sent on its own or in the background. A confirmation is valid once, for one minute, and each write it lists is checked on its own. All of it is enforced at one point in code — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. Security access (0x27) is seed/key transport only, used when the user types in their own code: no key solver, and no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
+No write is ever sent on its own or in the background. A confirmation is valid once, for one minute; each write it lists is checked on its own. All of it is enforced at one point — WritePolicy.permits, called in Elm327Adapter before any frame leaves the phone. Security access (0x27) is seed/key transport only, used when the user types in their own code: no key solver, and no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
 
-BACKGROUND MODE (bluetooth-central): only while a session the user started is reading their BLE adapter, so a drive recording does not stop when the phone locks. Reads only; nothing scans or connects in the background. Fault-code reading in the standard OBD range is built but switched off, so the "Codes" tab is not shown; the module scan reads each module's own fault memory instead.
+BACKGROUND MODE (bluetooth-central): only while a session the user started is reading their BLE adapter, so a drive recording does not stop when the phone locks. Reads only; nothing scans or connects in background. Fault-code reading in the standard OBD range is built but switched off, so the "Codes" tab is not shown; the module scan reads each module's own fault memory instead.
 
-BUNDLED REFERENCE DATA (why content rights says third-party content is used): the app ships and displays tables it did not author — fault-code titles, parameter definitions and ECU addressing facts. Each is named, with its licence and what was taken, in THIRD_PARTY_NOTICES.txt in the bundle. No carmaker software, repair procedure or coding definition is included, and nothing claims manufacturer endorsement.
+BUNDLED REFERENCE DATA (why content rights says third-party content is used): the app ships and displays tables it did not author — fault-code titles, parameter definitions, ECU addressing facts and firmware strings recorded on named vehicles. Each is named, with its licence and what was taken, in THIRD_PARTY_NOTICES.txt in the bundle. No carmaker software, repair procedure or coding definition is included, and nothing claims manufacturer endorsement.
 
 PRIVACY: no account. Everything stays on the device unless the user turns on optional session sharing (off by default, switch in Profile), which sends diagnostic sessions to api.automulti.com with no account, device or advertising identifier, no location and no stored IP address. The switch lists in full what a session carries before it is turned on: control-unit scans, readings, fault codes, raw adapter traffic, plus failed connections with their error and Pro-mode writes with the values they replaced. The VIN is sent over HTTPS only to be turned into a keyed hash on the server and is not stored; its serial is stripped from the traffic on the phone first. Sharing can be switched off and everything this install sent deleted, from Profile."""

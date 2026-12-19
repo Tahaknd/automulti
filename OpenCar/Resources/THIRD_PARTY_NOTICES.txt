@@ -27,6 +27,16 @@ obd-data/brands/renault/can_ecus.json — Renault CAN addressing facts (request 
   addresses, ECU names) taken from ddt4all (https://github.com/cedricp/ddt4all, GPL-3.0). No ddt4all code
   and none of its ECU definition files are included. See obd-data/brands/NOTICE.md.
 
+opendbc-fw.json — firmware version strings recorded on named vehicles, shown under a part number the car
+  just gave as "recorded on that car". Also: the ECU addressing tables in obd-data/brands/{ford,honda,nissan,
+  toyota,hyundai_kia,psa_opel}/*.json, which name opendbc in their own "sources" blocks.
+  Origin: commaai/opendbc (https://github.com/commaai/opendbc), (c) 2020 Comma.ai, Inc., MIT.
+  Commit 3846073c45e548167ffb62d1a85b8f4932c5966a (2026-12-09). The MIT licence text is reproduced below.
+  What was taken is data: the version strings in opendbc/car/<brand>/fingerprints.py, the vehicle names in
+  values.py, and the ECU names and diagnostic addresses beside them. No opendbc code, no DBC file and no
+  signal definition is included. Built by tools/import_opendbc_fw.py, which parses those files and never
+  runs them.
+
 bmw-ecu-catalog.json — BMW ECU addressing facts per main series: diagnostic address, BMW variant name,
   whether the variant is codable, and the chassis-code -> series table. The app shows these names in the
   module scan and says where they came from.
@@ -92,3 +102,23 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+------------------------------------------------------------------ commaai/opendbc
+
+MIT License
+
+Copyright (c) 2020, Comma.ai, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without
+limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.

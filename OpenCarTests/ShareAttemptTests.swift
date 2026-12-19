@@ -30,14 +30,14 @@ final class ShareAttemptTests: XCTestCase {
     func testFailedConnection() throws {
         let p = try XCTUnwrap(try ShareBuilder.build(capture(), installID: "i", client: client))
         XCTAssertEqual(p.record, "attempt")
-        XCTAssertEqual(p.shareVersion, 3)
+        XCTAssertEqual(p.shareVersion, 4)
         XCTAssertEqual(p.attempt, .init(event: "connect_failed", detail: "no answer from [host]"))
         XCTAssertEqual(p.session.transport, "wifi")
         XCTAssertEqual(p.adapter.identity, "ELM327 v1.5")
         XCTAssertEqual(p.traffic.map(\.text),
                        ["0902", VINRedaction.redacted, "[host]:35000 refused; peripheral [uuid]", "0100", "41 00 BE"])
         let json = String(decoding: try ShareEncoding.encoder().encode(p), as: UTF8.self)
-        XCTAssertTrue(json.contains("\"record\":\"attempt\"") && json.contains("\"share_version\":3"))
+        XCTAssertTrue(json.contains("\"record\":\"attempt\"") && json.contains("\"share_version\":4"))
         XCTAssertFalse(json.contains("\"modules\"") || json.contains("192.168"))
     }
 

@@ -217,6 +217,8 @@ struct ReportView: View {
     @State private var failure: String?
     /// One session's report: the same vehicle's other sessions, to compare this one with.
     @State private var others: [ReportListItem] = []
+    /// What was read and decoded from the car in this session: clutch health, brand-module reads, module scan.
+    @State private var carReads: [SharePayload.Reading] = []
 
     init(source: Source, title: String) {
         self.source = source
@@ -240,6 +242,7 @@ struct ReportView: View {
                     vehicleSection(i)
                     if !i.sessions.isEmpty { sessionsSection(i) }
                     readingsSection(i)
+                    if !carReads.isEmpty { carReadsSection }
                     faultsSection(i)
                     if case .session(let id) = source, !others.isEmpty { compareSection(id) }
                     limitsSection
@@ -257,8 +260,73 @@ struct ReportView: View {
         }
         .task {
             load()
-            if case .session(let id) = source { shareState = sharing.journal.latest(id) }
+            if case .session(let id) = source {
+                shareState = sharing.journal.latest(id)
+                carReads = SessionReadings.shared.readings(id)
+            }
         }
+    }
+
+    // MARK: - Values read from the car
+
+    private var carReadsSection: some View {
+        VStack(alignment: .leading, spacing: Theme.row) {
+            SectionHeader(title: "REPORT_CAR_READS", count: carReads.count)
+            ForEach(Array(carReads.enumerated()), id: \.offset) { _, r in
+                Panel(inset: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(LocalizedStringKey("REPORT_READ_\(r.kind.uppercased())"))
+                                .font(.text(.subheadline, .semibold))
+                                .foregroundStyle(Theme.ink)
+                            Text([r.module, r.ecu, Self.readTime(r.at)].compactMap { $0 }.joined(separator: " · "))
+                                .provenance()
+                        }
+                        .padding(12)
+                        ForEach(Array((r.notes ?? []).enumerated()), id: \.offset) { _, n in
+                            Text(n.text)
+                                .font(.text(.footnote))
+                                .foregroundStyle(n.tone == "attention" ? Theme.signal : Theme.inkSecondary)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 6)
+                        }
+                        ForEach(Array(r.values.enumerated()), id: \.offset) { _, v in
+                            Hairline()
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Text(v.name ?? v.key)
+                                    .font(.text(.footnote))
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(2)
+                                Spacer(minLength: 8)
+                                Text(Self.readValue(v))
+                                    .font(.data(.footnote, .medium))
+                                    .monospacedDigit()
+                                    .foregroundStyle(v.error == nil ? Theme.signal : Theme.inkSecondary)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static func readTime(_ iso: String) -> String? {
+        guard let d = SharePayload.date(iso) else { return nil }
+        return d.formatted(date: .omitted, time: .shortened)
+    }
+
+    private static func readValue(_ v: SharePayload.Reading.Value) -> String {
+        if let error = v.error { return error }
+        var parts: [String] = []
+        if let n = v.value {
+            let t = n == n.rounded() && abs(n) < 1e9 ? String(Int(n)) : String(format: "%.2f", n)
+            parts.append([t, v.unit].compactMap { $0 }.joined(separator: " "))
+        }
+        if let t = v.text, !t.isEmpty { parts.append(t) }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
     // MARK: - Sharing
