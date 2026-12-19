@@ -51,6 +51,7 @@ final class DataSharing: ObservableObject {
             // Off means nothing waiting to go, not just nothing new.
             queue.purge()
             pending.purge()
+            TrafficParts.shared.purge()
         }
     }
 
@@ -104,11 +105,11 @@ final class DataSharing: ObservableObject {
     /// it never will be (said so in the journal); a failed build is tried again, a few times.
     nonisolated static func buildAndQueue(
         _ capture: ShareCapture, installID: String, client: SharePayload.Client,
-        queue: ShareQueue, pending: SharePending, journal: ShareJournal
+        queue: ShareQueue, pending: SharePending, journal: ShareJournal, parts: TrafficParts = .shared
     ) {
         let id = capture.sessionID
         do {
-            guard let payload = try ShareBuilder.build(capture, installID: installID, client: client) else {
+            guard var payload = try ShareBuilder.build(capture, installID: installID, client: client) else {
                 pending.remove(id)
                 journal.record(id, .skipped, "simulated, a test adapter, or no stored session")
                 return
@@ -120,7 +121,16 @@ final class DataSharing: ObservableObject {
             }
             // Sharing may have been turned off while this was being built.
             guard ShareSettings.enabled else { pending.remove(id); return }
-            try queue.enqueue(fitted.payload)
+            // v4: every line of the contact, from its spool file, cut into parts that follow the session.
+            var ready = fitted.payload
+            let spool = capture.trafficFile ?? id
+            if TrafficSpool.exists(spool) {
+                let vin = payload.vehicle.vin
+                let n = (try? parts.store(id, spool: spool, vin: vin, scrub: ShareBuilder.partScrub(capture, vin: vin))) ?? 0
+                ready.trafficParts = n > 0 ? n : nil
+            }
+            payload = ready
+            try queue.enqueue(payload)
             pending.remove(id)
             journal.record(id, .queued)
         } catch {
@@ -160,6 +170,8 @@ final class DataSharing: ObservableObject {
     /// back to the front, and after each session. `openSession`: the stored session still running, if any;
     /// its checkpoint copy is left alone and it is not taken for an unshared one.
     func flush(openSession: String? = nil) {
+        // Spool files of sessions never sent (sharing off, or the send gave up) are not kept for ever.
+        TrafficSpool.purge(olderThan: TrafficParts.maxAge, keep: openSession)
         guard enabled else { return }
         let uploader = self.uploader
         let queue = self.queue
@@ -268,6 +280,7 @@ final class DataSharing: ObservableObject {
         // Nothing queued may go out under the old id after its data was deleted.
         queue.purge()
         pending.purge()
+        TrafficParts.shared.purge()
         // What was on this phone before the deletion is never picked up again as "unshared".
         ShareSettings.enabledSince = Date().timeIntervalSince1970
         guard ShareSettings.hasInstallID else { return }
@@ -396,20 +409,30 @@ actor ShareUploader {
     private let queue: ShareQueue
     private let journal: ShareJournal
     private let send: Send
+    private let parts: TrafficParts
+    private let sendPart: SendPart
     private var running: Task<Void, Never>?
     private var again = false
 
     /// The status code, or nil if nothing came back; and Retry-After in seconds if the server sent one.
     typealias Send = @Sendable (Data) async -> (Int?, Double?)
+    /// One traffic part: session id, part number, part count, the VIN for masking, the gzip body.
+    typealias SendPart = @Sendable (String, Int, Int, String?, Data) async -> Int?
 
     init(queue: ShareQueue, endpoint: URL, journal: ShareJournal = .shared) {
-        self.init(queue: queue, journal: journal, send: { await Self.post($0, to: endpoint) })
+        self.init(queue: queue, journal: journal, send: { await Self.post($0, to: endpoint) },
+                  parts: .shared, sendPart: { await Self.put(session: $0, part: $1, of: $2, vin: $3, body: $4, to: endpoint) })
     }
 
-    init(queue: ShareQueue, journal: ShareJournal = .shared, send: @escaping Send) {
+    init(queue: ShareQueue, journal: ShareJournal = .shared, send: @escaping Send,
+         parts: TrafficParts = TrafficParts(directory: FileManager.default.temporaryDirectory
+             .appendingPathComponent("unused-parts-\(UUID().uuidString)")),
+         sendPart: @escaping SendPart = { _, _, _, _, _ in nil }) {
         self.queue = queue
         self.journal = journal
         self.send = send
+        self.parts = parts
+        self.sendPart = sendPart
     }
 
     /// Returns when the queue has been gone through. A call that arrives while a pass is running is not
@@ -425,6 +448,7 @@ actor ShareUploader {
             repeat {
                 again = false
                 await sendQueued()
+                await sendParts()
             } while again
             running = nil
         }
@@ -449,6 +473,7 @@ actor ShareUploader {
             attempt: for _ in 0..<6 {
                 guard let fitted = try? ShareEncoding.fit(payload) else {
                     queue.remove(id)
+                    parts.remove(id)
                     journal.record(id, .failed, "too large to send")
                     break
                 }
@@ -460,6 +485,7 @@ actor ShareUploader {
                     journal.record(id, .sent)
                 case .drop:
                     queue.remove(id)
+                    parts.remove(id)
                     journal.record(id, .failed, status == 400 ? "refused by the server (HTTP 400)"
                                                               : "not sent within 7 days")
                 case .retry(let at):
@@ -470,6 +496,7 @@ actor ShareUploader {
                 case .shrink:
                     guard let smaller = ShareEncoding.shrink(fitted.payload, by: 0.5) else {
                         queue.remove(id)
+                        parts.remove(id)
                         journal.record(id, .failed, "too large for the server even after cutting")
                         break attempt
                     }
@@ -481,6 +508,62 @@ actor ShareUploader {
             }
             // No answer at all: the rest would fail the same way. The next launch or session tries again.
             if offline { return }
+        }
+    }
+
+    /// The full traffic of sessions the server already has, part by part. A part the server holds (201, or 200 for
+    /// one it had) is removed; 404 means the session is not there yet, and the rest waits for the next pass.
+    private func sendParts(now: Double = Date().timeIntervalSince1970) async {
+        let unsent = Set(queue.pending())
+        for id in parts.sessions() {
+            guard ShareSettings.enabled else { return }
+            if unsent.contains(id) { continue }  // the session itself goes first
+            guard let meta = parts.meta(id) else { parts.remove(id); continue }
+            if now - meta.createdAt > TrafficParts.maxAge {
+                parts.remove(id)
+                journal.record(id, .failed, "full traffic not sent within 7 days")
+                continue
+            }
+            var stopped = false
+            for n in parts.waiting(id) {
+                guard let body = parts.part(id, n) else { parts.done(id, n); continue }
+                let status = await sendPart(id, n, meta.of, meta.vin, body)
+                switch status {
+                case 200, 201:
+                    parts.done(id, n)
+                case 400, 403, 413:
+                    parts.done(id, n)
+                    journal.record(id, .failed, "traffic part \(n + 1) of \(meta.of) refused (HTTP \(status!))")
+                case nil:
+                    return  // no answer: offline, the rest would fail the same way
+                default:
+                    stopped = true  // 404 (session not there yet), 429, 5xx: next pass
+                }
+                if stopped { break }
+            }
+            if !stopped, parts.waiting(id).isEmpty {
+                parts.remove(id)
+                if let spool = meta.spool { TrafficSpool.remove(spool) }
+                journal.record(id, .sent, "with its full traffic (\(meta.of) part\(meta.of == 1 ? "" : "s"))")
+            }
+        }
+    }
+
+    private static func put(session id: String, part: Int, of: Int, vin: String?, body: Data,
+                            to endpoint: URL) async -> Int? {
+        var request = URLRequest(url: endpoint.appendingPathComponent("v1/sessions/\(id)/traffic/\(part)"))
+        request.httpMethod = "PUT"
+        request.setValue("application/x-ndjson", forHTTPHeaderField: "Content-Type")
+        request.setValue(DataSharing.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(ShareSettings.installID, forHTTPHeaderField: "X-Install-Id")
+        request.setValue(String(of), forHTTPHeaderField: "X-Parts")
+        if let vin { request.setValue(vin, forHTTPHeaderField: "X-Vin") }
+        if let key = ShareSettings.ownerKey { request.setValue(key, forHTTPHeaderField: "X-Owner-Key") }
+        do {
+            let (_, response) = try await session.upload(for: request, from: body)
+            return (response as? HTTPURLResponse)?.statusCode
+        } catch {
+            return nil
         }
     }
 

@@ -56,11 +56,13 @@ struct ShareCapture: Codable {
     /// Rebuilt from the database for a session the person sends again: nothing of its live state is known,
     /// so its support bitmaps are left out rather than sent as "nothing supported".
     var fromStore = false
+    /// The contact's spool file (`TrafficSpool`): every line, sent in parts after the session.
+    var trafficFile: String? = nil
 
     private enum CodingKeys: String, CodingKey {
         case sessionID, lines, linesDropped, marks, identity, vin, calibrationID, calibrationVerification,
              calibrationIDsAll, cvnsAll, respondingECUs, supportedPids, supportedMids, moduleScanRan, startedAt,
-             endReason, host, attempt, transport, storedModules, fromStore
+             endReason, host, attempt, transport, storedModules, fromStore, trafficFile
     }
 
     /// This capture as it is written to disk: the module results in their payload form (VIN serial masked).
@@ -244,6 +246,8 @@ enum ShareBuilder {
             samples: samples, events: events, traffic: traffic, modules: modules)
         if capture.linesDropped > 0 { payload.truncated = true }
         if !dtcReads.isEmpty { payload.dtcReads = dtcReads }
+        let readings = SessionReadings.shared.readings(capture.sessionID)
+        if !readings.isEmpty { payload.readings = readings }
 
         // MARK: Share v2 parts
         let startEpoch = head["started_at"]?.doubleValue ?? 0
@@ -326,9 +330,26 @@ enum ShareBuilder {
 
     /// The session's lines, one for one, with the VIN's serial and the adapter's addresses taken out.
     static func sanitizedTraffic(_ capture: ShareCapture, vin: String?) -> [SharePayload.TrafficLine] {
-        let raw = capture.lines.map {
+        sanitize(capture.lines.map {
             SharePayload.TrafficLine(ts: SharePayload.iso($0.at), dir: $0.dir, text: $0.text)
+        }, capture, vin: vin)
+    }
+
+    /// The same treatment for the full traffic sent in parts (`TrafficParts`), plus the local names the capture
+    /// blob blanks (adapter name, Wi-Fi host).
+    static func partScrub(_ capture: ShareCapture, vin: String?) -> ([SharePayload.TrafficLine]) -> [SharePayload.TrafficLine] {
+        let names = [capture.identity["ble_device"], capture.identity["host"], capture.host].compactMap { $0 }.filter { !$0.isEmpty }
+        return { lines in
+            sanitize(lines, capture, vin: vin).map {
+                var l = $0
+                l.text = CapturePack.scrubIdentifiers(l.text, names: names)
+                return l
+            }
         }
+    }
+
+    private static func sanitize(_ raw: [SharePayload.TrafficLine], _ capture: ShareCapture,
+                                 vin: String?) -> [SharePayload.TrafficLine] {
         // The VIN as the car reported it in this session too, in case the stored one differs.
         var traffic = VINRedaction.sanitize(raw, vin: vin)
         if let other = capture.vin, other.uppercased() != vin?.uppercased() {

@@ -71,7 +71,12 @@ struct ClutchHealthView: View {
             waiting = false
             let outcomes = session.brandResults[ClutchHealth.moduleID]?.outcomes ?? [:]
             if let r = ClutchHealth.reading(from: outcomes, at: Date()) {
+                let previous = store.readings(vin: session.vin).last
                 store.add(r, vin: session.vin)
+                // With the session too: its report and its share carry the reading and its notes.
+                if let id = session.openSessionID {
+                    SessionReadings.shared.add(ReadingBuilder.clutch(r, previous: previous), session: id)
+                }
                 readings = store.readings(vin: session.vin)
                 session.log.record(.info, "Clutch health: \(r.values.count) of \(ClutchHealth.rows.count) value(s) read")
             } else {

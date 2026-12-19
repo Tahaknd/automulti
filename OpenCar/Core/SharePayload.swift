@@ -60,6 +60,10 @@ struct SharePayload: Codable, Equatable {
     var connectionLog: [LogLine]? = nil
     /// Every fault-code read of the session with the kinds that answered, so "no codes" and "no answer" differ.
     var dtcReads: [DTCRead]? = nil
+    /// v4: values read and decoded in this session (clutch health, brand-module reads, module scan).
+    var readings: [Reading]? = nil
+    /// v4: how many parts of the full traffic follow (`PUT /v1/sessions/{id}/traffic/{n}`).
+    var trafficParts: Int? = nil
 
     struct Attempt: Codable, Equatable {
         var event: String
@@ -83,7 +87,8 @@ struct SharePayload: Codable, Equatable {
         case installID = "install_id"
         case sessionID = "session_id"
         case client, session, adapter, vehicle, ecus, capabilities, dtcs, samples, events, traffic, modules
-        case backups, writes, capture, record, attempt
+        case backups, writes, capture, record, attempt, readings
+        case trafficParts = "traffic_parts"
         case dtcReads = "dtc_reads"
         case writeBatches = "write_batches"
         case connectionLog = "connection_log"
@@ -667,6 +672,7 @@ extension SharePayload {
     /// ISO-8601 in UTC with milliseconds, which is what the contract shows.
     static func iso(_ date: Date) -> String { isoFormatter.string(from: date) }
     static func iso(epoch: Double) -> String { iso(Date(timeIntervalSince1970: epoch)) }
+    static func date(_ iso: String) -> Date? { isoFormatter.date(from: iso) }
 
     // ISO8601DateFormatter is documented as thread-safe; building one per sample would be the cost.
     nonisolated(unsafe) private static let isoFormatter: ISO8601DateFormatter = {
