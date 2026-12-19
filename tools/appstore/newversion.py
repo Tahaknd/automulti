@@ -15,40 +15,10 @@ VERSION = sys.argv[1]
 # would notice them.
 WHATS_NEW = {
     "en-US": (
-        "\u2022 A control unit that will not say what it is still gets read: where it refuses to identify "
-        "itself, the module scan asks its own fault memory instead. On some cars that is where a "
-        "drivetrain warning sits.\n"
-        "\u2022 Fault times from a module are kept as real UTC and shown in your own time zone, so a "
-        "fault the car set at 18:25 reads 18:25 wherever you open it.\n"
-        "\u2022 A finished recording is written down before it is prepared, so a session that ends "
-        "because the phone locked is not lost. Its report now says what became of it, and lets you send "
-        "it again.\n"
-        "\u2022 Bluetooth: the cheap adapters that advertise neither a name nor a service \u2014 the "
-        "ones that show up as \"Unnamed device\" \u2014 are found by a short look at what they offer.\n"
-        "\u2022 DQ200 seven-speed dry DSG: a clutch card that reads the gearbox's own clutch "
-        "adaptations and keeps them per car, so the next reading shows which way they have moved. It "
-        "shows the values and the change, not a verdict \u2014 this gearbox has no wear percentage to "
-        "report, and the app does not invent one.\n"
-        "\u2022 If you have turned sharing on: text a control unit stored about you \u2014 the name of a "
-        "paired phone, an address \u2014 is kept out of what is sent. Sharing is still off until you turn "
-        "it on."
+        '• A session the phone ended by itself is no longer lost. When iOS closes the app — the screen locked, the connection dropped, the phone ran out of memory — the session is written down at each checkpoint along the way, and picked up again the next time you open the app. Two sessions that had gone missing were what sent us looking.\n• The session report has a new section, "Read from the car": the clutch card, each brand-module reading and the module scan now hang off the session they were read in, instead of only existing on the screen you read them on.\n• Module scan: under a part number the car gave, the app now says which vehicles that exact number has been recorded on, from the open opendbc database. It says recorded, not identified — one part number is shared across a whole platform, and a number nobody wrote down says nothing at all.\n• If you have turned sharing on: all of the traffic between the phone and the car now goes, in parts, instead of being cut to fit one request. A long drive no longer loses its middle. Sharing is still off until you turn it on, and what it sends is listed in full before you do.'
     ),
     "tr": (
-        "\u2022 Ne oldu\u011funu s\u00f6ylemeyen kumanda \u00fcnitesi de okunuyor: kimli\u011fini vermeyi reddetti\u011finde "
-        "mod\u00fcl taramas\u0131 bu kez kendi ar\u0131za belle\u011fini soruyor. Baz\u0131 ara\u00e7larda aktarma organ\u0131 uyar\u0131s\u0131 "
-        "orada duruyor.\n"
-        "\u2022 Mod\u00fcl\u00fcn verdi\u011fi ar\u0131za saatleri art\u0131k ger\u00e7ek UTC olarak saklan\u0131p senin saat diliminde "
-        "g\u00f6steriliyor: arac\u0131n 18:25'te kaydetti\u011fi ar\u0131za nerede a\u00e7arsan a\u00e7 18:25 g\u00f6r\u00fcn\u00fcyor.\n"
-        "\u2022 Biten kay\u0131t haz\u0131rlanmadan \u00f6nce diske yaz\u0131l\u0131yor; telefon kilitlendi\u011fi i\u00e7in biten bir oturum "
-        "art\u0131k kaybolmuyor. Raporu ne oldu\u011funu s\u00f6yl\u00fcyor ve yeniden g\u00f6ndermene izin veriyor.\n"
-        "\u2022 Bluetooth: ne ad ne servis yay\u0131nlayan ucuz adapt\u00f6rler \u2014 listede \"Adland\u0131r\u0131lmam\u0131\u015f "
-        "cihaz\" olarak \u00e7\u0131kanlar \u2014 k\u0131sa bir yoklamayla bulunuyor.\n"
-        "\u2022 DQ200 yedi ileri kuru DSG: kavrama kart\u0131 \u015fanz\u0131man\u0131n kendi kavrama adaptasyonlar\u0131n\u0131 okuyup "
-        "ara\u00e7 ba\u015f\u0131na saklıyor, b\u00f6ylece bir sonraki okuma hangi y\u00f6ne gittiklerini g\u00f6steriyor. De\u011ferleri ve "
-        "de\u011fi\u015fimi g\u00f6steriyor, h\u00fck\u00fcm vermiyor \u2014 bu \u015fanz\u0131manda y\u00fczde cinsinden a\u015f\u0131nma diye bir \u015fey yok, "
-        "uygulama da uydurmuyor.\n"
-        "\u2022 Payla\u015f\u0131m\u0131 a\u00e7t\u0131ysan: kumanda \u00fcnitesinin senin hakk\u0131nda saklad\u0131\u011f\u0131 metin \u2014 e\u015fle\u015ftirilmi\u015f "
-        "telefonun ad\u0131, bir adres \u2014 g\u00f6nderilenin d\u0131\u015f\u0131nda tutuluyor. Payla\u015f\u0131m sen a\u00e7ana kadar yine kapal\u0131."
+        '• Telefonun kendiliğinden bitirdiği oturum artık kaybolmuyor. iOS uygulamayı kapattığında — ekran kilitlendi, bağlantı koptu, telefonun belleği doldu — oturum yol boyunca her kontrol noktasında diske yazılıyor ve uygulamayı bir sonraki açışında kaldığı yerden alınıyor. Kaybolan iki oturum yüzünden bakmaya başlamıştık.\n• Oturum raporunda yeni bir bölüm var, "Araçtan okunanlar": kavrama kartı, her marka modülü okuması ve modül taraması artık okundukları oturuma bağlanıyor; sadece okudukları ekranda kalmıyor.\n• Modül taraması: aracın verdiği parça numarasının altında, o numaranın tam olarak hangi araçlarda kaydedildiği yazıyor — açık kaynak opendbc veritabanından. Kaydedildi diyor, tespit edildi demiyor: bir parça numarası bütün bir platformda ortak olabiliyor, kimsenin yazmadığı bir numara ise hiçbir şey söylemiyor.\n• Paylaşımı açtıysan: telefonla araç arasındaki trafiğin tamamı artık tek bir isteğe sığsın diye kırpılmak yerine parçalar hâlinde gidiyor. Uzun bir sürüş artık ortasını kaybetmiyor. Paylaşım sen açana kadar yine kapalı ve açmadan önce ne gönderdiği tek tek yazıyor.'
     ),
 }
 

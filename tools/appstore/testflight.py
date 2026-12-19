@@ -9,67 +9,64 @@
 import sys
 from asc import call, app_id
 
-WHAT_TO_TEST = """Build {build} — the module scan goes deeper, and nothing is lost when the phone locks.
+WHAT_TO_TEST = """Build {build} — sessions the phone killed come back, and the report says what the car said.
 
-Build 15 was the big one. This is narrower, but two of its parts only show themselves on a real car,
-so if you have an adapter and somewhere to park, these are worth the trip.
+Build 16 added things you could see on one screen. This one is mostly about what survives after you put
+the phone down, which is harder to notice and easier to get wrong. Two real sessions were lost in December
+before we found the cause, so the first item below is the one worth your time.
 
-READ IS STILL THE DEFAULT. Pro mode is off until you turn it on in Profile, and every write still
-asks the car for its speed first and shows you the bytes before it sends anything. The clutch card
-below is a read, like the rest of the scan.
+READ IS STILL THE DEFAULT. Pro mode is off until you turn it on in Profile, and every write still asks the
+car for its speed first and shows you the bytes before it sends anything. Nothing below writes.
 
 What to try, roughly in order of how likely it is to be wrong:
-1. Module scan, VW group. An address that refuses to identify itself is now asked for its fault
-   memory instead, so the scan may list a module it used to skip — on some cars the engine. Tell us
-   if a module appears that plainly is not there, or if the scan now takes noticeably longer.
-2. DQ200 only (seven-speed dry DSG — Golf, Polo, A3 and the like, not the wet seven-speed and not
-   the DQ250 six-speed). A clutch card reads the gearbox's own adaptations. Read it twice, a few
-   days and some driving apart: the second reading should show which way each value moved. It will
-   not tell you how much clutch is left, and it is not supposed to.
-3. Fault times from a module. If your car has a stored fault with a time, it should read in your own
-   clock — the time you would have seen on the dashboard, not three hours off.
-4. Lock the phone, or let the desktop app take the adapter, in the middle of a long session. The
-   session should still be there afterwards. Open its report: it now says whether it was sent, and
-   offers to send it again.
-5. A cheap adapter that shows up as "Unnamed device" in the Bluetooth list should now be found on
-   its own. If you have a clone that the app used to miss, this is the build to try it on.
+1. Let a session die badly, on purpose. Connect to the car, start a scan or let live values run, then lock
+   the screen and leave it until iOS closes the app, or pull the adapter out, or switch to something heavy
+   until the phone drops AutoMulti. Reopen the app. The session should be in the list, with what it had
+   managed to read, and its report should say what became of it. Tell us if one is missing, if one appears
+   twice, or if one appears that you never started.
+2. The report's new "Read from the car" section. Read the clutch card or a brand module, or run a module
+   scan, then open that session's report: what you read should be listed there. It should also still be
+   there after "Send to AutoMulti", which is how we tell the readings are stored and not just on screen.
+3. Module scan, part numbers. Under a part number you may now see which vehicles that exact number has
+   been recorded on. Check one against what your car actually is. It will often name cars that are not
+   yours — that is correct behaviour, a part number is shared across a platform — but tell us if it names
+   something absurd, or if your own car's known part number brings up nothing where you expected it.
+4. Sharing, only if you have it on. A long session's traffic should now arrive whole instead of losing its
+   middle. You cannot see this from the phone; we check the server side. Just drive a long one and say so.
 
-If you share sessions: text a control unit stored about you — a paired phone's name, an address —
-is now kept out of what is sent. Nothing you have to do; it is mentioned because it changes what
-leaves the phone.
+Known and not a bug: a part number with no entry shows no line at all. The database only covers cars that
+openpilot supports, so silence there means nobody wrote that number down, not that your module is unknown.
+"""
 
-Still true from 13: Pro mode has had no real-car testing beyond the owner's own two cars."""
+WHAT_TO_TEST_TR = """Build {build} — telefonun öldürdüğü oturumlar geri geliyor, rapor aracın söylediğini yazıyor.
 
-WHAT_TO_TEST_TR = """Build {build} — modül taraması derinleşti, telefon kilitlenince hiçbir şey kaybolmuyor.
+Build 16 tek ekranda görülebilen şeyler eklemişti. Bu sürüm daha çok telefonu bıraktıktan sonra neyin hayatta
+kaldığıyla ilgili; fark etmesi zor, yanlış yapması kolay. Aralık'ta sebebini bulana kadar iki gerçek oturum
+kayboldu, o yüzden aşağıdaki ilk madde vaktine en çok değen madde.
 
-Büyük olan 15'ti. Bu daha dar, ama iki parçası ancak gerçek araçta kendini gösteriyor; adaptörün ve
-park edecek yerin varsa bunlar yola çıkmaya değer.
-
-VARSAYILAN HÂLÂ OKUMA. Pro mod sen Profil'den açana kadar kapalı; her yazma yine önce araca hızını
-soruyor ve göndermeden önce değişecek baytları gösteriyor. Aşağıdaki kavrama kartı da taramanın
-geri kalanı gibi bir okuma.
+VARSAYILAN HÂLÂ OKUMA. Pro modu sen Profil'den açana kadar kapalı ve her yazma önce araca hızını soruyor,
+göndermeden önce de baytları sana gösteriyor. Aşağıdakilerin hiçbiri yazmıyor.
 
 Denenecekler, yanlış olma ihtimaline göre sıralı:
-1. Modül taraması, VW grubu. Kimliğini vermeyi reddeden adrese artık arıza belleği soruluyor, yani
-   tarama eskiden atladığı bir modülü listeleyebilir — bazı araçlarda motoru. Orada olmadığı belli
-   bir modül çıkarsa ya da tarama gözle görülür biçimde uzadıysa söyle.
-2. Yalnızca DQ200 (yedi ileri kuru DSG — Golf, Polo, A3 ve benzeri; ıslak yedi ileri değil, DQ250
-   altı ileri hiç değil). Kavrama kartı şanzımanın kendi adaptasyonlarını okuyor. Arada birkaç gün
-   ve biraz yol olacak şekilde iki kez oku: ikinci okuma her değerin hangi yöne gittiğini
-   göstermeli. Kaç kilometre kavraman kaldığını söylemez, söylemesi de gerekmiyor.
-3. Modülün verdiği arıza saatleri. Aracında saatli kayıtlı bir arıza varsa kendi saatinle okunmalı —
-   gösterge panelinde göreceğin saat, üç saat kaymış hâli değil.
-4. Uzun bir oturumun ortasında telefonu kilitle ya da adaptörü masaüstü uygulamaya kaptır. Oturum
-   sonrasında yerinde durmalı. Raporunu aç: artık gönderilip gönderilmediğini söylüyor ve yeniden
-   göndermeyi öneriyor.
-5. Bluetooth listesinde "Adlandırılmamış cihaz" olarak çıkan ucuz adaptör artık kendiliğinden
-   bulunmalı. Uygulamanın eskiden göremediği bir klonun varsa deneyeceğin build bu.
+1. Bir oturumu bilerek kötü bitir. Araca bağlan, tarama başlat ya da canlı değerleri açık bırak; sonra ekranı
+   kilitle ve iOS uygulamayı kapatana kadar bekle, ya da adaptörü çek, ya da telefon AutoMulti'yi düşürene
+   kadar ağır bir şeye geç. Uygulamayı yeniden aç. Oturum listede olmalı, okuyabildikleriyle birlikte, ve
+   raporu ne olduğunu söylemeli. Eksik bir oturum, iki kere görünen bir oturum ya da hiç başlatmadığın bir
+   oturum görürsen söyle.
+2. Raporun yeni "Araçtan okunanlar" bölümü. Kavrama kartını ya da bir marka modülünü oku, veya modül taraması
+   yap; sonra o oturumun raporunu aç: okuduğun şey orada listelenmeli. "AutoMulti'ye gönder" dedikten sonra da
+   orada durmalı — okumaların ekranda değil diskte tutulduğunu böyle anlıyoruz.
+3. Modül taraması, parça numaraları. Parça numarasının altında o numaranın tam olarak hangi araçlarda
+   kaydedildiğini görebilirsin. Birini kendi aracınla karşılaştır. Çoğu zaman seninki olmayan araçları da
+   sayacak — bu doğru davranış, bir parça numarası bütün platformda ortak olabiliyor — ama saçma bir şey
+   sayarsa, ya da kendi aracının bildiğin parça numarası beklediğin yerde hiçbir şey getirmezse söyle.
+4. Paylaşım, yalnızca açıksa. Uzun bir oturumun trafiği artık ortasını kaybetmeden gelmeli. Bunu telefondan
+   göremezsin; sunucu tarafına biz bakıyoruz. Sen uzun bir tane sür ve haber ver.
 
-Paylaşımı açtıysan: kumanda ünitesinin senin hakkında sakladığı metin — eşleştirilmiş telefonun adı,
-bir adres — artık gönderilenin dışında tutuluyor. Yapman gereken bir şey yok; telefondan çıkanı
-değiştirdiği için yazıyorum.
-
-13'ten beri değişmeyen: Pro mod, sahibinin kendi iki aracı dışında gerçek araçta denenmedi."""
+Bilinen ve hata değil: karşılığı olmayan parça numarasının altında hiçbir satır çıkmaz. Veritabanı yalnızca
+openpilot'un desteklediği araçları kapsıyor, yani oradaki sessizlik o numarayı kimsenin yazmadığı anlamına
+gelir, modülünün tanınmadığı anlamına değil.
+"""
 
 WHAT_TO_TEST = {"en-US": WHAT_TO_TEST, "tr": WHAT_TO_TEST_TR}
 
