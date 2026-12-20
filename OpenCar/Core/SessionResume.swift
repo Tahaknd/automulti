@@ -50,8 +50,16 @@ enum SessionResume {
         if let vinBefore, let vinNow { return vinBefore == vinNow ? .same : .other }
         if supportNow.isEmpty { return .unknown }
         // A VIN on one side only: the vehicle did not answer the VIN request this time (or last time);
-        // the bitmaps decide.
-        return supportNow == supportBefore ? .same : .other
+        // the bitmaps decide, ECU by ECU. An ECU that was there before and is silent now says nothing
+        // about which car this is: a BMW DME busy with itself answered "response pending" and then
+        // nothing for a minute while the gearbox and brake units went on answering (2026-12-20), and the
+        // session was ended as "another vehicle". Every ECU that answers now must have answered before,
+        // announcing exactly what it announces now; one that is new, or announces something else, is
+        // another car.
+        for (ecu, ids) in supportNow.byECU where !ids.isEmpty {
+            guard supportBefore.byECU[ecu] == ids else { return .other }
+        }
+        return .same
     }
 
     /// What locking the phone does to a live session.

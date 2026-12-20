@@ -308,6 +308,22 @@ final class AdapterSafetyTests: XCTestCase {
         XCTAssertEqual(ElmReply.pendingCount("612 F1 03 7F 22 78\r", settings: bmw, service: 0x22), 1)
     }
 
+    /// What arrived without a prompt before the line was brought back in step is kept as traffic: a
+    /// 30 s pending wait on a BMW DME left a hole in a recorded session (2026-12-20).
+    @MainActor
+    func testWhatArrivedWithoutAPromptIsKeptAsTraffic() async throws {
+        let stream = ScriptedStream()
+        stream.script["22F190"] = [.late(partial: "7E8 03 7F 19 78\r", rest: "7E8 04 62 F1 90 31\r\r>")]
+        let log = TrafficLog()
+        _ = TestData.package
+        do { _ = try await Elm327Adapter(stream: stream, log: log).exchange([0x22, 0xF1, 0x90]) } catch {}
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertTrue(log.archived.contains { $0.direction == .rx && $0.text.contains("7F 19 78") },
+                      log.archived.map { "\($0.direction) \($0.text)" }.joined(separator: "\n"))
+        XCTAssertEqual(Elm327Adapter.unpromptedText("\r\n \u{0}"), "")
+        XCTAssertEqual(Elm327Adapter.unpromptedText("7E8 03 7F 01 78\r7E8 03 7F 01 78\r"), "7E8 03 7F 01 78 7E8 03 7F 01 78")
+    }
+
     /// After `7F 2E 78`, what counts is the module's final answer to the write. A positive answer from
     /// another ECU, or a refusal of another service, settles nothing: the value read back does.
     @MainActor
