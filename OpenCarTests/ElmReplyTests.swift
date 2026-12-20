@@ -188,4 +188,16 @@ final class ElmReplyDLCTests: XCTestCase {
         XCTAssertFalse(parsed.shortDLC)
         XCTAssertEqual(parsed.shortSenders, [])
     }
+
+    /// A BMW presence sweep: most addresses answer NO DATA. One line for the run, then its length.
+    func testRepeatedAdapterErrorIsOneLineAndACount() {
+        var note = RepeatedAdapterNote()
+        var lines = note.note(nil) + note.note("no_data")
+        for _ in 0..<212 { lines += note.note("no_data") }
+        lines += note.note(nil) + note.note("no_data") + note.note("buffer_full") + note.note("buffer_full") + note.note(nil)
+        XCTAssertEqual(lines, [
+            "adapter: no_data", "adapter: no_data, 213 times in a row",
+            "adapter: no_data", "adapter: buffer_full", "adapter: buffer_full, 2 times in a row",
+        ])
+    }
 }

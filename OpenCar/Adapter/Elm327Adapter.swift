@@ -599,6 +599,9 @@ actor Elm327Adapter {
         }
     }
 
+    /// Collapses a run of the same adapter error into one line and a count (`RepeatedAdapterNote`).
+    private var repeatedNote = RepeatedAdapterNote()
+
     /// Parses an answer with the framing of the detected protocol and keeps only what answers `request`:
     /// the positive response to that very service and identifier, or `7F <that service> <nrc>`. Anything
     /// else is a late frame for an earlier request; it is discarded and the line is marked out of step.
@@ -616,8 +619,9 @@ actor Elm327Adapter {
                 log.log(.info, "frames shorter than 8 bytes from \(parsed.shortSenders.joined(separator: ", ")) (ISO 15765-4 asks for DLC 8): not conformant, read anyway")
             }
         }
-        if let error = parsed.error, !error.isStatus {
-            log.log(.info, "adapter: \(error.key)")
+        let error = parsed.error.flatMap { $0.isStatus ? nil : $0 }
+        for line in repeatedNote.note(error?.key) { log.log(.info, line) }
+        if let error {
             // An adapter that loses data or is interrupted is given more time between requests.
             if ["buffer_full", "rx_error", "data_error_line", "stopped"].contains(error.key) { beCautious(error.key) }
         }

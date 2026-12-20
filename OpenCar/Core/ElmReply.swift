@@ -436,3 +436,27 @@ struct ElmFault: Equatable {
     /// Worth one more try of the same read.
     var isTransient: Bool { action == "retry" || action == "retry_slower" }
 }
+
+/// The same adapter error several answers in a row is one line and a count, not one line per answer.
+///
+/// A BMW presence sweep asks every extended address and most hold nothing, so each answers `NO DATA`:
+/// 213 identical `adapter: no_data` lines in one recorded drive, burying what else happened. The first of a
+/// run is still logged at once, the run's length when it ends; the raw lines stay in the traffic log.
+struct RepeatedAdapterNote {
+    private(set) var key: String?
+    private(set) var repeats = 0
+
+    /// The lines to log for an answer whose error is `next` (nil: an answer without an error).
+    mutating func note(_ next: String?) -> [String] {
+        if let next, next == key {
+            repeats += 1
+            return []
+        }
+        var lines: [String] = []
+        if let key, repeats > 0 { lines.append("adapter: \(key), \(repeats + 1) times in a row") }
+        if let next { lines.append("adapter: \(next)") }
+        key = next
+        repeats = 0
+        return lines
+    }
+}
