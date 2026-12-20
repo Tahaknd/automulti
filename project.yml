@@ -10,8 +10,8 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ZB2L72NPRS
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.5"
-    CURRENT_PROJECT_VERSION: "15"
+    MARKETING_VERSION: "1.7"
+    CURRENT_PROJECT_VERSION: "17"
 
 targets:
   OpenCar:
@@ -57,7 +57,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSBluetoothAlwaysUsageDescription: "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. It reads by default; it changes something in the vehicle only in Pro mode, after you approve each change."
+        NSBluetoothAlwaysUsageDescription: "AutoMulti connects to your Bluetooth LE OBD adapter to read your vehicle's own diagnostic data. While you look for an adapter it may also connect for a moment to a nearby unnamed device, only to see whether it is one. It reads by default; it changes something in the vehicle only in Pro mode, after you approve each change."
         NSLocalNetworkUsageDescription: "AutoMulti connects to a Wi-Fi OBD adapter on your local network to read your vehicle's own diagnostic data. It reads by default; it changes something in the vehicle only in Pro mode, after you approve each change."
 
   # Unit tests, including the VAG module-scan decoders and the read-only gate.

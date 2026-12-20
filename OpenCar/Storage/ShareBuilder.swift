@@ -56,18 +56,35 @@ struct ShareCapture: Codable {
     /// Rebuilt from the database for a session the person sends again: nothing of its live state is known,
     /// so its support bitmaps are left out rather than sent as "nothing supported".
     var fromStore = false
+    /// The contact's spool file (`TrafficSpool`): every line, sent in parts after the session.
+    var trafficFile: String? = nil
 
     private enum CodingKeys: String, CodingKey {
         case sessionID, lines, linesDropped, marks, identity, vin, calibrationID, calibrationVerification,
              calibrationIDsAll, cvnsAll, respondingECUs, supportedPids, supportedMids, moduleScanRan, startedAt,
-             endReason, host, attempt, transport, storedModules, fromStore
+             endReason, host, attempt, transport, storedModules, fromStore, trafficFile
     }
 
     /// This capture as it is written to disk: the module results in their payload form (VIN serial masked).
-    func persistable() -> ShareCapture {
+    ///
+    /// The masking has to happen here and cannot be left to `build()`, because `VAGModuleResult` is not
+    /// `Codable` and the payload form is what survives to disk. So the VIN is resolved the same way
+    /// `build()` resolves it — the vehicle's stored VIN first, the one the car answered with this session
+    /// second — rather than with the session's alone: a car whose VIN was read on an earlier session and
+    /// not this one would otherwise have nothing to mask with, and a module's coding or declared name can
+    /// carry the serial.
+    ///
+    /// Whether the owner's own text is kept (`ownerRaw`) is likewise decided here, at the end of the
+    /// session, not when the payload is finally built: a pending capture can be built days later, and what
+    /// matters is whether this session was recorded under the owner's key.
+    /// `storedVIN` is what the database holds for this session's vehicle (`ShareBuilder.storedVIN`). It has
+    /// no default on purpose: forgetting it at a new call site is the bug this parameter exists to stop, and
+    /// a nil that was meant to be a VIN masks nothing.
+    func persistable(storedVIN: String?) -> ShareCapture {
         var c = self
         if storedModules == nil {
-            c.storedModules = ShareBuilder.modulePayload(modules, scanRan: moduleScanRan, vin: vin, otherVIN: vin)
+            c.storedModules = ShareBuilder.modulePayload(modules, scanRan: moduleScanRan,
+                                                         vin: storedVIN ?? vin, otherVIN: vin)
         }
         c.modules = []
         return c
@@ -96,6 +113,19 @@ enum ShareBuilder {
     static let codingLimit = 4096
     /// Characters of one identification value.
     static let identificationLimit = 512
+
+    /// The VIN the database holds for this session's vehicle. `build()` prefers it over the one the car
+    /// answered with this session, and `persistable()` has to know it for the same reason, before a payload
+    /// exists. Nil when the session or its vehicle is not in the database, or the vehicle has no VIN.
+    static func storedVIN(sessionID: String) -> String? {
+        let db = Database.shared
+        guard let head = try? db.first("SELECT vehicle_id FROM diagnostic_sessions WHERE id = ?",
+                                       [.text(sessionID)]),
+              let vehicleID = head["vehicle_id"]?.stringValue,
+              let car = try? db.first("SELECT vin FROM vehicles WHERE id = ?", [.text(vehicleID)])
+        else { return nil }
+        return car["vin"]?.stringValue
+    }
 
     /// Nil when the session must not be sent at all: simulated, a developer's fake adapter, or not found.
     static func build(_ capture: ShareCapture, installID: String,
@@ -216,6 +246,8 @@ enum ShareBuilder {
             samples: samples, events: events, traffic: traffic, modules: modules)
         if capture.linesDropped > 0 { payload.truncated = true }
         if !dtcReads.isEmpty { payload.dtcReads = dtcReads }
+        let readings = SessionReadings.shared.readings(capture.sessionID)
+        if !readings.isEmpty { payload.readings = readings }
 
         // MARK: Share v2 parts
         let startEpoch = head["started_at"]?.doubleValue ?? 0
@@ -298,9 +330,26 @@ enum ShareBuilder {
 
     /// The session's lines, one for one, with the VIN's serial and the adapter's addresses taken out.
     static func sanitizedTraffic(_ capture: ShareCapture, vin: String?) -> [SharePayload.TrafficLine] {
-        let raw = capture.lines.map {
+        sanitize(capture.lines.map {
             SharePayload.TrafficLine(ts: SharePayload.iso($0.at), dir: $0.dir, text: $0.text)
+        }, capture, vin: vin)
+    }
+
+    /// The same treatment for the full traffic sent in parts (`TrafficParts`), plus the local names the capture
+    /// blob blanks (adapter name, Wi-Fi host).
+    static func partScrub(_ capture: ShareCapture, vin: String?) -> ([SharePayload.TrafficLine]) -> [SharePayload.TrafficLine] {
+        let names = [capture.identity["ble_device"], capture.identity["host"], capture.host].compactMap { $0 }.filter { !$0.isEmpty }
+        return { lines in
+            sanitize(lines, capture, vin: vin).map {
+                var l = $0
+                l.text = CapturePack.scrubIdentifiers(l.text, names: names)
+                return l
+            }
         }
+    }
+
+    private static func sanitize(_ raw: [SharePayload.TrafficLine], _ capture: ShareCapture,
+                                 vin: String?) -> [SharePayload.TrafficLine] {
         // The VIN as the car reported it in this session too, in case the stored one differs.
         var traffic = VINRedaction.sanitize(raw, vin: vin)
         if let other = capture.vin, other.uppercased() != vin?.uppercased() {

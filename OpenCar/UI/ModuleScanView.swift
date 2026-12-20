@@ -192,7 +192,7 @@ struct VAGModuleCard: View {
                         DataRow(label: "VAG_SYSTEM_NAME", value: "—", tone: Theme.inkTertiary,
                                 source: "22 F197", note: String(localized: "VAG_SYSTEM_UNREADABLE"))
                     }
-                    field("VAG_PART_NUMBER", module.partNumber, "22 F187")
+                    field("VAG_PART_NUMBER", module.partNumber, "22 F187", note: sightingNote)
                     field("VAG_SOFTWARE", module.software, "22 F189")
                     field("VAG_HARDWARE", module.hardware, "22 F191")
                     if let vin = module.vin {
@@ -228,6 +228,7 @@ struct VAGModuleCard: View {
 
             faults
         }
+        .task { await lookUpSighting() }
     }
 
     /// The coding's comfort bits by name, when exactly one community label pack fits this module (address,
@@ -261,13 +262,38 @@ struct VAGModuleCard: View {
 
     /// A readable identifier field: the value in mono when the module gave one, or a quiet dash when it did
     /// not — unsupported or locked, never invented.
-    @ViewBuilder private func field(_ label: String, _ value: String?, _ source: String) -> some View {
+    @ViewBuilder private func field(_ label: String, _ value: String?, _ source: String,
+                                    note: String? = nil) -> some View {
         Hairline()
         if let value {
-            DataRow(label: label, value: value, source: source)
+            DataRow(label: label, value: value, source: source, note: note)
         } else {
             DataRow(label: label, value: "—", tone: Theme.inkTertiary, source: source)
         }
+    }
+
+    /// What `FirmwareSightings` found for this module's part number, or nil while the table is still being
+    /// read and for the usual case of a part number nobody wrote down.
+    @State private var sighting: FirmwareSightings.Sighting?
+
+    /// One line under the part number naming the cars this exact string was recorded on. It says "recorded
+    /// on", never "your car is": the table is other people's readings, a part number is shared across a
+    /// whole platform, and the absence of a hit means only that nobody wrote this one down.
+    private var sightingNote: String? {
+        guard let sighting, let first = sighting.vehicles.first else { return nil }
+        let rest = sighting.vehicles.count - 1
+        return rest > 0
+            ? String(format: String(localized: "FW_SEEN_MORE"), first, rest)
+            : String(format: String(localized: "FW_SEEN_ONE"), first)
+    }
+
+    /// Off the main actor on purpose: the first lookup parses a 600 KiB table, and a scan that has just
+    /// finished should not stutter for it. Every later card gets the parsed table for free.
+    private func lookUpSighting() async {
+        guard sighting == nil, let part = module.partNumber else { return }
+        sighting = await Task.detached(priority: .utility) {
+            FirmwareSightings.bundled.sighting(for: part)
+        }.value
     }
 
     @ViewBuilder private var coding: some View {

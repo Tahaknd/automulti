@@ -145,7 +145,10 @@ final class VehicleSession: ObservableObject {
     @Published var vagModules: [VAGModuleResult] = [] {
         didSet { if let unified = ModuleFaultStyle.unified(vagModules) { vagModules = unified } }
     }
-    @Published var vagScanning = false
+    @Published var vagScanning = false {
+        // However a scan ends (finished, cancelled, failed), what it found is kept with the session.
+        didSet { if oldValue, !vagScanning { recordModuleScan() } }
+    }
     @Published var vagProgress: (done: Int, total: Int)?
     @Published var vagNote: String?
     /// Whether a module scan was started in this session at all. Stays true once set, so a scan that found
@@ -271,6 +274,7 @@ final class VehicleSession: ObservableObject {
         reopen = again
         self.minInterval = minInterval
         log.clear()
+        log.startSpool()
         identity = [:]  // the last adapter's answers do not describe this one
         contactOpen = true
         values = [:]
@@ -384,7 +388,7 @@ final class VehicleSession: ObservableObject {
         switch SessionResume.onLock(linkRunsInBackground: a.linkRunsInBackground) {
         case .continues:
             log.record(.info, "the app left the screen: recording goes on over Bluetooth LE")
-            store.checkpoint()
+            checkpoint("ended in the background")
         case .pauses:
             guard reopen != nil else { suspend(); return }
             pause(note: String(localized: "PAUSED_NOTE"))
@@ -393,7 +397,7 @@ final class VehicleSession: ObservableObject {
 
     private func pause(note: String) {
         log.record(.info, "the app left the screen: this link does not work in the background; the session is paused")
-        store.checkpoint()
+        checkpoint("paused")
         pausedAt = Date()
         resuming = false
         loop?.cancel()
@@ -447,8 +451,15 @@ final class VehicleSession: ObservableObject {
             store.end()
             ReviewPrompt.record(span: Date().timeIntervalSince(startedAt), samples: samplesRead, failed: failed)
         }
-        DataSharing.shared.sessionEnded(ShareCapture(
-            sessionID: stored ?? UUID().uuidString.lowercased(),
+        DataSharing.shared.sessionEnded(shareCapture(id: stored ?? UUID().uuidString.lowercased(), reason: reason,
+                                                     attempt: stored != nil ? nil : (isLive || samplesRead > 0 ? "not_stored" : "connect_failed")))
+    }
+
+    /// The session's in-memory part, as it stands now.
+    private func shareCapture(id: String, reason: String?, attempt: String?) -> ShareCapture {
+        log.spool?.sync()
+        var capture = ShareCapture(
+            sessionID: id,
             lines: log.archived.map { ShareCapture.Line(at: $0.at, dir: $0.direction.rawValue, text: $0.text) },
             linesDropped: log.dropped,
             marks: marks.map(\.at),
@@ -466,8 +477,30 @@ final class VehicleSession: ObservableObject {
             startedAt: startedAt,
             endReason: reason,
             host: contactHost,
-            attempt: stored != nil ? nil : (isLive || samplesRead > 0 ? "not_stored" : "connect_failed"),
-            transport: contactHost == nil ? "ble" : "wifi"))
+            attempt: attempt,
+            transport: contactHost == nil ? "ble" : "wifi")
+        capture.trafficFile = log.spool?.name
+        return capture
+    }
+
+    private var isTurkish: Bool { Locale.current.language.languageCode?.identifier == "tr" }
+
+    private func recordModuleScan() {
+        guard let id = store.sessionID, !vagModules.isEmpty else { return }
+        SessionReadings.shared.add(ReadingBuilder.moduleScan(vagModules, at: Date(), tr: isTurkish), session: id)
+    }
+
+    /// The open stored session, if any: never shared from a checkpoint or from the database while it runs.
+    var openSessionID: String? { store.sessionID }
+
+    /// A provisional end and, with it, a copy of the in-memory part for sharing: if iOS ends the app before
+    /// the session is finished (killed in the background after the link was lost or the phone locked),
+    /// `finishSession` never runs, and the next launch shares the session from this copy (traffic and all).
+    /// Seen on 2026-12-17: two Audi sessions ended this way and were never sent.
+    private func checkpoint(_ reason: String) {
+        store.checkpoint()
+        guard let id = store.sessionID else { return }
+        DataSharing.shared.checkpoint(shareCapture(id: id, reason: reason, attempt: nil))
     }
 
     // MARK: - Run
@@ -541,7 +574,7 @@ final class VehicleSession: ObservableObject {
         if case .failed(let m) = phase { message = m } else { message = String(localized: "LINK_LOST_NOTE") }
         await old?.disconnect()
         adapter = nil
-        store.checkpoint()
+        checkpoint("link lost")
         let lostAt = Date()
         resuming = true
         defer { resuming = false }
@@ -770,6 +803,7 @@ final class VehicleSession: ObservableObject {
             try store.begin(
                 vehicleID: record.id, dataSource: "vehicle",
                 transport: identity["transport"], proto: identity["protocol"], identity: identity)
+            if let id = store.sessionID { log.spool?.rename(to: id) }
             // One row per ECU that answered, with what it announced — not only the ECUs that gave a name.
             let addresses = Set(ecuNames.keys).union(pidSupport.byECU.keys).union(midSupport.byECU.keys).sorted()
             store.recordECUs(addresses.map {
@@ -1592,6 +1626,10 @@ final class VehicleSession: ObservableObject {
                 return false
             }.count
             log.record(.info, "\(module.id): \(read) of \(asked) row(s) asked gave a value; \(remaining.count) left for the next run")
+            if let id = store.sessionID {
+                SessionReadings.shared.add(ReadingBuilder.brand(module, outcomes: result.outcomes, keys: keys,
+                                                                at: Date(), tr: isTurkish), session: id)
+            }
             pollPaused = false
             readingBrand = nil
             brandProgress = nil
@@ -1791,19 +1829,37 @@ final class VehicleSession: ObservableObject {
             }
 
             /// A module that refuses identity reads altogether (`7F 22 11`) is still a module: on an Audi A3 8Y
-            /// the engine answers that on the OBD port, and it is where a drivetrain warning is stored. Its
-            /// fault memory is asked for on its own (19 01, 19 02, read-only like the rest); it is recorded
-            /// only when it answers that, so an address that refuses everything stays out of the list.
-            @MainActor func faultsOnly(_ module: VAGModule, probe: [EcuResponse]) async -> Bool {
-                guard VAGScan.identityRefused(probe),
-                      let got = try? await a.scanModule(request: module.req, reply: module.resp,
-                                                        reads: [UDS.formatRequest, VAGScan.dtcRequest], timeout: 2.0),
-                      got.count == 2, VAGScan.faultMemoryAnswered(got[1])
-                else { return false }
-                log.record(.info, "\(module.req): identity refused (service not supported), fault memory read on its own")
+            /// the engine answers that on the OBD port, and it is where a drivetrain warning is stored. So
+            /// its fault memory is asked for (19 01, 19 02, read-only like the rest) and it is recorded only
+            /// when it answers that, so an address that refuses everything stays out of the list.
+            let faultsOnlyReads = [UDS.formatRequest, VAGScan.dtcRequest]
+
+            /// What to ask an address that the identity probe says is not a module. Only an explicit refusal
+            /// gets the fault-memory read: silence means nothing is there, and asking anyway would put two
+            /// more requests on every empty address of the sweep.
+            @Sendable func whenIdentityRefused(_ probe: [EcuResponse]) -> [[UInt8]] {
+                VAGScan.identityRefused(probe) ? faultsOnlyReads : []
+            }
+
+            /// Records what `whenIdentityRefused` brought back, in the set-up the probe already paid for.
+            @MainActor func recordFaultsOnly(_ module: VAGModule, got: [[EcuResponse]], sameSetup: Bool) async -> Bool {
+                guard got.count == faultsOnlyReads.count, VAGScan.faultMemoryAnswered(got[1]) else { return false }
+                log.record(.info, "\(module.req): identity refused (service not supported), fault memory read "
+                                  + (sameSetup ? "in the same set-up" : "on its own"))
                 await record(module, systemName: .silent,
                              answers: Array(repeating: [], count: bodyDIDs.count) + got)
                 return true
+            }
+
+            /// The slow pass's own version: it probes in a call of its own, so a refusal found there costs a
+            /// second set-up. It is reached only by an address that stayed silent under the quick wait and
+            /// then refused under the long one, which is rare; the quick pass pays nothing for this.
+            @MainActor func faultsOnly(_ module: VAGModule, probe: [EcuResponse]) async -> Bool {
+                guard VAGScan.identityRefused(probe),
+                      let got = try? await a.scanModule(request: module.req, reply: module.resp,
+                                                        reads: faultsOnlyReads, timeout: 2.0)
+                else { return false }
+                return await recordFaultsOnly(module, got: got, sameSetup: false)
             }
 
             /// One address. `quick`: the probe and the reads in one set-up, under the adapter's default
@@ -1815,12 +1871,13 @@ final class VehicleSession: ObservableObject {
                         let got = try await a.scanModule(
                             request: module.req, reply: module.resp, probe: VAGScan.DID.systemName.request,
                             isPresent: { VAGScan.isPresent(VAGScan.classify($0, did: .systemName)) },
-                            reads: reads, timeout: VAGScan.quickWait, restore: false)
+                            reads: reads, timeout: VAGScan.quickWait, restore: false,
+                            whenAbsent: whenIdentityRefused)
                         // An answer that is not a module's (the engine's "service not supported" on the
                         // OBD port) is an answer: only silence is asked again under the long wait.
                         guard let answers = got.reads else {
                             failures = 0
-                            if !got.probe.isEmpty { _ = await faultsOnly(module, probe: got.probe) }
+                            if let extra = got.absent { _ = await recordFaultsOnly(module, got: extra, sameSetup: true) }
                             return !got.probe.isEmpty
                         }
                         await record(module, systemName: VAGScan.classify(got.probe, did: .systemName), answers: answers)
