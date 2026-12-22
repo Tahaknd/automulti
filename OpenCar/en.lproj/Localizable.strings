@@ -826,8 +826,8 @@
 "COMPARE_FAULTS_ONLY_B" = "Only in B";
 
 /* Backup mode, named features, the write confirmation (2026-12-11) */
-"FEATURES_TAB" = "Features";
-"FEATURES_TITLE" = "Features";
+"FEATURES_TAB" = "Coding";
+"FEATURES_TITLE" = "Coding";
 "FEATURES_READ" = "Read current state";
 "FEATURES_READING" = "Reading…";
 "FEATURES_VAG_ONLY" = "Named settings are available for Volkswagen group cars (VW, Audi, Škoda, SEAT, Cupra) on CAN. Nothing in the catalogue applies to this car.";

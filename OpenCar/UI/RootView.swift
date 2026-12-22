@@ -94,6 +94,12 @@ struct SessionView: View {
         TabView {
             LiveView()
                 .tabItem { Label("Live", systemImage: "waveform.path.ecg") }
+            // Coding (named settings) is a headline job, so it sits second and never falls into the
+            // tab bar's "More" overflow. Same cars as the module scan; reading is open, changing needs Pro.
+            if Features.moduleScan && session.vagApplicable {
+                FeaturesView()
+                    .tabItem { Label("FEATURES_TAB", systemImage: "switch.2") }
+            }
             ReadinessView()
                 .tabItem { Label("READINESS", systemImage: "checkmark.seal") }
             if Features.faultCodes {
@@ -104,10 +110,6 @@ struct SessionView: View {
             if Features.moduleScan && session.vagApplicable {
                 ModuleScanView()
                     .tabItem { Label("MODULE_SCAN_TAB", systemImage: "cpu") }
-                // The named settings and the backups: same cars as the module scan (it says which control
-                // units there are). Reading is open; changing a setting needs Pro mode.
-                FeaturesView()
-                    .tabItem { Label("FEATURES_TAB", systemImage: "switch.2") }
             }
             // Manufacturer modules from the data package: CAN only, like the module scan.
             if Features.brandModules && session.brandModulesAvailable {
