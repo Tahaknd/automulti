@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "kind": "fw_fingerprints",
+ "title": "Peugeot / Citroën / DS / Opel: model identification from control-unit firmware (opendbc)",
+ "notes": "Imported by tools/import_opendbc.py from opendbc (MIT) at commit 8dfad633185787d992a6a36338124e0620210083; see fingerprints/NOTICE.md. 1 models, 1 control units, 1 firmware answers. `firmware` values are the bytes after the query's `response` prefix, as opendbc stores them (hex). Matching rules: fingerprints/README.md and tools/fw_match.py. opendbc's coverage is mostly North-American 2016+ models with driver assistance; a car that is not listed is simply not recognised. Nothing here was verified on a car by AutoMulti.",
+ "default_source": "opendbc",
+ "sources": {
+  "opendbc": {
+   "name": "commaai/opendbc, opendbc/car/psa/fingerprints.py and values.py (FW_QUERY_CONFIG) at commit 8dfad633185787d992a6a36338124e0620210083",
+   "url": "https://github.com/commaai/opendbc",
+   "license": "MIT",
+   "use": "data",
+   "retrieved": "2026-12-17"
+  }
+ },
+ "brand": "psa_opel",
+ "opendbc_brand": "psa",
+ "makes": [
+  "Peugeot",
+  "Citroën",
+  "DS",
+  "Opel"
+ ],
+ "queries": [
+  {
+   "key": "q0",
+   "request": "22F181",
+   "response": "62F181",
+   "prelude": [
+    "3E00"
+   ],
+   "session": "default",
+   "rx_offset": 8,
+   "ecus": [],
+   "source": "opendbc#opendbc/car/psa/values.py FW_QUERY_CONFIG.requests"
+  }
+ ],
+ "ecus": [
+  {
+   "key": "fwdRadar_6B6",
+   "type": "fwdRadar",
+   "name": "Front radar",
+   "name_tr": "Ön radar",
+   "tx": "6B6",
+   "rx": "6BE",
+   "sub": null
+  }
+ ],
+ "models": [
+  {
+   "id": "PSA_PEUGEOT_208",
+   "names": [
+    "Peugeot 208 2019-25"
+   ],
+   "firmware": {
+    "fwdRadar_6B6": [
+     "323132303533323736"
+    ]
+   },
+   "source": "opendbc#opendbc/car/psa/fingerprints.py FW_VERSIONS[PSA_PEUGEOT_208]"
+  }
+ ]
+}

@@ -122,6 +122,7 @@
 		971159AB940CB5A0902EF8C2 /* TurkishNamesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2455EB70AB0E699AB5ECE8C /* TurkishNamesTests.swift */; };
 		9A9EC6D7F5A698899653CD79 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D1548916AD934F5CC536DD54 /* Localizable.strings */; };
 		9B60A60938B4A6AA5339BC24 /* ClutchHealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2DDBF8B06D4E795E606F93B /* ClutchHealthTests.swift */; };
+		55A151E457F536B7DC94486F /* FWFingerprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64829F800947E62DE08703C /* FWFingerprintTests.swift */; };
 		9B83E8A95EB76D78ECB789BD /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D524AB8F0B7908F6F8E20A75 /* ProfileView.swift */; };
 		9C2B7F496FF4A6BDE92160DB /* Garage.swift in Sources */ = {isa = PBXBuildFile; fileRef = E25019957A69B9B8897ED9F5 /* Garage.swift */; };
 		9CD6D8122429A392754701E0 /* WritePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22F751807E4B911F1D9AD7D3 /* WritePolicy.swift */; };
@@ -159,6 +160,7 @@
 		C68395428FD2BBD14FA15F62 /* WriteJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EAAB68F2E50FDFC7FAD593F /* WriteJournal.swift */; };
 		C8F61BF38274BE1AA89608CA /* OBD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 836EB9A7C02F2AFFB66F20EB /* OBD.swift */; };
 		C91C7C948ADCD1FA5FF96474 /* ClutchHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7EEEE7328401979DDC4E639 /* ClutchHealth.swift */; };
+		A22487B1748D152521CEFA74 /* FWFingerprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD87D074F9AFAD130526BF71 /* FWFingerprint.swift */; };
 		C933B944B27086F4710A8269 /* CodingToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C45DC9E4AC82CB851745BE4 /* CodingToolsView.swift */; };
 		C993E8538436821F1D90E010 /* ShareV2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200C71531BAF3BA9F7A4ADE1 /* ShareV2Tests.swift */; };
 		CB0504251E6699D308D1D2C2 /* LivePollingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30CD045CF767D1ABCF89D00C /* LivePollingTests.swift */; };
@@ -342,6 +344,7 @@
 		B34E5E148FDD2664F36E05C9 /* BLEStreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLEStreamTests.swift; sourceTree = "<group>"; };
 		B653BEA678A633691710BEC1 /* AdapterCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterCheck.swift; sourceTree = "<group>"; };
 		B7EEEE7328401979DDC4E639 /* ClutchHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClutchHealth.swift; sourceTree = "<group>"; };
+		BD87D074F9AFAD130526BF71 /* FWFingerprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FWFingerprint.swift; sourceTree = "<group>"; };
 		B8C246B94FCDCED35EA21814 /* DTCInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTCInfoTests.swift; sourceTree = "<group>"; };
 		B914C526F560C470974D1EB5 /* SessionCompareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCompareView.swift; sourceTree = "<group>"; };
 		BAF086FE200DB1DDE53415A0 /* BMWScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWScanTests.swift; sourceTree = "<group>"; };
@@ -393,6 +396,7 @@
 		EFECE69EB381A55A009517AD /* FaultCodeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaultCodeViews.swift; sourceTree = "<group>"; };
 		F04C83252D6152C9F9773884 /* ModuleSafety.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleSafety.swift; sourceTree = "<group>"; };
 		F2DDBF8B06D4E795E606F93B /* ClutchHealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClutchHealthTests.swift; sourceTree = "<group>"; };
+		F64829F800947E62DE08703C /* FWFingerprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FWFingerprintTests.swift; sourceTree = "<group>"; };
 		F32D16D095CE65B4AB4835D8 /* AdapterProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterProfileTests.swift; sourceTree = "<group>"; };
 		F374EC8866D11452452783B0 /* OutOfStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutOfStepTests.swift; sourceTree = "<group>"; };
 		F79F7544807EBA3BA3DA4DCF /* UDSIdent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UDSIdent.swift; sourceTree = "<group>"; };
@@ -443,6 +447,7 @@
 				7C03D9FAE54CEE843B15BA4A /* CapturePack.swift */,
 				49CA7EF674A28A2CEF1C6AD7 /* CarBackup.swift */,
 				B7EEEE7328401979DDC4E639 /* ClutchHealth.swift */,
+				BD87D074F9AFAD130526BF71 /* FWFingerprint.swift */,
 				4B6F1410B8BF3AA4EFA548A3 /* CodingFeatures.swift */,
 				DBF63F44727ADC7799DEE815 /* CodingWrite.swift */,
 				210E0C302A25768896207929 /* CRC16.swift */,
@@ -557,6 +562,7 @@
 				0D7703694A636B1B461BFAB7 /* BrandLargeModuleTests.swift */,
 				22E9129EE1102B7EA2F88BDE /* CarOpsTests.swift */,
 				F2DDBF8B06D4E795E606F93B /* ClutchHealthTests.swift */,
+				F64829F800947E62DE08703C /* FWFingerprintTests.swift */,
 				A403F31B7574E98C0CE7C77D /* CodingFeaturesTests.swift */,
 				0A36BDD103931BEAA4F339D4 /* CodingWriteTests.swift */,
 				94E1C4FA2A2143884B8C4172 /* CRC16Tests.swift */,
@@ -816,6 +822,7 @@
 				7D8EDCFBA6F544E6802C9B67 /* CRC16Tests.swift in Sources */,
 				02037316A1C6FA4AE9BBEF1A /* CarOpsTests.swift in Sources */,
 				9B60A60938B4A6AA5339BC24 /* ClutchHealthTests.swift in Sources */,
+				55A151E457F536B7DC94486F /* FWFingerprintTests.swift in Sources */,
 				78F68EA772E35F6308609AC6 /* CodingFeaturesTests.swift in Sources */,
 				6AC17E5CBAD05E403763877A /* CodingWriteTests.swift in Sources */,
 				90F1D56F6FBC327E45B7201F /* DTCInfoTests.swift in Sources */,
@@ -887,6 +894,7 @@
 				514C17888DBC07EDEB0CCB7E /* CarBackup.swift in Sources */,
 				E0390FD662A6AB1C06FB14A6 /* CarOps.swift in Sources */,
 				C91C7C948ADCD1FA5FF96474 /* ClutchHealth.swift in Sources */,
+				A22487B1748D152521CEFA74 /* FWFingerprint.swift in Sources */,
 				4BB2AAE198C69B3964D692C7 /* ClutchHealthView.swift in Sources */,
 				C24518DCB4B6BF1B1978CA01 /* CodingFeatures.swift in Sources */,
 				C933B944B27086F4710A8269 /* CodingToolsView.swift in Sources */,

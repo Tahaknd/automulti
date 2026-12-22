@@ -1064,6 +1064,9 @@
 "CLUTCH_ROW_22107E" = "Clutch 2: protection function engaged";
 "CLUTCH_ROW_22102B" = "Clutch 1: temperature now";
 "CLUTCH_ROW_22102C" = "Clutch 2: temperature now";
+"MODEL_MATCH_RECOGNISED" = "Model recognised from the control units' firmware: %1$@ (%2$d answers compared; fingerprints from opendbc).";
+"MODEL_MATCH_AMBIGUOUS" = "The control units' firmware fits several models: %1$@ (%2$d answers compared; fingerprints from opendbc).";
+"MODEL_MATCH_NONE" = "Model not recognised from the control units' firmware (%d answers compared). The fingerprint list covers mostly 2016+ models.";
 
 /* Session report: values read from the car (share v4) */
 "REPORT_CAR_READS" = "Read from the car";

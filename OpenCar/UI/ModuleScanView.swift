@@ -24,6 +24,19 @@ struct ModuleScanView: View {
     /// The series the car itself gave in the last scan; the typed code is only needed without it.
     @AppStorage(BMWCatalog.readSeriesKey) private var bmwSeriesRead = ""
 
+    /// What the firmware answers say about the model (`FWFingerprint`, opendbc's fingerprints).
+    static func modelText(_ m: FWFingerprint.Result) -> String {
+        switch m.status {
+        case .recognised:
+            return String(format: String(localized: "MODEL_MATCH_RECOGNISED"),
+                          m.candidates.first?.names.joined(separator: ", ") ?? "", m.observations)
+        case .ambiguous:
+            return String(format: String(localized: "MODEL_MATCH_AMBIGUOUS"), m.bestNames.joined(separator: " / "), m.observations)
+        case .none:
+            return String(format: String(localized: "MODEL_MATCH_NONE"), m.observations)
+        }
+    }
+
     var body: some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.section) {
@@ -34,6 +47,12 @@ struct ModuleScanView: View {
                         .font(.text(.footnote))
                         .foregroundStyle(Theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .inset()
+                }
+
+                if let match = session.modelMatch, !session.vagScanning {
+                    Banner(message: Self.modelText(match), tone: Theme.inkSecondary,
+                           icon: match.status == .none ? "car" : "car.fill")
                         .inset()
                 }
 

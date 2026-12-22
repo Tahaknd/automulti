@@ -1560,6 +1560,35 @@ actor Elm327Adapter {
         }
     }
 
+    /// Model identification (`FWFingerprint`): one control unit's identification reads, nothing else — `22` with
+    /// one DID, KWP `1A`/`21` with an identifier, OBD `09` with an InfoType. Its own gate, in front of the policy
+    /// `transmit` applies, like `scanModule`.
+    func identificationReads(request: String, reply: String, reads: [[UInt8]],
+                             timeout: TimeInterval = 1.0) async throws -> [[EcuResponse]] {
+        for payload in reads where !FWFingerprint.isIdentificationRead(payload) {
+            throw TransportError.failed(
+                "\(Bytes.hex(payload)) is not an identification read and will not be sent")
+        }
+        guard fits(request), fits(reply) else {
+            throw TransportError.failed("the identification reads need ids of this bus's width (11- or 29-bit CAN)")
+        }
+        let module = Module(request: request, reply: reply)
+        await acquire()
+        defer { release() }
+        do {
+            try await setTarget(module, timeout: timeout)
+            var out: [[EcuResponse]] = []
+            for payload in reads {
+                out.append(try await scanRead(payload, module: module, timeout: timeout))
+            }
+            try await restoreScanState(extended: module.ext != nil)
+            return out
+        } catch {
+            try? await restoreScanState(extended: module.ext != nil)
+            throw error
+        }
+    }
+
     /// A module's presence probe and, when it is there, the rest of its reads, in one hold of the command
     /// queue and one set-up of the adapter: the probe goes out first, `isPresent` judges its answer, and
     /// only then are `reads` sent. Used by the VW-group scan, where a probe and a read each used to pay for
