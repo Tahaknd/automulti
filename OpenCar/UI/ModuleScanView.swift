@@ -56,6 +56,8 @@ struct ModuleScanView: View {
                         .inset()
                 }
 
+                canSection
+
                 if session.vagOtherMake {
                     Banner(message: session.vin == nil ? String(localized: "VAG_SCAN_NO_VIN")
                                 : String(format: String(localized: ScanFamily.of(vin: session.vin) == .bmw
@@ -129,6 +131,56 @@ struct ModuleScanView: View {
 
     /// The VIN the modules reported (F190): it picks the platform for named coding bits.
     private var scanVIN: String? { session.vagModules.lazy.compactMap(\.vin).first }
+
+    static func canText(_ r: CANSignals.Reading) -> String {
+        switch r.match.status {
+        case .matched:
+            return String(format: String(localized: "CAN_LISTEN_MATCHED"), r.match.best ?? "",
+                          r.match.candidates.first?.hits ?? 0, r.match.observed, r.rows.count)
+        case .none:
+            return String(format: String(localized: "CAN_LISTEN_NONE"), r.match.observed)
+        case .noTraffic:
+            return String(localized: "CAN_LISTEN_NO_TRAFFIC")
+        }
+    }
+
+    static func canValue(_ row: CANSignals.Row) -> String {
+        let n = row.value == row.value.rounded() && abs(row.value) < 1e15 ? String(Int64(row.value))
+                                                                          : String(format: "%.3f", row.value)
+        if let text = row.text { return "\(text) (\(n))" }
+        if let unit = row.unit, unit != "tbd" { return "\(n) \(unit)" }
+        return n
+    }
+
+    /// Listening to the car's own broadcast frames (older cars without a gateway).
+    @ViewBuilder private var canSection: some View {
+        if session.isLive, !session.vagScanning {
+            VStack(alignment: .leading, spacing: 8) {
+                Button(session.canListening ? "CAN_LISTENING" : "CAN_LISTEN") { session.listenCAN() }
+                    .buttonStyle(SecondaryButton())
+                    .disabled(session.canListening || session.watchingSignals)
+                if let r = session.canReading {
+                    Banner(message: Self.canText(r), tone: Theme.inkSecondary,
+                           icon: r.match.status == .matched ? "antenna.radiowaves.left.and.right" : "info.circle.fill")
+                    ForEach(r.rows, id: \.key) { row in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(row.message) · \(row.signal)")
+                                .font(.text(.footnote))
+                                .foregroundStyle(Theme.inkSecondary)
+                            Spacer()
+                            Text(Self.canValue(row)).font(.text(.footnote)).monospacedDigit()
+                        }
+                    }
+                } else {
+                    Text("CAN_LISTEN_NOTE")
+                        .font(.text(.footnote))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .inset()
+        }
+    }
 
     @ViewBuilder private var controls: some View {
         VStack(spacing: 10) {
