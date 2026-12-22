@@ -1741,16 +1741,22 @@ final class VehicleSession: ObservableObject {
     /// catalogues. Nothing is sent to the car; the poll is paused for the few seconds it takes. Works on cars whose
     /// powertrain CAN reaches the OBD port; a gatewayed car gives `noTraffic`.
     func listenCAN() {
-        guard let a = adapter, isLive, a.isCAN, !vagScanning, !canListening, !watchingSignals else { return }
+        guard let a = adapter, isLive, !vagScanning, !canListening, !watchingSignals else { return }
         canListening = true
         pollPaused = true
         let brand = FWFingerprint.brand(vin: vin, manufacturer: vin.flatMap { VehicleID.vinFacts($0)?.manufacturer })
-        let width = a.headerLen
         Task { @MainActor in
             defer {
                 canListening = false
                 pollPaused = false
             }
+            // The adapter is an actor, so what it knows about the link has to be awaited. That is why the
+            // protocol check sits here and not in the guard above: a synchronous guard cannot ask it.
+            guard await a.isCAN else {
+                log.record(.info, "CAN listen: not a CAN link, nothing to listen to")
+                return
+            }
+            let width = await a.headerLen
             do {
                 let census = try await CANSignals.census(headerLen: width) { filter, mask in
                     try await a.listen(filter: filter, mask: mask, seconds: CANSignals.windowSeconds)
