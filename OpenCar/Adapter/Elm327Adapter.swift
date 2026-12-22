@@ -1972,11 +1972,22 @@ actor Elm327Adapter {
     /// (`ATRV`, the supply voltage). If the adapter was busy, the first character stops it and what is
     /// left of the command earns a `?`; so the exchange is repeated until an answer comes back that is an
     /// answer to it. Throws when the adapter does not come back, which means the link itself is gone.
+    /// Bytes read without a prompt, as one traffic line ("" when there is nothing but whitespace).
+    static func unpromptedText(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\u{0}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private func resync() async throws {
         log.log(.info, "adapter out of step; bringing it back to its prompt")
         for attempt in 0..<4 {
             if attempt > 0 { try await Task.sleep(nanoseconds: 150_000_000) }
             let dropped = Bytes.asciiString(stream.discardBuffered())
+            // What came without a prompt is still traffic: before this it was thrown away unlogged, and
+            // a 30 s "response pending" wait on a BMW DME left a hole in the recorded session (2026-12-20).
+            let shown = Self.unpromptedText(dropped)
+            if !shown.isEmpty { log.log(.rx, shown) }
             if let sign = resetSign(in: dropped) { noteRestart(sign) }
             let text: String
             do {

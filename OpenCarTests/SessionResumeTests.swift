@@ -43,6 +43,26 @@ final class SessionResumeTests: XCTestCase {
         XCTAssertEqual(SessionResume.match(vinBefore: a, vinNow: nil, supportBefore: before, supportNow: SupportMap()), .unknown)
     }
 
+    /// 2026-12-20, BMW G20: the DME went silent mid-drive, the link was rebuilt, and only the gearbox and
+    /// brake units answered. The same car, one ECU quiet; not another vehicle.
+    func testAnECUThatIsSilentAfterAReconnectIsNotAnotherVehicle() {
+        var before = SupportMap()
+        before.add(ecu: "7E8", [0x04, 0x05, 0x0C, 0x0D, 0x5C])
+        before.add(ecu: "7E9", [0x0C, 0x0D, 0x11])
+        before.add(ecu: "7EF", [0x0C, 0x0D, 0x11])
+        var dmeSilent = SupportMap()
+        dmeSilent.add(ecu: "7E9", [0x0C, 0x0D, 0x11])
+        dmeSilent.add(ecu: "7EF", [0x0C, 0x0D, 0x11])
+        XCTAssertEqual(SessionResume.match(vinBefore: "WBA5F5108MF000001", vinNow: nil, supportBefore: before, supportNow: dmeSilent), .same)
+        // An ECU that answers now announcing something else, or one that was never there: another car.
+        var changed = dmeSilent
+        changed.add(ecu: "7E9", [0x5C])
+        XCTAssertEqual(SessionResume.match(vinBefore: nil, vinNow: nil, supportBefore: before, supportNow: changed), .other)
+        var extra = dmeSilent
+        extra.add(ecu: "7EA", [0x0C])
+        XCTAssertEqual(SessionResume.match(vinBefore: nil, vinNow: nil, supportBefore: before, supportNow: extra), .other)
+    }
+
     func testWhatLockingDoesPerLinkAndTheKeepAwakeDefault() throws {
         XCTAssertEqual(SessionResume.onLock(linkRunsInBackground: true), .continues, "Bluetooth LE")
         XCTAssertEqual(SessionResume.onLock(linkRunsInBackground: false), .pauses, "Wi-Fi")
