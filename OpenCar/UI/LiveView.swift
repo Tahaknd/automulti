@@ -41,6 +41,7 @@ struct LiveView: View {
             ScreenScroll(limit: Theme.gridMeasure) {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     if let primary { hero(primary) }
+                    GaugesSection()
                     if session.battery.count > 1 { batterySection }
                     grid
                     if !session.supportedPids.isEmpty { allValuesSection }

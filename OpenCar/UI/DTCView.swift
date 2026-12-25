@@ -127,6 +127,7 @@ struct DTCView: View {
                                                         Chip(text: session.dtcReads[kind.rawValue]?.fault(code)?.standard ?? "SAE J2012")
                                                     }
                                                     DTCMeaning(code: code)
+                                                    DTCActions(code: code)
                                                     // Which ECU holds the code: the engine's P0301 and
                                                     // the gearbox's are not the same finding.
                                                     if let ecus = session.dtcReads[kind.rawValue]?.ecus(reporting: code), !ecus.isEmpty {
@@ -202,6 +203,7 @@ struct UDSFaultRow: View {
                     .font(.text(.subheadline))
                     .foregroundStyle(Theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                DTCActions(code: fault.code)
             }
             // The failure-type byte is SAE J2012 standard text, not manufacturer data, so it can be named.
             if let ftb = FailureType.name(forCode: fault.code) {

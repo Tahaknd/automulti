@@ -116,6 +116,8 @@ struct SessionView: View {
                 BrandModulesView()
                     .tabItem { Label("BRAND_TAB", systemImage: "shippingbox") }
             }
+            NavigationStack { AIMechanicView() }
+                .tabItem { Label("AI_TAB", systemImage: "sparkles") }
             AdapterCheckView()
                 .tabItem { Label("ADAPTER_TAB", systemImage: "cable.connector") }
             LogView()

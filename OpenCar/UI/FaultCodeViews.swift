@@ -70,6 +70,7 @@ struct FreezeFrameSection: View {
                                     Chip(text: "ECU \(frame.ecu)")
                                 }
                                 DTCMeaning(code: frame.dtc)
+                                DTCActions(code: frame.dtc)
                                 Text("FREEZE_FRAME_CAUSE").provenance()
                             }
                             .padding(.horizontal, Theme.page)

@@ -24,10 +24,12 @@ Deleting the app deletes all of it. The Profile screen also has a button that de
 
 ## What leaves your phone
 
-Nothing, unless you send it yourself. Data leaves the device in two ways only, and you choose both:
+Nothing, unless you send it yourself. Data leaves the device in three ways only, and you choose all three:
 
 - when you share or export a report, to wherever you send it;
-- if you turn on **Share sessions anonymously with AutoMulti**, described next.
+- if you turn on **Share sessions anonymously with AutoMulti**, described next;
+- when you ask a question on the **AI** tab, described below. Nothing is sent from that tab until you
+  send a question.
 
 ## Sharing sessions with AutoMulti (optional, off by default)
 
@@ -75,6 +77,27 @@ it does not by itself delete what was already sent, which is what the button is 
 
 Sessions that could not be sent at the time (no signal) wait on the phone and are retried when the app is
 next opened or brought back to the screen, or after the next session, for up to seven days.
+
+## Asking the AI (only when you ask)
+
+The **AI** tab sends the question you type to `api.automulti.com/v1/ai/chat` over HTTPS, and our server
+passes it to a third-party AI provider that generates the answer. Nothing is sent unless you send a
+question; closing the tab sends nothing.
+
+**What is sent.** Your question and the earlier questions and answers of that chat (the last 20, each cut
+to 4000 characters). If **Send vehicle context** is on — it is a switch on that screen, and the screen
+summarises what it covers — the make, model and model year, up to 40 fault codes read in this session and
+up to 40 recent live values go with it. **The VIN is never sent from this tab**, in whole or in part, and
+neither is the install ID, your location, the car's nickname, your notes or photo, or the raw traffic.
+
+**What is stored.** Our server keeps a daily count of requests, to limit abuse. It does not store the
+questions, the answers or the vehicle context. What the AI provider keeps is governed by its own terms;
+we send it no identifier of you or of your phone.
+
+**What the answers are.** Guidance, written by a language model, not a diagnosis. The app says so on the
+screen. Nothing the AI answers is read from your car — the readings elsewhere in the app are; these are
+not. Do not act on an answer about brakes, airbags, steering or anything else safety-related without a
+qualified workshop.
 
 ## Permissions
 
