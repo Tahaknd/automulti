@@ -52,7 +52,7 @@ after you turn on Pro mode yourself in Profile — and then one action at a time
 after a confirmation that lists the bytes about to change, with the old value kept on the phone so you can put
 it back. It reports; it does not conclude.
 
-No account. Everything stays on your phone unless you turn on optional session sharing, which is off until you do.
+No account. Sessions are shared with AutoMulti under a random ID to improve the app; the app tells you on the live screen before anything is sent, and one tap turns it off.
 
 Requires a separate OBD-II adapter (Bluetooth LE or Wi-Fi). Not included.
 
@@ -109,7 +109,7 @@ it when 1.2 is submitted, not before, or the approved 1.1 — which collects not
 collection. There is no endpoint for the questionnaire, so this is done by hand in the browser:
 
 - "Do you or your third-party partners collect data from this app?" → **Yes**. Apple counts optional,
-  opt-in collection as collection; being off by default does not make it "Not Collected".
+  opt-in collection as collection; being optional does not make it "Not Collected".
 - **Diagnostics → Other Diagnostic Data**: the adapter traffic, the adapter's identity and the app/iOS
   version. Used for **App Functionality** (and **Analytics** if it is used to prioritise work).
   **Not linked to the user's identity. Not used for tracking.**
@@ -213,7 +213,7 @@ This is the text in App Store Connect, word for word:
 > Security access (0x27) is seed/key transport only, used solely when the user types in their own access code. The app contains no key solver, and no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
 >
 > PRIVACY:
-> There is no account. Everything stays on the device unless the user turns on optional session sharing (off by default), which sends sessions to api.automulti.com with no personal identifier, no location and no stored IP. The VIN becomes a server-side keyed hash and is not stored. Sharing can be switched off and everything sent deleted, from Profile.
+> There is no account. Session sharing is on by default, announced on the live screen before anything is sent and switched off there or in Profile; it sends sessions to api.automulti.com with no personal identifier, no location and no stored IP. The VIN becomes a server-side keyed hash and is not stored. Sharing can be switched off and everything sent deleted, from Profile.
 >
 > Fault-code reading in the standard range is built but switched off, because it has not yet been verified against a real vehicle; it is not offered anywhere in the UI and the app does not claim it.
 

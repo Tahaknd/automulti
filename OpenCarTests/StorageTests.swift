@@ -134,4 +134,59 @@ private extension Database {
         defer { close() }
         return try query("SELECT name FROM sqlite_master WHERE type = 'table'").count
     }
+
+    // MARK: - Values that are not measurements (`ReportFilter`)
+
+    private func summary(_ db: Database) throws -> [String: (n: Int64, lo: Double, hi: Double)] {
+        let rows = try db.query("""
+            SELECT t.signal, count(*) AS n, min(t.value) AS lo, max(t.value) AS hi FROM telemetry_samples t
+            WHERE t.value IS NOT NULL AND \(ReportFilter.measured) GROUP BY t.signal
+            """)
+        return Dictionary(uniqueKeysWithValues: rows.map {
+            ($0["signal"]!.stringValue!, ($0["n"]!.intValue!, $0["lo"]!.doubleValue!, $0["hi"]!.doubleValue!))
+        })
+    }
+
+    private func filled(_ name: String, _ samples: [(String, Double)]) throws -> Database {
+        let db = Database(path: folder.appendingPathComponent(name).path)
+        try db.open()
+        try db.run("PRAGMA foreign_keys=OFF")
+        for (i, s) in samples.enumerated() {
+            try db.run("INSERT INTO telemetry_samples (session_id, signal, ts, value, ecu) VALUES ('s', ?, ?, ?, '7E8')",
+                       [.text(s.0), .real(Double(i)), .real(s.1)])
+        }
+        return db
+    }
+
+    func testPlaceholdersStayOutOfTheReport() throws {
+        var samples: [(String, Double)] = [("ambient_temp", -40), ("ambient_temp", 8), ("ambient_temp", 10),
+                                           ("max_map", 0), ("max_lambda", 33),
+                                           ("egr_commanded", 0), ("egr_error", -100),
+                                           ("egr_commanded", 20), ("egr_error", 5)]
+        for _ in 0..<40 { samples.append(("catalyst_t_b1s1", 0)); samples.append(("catalyst_t_b1s2", 180)) }
+        let db = try filled("placeholders.db", samples)
+        defer { db.close() }
+        let out = try summary(db)
+        XCTAssertEqual(out["ambient_temp"]?.lo, 8)
+        XCTAssertNil(out["max_map"])
+        XCTAssertEqual(out["max_lambda"]?.hi, 33)
+        XCTAssertEqual(out["egr_error"]?.n, 1)
+        XCTAssertEqual(out["egr_error"]?.lo, 5)
+        XCTAssertNil(out["catalyst_t_b1s1"])
+        XCTAssertEqual(out["catalyst_t_b1s2"]?.n, 40)
+        XCTAssertEqual(try db.query("SELECT count(*) AS n FROM telemetry_samples").first?["n"]?.intValue, Int64(samples.count))
+    }
+
+    /// What could be a fault or a real reading is kept.
+    func testRealReadingsAreNotTakenForPlaceholders() throws {
+        let db = try filled("real.db", [("coolant_temp", -40), ("coolant_temp", 80), ("ambient_temp", -40),
+                                        ("catalyst_t_b1s1", 0), ("catalyst_t_b1s1", 12), ("egr_error", -100), ("rpm", 0)])
+        defer { db.close() }
+        let out = try summary(db)
+        XCTAssertEqual(out["coolant_temp"]?.lo, -40, "a broken sensor circuit reads -40")
+        XCTAssertEqual(out["ambient_temp"]?.lo, -40, "nothing warmer in the session to contradict it")
+        XCTAssertEqual(out["catalyst_t_b1s1"]?.lo, 0)
+        XCTAssertEqual(out["egr_error"]?.lo, -100, "no commanded EGR to compare with")
+        XCTAssertEqual(out["rpm"]?.lo, 0)
+    }
 }

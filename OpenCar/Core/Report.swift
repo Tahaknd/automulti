@@ -64,6 +64,8 @@ struct ReportInput {
     let faults: [Fault]
     let ecus: [(address: String, name: String?)]
     let generatedAt: Double
+    /// Names of signals the vehicle announced but only ever answered with an empty value (`ReportFilter`).
+    var notReported: [String] = []
 }
 
 enum Report {
@@ -157,6 +159,10 @@ enum Report {
                 out.append("| \(name) | `\(s.identifier ?? "—")` | \(s.count) | \(num(s.min))–\(num(s.max)) \(s.unit) | \(num(s.mean)) \(s.unit) |")
             }
         }
+        if let line = notReportedLine(i) {
+            out.append("")
+            out.append(line)
+        }
         out.append("")
 
         // MARK: Fault codes
@@ -190,6 +196,12 @@ enum Report {
         }
         out.append("")
         return out.joined(separator: "\n")
+    }
+
+    static func notReportedLine(_ i: ReportInput) -> String? {
+        guard !i.notReported.isEmpty else { return nil }
+        let names = i.notReported.map { String(localized: String.LocalizationValue($0)) }.joined(separator: ", ")
+        return String(format: String(localized: "REPORT_NOT_REPORTED"), names)
     }
 
     private static func num(_ v: Double) -> String {
@@ -252,6 +264,7 @@ extension Report {
                     "mean": s.mean,
                 ]
             },
+            "not_reported": i.notReported,
             "faults": i.faults.map { f -> [String: Any] in
                 var out: [String: Any] = [
                     "code": f.code,

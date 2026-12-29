@@ -182,7 +182,7 @@ final class VehicleSession: ObservableObject {
     /// a vehicle that gives no VIN, whose stored fingerprint was made from that set.
     private var fingerprintPids: Set<UInt8> = []
     @Published var marks: [ShakeMark] = []
-    /// Whether this session shows the "share this session" tick box. Decided once, when it goes live, so
+    /// Whether this session shows the sharing notice. Decided once, when it goes live, so
     /// the box does not vanish mid-session because it was the fifth time it was shown.
     @Published var shareOffered = false
 
@@ -817,7 +817,7 @@ final class VehicleSession: ObservableObject {
             store.recordECUs(addresses.map {
                 ($0, ecuNames[$0], (pidSupport.byECU[$0] ?? []).sorted(), (midSupport.byECU[$0] ?? []).sorted())
             })
-            shareOffered = DataSharing.shared.offerForNewSession()
+            shareOffered = DataSharing.shared.noticeForNewSession()
         } catch {
             log.record(.error, "could not record this vehicle: \(error.localizedDescription)")
         }

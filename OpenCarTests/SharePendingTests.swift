@@ -189,4 +189,22 @@ final class SharePendingTests: XCTestCase {
         for id in ["running", "waiting", "old", "before", "sim", "open-no-end"] { XCTAssertNil(journal.latest(id)) }
         XCTAssertEqual(journal.latest("shared")?.outcome, .sent)
     }
+
+    /// On by default, but nothing may go before the notice was shown; the person's own choice always wins.
+    func testSharingIsOnByDefaultButWaitsForTheNotice() {
+        let d = UserDefaults.standard, keys = ["share.enabled", "share.noticesShown"]
+        let was = keys.map { d.object(forKey: $0) }
+        defer { for (k, v) in zip(keys, was) { d.set(v, forKey: k) } }
+        keys.forEach { d.removeObject(forKey: $0) }
+
+        XCTAssertTrue(ShareSettings.enabled)
+        XCTAssertFalse(ShareSettings.maySend)
+        ShareSettings.noticesShown = 1
+        XCTAssertTrue(ShareSettings.maySend)
+        ShareSettings.enabled = false
+        XCTAssertFalse(ShareSettings.maySend)
+        ShareSettings.noticesShown = 0
+        ShareSettings.enabled = true
+        XCTAssertTrue(ShareSettings.maySend)
+    }
 }

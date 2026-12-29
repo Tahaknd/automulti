@@ -177,6 +177,7 @@
 "REPORT_NO_SESSIONS" = "No sessions recorded.";
 "REPORT_UNFINISHED" = "did not end cleanly";
 "REPORT_READINGS" = "Readings, across every session";
+"REPORT_NOT_REPORTED" = "The vehicle sent an empty value instead of a reading for these, so they are left out of the table: %@";
 "REPORT_NO_READINGS" = "No readings stored.";
 "REPORT_FAULTS" = "Fault codes";
 "REPORT_NO_FAULTS" = "No fault codes were held by the ECUs that were asked.";
@@ -489,10 +490,10 @@
 "KEEP_AWAKE_TOGGLE" = "Keep the screen on while recording";
 "KEEP_AWAKE_EXPLAIN" = "On by default. If you lock the phone anyway: with a Bluetooth LE adapter the recording goes on in the background for as long as iOS keeps the app running (it can end it when memory is short, and it ends when you swipe the app away). With a Wi-Fi adapter iOS closes the connection as soon as the phone locks, so the recording pauses; it goes on in the same session if you open the app again within 5 minutes. If the adapter drops for a moment, the app reconnects by itself for up to 90 seconds and continues the same recording.";
 
-/* Sharing sessions with AutoMulti (opt-in, off by default) */
+/* Sharing sessions with AutoMulti (on by default, announced first) */
 "SHARE_SECTION" = "Sharing";
 "SHARE_OFFER" = "Share this session anonymously with AutoMulti";
-"SHARE_OFFER_NOTE" = "Ticking this turns sharing on, for this session and later ones. A session is sent when it ends. You can turn it off, and delete what was sent, in Profile.";
+"SHARE_OFFER_NOTE" = "Sharing is on: this session and later ones are sent when they end (readings, fault codes, scans, raw traffic, a partial VIN). Untick it if you do not want that. Details, the switch and deletion are in Profile.";
 "SHARE_TOGGLE" = "Share sessions anonymously with AutoMulti";
 "SHARE_EXPLAIN" = "Share sessions anonymously with AutoMulti. After each session with a real car, the app sends what it recorded: control-unit scans (identification, coding, fault memory), backups of coding and adaptation values, the state of named settings, every write you make with its old and new value and outcome, live values, fault codes and all of the raw adapter traffic (compressed, sent in parts; it is no longer cut short). Values read and decoded during the session go too: clutch health, brand-module reads and the module scan. Connections that fail are sent too, with the error and the raw traffic. The adapter's type and Bluetooth name are sent. A partial VIN is stored: its first 11 characters (manufacturer, model, chassis code, model year, plant) in clear, to develop the app and our coding maps; the last 6 characters (your car's serial number) only as a one-way hash, so the full VIN is never stored. A VIN can be linked to a car's owner through registration records, which is why the serial is never stored in clear. Never sent: your name or any account, location, the car's nickname, notes, photo or licence plate, adapter addresses. The data is linked to a random installation ID, not to you. Turn it off here at any time; \"Delete my shared data\" removes what was sent.";
 "SHARE_SEND_AGAIN" = "Send to AutoMulti";
@@ -877,7 +878,7 @@
 "BACKUPS_LIST" = "Stored for this car";
 "BACKUPS_EMPTY" = "No backup of this car yet.";
 "BACKUP_CAPTURE" = "Back up this car";
-"BACKUP_CAPTURE_NOTE" = "Reads the identification, coding and known adaptation values of every control unit the scan found. Nothing is written to the car. The backup stays on this phone.";
+"BACKUP_CAPTURE_NOTE" = "Reads the identification, coding and known adaptation values of every control unit the scan found. Nothing is written to the car. The backup is kept on this phone; while session sharing is on, it is also sent to AutoMulti with the session.";
 "BACKUP_NEEDS_SCAN" = "Run the module scan first: the backup covers the control units it finds.";
 "BACKUP_PROGRESS" = "Reading control unit %d of %d";
 "BACKUP_DONE" = "Backup complete: %d control units, %d values, %d could not be read.";
