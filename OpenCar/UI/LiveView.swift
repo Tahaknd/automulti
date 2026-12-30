@@ -40,7 +40,9 @@ struct LiveView: View {
             statusStrip
             ScreenScroll(limit: Theme.gridMeasure) {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    if session.shareOffered { shareOffer }
+                    if session.shareOffered {
+                        shareOffer.onAppear { session.shareNoticeAppeared() }
+                    }
                     if let primary { hero(primary) }
                     GaugesSection()
                     if session.battery.count > 1 { batterySection }

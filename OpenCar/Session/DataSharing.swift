@@ -2,9 +2,9 @@
 /// after the person has been told.
 ///
 /// On by default (owner's decision, 2026-12-29), with two limits. Someone who ever used the switch keeps
-/// what they chose. And nothing is sent, or kept to be sent, until the notice has been on the live screen
-/// once (`ShareSettings.maySend`): a ticked box, at the top, for the first five sessions, which switches it
-/// off with one tap. Profile turns it on and off at any time.
+/// what they chose. And nothing is sent, or kept to be sent, until the notice has been drawn on the live
+/// screen once (`ShareSettings.maySend`, turned on by `noticeWasShown`): a ticked box, at the top, for the
+/// first five sessions, which switches it off with one tap. Profile turns it on and off at any time.
 ///
 /// What is sent is in `ShareBuilder` and `docs/data-sharing.md` in the website repository: the session,
 /// the car as it described itself, and the raw adapter traffic with the VIN's serial taken out on the
@@ -54,14 +54,20 @@ final class DataSharing: ObservableObject {
         }
     }
 
-    /// Called once when a session goes live. True if this session should show the notice, and counts it
-    /// against the five if so. The first notice is also the moment sending becomes allowed; sessions from
-    /// before it are never picked up.
+    /// Called once when a session goes live: whether this session should show the notice. It only decides;
+    /// it does not count, because a session going live is not someone having been told. A session can start
+    /// and end with the app in a pocket — that is what the background mode is for — and the notice is on the
+    /// live screen, which nobody has to open.
     func noticeForNewSession() -> Bool {
-        guard !ShareSettings.hasChosen, ShareSettings.noticesShown < Self.maxNotices else { return false }
+        !ShareSettings.hasChosen && ShareSettings.noticesShown < Self.maxNotices
+    }
+
+    /// Called when the notice has actually been drawn. This is the moment sending becomes allowed, and the
+    /// one that counts against the five: `maySend` turns on here and nowhere else, so nothing can be sent
+    /// or queued from a session whose notice was never on screen. Sessions from before it are not picked up.
+    func noticeWasShown() {
         if ShareSettings.noticesShown == 0 { ShareSettings.enabledSince = Date().timeIntervalSince1970 }
         ShareSettings.noticesShown += 1
-        return true
     }
 
     // MARK: - Sending

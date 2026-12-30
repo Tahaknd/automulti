@@ -126,14 +126,6 @@ final class StorageTests: XCTestCase {
         XCTAssertEqual(try db.query("SELECT name FROM sqlite_master WHERE type = 'table'").count,
                        try Database(path: folder.appendingPathComponent("plain.db").path).tableCount())
     }
-}
-
-private extension Database {
-    func tableCount() throws -> Int {
-        try open()
-        defer { close() }
-        return try query("SELECT name FROM sqlite_master WHERE type = 'table'").count
-    }
 
     // MARK: - Values that are not measurements (`ReportFilter`)
 
@@ -188,5 +180,13 @@ private extension Database {
         XCTAssertEqual(out["catalyst_t_b1s1"]?.lo, 0)
         XCTAssertEqual(out["egr_error"]?.lo, -100, "no commanded EGR to compare with")
         XCTAssertEqual(out["rpm"]?.lo, 0)
+    }
+}
+
+private extension Database {
+    func tableCount() throws -> Int {
+        try open()
+        defer { close() }
+        return try query("SELECT name FROM sqlite_master WHERE type = 'table'").count
     }
 }

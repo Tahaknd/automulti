@@ -185,6 +185,17 @@ final class VehicleSession: ObservableObject {
     /// Whether this session shows the sharing notice. Decided once, when it goes live, so
     /// the box does not vanish mid-session because it was the fifth time it was shown.
     @Published var shareOffered = false
+    /// Whether this session's notice has already been counted. Switching tabs draws the box again; being
+    /// told once is once.
+    @Published private(set) var shareNoticeCounted = false
+
+    /// The sharing notice is on screen. Opens the gate that lets this session be sent — see
+    /// `DataSharing.noticeWasShown`.
+    func shareNoticeAppeared() {
+        guard shareOffered, !shareNoticeCounted else { return }
+        shareNoticeCounted = true
+        DataSharing.shared.noticeWasShown()
+    }
 
     let log = TrafficLog()
     let store = SessionStore()
@@ -287,6 +298,7 @@ final class VehicleSession: ObservableObject {
         readings = []
         marks = []
         shareOffered = false
+        shareNoticeCounted = false
         dtcResults = [:]
         dtcReads = [:]
         dtcError = nil
