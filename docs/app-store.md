@@ -202,7 +202,7 @@ This is the text in App Store Connect, word for word:
 > Each one is gated, in this order, every single time:
 > 1. Pro mode must be on; the controls do not exist in the interface otherwise.
 > 2. The user confirms that exact action in a dialog naming the module and listing the bytes that will change.
-> 3. The app asks the vehicle for its road speed at that moment (01 0D) and refuses if the car is moving or does not answer. A speed that is not known is not treated as a speed of zero.
+> 3. The app asks the vehicle for its road speed at that moment (01 0D) and refuses if it does not answer. While the car is moving (a passenger may be using the app) only known comfort and information modules, such as climate or infotainment, are written; engine, transmission, brake, steering, airbag and unknown modules are refused.
 > 4. A safety-relevant module (engine, gearbox, steering, brakes, airbag) needs a second, separate acknowledgement.
 > 5. The current value is read and stored on the device before anything is sent, so the user can put it back, and the written value is read back and verified afterwards.
 >
