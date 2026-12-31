@@ -9,9 +9,10 @@ It is read-only by default. It reads what SAE J1979 (standard OBD-II) defines, a
 reads the manufacturer's other control modules over their own UDS (ISO 14229) services: identity, software
 and fault memory. On its own only read services leave the phone (J1979 modes 01/02/03/06/07/09/0A, UDS
 0x22 / 0x19, and the brand modules' 0x21 / 0x1A), enforced in code by one policy checked on the wire
-(`WritePolicy`). A write is sent only after the person confirms it on screen and a fresh speed read shows
-the car standing still: the OBD code clear (Mode 04, or `14 FF FF 33` on a J1979-2 car), and in Pro mode
-module fault clears and coding / DID writes, with the old value kept for undo. Security access is never
+(`WritePolicy`). A write is sent only after the person confirms it on screen: the OBD code clear (Mode 04, or
+`14 FF FF 33` on a J1979-2 car), and in Pro mode module fault clears and coding / DID writes, with the old value
+kept for undo. While the car moves, module writes reach only the comfort and information units `WhileDriving`
+lists; every other unit needs a fresh speed read of 0 km/h. Security access is never
 brute-forced: the only login is the classic VW one with the code the owner types.
 
 ## What it does

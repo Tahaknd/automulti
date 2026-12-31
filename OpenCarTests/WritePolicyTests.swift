@@ -213,6 +213,19 @@ final class WritePolicyTests: XCTestCase {
         XCTAssertEqual(Stationary.verdict(speed: 12, takenAt: now, now: now), .moving(12))
     }
 
+    /// The desktop's list (`services/while_driving.py`).
+    func testWhatMayBeWrittenWhileDriving() {
+        for (id, family) in [("773", .vag), ("70e", .vag), ("6F1:63", .bmw), ("6F1:40", .bmw), ("745", .renault), ("745", nil)] as [(String, ScanFamily?)] {
+            XCTAssertTrue(Stationary.Verdict.moving(90).allowsWrite(to: id, family: family), id)
+            XCTAssertFalse(Stationary.Verdict.unknown.allowsWrite(to: id, family: family), id)
+        }
+        for (id, family) in [("7E0", .vag), ("713", .vag), ("712", .vag), ("715", .vag), ("710", .vag), ("7A1", .vag), ("773", nil), ("773", .other),
+                             ("6F1:12", .bmw), ("6F1:29", .bmw), ("6F1:30", .bmw), ("6F1:01", .bmw), ("63", .bmw)] as [(String, ScanFamily?)] {
+            XCTAssertFalse(Stationary.Verdict.moving(5).allowsWrite(to: id, family: family), id)
+            XCTAssertTrue(Stationary.Verdict.stationary.allowsWrite(to: id, family: family), id)
+        }
+    }
+
     func testObdClearNeedsOnlyConfirmation() {
         XCTAssertTrue(WritePolicy.mayApprove([0x04], pro: false))     // Mode 04, after the user confirmed it
         XCTAssertFalse(WritePolicy.mayApprove([0x04, 0x01], pro: true))

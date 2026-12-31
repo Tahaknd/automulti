@@ -19,7 +19,7 @@
 "show only adapters" = "Show only adapters";
 "PROBING" = "checking whether it is an OBD adapter…";
 "NO_EVIDENCE" = "nothing in its advertisement names an OBD adapter";
-"READ_ONLY_NOTE" = "Read-only by default: on its own AutoMulti sends read requests and nothing else. A write (clearing fault codes, coding, an adaptation) is sent only after you confirm it on screen, with the car standing still; coding and module writes also need Pro mode.";
+"READ_ONLY_NOTE" = "Read-only by default: on its own AutoMulti sends read requests and nothing else. A write (clearing fault codes, coding, an adaptation) is sent only after you confirm it on screen; engine, brake, steering, airbag and unknown units also need the car standing still. Coding and module writes also need Pro mode.";
 "last attempt failed" = "last attempt failed";
 "connecting" = "Connecting";
 
@@ -618,16 +618,17 @@
 "CLEAR_CODES" = "Clear codes";
 "CLEARING" = "Clearing…";
 "CLEAR_CODES_TITLE" = "Clear the engine and emission fault codes?";
-"CLEAR_CODES_WARNING" = "Sends OBD Mode 04 to every engine and emission control unit. It erases the stored and pending codes and their freeze frames, and resets the readiness monitors: an emissions inspection then needs a full drive cycle first. Permanent codes stay until the car confirms the repair. Engine off, ignition on, car standing still. The codes are read and saved just before and after.";
-"CLEAR_STOP_FIRST" = "Stop the car first: fault codes are only cleared while it stands still.";
+"CLEAR_CODES_WARNING" = "Sends OBD Mode 04 to every engine and emission control unit. It erases the stored and pending codes and their freeze frames, and resets the readiness monitors: an emissions inspection then needs a full drive cycle first. Permanent codes stay until the car confirms the repair. Best with the engine off and the ignition on: many cars refuse it while the engine runs. While driving, only a passenger should do this. The codes are read and saved just before and after.";
+"CLEAR_STOP_FIRST" = "Stop the car first: these modules are, or may be, part of the engine, transmission, brakes, steering or airbag, and are only cleared while it stands still.";
 "CLEAR_DONE" = "%d control unit(s) confirmed the clear. The codes read just before are saved in the history.";
 "CLEAR_ENGINE_RUNNING" = "Not cleared: the control unit refused while the engine runs. Switch the engine off, leave the ignition on, and try again.";
 "CLEAR_NO_ANSWER" = "No control unit confirmed the clear.";
 "CLEAR_MODULE" = "Clear fault memory";
 "CLEAR_ALL_MODULES" = "Clear faults in all %d modules";
 "CLEAR_MODULES_TITLE" = "Clear the fault memory of %d module(s)?";
-"CLEAR_MODULES_WARNING" = "A write to the car (Pro mode): sends 14 FF FF FF to each module in turn and erases its stored fault codes. A fault that is still there sets again, and the list shows what came back. Ignition on, car standing still.";
+"CLEAR_MODULES_WARNING" = "A write to the car (Pro mode): sends 14 FF FF FF to each module in turn and erases its stored fault codes. A fault that is still there sets again, and the list shows what came back. Ignition on. While driving, only comfort and information units (body, doors, climate, instrument cluster, infotainment) can be written, and only a passenger should do it; engine, transmission, brakes, steering, airbag and unknown units need the car standing still.";
 "CLEAR_MODULES_DONE" = "%d of %d module(s) cleared. Their faults were read again.";
+"CLEAR_MODULES_WAIT" = "%d module(s) were left out: they need the car standing still.";
 "PRO_SECTION" = "Pro mode";
 "PRO_TOGGLE" = "Pro mode";
 "PRO_EXPLAIN" = "Off by default. When on, the module scan offers clearing a module's fault memory (UDS 14) and writing a module's coding or a data identifier (an adaptation), with the old value kept so it can be undone. Every write still asks you first, and only while the car stands still. A module the manufacturer has locked stays locked.";
@@ -658,15 +659,15 @@
 "WRITE_UNFINISHED" = "Backed up; not confirmed written";
 "WRITE_CONFIRM_TITLE" = "Write to the module?";
 "WRITE_CONFIRM" = "Write";
-"WRITE_CONFIRM_NOTE" = "The current value is read and kept first, so this can be undone. The car must stay parked, ignition on.";
+"WRITE_CONFIRM_NOTE" = "The current value is read and kept first, so this can be undone. Ignition on. While driving, only comfort and information units (body, doors, climate, instrument cluster, infotainment) can be written, and only a passenger should do it; engine, transmission, brakes, steering, airbag and unknown units need the car standing still.";
 "WRITE_CURRENT" = "DID %@ now holds %@";
 "WRITE_RESULT_OK" = "Written and read back: verified.";
 "WRITE_RESULT_UNCHANGED" = "The module already held this value; nothing was sent.";
 "WRITE_RESULT_MISMATCH" = "Sent, but the module reads back a different value. Check the journal and undo if needed.";
 "WRITE_NEEDS_PRO" = "Writes need Pro mode (Profile).";
-"WRITE_STATIONARY" = "Stop the car before writing.";
-"WRITE_SPEED_UNKNOWN" = "The vehicle did not report its speed, so the app cannot tell that it is standing still. Nothing was written.";
-"CLEAR_SPEED_UNKNOWN" = "The vehicle did not report its speed, so the app cannot tell that it is standing still. Nothing was cleared.";
+"WRITE_STATIONARY" = "Stop the car first: this write reaches a control unit that is, or may be, part of the engine, transmission, brakes, steering or airbag.";
+"WRITE_SPEED_UNKNOWN" = "The vehicle did not report its speed, so the app cannot tell whether it is moving. Nothing was written.";
+"CLEAR_SPEED_UNKNOWN" = "The vehicle did not report its speed, so the app cannot tell whether it is moving. Nothing was cleared.";
 "WRITE_SAFETY_ACK" = "This is the %@ module: confirm the safety switch first.";
 "WRITE_BUSY" = "Another write is running.";
 
@@ -975,8 +976,8 @@
 "WRITE_SHEET_SAFETY_MODULE" = "Safety-relevant control unit: %@";
 "WRITE_SHEET_BACKUP" = "A backup of the values being replaced exists (taken %@).";
 "WRITE_SHEET_SKIPPED" = "%d values are left as they are:";
-"WRITE_SHEET_NOTE" = "Keep the car parked with the ignition on. Each value is read back after it is written. This confirmation is valid for one minute and for exactly what is listed here.";
-"WRITE_SHEET_NOTE_ROLLBACK" = "Keep the car parked with the ignition on. Each value is read back after it is written; if one step fails, the steps before it are put back. This confirmation is valid for one minute and for exactly what is listed here.";
+"WRITE_SHEET_NOTE" = "Keep the ignition on. If the car is moving, only a passenger should do this. Each value is read back after it is written. This confirmation is valid for one minute and for exactly what is listed here.";
+"WRITE_SHEET_NOTE_ROLLBACK" = "Keep the ignition on. If the car is moving, only a passenger should do this. Each value is read back after it is written; if one step fails, the steps before it are put back. This confirmation is valid for one minute and for exactly what is listed here.";
 "WRITE_SHEET_WRITE" = "Write %d values to the car";
 "WRITE_SHEET_STEPS" = "Per value";
 "WRITE_SHEET_NOT_SENT" = "%d further writes were not sent.";

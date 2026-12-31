@@ -48,8 +48,8 @@ on an address pairing it tries and then name themselves; anything else is simply
 evidence the car does not have it.
 
 By default it only reads. Clearing one module's fault memory, or writing a coding value, is possible only
-after you turn on Pro mode yourself in Profile — and then one action at a time, with the car standing still,
-after a confirmation that lists the bytes about to change, with the old value kept on the phone so you can put
+after you turn on Pro mode yourself in Profile — and then one action at a time, with the car standing
+still for engine, transmission, brake, steering, airbag and unknown units, after a confirmation that lists the bytes about to change, with the old value kept on the phone so you can put
 it back. It reports; it does not conclude.
 
 No account. Everything stays on your phone unless you turn on optional session sharing, which is off until you do.

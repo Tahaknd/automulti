@@ -1246,7 +1246,7 @@ actor Elm327Adapter {
 
     // MARK: - Clearing fault codes (writes: each one only after the user confirmed it on screen)
 
-    /// A write or a clear was not sent because the vehicle did not say it is standing still.
+    /// A write or a module clear was not sent because of the vehicle's speed, or because it gave none.
     struct NotStationary: LocalizedError, Equatable {
         let verdict: Stationary.Verdict
         var errorDescription: String? {
@@ -1280,7 +1280,7 @@ actor Elm327Adapter {
     }
 
     /// The speed asked now, for a caller that prepares a write: the write itself asks again, inside its own
-    /// hold of the adapter (`requireStationary`). A read.
+    /// hold of the adapter (`requireSpeed`). A read.
     func stationaryNow() async -> Stationary.Verdict {
         await acquire()
         defer { release() }
@@ -1290,29 +1290,30 @@ actor Elm327Adapter {
     /// Whether a module id (`714`, `6F1:12`, `18DA10F1`) can be addressed on the bus this adapter is on.
     func fitsBus(_ id: String) -> Bool { fits(id) }
 
-    /// Throws unless the vehicle says, now, that it is standing still. Caller holds the queue.
-    private func requireStationary() async throws {
+    /// Throws unless the vehicle says, now, that it is standing still, or that it moves and the unit is one that may
+    /// be written while driving (`WhileDriving`). Caller holds the queue.
+    private func requireSpeed(for request: String, family: ScanFamily?) async throws {
         let verdict = await speedNow()
-        guard verdict.allowsWrites else { throw NotStationary(verdict: verdict) }
+        guard verdict.allowsWrite(to: request, family: family) else { throw NotStationary(verdict: verdict) }
     }
 
     /// SAE J1979 Mode 04 to every OBD ECU: clears the emission fault codes, freeze frames and readiness. Not a
     /// read, so it is not in `readOnlyServices`; `WritePolicy` allows it once the user confirmed it (no Pro mode
-    /// needed, the same as the desktop). The speed is asked immediately before, inside the same hold of the
-    /// adapter, and the clear is not sent unless the vehicle is standing still. Returns each ECU's answer
-    /// (`44` = cleared, `7F 04 22` = engine running).
+    /// needed, the same as the desktop), at any speed: the ECUs decide, and many refuse while the engine runs.
+    /// Returns each ECU's answer (`44` = cleared, `7F 04 22` = engine running).
     func clearEmissionCodes(confirmed: Bool) async throws -> [EcuResponse] {
         let payload: [UInt8] = [0x04]
         guard confirmed else {
             throw TransportError.failed("clearing fault codes needs the user's confirmation")
         }
         // On OBD on UDS the same clear is `14 FF FF 33`, functional (J1979-2 7.4), behind exactly the same
-        // gate: the user's confirmation, then the speed asked now, inside this hold of the adapter.
+        // gate: the user's confirmation.
         let uds = dialect == .obdOnUds
         let wire = uds ? ObdOnUds.clear : payload
         await acquire()
         defer { release() }
-        try await requireStationary()
+        // A request that is not a read never sets the addressing itself (`transmitFrames`): done here first.
+        if addressing != .broadcast { await restoreBroadcast() }
         log.log(.info, uds ? "clearing emission fault codes (14 FF FF 33), confirmed by the user"
                            : "clearing OBD fault codes (Mode 04), confirmed by the user")
         // Not Pro: the emission clear is the one request the policy lets through on the confirmation alone.
@@ -1355,10 +1356,10 @@ actor Elm327Adapter {
     }
 
     /// Clears one module's fault memory: extended session (10 03), then 14 FF FF FF, then the default session
-    /// (10 01) again. A Pro-mode write (`WritePolicy`), sent only after the user confirmed it and only to a
-    /// vehicle that says it is standing still. Works on every addressing the scan finds: 11-bit, BMW D-CAN
+    /// (10 01) again. A Pro-mode write (`WritePolicy`), sent only after the user confirmed it and only at a
+    /// speed that allows it (`requireSpeed`). Works on every addressing the scan finds: 11-bit, BMW D-CAN
     /// extended ("6F1:12" / "612:F1") and 29-bit.
-    func clearModuleFaults(request: String, reply: String, pro: Bool, confirmed: Bool) async throws -> ClearOutcome {
+    func clearModuleFaults(request: String, reply: String, family: ScanFamily? = nil, pro: Bool, confirmed: Bool) async throws -> ClearOutcome {
         let clear: [UInt8] = [0x14, 0xFF, 0xFF, 0xFF]
         guard confirmed, WritePolicy.mayApprove(clear, pro: pro) else {
             throw TransportError.failed("clearing a module's fault memory needs Pro mode and the user's confirmation")
@@ -1369,7 +1370,7 @@ actor Elm327Adapter {
         let module = Module(request: request, reply: reply)
         await acquire()
         defer { release() }
-        try await requireStationary()
+        try await requireSpeed(for: request, family: family)
         log.log(.info, "clearing the fault memory of \(request), confirmed by the user")
         var outcome = ClearOutcome.unknown
         var failure: Error?
@@ -1406,11 +1407,11 @@ actor Elm327Adapter {
     /// current value (the backup) → `onBackup` (the journal; if it throws, nothing is written) → write → read
     /// back → default session.
     ///
-    /// Nothing is written when the vehicle does not say it is standing still, the backup cannot be read, the
+    /// Nothing is written when the speed does not allow it (`requireSpeed`), the backup cannot be read, the
     /// value changed since `expectOld` was read, or the length differs (`CodingWrite.shouldWrite`). Before
     /// every request that is not a read the adapter is pointed at the module again and must say OK. The write
     /// is sent once. If its answer is lost in any way the result is `outcomeUnknown`, never a refusal.
-    func writeDID(request: String, reply: String, did: UInt16, value: [UInt8], expectOld: [UInt8]?,
+    func writeDID(request: String, reply: String, family: ScanFamily? = nil, did: UInt16, value: [UInt8], expectOld: [UInt8]?,
                   loginCode: UInt32?, pro: Bool, confirmed: Bool,
                   onBackup: @escaping @Sendable ([UInt8]) async throws -> Void) async throws -> CodingWrite.Result {
         let write = CodingWrite.writeRequest(did: did, value: value)
@@ -1430,7 +1431,7 @@ actor Elm327Adapter {
         let read = UDSIdent.request(did)
         await acquire()
         defer { release() }
-        try await requireStationary()
+        try await requireSpeed(for: request, family: family)
         log.log(.info, String(format: "writing DID %04X of \(request), confirmed by the user", Int(did)))
         // The grant goes with the requests that need it and no others; the policy still decides each one.
         func ask(_ payload: [UInt8]) async throws -> [UInt8]? {

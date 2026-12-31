@@ -2360,7 +2360,7 @@ final class VehicleSession: ObservableObject {
     }
 
     /// OBD Mode 04 on every ECU, after the user confirmed it on screen. The codes are read (and stored) just
-    /// before and after, so what was cleared stays on record, as on the desktop. Stationary only.
+    /// before and after, so what was cleared stays on record, as on the desktop. At any speed.
     func clearOBDCodes() {
         guard let a = adapter, isLive, !clearingCodes, !readingDtcs else { return }
         clearingCodes = true
@@ -2368,14 +2368,6 @@ final class VehicleSession: ObservableObject {
         pollPaused = true
         clearNote = nil
         Task {
-            let standing = await standingStill(a)
-            guard standing.allowsWrites else {
-                clearNote = String(localized: standing == .unknown ? "CLEAR_SPEED_UNKNOWN" : "CLEAR_STOP_FIRST")
-                pollPaused = false
-                readingDtcs = false
-                clearingCodes = false
-                return
-            }
             await readDTCsNow(a)
             do {
                 let answers = try await a.clearEmissionCodes(confirmed: true)
@@ -2443,17 +2435,21 @@ final class VehicleSession: ObservableObject {
         clearNote = nil
         Task {
             let standing = await standingStill(a)
-            guard standing.allowsWrites else {
+            // While driving only the modules `WhileDriving` lists are cleared; the others wait for a standing car.
+            let family = ScanFamily.of(vin: vin)
+            let now = targets.filter { standing.allowsWrite(to: $0.req, family: family) }
+            guard !now.isEmpty else {
                 clearNote = String(localized: standing == .unknown ? "CLEAR_SPEED_UNKNOWN" : "CLEAR_STOP_FIRST")
                 clearingModules = []
                 pollPaused = false
                 return
             }
+            clearingModules = Set(now.map(\.req))
             var cleared = 0
-            for m in targets {
+            for m in now {
                 defer { clearingModules.remove(m.req) }
                 do {
-                    switch try await a.clearModuleFaults(request: m.req, reply: m.resp, pro: proMode, confirmed: true) {
+                    switch try await a.clearModuleFaults(request: m.req, reply: m.resp, family: family, pro: proMode, confirmed: true) {
                     case .cleared:
                         cleared += 1
                         log.record(.info, "\(m.req): fault memory cleared")
@@ -2483,6 +2479,9 @@ final class VehicleSession: ObservableObject {
                 }
             }
             clearNote = String(format: String(localized: "CLEAR_MODULES_DONE"), cleared, targets.count)
+            if now.count < targets.count {
+                clearNote = (clearNote ?? "") + " " + String(format: String(localized: "CLEAR_MODULES_WAIT"), targets.count - now.count)
+            }
             pollPaused = false
         }
     }
