@@ -177,6 +177,7 @@
 "REPORT_NO_SESSIONS" = "Kayıtlı oturum yok.";
 "REPORT_UNFINISHED" = "düzgün kapanmadı";
 "REPORT_READINGS" = "Ölçümler, tüm oturumlar boyunca";
+"REPORT_NOT_REPORTED" = "Araç şunlar için ölçüm yerine boş değer gönderdi, tabloya alınmadı: %@";
 "REPORT_NO_READINGS" = "Kayıtlı ölçüm yok.";
 "REPORT_FAULTS" = "Arıza kodları";
 "REPORT_NO_FAULTS" = "Sorulan ECU'ların hiçbirinde kayıtlı arıza kodu yoktu.";
@@ -492,7 +493,7 @@
 /* Oturumları AutoMulti ile paylaşma (isteğe bağlı, varsayılan kapalı) */
 "SHARE_SECTION" = "Paylaşım";
 "SHARE_OFFER" = "Bu oturumu AutoMulti ile anonim olarak paylaş";
-"SHARE_OFFER_NOTE" = "İşaretlersen paylaşım bu oturum ve sonrakiler için açılır. Oturum bittiğinde gönderilir. Profil'den kapatabilir, gönderilenleri silebilirsin.";
+"SHARE_OFFER_NOTE" = "Paylaşım açık: bu oturum ve sonrakiler bittiğinde gönderilir (ölçümler, arıza kodları, taramalar, ham trafik, kısmi VIN). İstemiyorsan işareti kaldır. Ayrıntılar, kapatma ve silme Profil'de.";
 "SHARE_TOGGLE" = "Oturumları AutoMulti ile anonim olarak paylaş";
 "SHARE_EXPLAIN" = "Oturumları AutoMulti ile anonim paylaş. Gerçek bir araçla yapılan her oturumdan sonra uygulama kaydettiklerini gönderir: kontrol ünitesi taramaları (tanımlama, kodlama, arıza hafızası), kodlama ve adaptasyon değerlerinin yedekleri, adlandırılmış ayarların durumu, yaptığın her yazma (eski ve yeni değer, sonuç), canlı değerler, arıza kodları ve ham adaptör trafiğinin tamamı (sıkıştırılmış, parçalar hâlinde gönderilir; artık kırpılmaz). Oturumda okunup çözümlenen değerler de gider: kavrama sağlığı, marka modülü okumaları ve modül taraması. Başarısız bağlantılar da hatası ve ham trafiğiyle gönderilir. Adaptörün türü ve Bluetooth adı gönderilir. Kısmi VIN saklanır: ilk 11 karakteri (üretici, model, kasa kodu, model yılı, fabrika) uygulamayı ve kodlama haritalarımızı geliştirmek için açık olarak; son 6 karakteri (aracının seri numarası) yalnızca tek yönlü bir karma olarak, yani tam VIN hiçbir zaman saklanmaz. VIN tescil kayıtları üzerinden araç sahibine bağlanabileceği için seri numarası asla açık saklanmaz. Asla gönderilmez: adın veya hesap bilgisi, konum, aracın takma adı, notlar, fotoğraf veya plaka, adaptör adresleri. Veriler sana değil, rastgele bir kurulum kimliğine bağlıdır. Buradan istediğin an kapatabilir, \"Paylaşılan verilerimi sil\" ile gönderilenleri sildirebilirsin.";
 "SHARE_SEND_AGAIN" = "AutoMulti'ye gönder";
@@ -885,7 +886,7 @@
 "BACKUPS_LIST" = "Bu araç için saklananlar";
 "BACKUPS_EMPTY" = "Bu aracın henüz yedeği yok.";
 "BACKUP_CAPTURE" = "Bu aracı yedekle";
-"BACKUP_CAPTURE_NOTE" = "Taramanın bulduğu her kontrol ünitesinin kimliğini, kodlamasını ve bilinen adaptasyon değerlerini okur. Araca hiçbir şey yazılmaz. Yedek bu telefonda kalır.";
+"BACKUP_CAPTURE_NOTE" = "Taramanın bulduğu her kontrol ünitesinin kimliğini, kodlamasını ve bilinen adaptasyon değerlerini okur. Araca hiçbir şey yazılmaz. Yedek bu telefonda saklanır; oturum paylaşımı açıksa oturumla birlikte AutoMulti'ye de gider.";
 "BACKUP_NEEDS_SCAN" = "Önce modül taramasını çalıştırın: yedek, taramanın bulduğu kontrol ünitelerini kapsar.";
 "BACKUP_PROGRESS" = "Kontrol ünitesi okunuyor: %d / %d";
 "BACKUP_DONE" = "Yedek tamam: %d kontrol ünitesi, %d değer, %d değer okunamadı.";

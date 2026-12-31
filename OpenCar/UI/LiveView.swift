@@ -40,6 +40,9 @@ struct LiveView: View {
             statusStrip
             ScreenScroll(limit: Theme.gridMeasure) {
                 VStack(alignment: .leading, spacing: Theme.section) {
+                    if session.shareOffered {
+                        shareOffer.onAppear { session.shareNoticeAppeared() }
+                    }
                     if let primary { hero(primary) }
                     GaugesSection()
                     if session.battery.count > 1 { batterySection }
@@ -47,7 +50,6 @@ struct LiveView: View {
                     if !session.supportedPids.isEmpty { allValuesSection }
                     if !session.marks.isEmpty { marksSection }
                     identitySection
-                    if session.shareOffered { shareOffer }
                 }
                 .padding(.bottom, 24)
             }
@@ -458,10 +460,11 @@ struct LiveView: View {
 
     // MARK: - Sharing
 
-    /// The question, asked where the session is rather than in a pop-up: a dialog over the readings
+    /// The notice that sharing is on, put where the session is rather than in a pop-up: a dialog over the readings
     /// would interrupt the one thing the screen is for, and one at the end would be lost every time the
-    /// phone locks, because that ends the session without the app on screen. Shown only while sharing
-    /// is off, and only for the first five sessions (`DataSharing.offerForNewSession`).
+    /// phone locks, because that ends the session without the app on screen. At the
+    /// top, because nothing may be sent before it was shown; for the first five sessions of someone who never
+    /// set the switch (`DataSharing.noticeForNewSession`).
     ///
     /// The box mirrors the setting rather than this session alone, and says so: ticking it is a yes for
     /// later sessions too, and unticking it here is the same as switching it off in Profile.

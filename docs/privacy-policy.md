@@ -1,13 +1,13 @@
 # AutoMulti — Privacy Policy
 
-_Last updated: 8 December 2026_
+_Last updated: 29 December 2026_
 
 > The page actually served to the public is [`site/privacy.html`](site/privacy.html), which
 > carries this same text in English and Turkish. Change both together.
 
-AutoMulti does not collect your data unless you ask it to. There is no account and no analytics. There is
-one optional feature, off until you turn it on, that sends your diagnostic sessions to AutoMulti; it is
-described in full below.
+There is no account and no analytics. One feature, on by default and switched off with one tap, sends your
+diagnostic sessions to AutoMulti under a random identifier; it is described in full below. Nothing is sent
+before the app has told you so on the live screen.
 
 ## What the app stores
 
@@ -24,18 +24,19 @@ Deleting the app deletes all of it. The Profile screen also has a button that de
 
 ## What leaves your phone
 
-Nothing, unless you send it yourself. Data leaves the device in three ways only, and you choose all three:
+Data leaves the device in three ways only:
 
 - when you share or export a report, to wherever you send it;
-- if you turn on **Share sessions anonymously with AutoMulti**, described next;
+- while **Share sessions anonymously with AutoMulti** is on, described next;
 - when you ask a question on the **AI** tab, described below. Nothing is sent from that tab until you
   send a question.
 
-## Sharing sessions with AutoMulti (optional, off by default)
+## Sharing sessions with AutoMulti (on by default, can be turned off)
 
-This is off when you install the app. While it is off, the live screen of a session offers a tick box,
-"Share this session anonymously with AutoMulti", for at most five sessions and then never again. Ticking
-it, or the switch in Profile, turns sharing on; the same switch turns it off at any time.
+This is on when you install the app. If you have never set the switch, the live screen says so at the top of
+your first five sessions, with a ticked box, "Share this session anonymously with AutoMulti". Nothing is sent
+before that notice has been shown once. Unticking the box, or the switch in Profile, turns sharing off at any
+time. If you had already set the switch in an earlier version, your choice is kept.
 
 **Why.** To learn, across many cars, which vehicles, adapters and protocols work and how, so the app can
 be made to work with more of them. The raw adapter traffic is the most useful part.
@@ -110,13 +111,13 @@ Both are used only to reach the adapter. By default AutoMulti only reads from th
 ## Children
 
 AutoMulti is a tool for reading a vehicle's own diagnostic port. It is not directed at children and
-collects nothing from anyone unless they turn on the optional sharing described above.
+collects nothing beyond the session sharing described above, which can be turned off.
 
 ## Changes
 
 If this policy changes, the date at the top changes with it. A change here means the app started doing
-something it did not do before, and it is said plainly — as with the optional session sharing added on
-8 December 2026, which stays off unless you turn it on.
+something it did not do before, and it is said plainly — as with the session sharing added on
+8 December 2026, which was off by default until 29 December 2026 and is on by default since.
 
 ## Contact
 

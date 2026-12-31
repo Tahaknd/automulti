@@ -3,9 +3,8 @@ import SwiftUI
 /// The person's own corner of the app: what it has collected about them, how to take it with them, how to
 /// get rid of it, and a plain statement of what the app can and cannot do.
 ///
-/// There is no account to sign in to, and that is the point rather than an omission. Nothing leaves the
-/// phone unless the person turns on sharing here, so there is nothing to log in to — which is worth saying
-/// on the screen instead of leaving the person to wonder where their data went. The sharing switch lives
+/// There is no account to sign in to, and that is the point rather than an omission. Shared
+/// sessions are tied to a random install ID and not to a person, so there is nothing to log in to. The sharing switch lives
 /// on this screen, next to that statement, with what it sends written out beside it.
 struct ProfileView: View {
     @State private var stats: StorageStats?

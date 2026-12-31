@@ -31,7 +31,7 @@ What it does not do: it does not give you a repair diagnosis, and it does not pr
 
 By default it only reads. Clearing one module's fault memory, or writing a coding value, is possible only after you turn on Pro mode yourself in Profile — and then one action at a time, with the car standing still, after a confirmation that lists the bytes about to change, with the old value kept on the phone so you can put it back. It reports; it does not conclude.
 
-No account. Everything stays on your phone unless you turn on optional session sharing, which is off until you do.
+No account. Sessions are shared with AutoMulti under a random ID to improve the app; the app tells you on the live screen before anything is sent, and one tap turns it off.
 
 Requires a separate OBD-II adapter (Bluetooth LE or Wi-Fi). Not included."""
 
@@ -51,7 +51,7 @@ Yapmadıkları: arıza teşhisi koymaz ve bütün kontrol ünitelerini bulduğun
 
 Varsayılan olarak yalnızca okur. Bir modülün arıza hafızasını silmek ya da kodlama değeri yazmak, ancak Profil'den Pro modu kendin açarsan mümkün — o zaman da tek tek, araç dururken, değişecek baytları gösteren bir onaydan sonra ve eski değer telefonda saklanarak, geri alabilesin diye. Bildirir, karar vermez.
 
-Hesap yok. Sen açmadıkça her şey telefonunda kalır; isteğe bağlı oturum paylaşımı varsayılan olarak kapalıdır.
+Hesap yok. Oturumlar, uygulamayı geliştirmek için rastgele bir kimlikle AutoMulti ile paylaşılır; uygulama bir şey göndermeden önce bunu canlı ekranda söyler ve tek dokunuşla kapatırsın.
 
 Ayrı bir OBD-II adaptörü gerekir (Bluetooth LE veya Wi-Fi). Dâhil değildir."""
 
@@ -91,4 +91,4 @@ BACKGROUND MODE (bluetooth-central): only while a session the user started reads
 
 BUNDLED REFERENCE DATA (why content rights says third-party content is used): the app ships and displays tables it did not author — fault-code titles, parameter definitions, ECU addressing facts, firmware strings recorded on named vehicles and CAN signal names. Each is named, with its licence and what was taken, in THIRD_PARTY_NOTICES.txt in the bundle. No carmaker software, repair procedure or coding definition is included, and nothing claims manufacturer endorsement.
 
-PRIVACY: no account. Nothing leaves the device unless the user sends it. The AI tab sends the typed question and, unless "Send vehicle context" is switched off, make, model, year, codes read and recent live values to api.automulti.com, which relays to a third-party model: no VIN, install ID or location, nothing before the user sends a question, only a daily count stored. The screen says answers are guidance, not a diagnosis. The other path is optional session sharing (off by default, switch in Profile), which sends sessions to api.automulti.com with no account, device or advertising identifier, no location and no stored IP. Before it is turned on, the switch lists in full what a session carries: control-unit scans, readings, fault codes, raw adapter traffic, failed connections with their error, and Pro-mode writes with the values they replaced. The VIN goes over HTTPS only to become a keyed hash on the server and is not stored; its serial is stripped from the traffic on the phone first. Sharing can be switched off and all this install sent deleted, from Profile."""
+PRIVACY: no account. The AI tab sends the typed question and, unless "Send vehicle context" is switched off, make, model, year, codes read and recent live values to api.automulti.com, which relays to a third-party model: no VIN, install ID or location, nothing before the user sends a question, only a daily count stored. The screen says answers are guidance, not a diagnosis. The other path is session sharing (on by default; announced with a ticked box on the live screen before anything is sent; switch there and in Profile), which sends sessions to api.automulti.com with no account, device or advertising identifier, no location and no stored IP. The switch in Profile lists in full what a session carries: control-unit scans, readings, fault codes, raw adapter traffic, failed connections with their error, and Pro-mode writes with the values they replaced. The VIN goes over HTTPS only to become a keyed hash on the server and is not stored; its serial is stripped from the traffic on the phone first. Sharing can be switched off and all this install sent deleted, from Profile."""

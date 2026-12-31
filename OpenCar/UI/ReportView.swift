@@ -575,6 +575,13 @@ struct ReportView: View {
                     }
                 }
             }
+            if let line = Report.notReportedLine(i) {
+                Text(verbatim: line)
+                    .font(.text(.footnote))
+                    .foregroundStyle(Theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .inset()
+            }
         }
     }
 
