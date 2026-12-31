@@ -145,8 +145,9 @@
     "pids/sae_j1979_mode01.json": "1ee963cc44acaa61a5d5c6f33b743e5e3225d9a211ad7a19af1187a2dce5700d",
     "uds/dids.json": "80275e589414eb34960dd2b159a41936964856d047fac0e462eb0d56300bc0ba",
     "uds/nrc.json": "17d3da4f6a07b9075fd90a0cf20902aab4647d18fc9f3dcdf61e1a6e08361c8a",
-    "uds/services.json": "888086a7d29a5a468a530e5e6814055ca9e2739853a2ca6a593e4e6a7beb2399"
+    "uds/services.json": "888086a7d29a5a468a530e5e6814055ca9e2739853a2ca6a593e4e6a7beb2399",
+    "units/bmw.json": "976d9b28fd4b997df36ecbbaf3b6a81aa9a2762e5a738e5e19e847005873cd0f"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.8"
+  "version": "2026.12.9"
 }

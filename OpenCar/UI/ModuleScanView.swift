@@ -465,6 +465,8 @@ struct BMWModuleCard: View {
                 }
             }
 
+            BMWUnitNotes(address: info.address)
+
             VStack(alignment: .leading, spacing: Theme.row) {
                 SectionHeader(title: "VAG_MODULE_FAULTS", count: module.faults.count)
                 if !module.faultsRead {
@@ -519,6 +521,126 @@ struct BMWModuleCard: View {
             DataRow(label: label, value: "—", tone: Theme.inkTertiary, source: did.source,
                     note: did == .vin ? String(localized: "BMW_VIN_NOT_STORED") : nil)
         }
+    }
+}
+
+/// What is known about the BMW unit at an address beyond its name, from the data package: how to tell the head
+/// units apart (a question about the map name narrows them), hardware, coding setting names, reported cars. None
+/// of it was said by this car, and the card says so.
+struct BMWUnitNotes: View {
+    let address: UInt8
+    @AppStorage(BMWCatalog.chassisKey) private var bmwChassis = ""
+    @AppStorage(BMWCatalog.readSeriesKey) private var bmwSeriesRead = ""
+    @AppStorage(BMWUnits.mapNameKey) private var mapName = ""
+
+    private var match: BMWUnits.Match? {
+        guard let units = DataPackage.bundled.bmwUnits else { return nil }
+        let catalog = BMWCatalog.bundled
+        let series = bmwSeriesRead.isEmpty ? catalog?.series(forChassis: bmwChassis) : bmwSeriesRead
+        let names = series.flatMap { s in catalog?.candidates(series: s, address: Int(address)).map(\.name) } ?? []
+        return units.resolve(address: String(format: "%02X", address), candidates: names,
+                             choice: mapName.isEmpty ? nil : mapName)
+    }
+
+    var body: some View {
+        if let match, match.question != nil || !match.units.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.row) {
+                SectionHeader(title: "BMW_UNIT_KNOWN")
+                if let q = match.question { question(q) }
+                if match.status == .conflict { note("BMW_UNIT_CONFLICT") }
+                if match.status == .possible { note("BMW_UNIT_POSSIBLE") }
+                ForEach(match.units, id: \.key) { unit in
+                    DisclosureGroup {
+                        details(unit)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(AppLanguage.pick(unit.name, unit.name_tr))
+                                .font(.text(.subheadline, .semibold))
+                                .foregroundStyle(Theme.ink)
+                            Text(AppLanguage.pick(unit.summary, unit.summary_tr))
+                                .font(.text(.footnote))
+                                .foregroundStyle(Theme.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .multilineTextAlignment(.leading)
+                    }
+                    .tint(Theme.signal)
+                    .inset()
+                }
+                if !match.units.isEmpty { note("BMW_UNIT_SOURCE") }
+            }
+        }
+    }
+
+    private func note(_ key: LocalizedStringKey) -> some View {
+        Text(key)
+            .font(.text(.footnote))
+            .foregroundStyle(Theme.inkTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .inset()
+    }
+
+    private func question(_ q: BMWUnits.Question) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(AppLanguage.pick(q.question, q.question_tr))
+                .font(.text(.subheadline))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Picker(AppLanguage.pick(q.question, q.question_tr), selection: $mapName) {
+                Text("BMW_UNIT_NOT_ANSWERED").tag("")
+                ForEach(q.choices, id: \.key) { Text(AppLanguage.pick($0.label, $0.label_tr)).tag($0.key) }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .tint(Theme.signal)
+            Text(AppLanguage.pick(q.help, q.help_tr))
+                .font(.text(.footnote))
+                .foregroundStyle(Theme.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .inset()
+    }
+
+    private func details(_ unit: BMWUnits.Unit) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(unit.facts, id: \.key) { f in
+                pair(AppLanguage.pick(f.label, f.label_tr), AppLanguage.pick(f.value, f.value_tr))
+            }
+            if !unit.settings.isEmpty {
+                pair(String(localized: "BMW_UNIT_SETTINGS"), String(localized: "BMW_UNIT_SETTINGS_NOTE"))
+                ForEach(Array(unit.settings.enumerated()), id: \.offset) { _, s in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text((s.group.map { "\($0): " } ?? "") + s.names.joined(separator: ", "))
+                            .font(.data(.footnote))
+                            .foregroundStyle(Theme.ink)
+                        Text(AppLanguage.pick(s.effect, s.effect_tr)
+                             + (s.confidence == "low" ? " " + String(localized: "BMW_UNIT_ONE_CAR") : ""))
+                            .font(.text(.footnote))
+                            .foregroundStyle(Theme.inkSecondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if !unit.cars.isEmpty {
+                pair(String(localized: "BMW_UNIT_CARS"), unit.cars.map(Self.car).joined(separator: "\n"))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 10)
+    }
+
+    private func pair(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.text(.footnote)).foregroundStyle(Theme.inkTertiary)
+            Text(value).font(.text(.subheadline)).foregroundStyle(Theme.ink)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    private static func car(_ c: BMWUnits.Car) -> String {
+        ["\(c.model), \(c.year)", c.screen.map { AppLanguage.pick($0, c.screen_tr) },
+         c.note.map { AppLanguage.pick($0, c.note_tr) }, c.software].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

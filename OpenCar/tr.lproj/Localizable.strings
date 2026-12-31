@@ -761,6 +761,15 @@
 "BMW_CHASSIS_HINT" = "Her adresi BMW ECU adıyla görmek için kasa kodunu girin (örn. G20, F30).";
 
 /* Signals learned on the desktop, and the BMW series read from the car */
+"BMW_UNIT_KNOWN" = "bu ünite hakkında bilinenler";
+"BMW_UNIT_NOT_ANSWERED" = "Yanıtlanmadı";
+"BMW_UNIT_CONFLICT" = "Bu yanıt, BMW kataloğunun bu araç için listelediği ünitelere uymuyor. Harita adını ve şasi kodunu kontrol edin.";
+"BMW_UNIT_POSSIBLE" = "Araç bu ünitenin adını söylemiyor. Olabilecekler:";
+"BMW_UNIT_SOURCE" = "Kaynak: açık kaynaklı EntryNav2-CarPlay projesi. Tarafımızca araçta doğrulanmadı.";
+"BMW_UNIT_SETTINGS" = "Adlarıyla kodlama ayarları (E-Sys)";
+"BMW_UNIT_SETTINGS_NOTE" = "Bilgi amaçlıdır: AutoMulti BMW kodlaması yazmaz.";
+"BMW_UNIT_ONE_CAR" = "(Tek bir aracın bildirimi.)";
+"BMW_UNIT_CARS" = "Bu üniteyle bildirilen araçlar";
 "BMW_SERIES_FROM_CAR" = "BMW serisi araçtan okundu: %@. Her adres ECU adıyla gösterilir.";
 "LEARNED_SIGNALS" = "Öğrenilen sinyaller";
 "LEARNED_SIGNALS_HINT" = "Kapı, kilit, far ve benzerleri; AutoMulti masaüstü uygulamasındaki Signal finder ile bulunur. Orada dışa aktarın, dosyayı burada içe aktarın.";

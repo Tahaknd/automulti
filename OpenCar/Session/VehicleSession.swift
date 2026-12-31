@@ -2081,6 +2081,7 @@ final class VehicleSession: ObservableObject {
         // code (G20 -> S18A); without either the community table's typical role stays the label.
         let catalog = BMWCatalog.bundled
         UserDefaults.standard.removeObject(forKey: BMWCatalog.readSeriesKey)  // may be another car's
+        UserDefaults.standard.removeObject(forKey: BMWUnits.mapNameKey)
         vagProgress = (0, all.count)
         vagScanTask = Task { @MainActor in
             defer {

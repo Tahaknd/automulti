@@ -1,0 +1,209 @@
+{
+ "schema": 1,
+ "kind": "vectors",
+ "title": "Which control-unit notes are shown for an address (tools/brand_units.py)",
+ "target": "units/bmw.json",
+ "sources": {
+  "own": {
+   "name": "AutoMulti, written by hand from the rule in tools/brand_units.py",
+   "url": "https://automulti.com",
+   "license": "package licence",
+   "use": "own"
+  }
+ },
+ "vectors": [
+  {
+   "note": "one candidate",
+   "address": "63",
+   "candidates": [
+    "HU_ENTRYNAV2"
+   ],
+   "expect": {
+    "status": "known",
+    "units": [
+     "hu_entrynav2"
+    ],
+    "variants": [
+     "HU_ENTRYNAV2"
+    ],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "several candidates, no answer",
+   "address": "63",
+   "candidates": [
+    "HU_CIC",
+    "HU_ENTRYNAV",
+    "HU_ENTRYNAV2",
+    "HU_NBT"
+   ],
+   "expect": {
+    "status": "possible",
+    "units": [
+     "hu_entrynav2",
+     "hu_entrynav",
+     "hu_nbt_family"
+    ],
+    "variants": [
+     "HU_CIC",
+     "HU_ENTRYNAV",
+     "HU_ENTRYNAV2",
+     "HU_NBT"
+    ],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "the map name settles it",
+   "address": "63",
+   "candidates": [
+    "HU_CIC",
+    "HU_ENTRYNAV",
+    "HU_ENTRYNAV2",
+    "HU_NBT"
+   ],
+   "choice": "way",
+   "expect": {
+    "status": "known",
+    "units": [
+     "hu_entrynav2"
+    ],
+    "variants": [
+     "HU_ENTRYNAV2"
+    ],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "the answer still leaves two variants of one unit",
+   "address": "63",
+   "candidates": [
+    "HU_ENTRYNAV2",
+    "HU_MGU",
+    "HU_NBT2"
+   ],
+   "choice": "next_evo_live",
+   "expect": {
+    "status": "possible",
+    "units": [
+     "hu_nbt_family"
+    ],
+    "variants": [
+     "HU_MGU",
+     "HU_NBT2"
+    ],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "series unknown: the answer stands alone",
+   "address": "63",
+   "candidates": [],
+   "choice": "route",
+   "expect": {
+    "status": "known",
+    "units": [
+     "hu_entrynav"
+    ],
+    "variants": [
+     "HU_ENTRYNAV"
+    ],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "series unknown, no answer: only the question",
+   "address": "63",
+   "candidates": [],
+   "expect": {
+    "status": "none",
+    "units": [],
+    "variants": [],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "answer contradicts the catalogue",
+   "address": "63",
+   "candidates": [
+    "HU_MGU"
+   ],
+   "choice": "way",
+   "expect": {
+    "status": "conflict",
+    "units": [],
+    "variants": [],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "an answer that does not exist is no answer",
+   "address": "63",
+   "candidates": [
+    "HU_ENTRYNAV"
+   ],
+   "choice": "nope",
+   "expect": {
+    "status": "known",
+    "units": [
+     "hu_entrynav"
+    ],
+    "variants": [
+     "HU_ENTRYNAV"
+    ],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "a unit among undescribed variants stays possible",
+   "address": "60",
+   "candidates": [
+    "DKOMBI4",
+    "DKOMBI5"
+   ],
+   "expect": {
+    "status": "possible",
+    "units": [
+     "dkombi5"
+    ],
+    "variants": [
+     "DKOMBI4",
+     "DKOMBI5"
+    ],
+    "question": null
+   }
+  },
+  {
+   "note": "an undescribed variant",
+   "address": "63",
+   "candidates": [
+    "HU_CIC"
+   ],
+   "expect": {
+    "status": "none",
+    "units": [],
+    "variants": [
+     "HU_CIC"
+    ],
+    "question": "map_name"
+   }
+  },
+  {
+   "note": "an address the file does not have; a repeated name counts once",
+   "address": "12",
+   "candidates": [
+    "DME8",
+    "DME8"
+   ],
+   "expect": {
+    "status": "none",
+    "units": [],
+    "variants": [
+     "DME8"
+    ],
+    "question": null
+   }
+  }
+ ]
+}

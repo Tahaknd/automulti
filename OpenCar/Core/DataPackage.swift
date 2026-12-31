@@ -171,6 +171,13 @@ final class DataPackage: @unchecked Sendable {
     /// Relative path → SHA-256, as written by the package's `sync.py`. The tests re-hash against it.
     var manifestFiles: [String: String] { manifest?.files ?? [:] }
 
+    // MARK: - BMW control units
+
+    /// Notes on BMW head units and the cluster (`units/bmw.json`); nil when the file is missing or unreadable.
+    var bmwUnits: BMWUnits? {
+        table("bmw_units") { read("units/bmw.json", as: BMWUnits.self) }
+    }
+
     // MARK: - Mode 01 / 02 PIDs
 
     struct PIDTable {

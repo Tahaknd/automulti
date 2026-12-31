@@ -763,6 +763,15 @@
 "BMW_CHASSIS_HINT" = "Enter the chassis code (e.g. G20, F30) to label each address with its BMW ECU name.";
 
 /* Signals learned on the desktop, and the BMW series read from the car */
+"BMW_UNIT_KNOWN" = "what is known about this unit";
+"BMW_UNIT_NOT_ANSWERED" = "Not answered";
+"BMW_UNIT_CONFLICT" = "This answer does not fit the units BMW's catalogue lists for this car. Check the map name and the chassis code.";
+"BMW_UNIT_POSSIBLE" = "The car does not name this unit. What it may be:";
+"BMW_UNIT_SOURCE" = "Source: the open EntryNav2-CarPlay project. Not checked on a car by us.";
+"BMW_UNIT_SETTINGS" = "Coding settings by name (E-Sys)";
+"BMW_UNIT_SETTINGS_NOTE" = "For information: AutoMulti does not write BMW coding.";
+"BMW_UNIT_ONE_CAR" = "(One car's report.)";
+"BMW_UNIT_CARS" = "Cars reported with this unit";
 "BMW_SERIES_FROM_CAR" = "BMW series read from the car: %@. Each address is labelled with its ECU name.";
 "LEARNED_SIGNALS" = "Learned signals";
 "LEARNED_SIGNALS_HINT" = "Doors, locks, lights and more, found with the Signal finder of the AutoMulti desktop app. Export them there and import the file here.";
