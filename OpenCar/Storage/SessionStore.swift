@@ -115,6 +115,78 @@ final class SessionStore {
         try? db.run("COMMIT")
     }
 
+    // MARK: - Drives for AI Mekanik
+
+    /// The codes of the vehicle's newest stored fault reads: the newest OBD, UDS and module-scan read. Not every
+    /// code it ever held: an older read, or the one just before a clear, lists codes that may be gone.
+    func lastFaults(vehicleID: String) -> [ReportInput.Fault] {
+        ["= '[\"uds\"]'", "= '[\"\(Self.moduleScanKind)\"]'", "NOT IN ('[\"uds\"]', '[\"\(Self.moduleScanKind)\"]')"].flatMap { which in
+            (try? db.query(
+                """
+                SELECT r.code, r.kind, r.ecu, r.status_byte, r.protocol, s.read_at
+                FROM dtc_records r JOIN dtc_snapshots s ON s.id = r.snapshot_id
+                WHERE s.id = (SELECT id FROM dtc_snapshots WHERE vehicle_id = ? AND data_source = 'vehicle'
+                              AND kinds \(which) ORDER BY read_at DESC LIMIT 1)
+                ORDER BY r.code
+                """, [.text(vehicleID)])) ?? []
+        }.map {
+            ReportInput.Fault(
+                code: $0["code"]?.stringValue ?? "", kind: $0["kind"]?.stringValue ?? "",
+                ecu: $0["ecu"]?.stringValue ?? "",
+                statusByte: $0["status_byte"]?.intValue.map { UInt8(truncatingIfNeeded: $0) },
+                readAt: $0["read_at"]?.doubleValue ?? 0,
+                proto: $0["protocol"]?.stringValue ?? "")
+        }
+    }
+
+    /// The vehicle's last recorded drives, oldest first, thinned out as `AIMechanic.Drive` describes. SQLite does
+    /// the averaging, so an hour of samples never comes into memory. Call it off the main thread.
+    func recentDrives(vehicleID: String, limit: Int = AIMechanic.Drive.maxDrives) -> [AIMechanic.Drive] {
+        typealias Drive = AIMechanic.Drive
+        let sessions = (try? db.query(
+            """
+            SELECT id FROM diagnostic_sessions WHERE vehicle_id = ? AND data_source = 'vehicle'
+            ORDER BY started_at DESC LIMIT 30
+            """, [.text(vehicleID)])) ?? []
+        var out: [Drive] = []
+        for id in sessions.compactMap({ $0["id"]?.stringValue }) {
+            guard out.count < limit else { break }
+            guard let span = try? db.first(
+                    "SELECT min(ts) AS a, max(ts) AS b FROM telemetry_samples WHERE session_id = ? AND value IS NOT NULL",
+                    [.text(id)]),
+                  let from = span["a"]?.doubleValue, let to = span["b"]?.doubleValue,
+                  to - from >= Drive.minSeconds else { continue }
+            let step = Drive.step(seconds: to - from)
+            let slots = Int((to - from) / Double(step)) + 1
+
+            var stats: [String: [Double]] = [:]
+            for r in (try? db.query(
+                """
+                SELECT signal, min(value) AS lo, avg(value) AS mean, max(value) AS hi FROM telemetry_samples
+                WHERE session_id = ? AND value IS NOT NULL GROUP BY signal ORDER BY count(*) DESC LIMIT ?
+                """, [.text(id), .int(Int64(Drive.maxStats))])) ?? [] {
+                let v = ["lo", "mean", "hi"].compactMap { r[$0]?.doubleValue }.filter(\.isFinite)
+                if let key = r["signal"]?.stringValue, v.count == 3 { stats[key] = v.map { ($0 * 100).rounded() / 100 } }
+            }
+
+            let keys = Drive.seriesKeys
+            var series: [String: [Double?]] = [:]
+            for r in (try? db.query(
+                """
+                SELECT signal, CAST((ts - ?) / ? AS INTEGER) AS slot, avg(value) AS mean FROM telemetry_samples
+                WHERE session_id = ? AND value IS NOT NULL
+                  AND signal IN (\(keys.map { _ in "?" }.joined(separator: ",")))
+                GROUP BY signal, slot
+                """, [.real(from), .real(Double(step)), .text(id)] + keys.map { .text($0) })) ?? [] {
+                guard let key = r["signal"]?.stringValue, let slot = r["slot"]?.intValue.map(Int.init),
+                      (0..<slots).contains(slot), let mean = r["mean"]?.doubleValue, mean.isFinite else { continue }
+                series[key, default: Array(repeating: nil, count: slots)][slot] = (mean * 10).rounded() / 10
+            }
+            out.append(Drive(started: Drive.stamp(from), stepS: step, series: series, stats: stats))
+        }
+        return out.reversed()
+    }
+
     // MARK: - Fault codes
 
     @discardableResult
@@ -144,6 +216,34 @@ final class SessionStore {
                  .text(c.ecu), DB.int(c.statusByte.map(Int.init)), .text(c.proto)])
         }
         return snapshot
+    }
+
+    /// The `kinds` of a snapshot that holds a module scan's faults. Sharing leaves these out: it sends the same
+    /// faults with the modules.
+    static let moduleScanKind = "module_scan"
+
+    /// Keeps the faults of the scanned modules, so they are known after the app closes. `vagModules` adds up over a
+    /// session, so a new scan replaces the session's last stored one (`replacingLast`); after a clear it does not,
+    /// so what was cleared stays on record. An empty list is stored too: it says the codes are gone.
+    func recordModuleFaults(_ modules: [VAGModuleResult], turkish: Bool, replacingLast: Bool) throws {
+        let read = modules.filter(\.faultsRead)
+        guard let id = sessionID, !read.isEmpty else { return }
+        let old = replacingLast ? try db.first(
+            "SELECT id FROM dtc_snapshots WHERE session_id = ? AND kinds = ? ORDER BY read_at DESC LIMIT 1",
+            [.text(id), .text("[\"\(Self.moduleScanKind)\"]")])?["id"]?.stringValue : nil
+        try recordDTCs(
+            read.flatMap { m in
+                m.faults.map {
+                    StoredDTC(code: $0.code, raw: $0.raw, kind: $0.status.isActive ? "active" : "archived",
+                              ecu: "\(m.req) · \(turkish ? m.friendlyNameTR : m.friendlyName)",
+                              statusByte: $0.status.raw, proto: "UDS 0x19")
+                }
+            }, kinds: [Self.moduleScanKind], errors: [], dataSource: "vehicle")
+        // The old one goes only once the new one is in.
+        if let old {
+            try db.run("DELETE FROM dtc_records WHERE snapshot_id = ?", [.text(old)])
+            try db.run("DELETE FROM dtc_snapshots WHERE id = ?", [.text(old)])
+        }
     }
 
     // MARK: - ECUs

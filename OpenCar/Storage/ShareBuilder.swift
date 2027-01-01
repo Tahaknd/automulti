@@ -195,12 +195,14 @@ enum ShareBuilder {
             return nil
         }
 
+        // A module scan's faults go with `modules` below, not a second time here.
+        let moduleScan = DBValue.text("[\"\(SessionStore.moduleScanKind)\"]")
         let dtcs = try db.query(
             """
             SELECT r.code, r.raw, r.kind, r.ecu, r.status_byte, s.read_at
             FROM dtc_records r JOIN dtc_snapshots s ON s.id = r.snapshot_id
-            WHERE s.session_id = ? ORDER BY s.read_at, r.code
-            """, [.text(capture.sessionID)]).map {
+            WHERE s.session_id = ? AND s.kinds <> ? ORDER BY s.read_at, r.code
+            """, [.text(capture.sessionID), moduleScan]).map {
             SharePayload.DTC(
                 readAt: SharePayload.iso(epoch: $0["read_at"]?.doubleValue ?? 0),
                 code: $0["code"]?.stringValue ?? "",
@@ -228,8 +230,8 @@ enum ShareBuilder {
 
         let traffic = sanitizedTraffic(capture, vin: vin)
         let dtcReads = try db.query(
-            "SELECT read_at, kinds, errors FROM dtc_snapshots WHERE session_id = ? ORDER BY read_at",
-            [.text(capture.sessionID)]).map {
+            "SELECT read_at, kinds, errors FROM dtc_snapshots WHERE session_id = ? AND kinds <> ? ORDER BY read_at",
+            [.text(capture.sessionID), moduleScan]).map {
             SharePayload.DTCRead(readAt: SharePayload.iso(epoch: $0["read_at"]?.doubleValue ?? 0),
                                  kinds: strings($0["kinds"]?.stringValue),
                                  errors: strings($0["errors"]?.stringValue).map { scrub($0, capture) })

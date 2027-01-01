@@ -1114,8 +1114,12 @@
 "AI_ASK" = "AI'ya sor";
 "AI_ASK_CODE" = "%@ kodu ne anlama geliyor, olası nedenleri neler ve önce neye bakmalıyım?";
 "AI_SEND_CONTEXT" = "Araç bilgisini gönder";
-"AI_CONTEXT_SUMMARY" = "Marka, model, %d arıza kodu, %d canlı değer. VIN hiçbir zaman gönderilmez.";
+"AI_CONTEXT_SUMMARY" = "Marka, model, %d arıza kodu, %d canlı değer, son %d sürüşün özeti. VIN hiçbir zaman gönderilmez.";
+"AI_CONTEXT_STORED" = "Marka, model, son okunan %d arıza kodu, son %d sürüşün özeti. VIN hiçbir zaman gönderilmez.";
+"AI_ASK_CAR" = "Bu aracı AI'ya sor";
 "AI_PRESETS" = "Hazır sorular";
+"AI_PRESET_DRIVE" = "Son sürüşümü yorumlar mısın, bir sorun görünüyor mu?";
+"AI_PRESET_TEMP" = "Motor sıcaklığım normal mi, çalışma sıcaklığına düzgün ulaşıyor mu?";
 "AI_PRESET_CODES" = "Okunan arıza kodları ne anlama geliyor, önce neye bakmalıyım?";
 "AI_PRESET_SAFE" = "Bu arızalarla araca binmeye devam etmek güvenli mi?";
 "AI_PRESET_LIVE" = "Canlı verilerde anormal görünen bir değer var mı?";
