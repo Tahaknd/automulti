@@ -164,10 +164,10 @@ final class AdapterSafetyTests: XCTestCase {
         stream.script["04"] = ok("7E8 01 44")
         let a = adapter(stream)
         _ = try await a.exchange([0x01, 0x0C])
-        do { _ = try await a.clearEmissionCodes(confirmed: true); XCTFail("cleared while moving") } catch let blocked as Elm327Adapter.NotStationary {
+        do { _ = try await a.clearModuleFaults(request: "713", reply: "77D", pro: true, confirmed: true); XCTFail("cleared while moving") } catch let blocked as Elm327Adapter.NotStationary {
             XCTAssertEqual(blocked.verdict, .moving(80))
         } catch { XCTFail("\(error)") }
-        XCTAssertFalse(stream.requests.contains("04"))
+        XCTAssertFalse(stream.requests.contains("14FFFFFF"))
         XCTAssertEqual(stream.unread, "", "the stray answer was taken off the line")
         // Back in step with a harmless adapter command; a bare CR would repeat the last command.
         XCTAssertTrue(stream.sent.contains("ATRV"))
@@ -182,7 +182,7 @@ final class AdapterSafetyTests: XCTestCase {
             let stream = ScriptedStream()
             stream.script["010D"] = ok(stale)
             stream.script["04"] = ok("7E8 01 44")
-            do { _ = try await adapter(stream).clearEmissionCodes(confirmed: true); XCTFail("\(stale): cleared") } catch let blocked as Elm327Adapter.NotStationary {
+            do { _ = try await adapter(stream).clearModuleFaults(request: "713", reply: "77D", pro: true, confirmed: true); XCTFail("\(stale): cleared") } catch let blocked as Elm327Adapter.NotStationary {
                 XCTAssertEqual(blocked.verdict, .unknown, stale)
             } catch { XCTFail("\(stale): \(error)") }
             XCTAssertEqual(stream.requests, ["010D"], stale)
@@ -190,18 +190,18 @@ final class AdapterSafetyTests: XCTestCase {
         // One ECU says zero and another says 12 km/h: moving.
         let stream = ScriptedStream()
         stream.script["010D"] = ok("7E8 03 41 0D 00", "7E9 03 41 0D 0C")
-        do { _ = try await adapter(stream).clearEmissionCodes(confirmed: true); XCTFail("cleared") } catch {}
+        do { _ = try await adapter(stream).clearModuleFaults(request: "713", reply: "77D", pro: true, confirmed: true); XCTFail("cleared") } catch {}
         XCTAssertEqual(stream.requests, ["010D"])
     }
 
-    /// Mode 04 is the one write without Pro mode. It still needs the speed, asked immediately before it.
+    /// Mode 04 is the one write without Pro mode, and the one that does not depend on the speed.
     @MainActor
-    func testModeFourFollowsItsOwnSpeedCheck() async throws {
+    func testModeFourGoesOutAtAnySpeed() async throws {
         let stream = ScriptedStream()
-        stream.script["010D"] = ok("7E8 03 41 0D 00")
+        stream.script["010D"] = ok("7E8 03 41 0D 5A")
         stream.script["04"] = ok("7E8 01 44")
         _ = try await adapter(stream).clearEmissionCodes(confirmed: true)
-        XCTAssertEqual(stream.requests, ["010D", "04"])
+        XCTAssertEqual(stream.requests, ["04"])
         XCTAssertEqual(header(before: "04", in: stream.sent), "ATSH7DF")
     }
 
@@ -375,6 +375,24 @@ final class AdapterSafetyTests: XCTestCase {
             stream.script["010D"] = ok(speed)
             do { _ = try await write(adapter(stream)); XCTFail("written") } catch is Elm327Adapter.NotStationary {} catch { XCTFail("\(error)") }
             XCTAssertEqual(stream.requests, ["010D"], speed)
+        }
+    }
+
+    /// While driving an infotainment write goes out; brakes, an unknown make and an unknown speed do not.
+    @MainActor
+    func testWhileDrivingOnlyListedUnitsAreWritten() async throws {
+        for (request, family, speed, sent): (String, ScanFamily?, String, Bool) in [
+            ("773", .vag, "7E8 03 41 0D 5A", true), ("713", .vag, "7E8 03 41 0D 5A", false),
+            ("773", nil, "7E8 03 41 0D 5A", false), ("773", .vag, "NO DATA", false),
+        ] {
+            let reply = request == "773" ? "7DD" : "77D"
+            let stream = ScriptedStream()
+            stream.script["010D"] = ok(speed)
+            stream.script["1003"] = ok("\(reply) 02 50 03")
+            stream.script["14FFFFFF"] = ok("\(reply) 01 54")
+            let outcome = try? await adapter(stream).clearModuleFaults(request: request, reply: reply, family: family, pro: true, confirmed: true)
+            XCTAssertEqual(outcome, sent ? .cleared : nil, "\(request) \(speed)")
+            XCTAssertEqual(stream.requests, sent ? ["010D", "1003", "14FFFFFF", "1001"] : ["010D"], "\(request) \(speed)")
         }
     }
 

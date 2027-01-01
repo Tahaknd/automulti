@@ -48,8 +48,8 @@ on an address pairing it tries and then name themselves; anything else is simply
 evidence the car does not have it.
 
 By default it only reads. Clearing one module's fault memory, or writing a coding value, is possible only
-after you turn on Pro mode yourself in Profile — and then one action at a time, with the car standing still,
-after a confirmation that lists the bytes about to change, with the old value kept on the phone so you can put
+after you turn on Pro mode yourself in Profile — and then one action at a time, with the car standing
+still for engine, transmission, brake, steering, airbag and unknown units, after a confirmation that lists the bytes about to change, with the old value kept on the phone so you can put
 it back. It reports; it does not conclude.
 
 No account. Sessions are shared with AutoMulti under a random ID to improve the app; the app tells you on the live screen before anything is sent, and one tap turns it off.
@@ -207,7 +207,7 @@ This is the text in App Store Connect, word for word:
 > Each one is gated, in this order, every single time:
 > 1. Pro mode must be on; the controls do not exist in the interface otherwise.
 > 2. The user confirms that exact action in a dialog naming the module and listing the bytes that will change.
-> 3. The app asks the vehicle for its road speed at that moment (01 0D) and refuses if the car is moving or does not answer. A speed that is not known is not treated as a speed of zero.
+> 3. The app asks the vehicle for its road speed at that moment (01 0D) and refuses if it does not answer. While the car is moving (a passenger may be using the app) only known comfort and information modules, such as climate or infotainment, are written; engine, transmission, brake, steering, airbag and unknown modules are refused.
 > 4. A safety-relevant module (engine, gearbox, steering, brakes, airbag) needs a second, separate acknowledgement.
 > 5. The current value is read and stored on the device before anything is sent, so the user can put it back, and the written value is read back and verified afterwards.
 >

@@ -19,7 +19,7 @@
 "show only adapters" = "Sadece adaptörleri göster";
 "PROBING" = "OBD adaptörü mü diye bakılıyor…";
 "NO_EVIDENCE" = "yayınında OBD adaptörü olduğuna dair bir şey yok";
-"READ_ONLY_NOTE" = "Varsayılan olarak salt okuma: AutoMulti kendiliğinden yalnızca okuma isteği gönderir. Bir yazma (arıza kodu silme, kodlama, adaptasyon) ancak siz ekranda onayladıktan sonra ve araç dururken gönderilir; kodlama ve modül yazmaları ayrıca Pro mod ister.";
+"READ_ONLY_NOTE" = "Varsayılan olarak salt okuma: AutoMulti kendiliğinden yalnızca okuma isteği gönderir. Bir yazma (arıza kodu silme, kodlama, adaptasyon) ancak siz ekranda onayladıktan sonra gönderilir; motor, fren, direksiyon, hava yastığı ve bilinmeyen üniteler için araç da durmalıdır. Kodlama ve modül yazmaları ayrıca Pro mod ister.";
 "last attempt failed" = "son deneme başarısız";
 "connecting" = "Bağlanıyor";
 
@@ -617,16 +617,17 @@
 "CLEAR_CODES" = "Kodları sil";
 "CLEARING" = "Siliniyor…";
 "CLEAR_CODES_TITLE" = "Motor ve emisyon arıza kodları silinsin mi?";
-"CLEAR_CODES_WARNING" = "Tüm motor ve emisyon kontrol ünitelerine OBD Mode 04 gönderir. Kayıtlı ve bekleyen kodları ve donmuş kareleri siler, hazırlık monitörlerini sıfırlar: emisyon muayenesinden önce tam bir sürüş döngüsü gerekir. Kalıcı kodlar, araç onarımı doğrulayana kadar kalır. Motor kapalı, kontak açık, araç duruyor olmalı. Kodlar silmeden hemen önce ve sonra okunup kaydedilir.";
-"CLEAR_STOP_FIRST" = "Önce aracı durdurun: arıza kodları yalnızca araç dururken silinir.";
+"CLEAR_CODES_WARNING" = "Tüm motor ve emisyon kontrol ünitelerine OBD Mode 04 gönderir. Kayıtlı ve bekleyen kodları ve donmuş kareleri siler, hazırlık monitörlerini sıfırlar: emisyon muayenesinden önce tam bir sürüş döngüsü gerekir. Kalıcı kodlar, araç onarımı doğrulayana kadar kalır. En iyisi motor kapalı, kontak açıkken: birçok araç motor çalışırken reddeder. Sürüşte bunu sürücü değil yolcu yapmalı. Kodlar silmeden hemen önce ve sonra okunup kaydedilir.";
+"CLEAR_STOP_FIRST" = "Önce aracı durdurun: bu modüller motor, şanzıman, fren, direksiyon veya hava yastığına ait ya da ait olabilir; arızaları yalnızca araç dururken silinir.";
 "CLEAR_DONE" = "%d kontrol ünitesi silmeyi onayladı. Hemen önce okunan kodlar geçmişte saklı.";
 "CLEAR_ENGINE_RUNNING" = "Silinmedi: motor çalışırken kontrol ünitesi reddetti. Motoru kapatın, kontağı açık bırakın ve tekrar deneyin.";
 "CLEAR_NO_ANSWER" = "Hiçbir kontrol ünitesi silmeyi onaylamadı.";
 "CLEAR_MODULE" = "Arıza hafızasını sil";
 "CLEAR_ALL_MODULES" = "%d modülün hepsinde arızaları sil";
 "CLEAR_MODULES_TITLE" = "%d modülün arıza hafızası silinsin mi?";
-"CLEAR_MODULES_WARNING" = "Araca yazma (Pro mod): her modüle sırayla 14 FF FF FF gönderir ve kayıtlı arıza kodlarını siler. Hâlâ duran bir arıza yeniden oluşur; liste geri geleni gösterir. Kontak açık, araç duruyor olmalı.";
+"CLEAR_MODULES_WARNING" = "Araca yazma (Pro mod): her modüle sırayla 14 FF FF FF gönderir ve kayıtlı arıza kodlarını siler. Hâlâ duran bir arıza yeniden oluşur; liste geri geleni gösterir. Kontak açık olmalı. Sürüşte yalnızca konfor ve bilgi üniteleri (gövde, kapı, klima, gösterge, multimedya) yazılabilir ve bunu sürücü değil yolcu yapmalı; motor, şanzıman, fren, direksiyon, hava yastığı ve bilinmeyen üniteler için araç durmalı.";
 "CLEAR_MODULES_DONE" = "%d / %d modül silindi. Arızaları yeniden okundu.";
+"CLEAR_MODULES_WAIT" = "%d modül dışarıda bırakıldı: bunlar için araç durmalı.";
 "PRO_SECTION" = "Pro mod";
 "PRO_TOGGLE" = "Pro mod";
 "PRO_EXPLAIN" = "Varsayılan olarak kapalı. Açıkken modül taraması bir modülün arıza hafızasını silmeyi (UDS 14) ve bir modülün kodlamasını ya da bir veri tanımlayıcısını (adaptasyon) yazmayı sunar; eski değer geri alınabilsin diye saklanır. Her yazma yine önce sorar ve yalnızca araç dururken yapılır. Üreticinin kilitlediği modül kilitli kalır.";
@@ -657,15 +658,15 @@
 "WRITE_UNFINISHED" = "Yedek alındı; yazıldığı doğrulanmadı";
 "WRITE_CONFIRM_TITLE" = "Modüle yazılsın mı?";
 "WRITE_CONFIRM" = "Yaz";
-"WRITE_CONFIRM_NOTE" = "Mevcut değer önce okunup saklanır; geri alınabilir. Araç park halinde, kontak açık kalmalı.";
+"WRITE_CONFIRM_NOTE" = "Mevcut değer önce okunup saklanır; geri alınabilir. Kontak açık kalmalı. Sürüşte yalnızca konfor ve bilgi üniteleri (gövde, kapı, klima, gösterge, multimedya) yazılabilir ve bunu sürücü değil yolcu yapmalı; motor, şanzıman, fren, direksiyon, hava yastığı ve bilinmeyen üniteler için araç durmalı.";
 "WRITE_CURRENT" = "DID %@ şu an %@";
 "WRITE_RESULT_OK" = "Yazıldı ve geri okundu: doğrulandı.";
 "WRITE_RESULT_UNCHANGED" = "Modülde zaten bu değer vardı; hiçbir şey gönderilmedi.";
 "WRITE_RESULT_MISMATCH" = "Gönderildi ama modül farklı bir değer döndürüyor. Kayda bakın, gerekirse geri alın.";
 "WRITE_NEEDS_PRO" = "Yazma için Pro mod gerekir (Profil).";
-"WRITE_STATIONARY" = "Yazmadan önce aracı durdurun.";
-"WRITE_SPEED_UNKNOWN" = "Araç hızını bildirmedi; uygulama aracın durduğunu doğrulayamıyor. Hiçbir şey yazılmadı.";
-"CLEAR_SPEED_UNKNOWN" = "Araç hızını bildirmedi; uygulama aracın durduğunu doğrulayamıyor. Hiçbir şey silinmedi.";
+"WRITE_STATIONARY" = "Önce aracı durdurun: bu yazma motor, şanzıman, fren, direksiyon veya hava yastığına ait olan ya da olabilecek bir üniteye gidiyor.";
+"WRITE_SPEED_UNKNOWN" = "Araç hızını bildirmedi; uygulama aracın hareket edip etmediğini bilemiyor. Hiçbir şey yazılmadı.";
+"CLEAR_SPEED_UNKNOWN" = "Araç hızını bildirmedi; uygulama aracın hareket edip etmediğini bilemiyor. Hiçbir şey silinmedi.";
 "WRITE_SAFETY_ACK" = "Bu %@ modülü: önce güvenlik onayını işaretleyin.";
 "WRITE_BUSY" = "Başka bir yazma sürüyor.";
 
@@ -762,6 +763,15 @@
 "BMW_CHASSIS_HINT" = "Her adresi BMW ECU adıyla görmek için kasa kodunu girin (örn. G20, F30).";
 
 /* Signals learned on the desktop, and the BMW series read from the car */
+"BMW_UNIT_KNOWN" = "bu ünite hakkında bilinenler";
+"BMW_UNIT_NOT_ANSWERED" = "Yanıtlanmadı";
+"BMW_UNIT_CONFLICT" = "Bu yanıt, BMW kataloğunun bu araç için listelediği ünitelere uymuyor. Harita adını ve şasi kodunu kontrol edin.";
+"BMW_UNIT_POSSIBLE" = "Araç bu ünitenin adını söylemiyor. Olabilecekler:";
+"BMW_UNIT_SOURCE" = "Kaynak: açık kaynaklı EntryNav2-CarPlay projesi. Tarafımızca araçta doğrulanmadı.";
+"BMW_UNIT_SETTINGS" = "Adlarıyla kodlama ayarları (E-Sys)";
+"BMW_UNIT_SETTINGS_NOTE" = "Bilgi amaçlıdır: AutoMulti BMW kodlaması yazmaz.";
+"BMW_UNIT_ONE_CAR" = "(Tek bir aracın bildirimi.)";
+"BMW_UNIT_CARS" = "Bu üniteyle bildirilen araçlar";
 "BMW_SERIES_FROM_CAR" = "BMW serisi araçtan okundu: %@. Her adres ECU adıyla gösterilir.";
 "LEARNED_SIGNALS" = "Öğrenilen sinyaller";
 "LEARNED_SIGNALS_HINT" = "Kapı, kilit, far ve benzerleri; AutoMulti masaüstü uygulamasındaki Signal finder ile bulunur. Orada dışa aktarın, dosyayı burada içe aktarın.";
@@ -965,8 +975,8 @@
 "WRITE_SHEET_SAFETY_MODULE" = "Güvenlikle ilgili kontrol ünitesi: %@";
 "WRITE_SHEET_BACKUP" = "Değiştirilen değerlerin yedeği var (%@ tarihinde alındı).";
 "WRITE_SHEET_SKIPPED" = "%d değer olduğu gibi bırakılıyor:";
-"WRITE_SHEET_NOTE" = "Aracı kontak açık halde park halinde tutun. Her değer yazıldıktan sonra geri okunur. Bu onay bir dakika ve yalnızca burada listelenenler için geçerlidir.";
-"WRITE_SHEET_NOTE_ROLLBACK" = "Aracı kontak açık halde park halinde tutun. Her değer yazıldıktan sonra geri okunur; bir adım başarısız olursa önceki adımlar geri alınır. Bu onay bir dakika ve yalnızca burada listelenenler için geçerlidir.";
+"WRITE_SHEET_NOTE" = "Kontağı açık tutun. Araç hareket halindeyse bunu sürücü değil yolcu yapmalı. Her değer yazıldıktan sonra geri okunur. Bu onay bir dakika ve yalnızca burada listelenenler için geçerlidir.";
+"WRITE_SHEET_NOTE_ROLLBACK" = "Kontağı açık tutun. Araç hareket halindeyse bunu sürücü değil yolcu yapmalı. Her değer yazıldıktan sonra geri okunur; bir adım başarısız olursa önceki adımlar geri alınır. Bu onay bir dakika ve yalnızca burada listelenenler için geçerlidir.";
 "WRITE_SHEET_WRITE" = "Araca %d değer yaz";
 "WRITE_SHEET_STEPS" = "Değer başına";
 "WRITE_SHEET_NOT_SENT" = "%d yazma daha gönderilmedi.";

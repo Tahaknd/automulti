@@ -486,32 +486,44 @@ final class CarOpsTests: XCTestCase {
             let car = car()
             car.speed = speed
             let ops = ops(car)
-            let error = await failure("prepare") { try await ops.prepareFeature("vag.t_light", state: "on") }
+            let error = await failure("prepare") { try await ops.prepareRaw(req: Self.camera, resp: "7B9", did: 0x0B10, value: [1], expectOld: nil, acknowledgeSafety: true) }
             XCTAssertEqual(error as? CarOps.Problem, expect)
-            let raw = await failure("raw") { try await ops.prepareRaw(req: Self.bcm, resp: "778", did: 0x0A3C, value: [0, 1], expectOld: nil) }
+            let raw = await failure("raw") { try await ops.prepareRaw(req: Self.camera, resp: "7B9", did: 0x0600, value: [1, 3], expectOld: nil, acknowledgeSafety: true) }
             XCTAssertEqual(raw as? CarOps.Problem, expect)
             XCTAssertTrue(car.bus.allSatisfy { $0 == "7DF 010D" || $0.dropFirst(4).hasPrefix("22") }, "\(car.bus)")
             XCTAssertEqual(ops.approvals.pending, 0)
         }
-        // The car starts to roll between the confirmation and the write: the write's own speed read stops it.
+        // The speed is lost between the confirmation and the write: the write's own speed read stops it.
         let car = car()
         let ops = ops(car)
         let prepared = try await ops.prepareFeature("vag.t_pair", state: "on")
-        car.speed = 7
+        car.speed = nil
         let result = try await ops.run(prepared.token)
         XCTAssertEqual(result.outcome, .failed)
         XCTAssertEqual(car.writes, [])
         XCTAssertFalse(car.bus.contains { $0.dropFirst(4).hasPrefix("10") })
         // And between two writes of one batch: the second is not sent, the first is put back only when the
-        // car stands again — here it does not, so the result says the car is half changed.
+        // speed is known again — here it is not, so the result says the car is half changed.
         let rolling = self.car()
         let third = self.ops(rolling)
         let pair = try await third.prepareFeature("vag.t_pair", state: "on")
-        rolling.hook = { line in if line == "70E 2E0A3C0001" { rolling.speed = 12 } }
+        rolling.hook = { line in if line == "70E 2E0A3C0001" { rolling.speed = nil } }
         let half = try await third.run(pair.token)
         XCTAssertEqual(rolling.writes, ["70E 2E0A3C0001"])
         XCTAssertEqual(half.outcome, .partial)
         XCTAssertEqual(half.steps[0].holds, .new)
+    }
+
+    /// The body unit is one of `WhileDriving`'s: a passenger may change its setting at speed.
+    @MainActor
+    func testABodySettingIsWrittenWhileDriving() async throws {
+        let car = car()
+        car.speed = 90
+        let ops = ops(car)
+        let prepared = try await ops.prepareFeature("vag.t_light", state: "on")
+        let result = try await ops.run(prepared.token)
+        XCTAssertEqual(result.steps.first?.holds, .new)
+        XCTAssertEqual(car.writes, ["70E 2E0A3C0001"])
     }
 
     // MARK: - Rollback, refusals, lost answers

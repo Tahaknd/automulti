@@ -1,0 +1,326 @@
+{
+ "schema": 1,
+ "kind": "brand_units",
+ "title": "BMW / MINI control units: what is known about a unit beyond its name",
+ "notes": "Facts only, in our own words. A unit is shown for a scanned address when its catalogue variant is one of the candidates there; `choices` lets the owner narrow the candidates with something visible in the car. Coding setting names are information: the apps cannot write them. Matching rule and reference: tools/brand_units.py.",
+ "sources": {
+  "entrynav2_carplay": {
+   "name": "oguzkarcan/EntryNav2-CarPlay at commit e91106892c3bb1e56a883aeb3d0ee1e3e5b371e9",
+   "url": "https://github.com/oguzkarcan/EntryNav2-CarPlay",
+   "license": "GPL-3.0",
+   "use": "facts",
+   "retrieved": "2026-12-31",
+   "notes": "No code or text copied. Its head-unit rules cite the EntryNav2-Android-Auto project."
+  }
+ },
+ "brand": "bmw",
+ "questions": [
+  {
+   "address": "63",
+   "key": "map_name",
+   "question": "How does the map name shown in iDrive end?",
+   "question_tr": "iDrive'da görünen harita adı nasıl bitiyor?",
+   "help": "Only for cars with factory navigation. The name is in the navigation or software information, e.g. \"Road Map Europe Way\". Model year, screen size, navigation and touch do not tell which head unit is fitted.",
+   "help_tr": "Yalnızca fabrika navigasyonlu araçlarda. Ad, navigasyon veya yazılım bilgisinde yazar; örneğin \"Road Map Europe Way\". Model yılı, ekran boyutu, navigasyon olması ve dokunmatik ekran hangi ünitenin takılı olduğunu göstermez.",
+   "choices": [
+    {
+     "key": "way",
+     "label": "… Way",
+     "label_tr": "… Way",
+     "variants": [
+      "HU_ENTRYNAV2"
+     ],
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "key": "route",
+     "label": "… Route",
+     "label_tr": "… Route",
+     "variants": [
+      "HU_ENTRYNAV"
+     ],
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "key": "next_evo_live",
+     "label": "… Next, Evo or Live",
+     "label_tr": "… Next, Evo veya Live",
+     "variants": [
+      "HU_NBT",
+      "HU_NBT2",
+      "HU_MGU",
+      "HU_MGU2"
+     ],
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    }
+   ]
+  }
+ ],
+ "units": [
+  {
+   "key": "hu_entrynav2",
+   "address": "63",
+   "variants": [
+    "HU_ENTRYNAV2"
+   ],
+   "name": "EntryNav2 (EntryEvo)",
+   "name_tr": "EntryNav2 (EntryEvo)",
+   "summary": "Entry-level iDrive head unit, fitted to BMW and MINI from about 2017.",
+   "summary_tr": "Giriş seviyesi iDrive ana ünitesi; yaklaşık 2017'den itibaren BMW ve MINI'lere takıldı.",
+   "facts": [
+    {
+     "key": "look",
+     "label": "Home menu",
+     "label_tr": "Ana menü",
+     "value": "A row of tiles; the selected tile has an orange-red header. A plain word list means an older unit.",
+     "value_tr": "Yan yana kutucuklar; seçili kutucuğun başlığı turuncu-kırmızı. Düz sözcük listesi daha eski bir ünite demektir.",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "key": "screens",
+     "label": "Screens",
+     "label_tr": "Ekranlar",
+     "value": "6.5-inch 800×480 and 10.25-inch 1440×540 reported; 1280×480 also exists",
+     "value_tr": "6,5 inç 800×480 ve 10,25 inç 1440×540 bildirildi; 1280×480 de var",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "key": "system",
+     "label": "System",
+     "label_tr": "Sistem",
+     "value": "Linux 3.12, dual-core ARMv7",
+     "value_tr": "Linux 3.12, çift çekirdekli ARMv7",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/TARGET_HARDWARE.md"
+    },
+    {
+     "key": "software_version",
+     "label": "Software version",
+     "label_tr": "Yazılım sürümü",
+     "value": "A build date and time, e.g. 202402191339 = 19 Feb 2024 13:39",
+     "value_tr": "Derleme tarihi ve saati; örneğin 202402191339 = 19 Şubat 2024 13:39",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "key": "wifi",
+     "label": "Wi-Fi",
+     "label_tr": "Wi-Fi",
+     "value": "TI WL18xx; some cars have a unit without Wi-Fi",
+     "value_tr": "TI WL18xx; bazı araçlardaki ünitede Wi-Fi yok",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "key": "controller",
+     "label": "iDrive controller",
+     "label_tr": "iDrive kumandası",
+     "value": "Two generations exist; a 2017 F20 has the older one",
+     "value_tr": "İki nesli var; 2017 F20'de eski nesil bulunuyor",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/TARGET_HARDWARE.md"
+    },
+    {
+     "key": "restart",
+     "label": "Restart",
+     "label_tr": "Yeniden başlatma",
+     "value": "Switching the ignition off and on does not restart the unit",
+     "value_tr": "Kontağı kapatıp açmak üniteyi yeniden başlatmaz",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/VEHICLE_FACTS.md"
+    },
+    {
+     "key": "carplay",
+     "label": "CarPlay",
+     "label_tr": "CarPlay",
+     "value": "Apple authentication chip found on the reference car; factory CarPlay also needs BMW's activation (FSC)",
+     "value_tr": "Referans araçta Apple doğrulama çipi bulundu; fabrika CarPlay için ayrıca BMW etkinleştirmesi (FSC) gerekir",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/VEHICLE_FACTS.md"
+    }
+   ],
+   "settings": [
+    {
+     "names": [
+      "A4A",
+      "A4A_REMOTE_APPS",
+      "REMOTE_HMI"
+     ],
+     "effect": "Switch on iDrive's app system. One F36 (2017) sold without BMW Apps showed added apps after this.",
+     "effect_tr": "iDrive'ın uygulama sistemini açar. BMW Apps olmadan satılmış bir F36'da (2017) eklenen uygulamalar bundan sonra göründü.",
+     "confidence": "low",
+     "source": "entrynav2_carplay#issue 58"
+    }
+   ],
+   "cars": [
+    {
+     "model": "F20 LCI",
+     "year": 2017,
+     "software": "202402191339",
+     "screen": "6.5-inch 800×480",
+     "screen_tr": "6,5 inç 800×480",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "model": "F20 LCI",
+     "year": 2019,
+     "software": "202207190806",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "model": "F48 X1",
+     "year": 2019,
+     "software": "201811150004",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "model": "F48 X1",
+     "year": 2019,
+     "software": "202402191339",
+     "note": "Unit without Wi-Fi",
+     "note_tr": "Wi-Fi'siz ünite",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "model": "F39 X2",
+     "year": 2019,
+     "screen": "10.25-inch 1440×540",
+     "screen_tr": "10,25 inç 1440×540",
+     "note": "Unit without Wi-Fi",
+     "note_tr": "Wi-Fi'siz ünite",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "model": "F44 2 Series Gran Coupé",
+     "year": 2020,
+     "software": "202012141616",
+     "note": "Ethernet instrument cluster",
+     "note_tr": "Ethernet bağlantılı gösterge",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    },
+    {
+     "model": "F36 4 Series",
+     "year": 2017,
+     "software": "201701181802",
+     "note": "App system was off in the coding",
+     "note_tr": "Uygulama sistemi kodlamada kapalıydı",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    }
+   ]
+  },
+  {
+   "key": "hu_entrynav",
+   "address": "63",
+   "variants": [
+    "HU_ENTRYNAV"
+   ],
+   "name": "EntryNav, first generation",
+   "name_tr": "EntryNav, ilk nesil",
+   "summary": "The earlier entry-level head unit, about 2014 to 2017. Different hardware and software from the EntryNav2.",
+   "summary_tr": "Önceki giriş seviyesi ana ünite, yaklaşık 2014-2017. Donanımı ve yazılımı EntryNav2'den farklıdır.",
+   "facts": [
+    {
+     "key": "screens",
+     "label": "Screens",
+     "label_tr": "Ekranlar",
+     "value": "The same 6.5-inch screen as the EntryNav2 was fitted, so the screen does not tell them apart",
+     "value_tr": "EntryNav2 ile aynı 6,5 inç ekran takıldı; ekrana bakarak ayırt edilemez",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    }
+   ],
+   "settings": [],
+   "cars": []
+  },
+  {
+   "key": "hu_nbt_family",
+   "address": "63",
+   "variants": [
+    "HU_NBT",
+    "HU_NBT2",
+    "HU_MGU",
+    "HU_MGU2"
+   ],
+   "name": "NBT, NBT Evo or MGU",
+   "name_tr": "NBT, NBT Evo veya MGU",
+   "summary": "The larger head units. They run other systems than the EntryNav units.",
+   "summary_tr": "Üst seviye ana üniteler. EntryNav ünitelerinden farklı sistemler çalıştırır.",
+   "facts": [
+    {
+     "key": "map",
+     "label": "Map name",
+     "label_tr": "Harita adı",
+     "value": "Ends in Next, Evo or Live",
+     "value_tr": "Next, Evo veya Live ile biter",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/COMPATIBILITY.md"
+    }
+   ],
+   "settings": [],
+   "cars": []
+  },
+  {
+   "key": "dkombi5",
+   "address": "60",
+   "variants": [
+    "DKOMBI5"
+   ],
+   "name": "Digital instrument cluster (DKOMBI5)",
+   "name_tr": "Dijital gösterge paneli (DKOMBI5)",
+   "summary": "Ethernet-connected cluster, reported on the F40 and F44.",
+   "summary_tr": "Ethernet ile bağlı gösterge paneli; F40 ve F44'te bildirildi.",
+   "facts": [
+    {
+     "key": "network",
+     "label": "Connection",
+     "label_tr": "Bağlantı",
+     "value": "Ethernet inside the car; route guidance arrives over SOME/IP. F-series cars with an EntryNav2 otherwise have a cluster that is not on Ethernet.",
+     "value_tr": "Araç içi Ethernet; yol tarifi SOME/IP ile gelir. EntryNav2'li diğer F serisi araçların göstergesi Ethernet'te değildir.",
+     "confidence": "from_repo",
+     "source": "entrynav2_carplay#docs/VEHICLE_FACTS.md"
+    }
+   ],
+   "settings": [
+    {
+     "names": [
+      "NAVI_ENABLE",
+      "CB_NAVI",
+      "WIDGET_NAVI_ENABLE",
+      "CB_WIDGET_NAVI"
+     ],
+     "group": "3000",
+     "effect": "Allow route guidance in the cluster of a car without BMW navigation. Side effect: the cluster compass always shows N.",
+     "effect_tr": "BMW navigasyonu olmayan araçta göstergede yol tarifine izin verir. Yan etkisi: göstergedeki pusula hep K (N) gösterir.",
+     "confidence": "low",
+     "source": "entrynav2_carplay#issue 73"
+    },
+    {
+     "names": [
+      "PIA_KI_NAVI",
+      "PIA_KI_NAVI_PORTIERUNG",
+      "PIA_WIDGET_NAVI",
+      "PIA_WIDGET_NAVI_PORTIERUNG"
+     ],
+     "group": "3007",
+     "effect": "The driver-profile part of the same change.",
+     "effect_tr": "Aynı değişikliğin sürücü profili bölümü.",
+     "confidence": "low",
+     "source": "entrynav2_carplay#issue 73"
+    }
+   ],
+   "cars": []
+  }
+ ]
+}

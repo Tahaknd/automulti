@@ -34,6 +34,8 @@ final class CarOps: ObservableObject {
         var scan: [VAGModuleResult] = []
         /// The module scan or a fault clear holds the adapter.
         var busyElsewhere = false
+        /// The make, for what may be written while driving (`WhileDriving`).
+        var family: ScanFamily? { isVAG ? .vag : ScanFamily.of(vin: vin) }
     }
 
     enum Problem: LocalizedError, Equatable {
@@ -663,11 +665,9 @@ final class CarOps: ObservableObject {
                 if !problems.isEmpty { throw Problem.guardrail(problems) }
             }
         }
-        switch await a.stationaryNow() {
-        case .stationary: break
-        case .moving: throw Problem.moving
-        case .unknown: throw Problem.speedUnknown
-        }
+        let speed = await a.stationaryNow()
+        if speed == .unknown { throw Problem.speedUnknown }
+        guard writes.allSatisfy({ speed.allowsWrite(to: $0.req, family: ctx.family) }) else { throw Problem.moving }
         var out = base
         var items: [WriteApprovals.Item] = []
         for (i, w) in writes.enumerated() {
@@ -997,7 +997,7 @@ final class CarOps: ObservableObject {
         var begun: Bool { journal.entries.contains { $0.id == entryID } }
         do {
             let result = try await a.writeDID(
-                request: item.req, reply: item.resp, did: item.did, value: item.new, expectOld: item.expectOld, loginCode: item.loginCode,
+                request: item.req, reply: item.resp, family: ctx.family, did: item.did, value: item.new, expectOld: item.expectOld, loginCode: item.loginCode,
                 pro: ctx.proMode, confirmed: true,
                 onBackup: { @MainActor old in
                     // The backup gate, on the value the chain just read; then the journal. Either one

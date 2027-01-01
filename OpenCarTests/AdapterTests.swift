@@ -173,8 +173,8 @@ final class AdapterTests: XCTestCase {
         XCTAssertEqual(cleared.map(\.payload), [[0x44]])
         let module = try await a.clearModuleFaults(request: "713", reply: "77D", pro: true, confirmed: true)
         XCTAssertEqual(module, .cleared)
-        // Each of the two is preceded by its own speed check.
-        XCTAssertEqual(stream.requests, ["010D", "04", "010D", "1003", "14FFFFFF", "1001"])
+        // Only the module clear depends on the speed.
+        XCTAssertEqual(stream.requests, ["04", "010D", "1003", "14FFFFFF", "1001"])
     }
 
     // MARK: - Response pending
@@ -722,8 +722,7 @@ final class AdapterTests: XCTestCase {
         XCTAssertTrue(stream.requests.allSatisfy { WritePolicy.isAllowedWithoutApproval(TestData.bytes($0)) })
     }
 
-    /// The UDS clear `14 FF FF 33`: never without the confirmation, never while moving, and when sent, only
-    /// right after a fresh speed read in the same hold of the adapter.
+    /// The UDS clear `14 FF FF 33`: never without the confirmation; the speed does not matter.
     @MainActor
     func testObdOnUdsClearIsGatedLikeMode04() async throws {
         let stream = udsCar()
@@ -740,7 +739,7 @@ final class AdapterTests: XCTestCase {
         let sentBefore = stream.requests.count
         let cleared = try await a.clearEmissionCodes(confirmed: true)
         XCTAssertEqual(cleared.map(\.payload), [[0x44]], "54 handed back as the classic 44")
-        XCTAssertEqual(Array(stream.requests[sentBefore...]), ["22F40D", "14FFFF33"], "speed asked right before")
+        XCTAssertEqual(Array(stream.requests[sentBefore...]), ["14FFFF33"])
         // The clear itself went out functionally (7DF), not to one ECU.
         let clearAt = try XCTUnwrap(stream.sent.lastIndex(of: "14FFFF33"))
         XCTAssertEqual(stream.sent[..<clearAt].last { $0.hasPrefix("ATSH") }, "ATSH7DF")
@@ -749,13 +748,12 @@ final class AdapterTests: XCTestCase {
     }
 
     @MainActor
-    func testObdOnUdsClearRefusedWhileMoving() async throws {
+    func testObdOnUdsClearRunsWhileMoving() async throws {
         let stream = udsCar(speed: 30)
         let a = adapter(stream, paced: false)
         try await a.detectVehicle()
-        do { _ = try await a.clearEmissionCodes(confirmed: true); XCTFail("clear while moving") } catch {}
-        XCTAssertTrue(stream.requests.contains("22F40D"))
-        XCTAssertFalse(stream.requests.contains { $0.hasPrefix("14") })
+        _ = try await a.clearEmissionCodes(confirmed: true)
+        XCTAssertEqual(stream.requests.filter { $0.hasPrefix("14") }, ["14FFFF33"])
     }
 
     /// A ZEV (J1979-3) on CAN: no answer to 01 00, F810 answers, F41C says light-duty ZEV.

@@ -29,7 +29,7 @@ Every session becomes a report you can read on the phone or share as Markdown or
 
 What it does not do: it does not give you a repair diagnosis, and it does not promise to have found every control unit. The module scan does reach ABS, airbag, body and comfort modules, but only the ones that answer on an address pairing it tries and then name themselves; anything else is simply not listed, which is not evidence the car does not have it.
 
-By default it only reads. Clearing one module's fault memory, or writing a coding value, is possible only after you turn on Pro mode yourself in Profile — and then one action at a time, with the car standing still, after a confirmation that lists the bytes about to change, with the old value kept on the phone so you can put it back. It reports; it does not conclude.
+By default it only reads. Clearing one module's fault memory, or writing a coding value, is possible only after you turn on Pro mode yourself in Profile — and then one action at a time, with the car standing still for engine, transmission, brake, steering, airbag and unknown units, after a confirmation that lists the bytes about to change, with the old value kept on the phone so you can put it back. It reports; it does not conclude.
 
 No account. Sessions are shared with AutoMulti under a random ID to improve the app; the app tells you on the live screen before anything is sent, and one tap turns it off.
 
@@ -49,7 +49,7 @@ Her oturum bir rapora dönüşür; telefonda okuyabilir, Markdown veya JSON olar
 
 Yapmadıkları: arıza teşhisi koymaz ve bütün kontrol ünitelerini bulduğunu garanti etmez. Modül taraması ABS, airbag, gövde ve konfor modüllerine ulaşır, ama yalnızca denediği adres eşleşmesinde cevap verip kendini adlandıranlara; diğerleri listede hiç görünmez, bu da araçta olmadıklarının kanıtı değildir.
 
-Varsayılan olarak yalnızca okur. Bir modülün arıza hafızasını silmek ya da kodlama değeri yazmak, ancak Profil'den Pro modu kendin açarsan mümkün — o zaman da tek tek, araç dururken, değişecek baytları gösteren bir onaydan sonra ve eski değer telefonda saklanarak, geri alabilesin diye. Bildirir, karar vermez.
+Varsayılan olarak yalnızca okur. Bir modülün arıza hafızasını silmek ya da kodlama değeri yazmak, ancak Profil'den Pro modu kendin açarsan mümkün — o zaman da tek tek, değişecek baytları gösteren bir onaydan sonra ve eski değer telefonda saklanarak, geri alabilesin diye. Motor, şanzıman, fren, direksiyon, hava yastığı ve bilinmeyen üniteler için araç durmalı. Bildirir, karar vermez.
 
 Hesap yok. Oturumlar, uygulamayı geliştirmek için rastgele bir kimlikle AutoMulti ile paylaşılır; uygulama bir şey göndermeden önce bunu canlı ekranda söyler ve tek dokunuşla kapatırsın.
 
@@ -76,13 +76,13 @@ WITHOUT AN ADAPTER, which is how you will see the app: it opens to Garage with t
 WHAT IT SENDS TO THE VEHICLE, BY DEFAULT:
 Read requests only. Standard SAE J1979 modes 01, 02, 06, 09 and the readiness bytes, plus ISO 14229 read services 0x22 and 0x19 in the optional module scan. All are reads and change nothing.
 
-THE OPTIONAL WRITE PATH (added in 1.3, unchanged since):
+THE OPTIONAL WRITE PATH (added in 1.3):
 "Pro mode" is a switch in Profile, OFF by default, that only the user turns on. While it is on, and only then, two actions exist: clearing one module's fault memory (0x14) and writing a coding value or data identifier (0x2E) — raw bytes under "Advanced", a named setting on Features, or a backup the user took earlier (taking one only reads).
 
 Each is gated, in this order, every time:
 1. Pro mode must be on; the controls do not exist otherwise.
 2. The user confirms that action in a dialog naming the module and the bytes that will change.
-3. It asks the vehicle's road speed (01 0D) then and refuses if the car is moving or will not answer; unknown speed is not read as zero.
+3. It asks the road speed (01 0D) then. No answer: refused. Moving: only known comfort/information modules (e.g. climate, infotainment); all others refused.
 4. A safety-relevant module (engine, gearbox, steering, brakes, airbag) needs a second acknowledgement.
 
 No write is ever sent on its own or in background. A confirmation is valid once, for one minute, and each write it lists is checked on its own. Security access (0x27) is seed/key transport only, for a code the user types: no key solver, no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.

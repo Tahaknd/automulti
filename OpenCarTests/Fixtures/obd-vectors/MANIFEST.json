@@ -1,6 +1,7 @@
 {
   "files": {
     "vectors/NOTICE.md": "516204acbc6df17f4e2a676f85bb58d63990c3b034e685f5d4f87b74c148832e",
+    "vectors/brand_units.json": "b48eabc035383b666b3462667338509fa804e3efe83763cb53eb4317f086c1e2",
     "vectors/brands_bmw_i3.json": "992cacd69f075040fe37c7695f3c3c6fbdcf2bcb97ded20a002039134769c42a",
     "vectors/brands_bmw_identification.json": "9479912c29e204f7aaa7b92a8ee584a34fc9e13663b844dbb843f04b1bc4d1b8",
     "vectors/brands_bmw_obdb_bmw.json": "fd02a070af848589993c0e58fd7411b3a04e735db254768cb3b67168b2d5a490",
@@ -55,5 +56,5 @@
     "vectors/zev_on_uds.json": "2b853c352d30b6f6843dfbdccbc507b89e2c39dfae50e4fd01d69e2bb1ca6ab5"
   },
   "package": "automulti-obd-data",
-  "version": "2026.12.8"
+  "version": "2026.12.9"
 }

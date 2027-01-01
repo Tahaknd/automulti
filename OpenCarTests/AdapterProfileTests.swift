@@ -274,7 +274,7 @@ final class AdapterProfileTests: XCTestCase {
         let a = adapter(stream)
         let cleared = try await a.clearEmissionCodes(confirmed: true)
         XCTAssertEqual(cleared.map(\.payload), [[0x44]])
-        XCTAssertEqual(timing(stream), ["010D", "ATSTFF", "ATAT0", "04", "ATST32", "ATAT1"])
+        XCTAssertEqual(timing(stream), ["ATSTFF", "ATAT0", "04", "ATST32", "ATAT1"])
     }
 
     /// K-line and J1850 have no such timing to set: nothing is sent around a clear there.
