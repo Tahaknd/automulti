@@ -496,6 +496,15 @@ final class VehicleSession: ObservableObject {
     private func recordModuleScan() {
         guard let id = store.sessionID, !vagModules.isEmpty else { return }
         SessionReadings.shared.add(ReadingBuilder.moduleScan(vagModules, at: Date(), tr: isTurkish), session: id)
+        keepModuleFaults(replacingLast: true)
+    }
+
+    private func keepModuleFaults(replacingLast: Bool) {
+        do {
+            try store.recordModuleFaults(vagModules, turkish: isTurkish, replacingLast: replacingLast)
+        } catch {
+            log.record(.error, "could not keep the modules' fault codes: \(error.localizedDescription)")
+        }
     }
 
     /// The open stored session, if any: never shared from a checkpoint or from the database while it runs.
@@ -2481,6 +2490,7 @@ final class VehicleSession: ObservableObject {
                     log.record(.error, "\(m.req): clear failed: \(error.localizedDescription)")
                 }
             }
+            keepModuleFaults(replacingLast: false)
             clearNote = String(format: String(localized: "CLEAR_MODULES_DONE"), cleared, targets.count)
             pollPaused = false
         }

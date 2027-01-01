@@ -105,6 +105,34 @@ final class GaugesAITests: XCTestCase {
         XCTAssertEqual(store.lastFaults(vehicleID: "v1").map(\.code), ["U0100-00"])
     }
 
+    func testModuleScanFaultsAreKept() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("ai-\(UUID().uuidString).db").path
+        let db = Database(path: path)
+        try db.open()
+        defer { db.close(); try? FileManager.default.removeItem(atPath: path) }
+        try db.run("PRAGMA foreign_keys=OFF")
+        func module(_ req: String, _ codes: [String], read: Bool = true) -> VAGModuleResult {
+            VAGModuleResult(req: req, resp: "77D", vagAddress: "03", friendlyName: "Brakes", friendlyNameTR: "Frenler", coding: .unsupported,
+                            faults: codes.map { UDSFault(code: $0, raw: "00 00 00", status: DTCStatus(raw: 0x08), ecu: "77D") }, faultsRead: read)
+        }
+        let store = SessionStore(database: db)
+        try store.recordModuleFaults([module("713", ["C1000-00"])], turkish: true, replacingLast: true)
+        XCTAssertEqual(try db.query("SELECT id FROM dtc_snapshots").count, 0)  // no session open
+        try store.begin(vehicleID: "v1", dataSource: "vehicle", transport: nil, proto: nil, identity: [:])
+        try store.recordModuleFaults([module("713", [], read: false)], turkish: true, replacingLast: true)
+        XCTAssertEqual(try db.query("SELECT id FROM dtc_snapshots").count, 0)  // nothing was read
+        try store.recordModuleFaults([module("713", ["C1000-00"])], turkish: true, replacingLast: true)
+        try store.recordModuleFaults([module("713", ["C1000-00"]), module("714", ["U0100-00"])], turkish: true, replacingLast: true)
+        XCTAssertEqual(try db.query("SELECT id FROM dtc_snapshots").count, 1)
+        XCTAssertEqual(try db.query("SELECT id FROM dtc_records").count, 2)
+        XCTAssertEqual(store.lastFaults(vehicleID: "v1").map(\.ecu), ["713 · Frenler", "714 · Frenler"])
+        XCTAssertEqual(store.lastFaults(vehicleID: "v1").map(\.kind), ["archived", "archived"])
+        // Cleared: gone for the next question, kept in the history.
+        try store.recordModuleFaults([module("713", []), module("714", [])], turkish: true, replacingLast: false)
+        XCTAssertEqual(store.lastFaults(vehicleID: "v1").count, 0)
+        XCTAssertEqual(try db.query("SELECT id FROM dtc_records").count, 2)
+    }
+
     func testOldestDrivesAreDroppedFromATooLargeRequest() throws {
         let drives = (0..<4).map {
             AIMechanic.Drive(started: "2027-01-0\($0 + 1)T10:00", stepS: 5, series: ["rpm": Array(repeating: 1000, count: 200) + [nil]], stats: [:])

@@ -117,16 +117,16 @@ final class SessionStore {
 
     // MARK: - Drives for AI Mekanik
 
-    /// The codes of the vehicle's newest stored fault reads: the newest OBD read and the newest UDS read. Not every
+    /// The codes of the vehicle's newest stored fault reads: the newest OBD, UDS and module-scan read. Not every
     /// code it ever held: an older read, or the one just before a clear, lists codes that may be gone.
     func lastFaults(vehicleID: String) -> [ReportInput.Fault] {
-        ["=", "<>"].flatMap { op in
+        ["= '[\"uds\"]'", "= '[\"\(Self.moduleScanKind)\"]'", "NOT IN ('[\"uds\"]', '[\"\(Self.moduleScanKind)\"]')"].flatMap { which in
             (try? db.query(
                 """
                 SELECT r.code, r.kind, r.ecu, r.status_byte, r.protocol, s.read_at
                 FROM dtc_records r JOIN dtc_snapshots s ON s.id = r.snapshot_id
                 WHERE s.id = (SELECT id FROM dtc_snapshots WHERE vehicle_id = ? AND data_source = 'vehicle'
-                              AND kinds \(op) '["uds"]' ORDER BY read_at DESC LIMIT 1)
+                              AND kinds \(which) ORDER BY read_at DESC LIMIT 1)
                 ORDER BY r.code
                 """, [.text(vehicleID)])) ?? []
         }.map {
@@ -216,6 +216,34 @@ final class SessionStore {
                  .text(c.ecu), DB.int(c.statusByte.map(Int.init)), .text(c.proto)])
         }
         return snapshot
+    }
+
+    /// The `kinds` of a snapshot that holds a module scan's faults. Sharing leaves these out: it sends the same
+    /// faults with the modules.
+    static let moduleScanKind = "module_scan"
+
+    /// Keeps the faults of the scanned modules, so they are known after the app closes. `vagModules` adds up over a
+    /// session, so a new scan replaces the session's last stored one (`replacingLast`); after a clear it does not,
+    /// so what was cleared stays on record. An empty list is stored too: it says the codes are gone.
+    func recordModuleFaults(_ modules: [VAGModuleResult], turkish: Bool, replacingLast: Bool) throws {
+        let read = modules.filter(\.faultsRead)
+        guard let id = sessionID, !read.isEmpty else { return }
+        let old = replacingLast ? try db.first(
+            "SELECT id FROM dtc_snapshots WHERE session_id = ? AND kinds = ? ORDER BY read_at DESC LIMIT 1",
+            [.text(id), .text("[\"\(Self.moduleScanKind)\"]")])?["id"]?.stringValue : nil
+        try recordDTCs(
+            read.flatMap { m in
+                m.faults.map {
+                    StoredDTC(code: $0.code, raw: $0.raw, kind: $0.status.isActive ? "active" : "archived",
+                              ecu: "\(m.req) · \(turkish ? m.friendlyNameTR : m.friendlyName)",
+                              statusByte: $0.status.raw, proto: "UDS 0x19")
+                }
+            }, kinds: [Self.moduleScanKind], errors: [], dataSource: "vehicle")
+        // The old one goes only once the new one is in.
+        if let old {
+            try db.run("DELETE FROM dtc_records WHERE snapshot_id = ?", [.text(old)])
+            try db.run("DELETE FROM dtc_snapshots WHERE id = ?", [.text(old)])
+        }
     }
 
     // MARK: - ECUs
