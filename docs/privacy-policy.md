@@ -87,7 +87,8 @@ question; closing the tab sends nothing.
 **What is sent.** Your question and the earlier questions and answers of that chat (the last 20, each cut
 to 4000 characters). If **Send vehicle context** is on — it is a switch on that screen, and the screen
 summarises what it covers — the make, model and model year, up to 40 fault codes read in this session and
-up to 40 recent live values go with it, and so does a summary of that car's last four recorded drives: when
+up to 40 recent live values go with it (opened from a stored car in the garage: its last stored fault codes and no
+live values), and so does a summary of that car's last four recorded drives: when
 each started, averages over time of the main engine readings (such as speed, temperatures and pressures), and the
 lowest, average and highest value of each reading. **The VIN is never sent from this tab**, in whole or in part, and
 neither is the install ID, your location, the car's nickname, your notes or photo, or the raw traffic.

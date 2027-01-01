@@ -3,10 +3,15 @@ import SwiftUI
 /// AI Mekanik: a chat about this car. The make/model/year, the fault codes read in this session, the latest live
 /// values and the last recorded drives go along as context (switchable); the VIN never does. Answers are
 /// guidance, not a diagnosis.
+///
+/// In a session it is about the connected car. Opened from the garage it is about that stored car: its recorded
+/// drives and its last stored fault codes, and no live values, because there are none.
 struct AIMechanicView: View {
     @EnvironmentObject var session: VehicleSession
     /// A question to start with (from a fault code's "Ask AI").
     var initialQuestion: String? = nil
+    /// The stored car to ask about when opened from the garage; nil in a session.
+    var stored: VehicleRecord? = nil
 
     @State private var messages: [AIMechanic.Message] = []
     @State private var input = ""
@@ -15,12 +20,30 @@ struct AIMechanicView: View {
     @State private var withContext = true
     /// How many recorded drives would go along; read again with each question.
     @State private var driveCount = 0
+    /// The stored car's last fault codes.
+    @State private var storedCodes: [AIMechanic.Code] = []
 
     private var lang: String { AppLanguage.isTurkish ? "tr" : "en" }
 
-    private let presetKeys = ["AI_PRESET_DRIVE", "AI_PRESET_TEMP", "AI_PRESET_CODES", "AI_PRESET_SAFE", "AI_PRESET_LIVE", "AI_PRESET_INSPECTION", "AI_PRESET_CLEAR"]
+    private var car: VehicleRecord? { stored ?? session.vehicle }
+    private var isLive: Bool { stored == nil && session.isLive }
+
+    private var presetKeys: [String] { Self.allPresets.filter { isLive || $0 != "AI_PRESET_LIVE" } }
+    private static let allPresets = ["AI_PRESET_DRIVE", "AI_PRESET_TEMP", "AI_PRESET_CODES", "AI_PRESET_SAFE", "AI_PRESET_LIVE", "AI_PRESET_INSPECTION", "AI_PRESET_CLEAR"]
 
     var context: AIMechanic.Context {
+        let vehicle = car.map { AIMechanic.Vehicle(make: $0.manufacturer, model: $0.model, year: $0.modelYear, fuel: $0.fuelType) }
+        // What the last session read stays in memory until the next one, with the module scan's faults in it.
+        let (codes, read) = car?.id == session.vehicle?.id ? sessionCodes : ([], false)
+        return AIMechanic.Context(
+            vehicle: vehicle,
+            dtcs: read ? codes : storedCodes,
+            dtcsRead: read || !storedCodes.isEmpty,
+            readings: isLive ? session.readings.prefix(30).map { .init(name: $0.name, value: ($0.value * 100).rounded() / 100, unit: $0.unit) } : [])
+    }
+
+    /// The fault codes read in this session, the active ones first, and whether any control unit answered.
+    private var sessionCodes: (codes: [AIMechanic.Code], read: Bool) {
         var codes: [AIMechanic.Code] = []
         for (kind, outcome) in session.dtcResults.sorted(by: { $0.key < $1.key }) {
             if case .answered(let list) = outcome {
@@ -39,12 +62,14 @@ struct AIMechanicView: View {
         }
         for f in session.udsFaults.prefix(40) { codes.append(.init(code: f.code, title: DTCInfo.lookup(f.code).title,
                                                                     status: f.status.isActive ? "active" : "stored", module: f.ecu)) }
-        let v = session.vehicle
-        return AIMechanic.Context(
-            vehicle: v.map { .init(make: $0.manufacturer, model: $0.model, year: $0.modelYear, fuel: $0.fuelType) },
-            dtcs: codes.filter { $0.status == "active" } + codes.filter { $0.status != "active" },
-            dtcsRead: read,
-            readings: session.readings.prefix(30).map { .init(name: $0.name, value: ($0.value * 100).rounded() / 100, unit: $0.unit) })
+        return (codes.filter { $0.status == "active" } + codes.filter { $0.status != "active" }, read)
+    }
+
+    private var summary: String {
+        let c = context
+        return isLive
+            ? String(format: String(localized: "AI_CONTEXT_SUMMARY"), c.dtcs.count, c.readings.count, driveCount)
+            : String(format: String(localized: "AI_CONTEXT_STORED"), c.dtcs.count, driveCount)
     }
 
     var body: some View {
@@ -52,10 +77,11 @@ struct AIMechanicView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
+                        if let stored { Text(stored.title).font(.text(.headline)).foregroundStyle(Theme.ink) }
                         Toggle(isOn: $withContext) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("AI_SEND_CONTEXT").font(.text(.subheadline))
-                                Text(String(format: String(localized: "AI_CONTEXT_SUMMARY"), context.dtcs.count, context.readings.count, driveCount))
+                                Text(summary)
                                     .font(.text(.footnote)).foregroundStyle(Theme.inkSecondary)
                             }
                         }
@@ -114,7 +140,14 @@ struct AIMechanicView: View {
                 Button("AI_NEW_CHAT") { messages = []; error = nil }
             }
         }
-        .task(id: session.vehicle?.id) { driveCount = await drives().count }
+        .task(id: car?.id) {
+            if let stored {
+                storedCodes = session.store.lastFaults(vehicleID: stored.id).map {
+                    AIMechanic.storedCode($0, title: DTCInfo.lookup($0.code).title)
+                }
+            }
+            driveCount = await drives().count
+        }
         .onAppear {
             if let q = initialQuestion, messages.isEmpty, input.isEmpty { input = q }
         }
@@ -123,7 +156,7 @@ struct AIMechanicView: View {
     /// Read off the main thread: a long drive is tens of thousands of samples. The running session counts too,
     /// without the last couple of seconds still in the store's buffer.
     @MainActor private func drives() async -> [AIMechanic.Drive] {
-        guard let id = session.vehicle?.id else { return [] }
+        guard let id = car?.id else { return [] }
         let store = session.store
         return await Task.detached(priority: .userInitiated) { store.recentDrives(vehicleID: id) }.value
     }

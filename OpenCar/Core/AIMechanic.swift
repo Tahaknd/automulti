@@ -26,6 +26,11 @@ enum AIMechanic {
         var status: String?
         var module: String?
     }
+    /// A code from storage, with the day it was read in its status (`stored 2026-12-22`; the server keeps 20
+    /// characters), so an old read is not taken for today's.
+    static func storedCode(_ f: ReportInput.Fault, title: String?, timeZone: TimeZone = .current) -> Code {
+        Code(code: f.code, title: title, status: "\(f.kind) \(Drive.stamp(f.readAt, timeZone: timeZone).prefix(10))", module: f.ecu)
+    }
     struct Value: Codable, Equatable {
         let name: String
         let value: Double

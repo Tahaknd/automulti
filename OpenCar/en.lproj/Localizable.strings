@@ -1117,6 +1117,8 @@
 "AI_ASK_CODE" = "What does %@ mean, what are the likely causes and what should I check first?";
 "AI_SEND_CONTEXT" = "Send vehicle context";
 "AI_CONTEXT_SUMMARY" = "Make, model, %d fault code(s), %d live value(s), a summary of the last %d drive(s). The VIN is never sent.";
+"AI_CONTEXT_STORED" = "Make, model, the last %d fault code(s) read, a summary of the last %d drive(s). The VIN is never sent.";
+"AI_ASK_CAR" = "Ask AI about this car";
 "AI_PRESETS" = "Ready-made questions";
 "AI_PRESET_DRIVE" = "Can you go over my last drive? Does anything look wrong?";
 "AI_PRESET_TEMP" = "Is my engine temperature normal, and does it warm up properly?";

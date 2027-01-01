@@ -13,6 +13,10 @@ struct VehicleDetailView: View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.section) {
                 identity
+                // Most questions about a drive come after it, with the adapter long unplugged.
+                NavigationLink { AIMechanicView(stored: vehicle) } label: { Label("AI_ASK_CAR", systemImage: "sparkles") }
+                    .buttonStyle(SecondaryButton())
+                    .inset()
                 if let d = detail {
                     lastReadings(d)
                     faults(d)

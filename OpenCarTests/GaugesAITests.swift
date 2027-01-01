@@ -77,6 +77,34 @@ final class GaugesAITests: XCTestCase {
         XCTAssertEqual(AIMechanic.Drive.step(seconds: 3600), 15)
     }
 
+    /// Only the newest read counts: a code from before a clear must not come back.
+    func testStoredFaultsAreTheNewestReadOfEachKind() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("ai-\(UUID().uuidString).db").path
+        let db = Database(path: path)
+        try db.open()
+        defer { db.close(); try? FileManager.default.removeItem(atPath: path) }
+        try db.run("PRAGMA foreign_keys=OFF")
+        func snapshot(_ id: String, _ vehicle: String, at: Double, kinds: String, codes: [String]) throws {
+            try db.run("INSERT INTO dtc_snapshots (id, vehicle_id, read_at, data_source, kinds) VALUES (?,?,?,'vehicle',?)",
+                       [.text(id), .text(vehicle), .real(at), .text(kinds)])
+            for c in codes {
+                try db.run("INSERT INTO dtc_records (id, snapshot_id, code, raw, kind, ecu, protocol) VALUES (?,?,?,'','stored','7E8','x')",
+                           [.text(id + c), .text(id), .text(c)])
+            }
+        }
+        try snapshot("a", "v1", at: 100, kinds: #"["stored","pending"]"#, codes: ["P0420", "P0301"])
+        try snapshot("b", "v1", at: 86_400, kinds: #"["stored","pending"]"#, codes: ["P0420"])
+        try snapshot("c", "v1", at: 50, kinds: #"["uds"]"#, codes: ["U0100-00"])
+        try snapshot("d", "v2", at: 999_999, kinds: #"["stored"]"#, codes: ["P0999"])
+        let store = SessionStore(database: db)
+        let faults = store.lastFaults(vehicleID: "v1")
+        XCTAssertEqual(faults.map(\.code), ["U0100-00", "P0420"])
+        let utc = TimeZone(identifier: "UTC")!
+        XCTAssertEqual(faults.map { AIMechanic.storedCode($0, title: nil, timeZone: utc).status }, ["stored 1970-01-01", "stored 1970-01-02"])
+        try snapshot("e", "v1", at: 200_000, kinds: #"["stored","pending"]"#, codes: [])
+        XCTAssertEqual(store.lastFaults(vehicleID: "v1").map(\.code), ["U0100-00"])
+    }
+
     func testOldestDrivesAreDroppedFromATooLargeRequest() throws {
         let drives = (0..<4).map {
             AIMechanic.Drive(started: "2027-01-0\($0 + 1)T10:00", stepS: 5, series: ["rpm": Array(repeating: 1000, count: 200) + [nil]], stats: [:])

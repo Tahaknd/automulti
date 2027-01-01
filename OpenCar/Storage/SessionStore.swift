@@ -117,6 +117,28 @@ final class SessionStore {
 
     // MARK: - Drives for AI Mekanik
 
+    /// The codes of the vehicle's newest stored fault reads: the newest OBD read and the newest UDS read. Not every
+    /// code it ever held: an older read, or the one just before a clear, lists codes that may be gone.
+    func lastFaults(vehicleID: String) -> [ReportInput.Fault] {
+        ["=", "<>"].flatMap { op in
+            (try? db.query(
+                """
+                SELECT r.code, r.kind, r.ecu, r.status_byte, r.protocol, s.read_at
+                FROM dtc_records r JOIN dtc_snapshots s ON s.id = r.snapshot_id
+                WHERE s.id = (SELECT id FROM dtc_snapshots WHERE vehicle_id = ? AND data_source = 'vehicle'
+                              AND kinds \(op) '["uds"]' ORDER BY read_at DESC LIMIT 1)
+                ORDER BY r.code
+                """, [.text(vehicleID)])) ?? []
+        }.map {
+            ReportInput.Fault(
+                code: $0["code"]?.stringValue ?? "", kind: $0["kind"]?.stringValue ?? "",
+                ecu: $0["ecu"]?.stringValue ?? "",
+                statusByte: $0["status_byte"]?.intValue.map { UInt8(truncatingIfNeeded: $0) },
+                readAt: $0["read_at"]?.doubleValue ?? 0,
+                proto: $0["protocol"]?.stringValue ?? "")
+        }
+    }
+
     /// The vehicle's last recorded drives, oldest first, thinned out as `AIMechanic.Drive` describes. SQLite does
     /// the averaging, so an hour of samples never comes into memory. Call it off the main thread.
     func recentDrives(vehicleID: String, limit: Int = AIMechanic.Drive.maxDrives) -> [AIMechanic.Drive] {
