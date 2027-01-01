@@ -1,11 +1,10 @@
 /// "Share sessions with AutoMulti anonymously": the one thing this app sends anywhere on its own, and only
-/// when the person has said yes.
+/// after the person has been told.
 ///
-/// Off until they say so. While it is off, a finished session is never written anywhere it could be sent
-/// from, and the question is put in the session itself — a tick box on the live screen — for at most five
-/// sessions, and then never again: asking for ever is nagging, and someone who wants it later will find it
-/// in Profile. Ticking the box once turns it on for good, which is what the box says; Profile turns it on
-/// and off at any time.
+/// On by default (owner's decision, 2026-12-29), with two limits. Someone who ever used the switch keeps
+/// what they chose. And nothing is sent, or kept to be sent, until the notice has been drawn on the live
+/// screen once (`ShareSettings.maySend`, turned on by `noticeWasShown`): a ticked box, at the top, for the
+/// first five sessions, which switches it off with one tap. Profile turns it on and off at any time.
 ///
 /// What is sent is in `ShareBuilder` and `docs/data-sharing.md` in the website repository: the session,
 /// the car as it described itself, and the raw adapter traffic with the VIN's serial taken out on the
@@ -23,8 +22,8 @@ final class DataSharing: ObservableObject {
     static let shared = DataSharing()
 
     static let endpoint = URL(string: "https://api.automulti.com")!
-    /// How many sessions get the tick box before the app stops asking.
-    static let maxOffers = 5
+    /// How many sessions show the notice, for someone who never touched the switch.
+    static let maxNotices = 5
 
     @Published private(set) var enabled: Bool
     @Published private(set) var deleting = false
@@ -55,12 +54,20 @@ final class DataSharing: ObservableObject {
         }
     }
 
-    /// Called once when a session goes live. True if this session should show the tick box, and counts it
-    /// against the five if so.
-    func offerForNewSession() -> Bool {
-        guard !enabled, ShareSettings.offersShown < Self.maxOffers else { return false }
-        ShareSettings.offersShown += 1
-        return true
+    /// Called once when a session goes live: whether this session should show the notice. It only decides;
+    /// it does not count, because a session going live is not someone having been told. A session can start
+    /// and end with the app in a pocket — that is what the background mode is for — and the notice is on the
+    /// live screen, which nobody has to open.
+    func noticeForNewSession() -> Bool {
+        !ShareSettings.hasChosen && ShareSettings.noticesShown < Self.maxNotices
+    }
+
+    /// Called when the notice has actually been drawn. This is the moment sending becomes allowed, and the
+    /// one that counts against the five: `maySend` turns on here and nowhere else, so nothing can be sent
+    /// or queued from a session whose notice was never on screen. Sessions from before it are not picked up.
+    func noticeWasShown() {
+        if ShareSettings.noticesShown == 0 { ShareSettings.enabledSince = Date().timeIntervalSince1970 }
+        ShareSettings.noticesShown += 1
     }
 
     // MARK: - Sending
@@ -72,7 +79,7 @@ final class DataSharing: ObservableObject {
         // The iOS Simulator has no Bluetooth, so a session there is the fake adapter. Never a car.
         return
         #else
-        guard enabled else { return }
+        guard ShareSettings.maySend else { return }
         let client = Self.client()
         let installID = ShareSettings.installID
         let queue = self.queue
@@ -120,7 +127,7 @@ final class DataSharing: ObservableObject {
                 return
             }
             // Sharing may have been turned off while this was being built.
-            guard ShareSettings.enabled else { pending.remove(id); return }
+            guard ShareSettings.maySend else { pending.remove(id); return }
             // v4: every line of the contact, from its spool file, cut into parts that follow the session.
             var ready = fitted.payload
             let spool = capture.trafficFile ?? id
@@ -150,7 +157,7 @@ final class DataSharing: ObservableObject {
         #if targetEnvironment(simulator)
         return
         #else
-        guard enabled else { return }
+        guard ShareSettings.maySend else { return }
         let pending = self.pending
         let journal = self.journal
         let time = BackgroundTime("share.checkpoint")
@@ -172,7 +179,7 @@ final class DataSharing: ObservableObject {
     func flush(openSession: String? = nil) {
         // Spool files of sessions never sent (sharing off, or the send gave up) are not kept for ever.
         TrafficSpool.purge(olderThan: TrafficParts.maxAge, keep: openSession)
-        guard enabled else { return }
+        guard ShareSettings.maySend else { return }
         let uploader = self.uploader
         let queue = self.queue
         let pending = self.pending
@@ -201,7 +208,7 @@ final class DataSharing: ObservableObject {
                                             queue: ShareQueue, pending: SharePending, journal: ShareJournal,
                                             now: Double = Date().timeIntervalSince1970,
                                             database: Database = .shared) {
-        guard ShareSettings.enabled else { return }
+        guard ShareSettings.maySend else { return }
         let since = max(ShareSettings.enabledSinceOrNow, now - ShareRetry.maxAge)
         guard let rows = try? database.query(
             "SELECT id, started_at FROM diagnostic_sessions WHERE ended_at IS NOT NULL AND started_at >= ? "
@@ -222,7 +229,7 @@ final class DataSharing: ObservableObject {
                                          queue: ShareQueue, pending: SharePending, journal: ShareJournal,
                                          now: Double = Date().timeIntervalSince1970) {
         for (id, savedAt) in pending.pending() {
-            guard ShareSettings.enabled else { return }
+            guard ShareSettings.maySend else { return }
             if now - savedAt >= SharePending.maxAge {
                 pending.remove(id)
                 journal.record(id, .failed, "waited more than 7 days to be built")
@@ -242,6 +249,8 @@ final class DataSharing: ObservableObject {
     /// which lived only in memory, cannot. A session the server already has is answered as a duplicate.
     func shareAgain(sessionID: String, startedAt: Date) {
         guard enabled else { return }
+        // Pressing "send" is a yes of its own, even before the first notice.
+        if !ShareSettings.maySend { setEnabled(true) }
         let capture = ShareCapture.fromStore(sessionID: sessionID, startedAt: startedAt)
         let installID = ShareSettings.installID
         let client = Self.client()
@@ -329,13 +338,21 @@ final class DataSharing: ObservableObject {
 enum ShareSettings {
     private static let enabledKey = "share.enabled"
     private static let installKey = "share.installID"
-    private static let offersKey = "share.offersShown"
+    /// Not the old "share.offersShown": that counted the question asked while sharing was off by default.
+    private static let noticesKey = "share.noticesShown"
     private static let ownerKeyKey = "share.ownerKey"
 
+    /// What the switch shows: the person's own choice, or on if they never made one.
     static var enabled: Bool {
-        get { UserDefaults.standard.bool(forKey: enabledKey) }
+        get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
     }
+
+    /// Whether the person ever set the switch themselves, either way.
+    static var hasChosen: Bool { UserDefaults.standard.object(forKey: enabledKey) != nil }
+
+    /// Whether anything may be sent, or kept to be sent: on, and either chosen or already announced.
+    static var maySend: Bool { enabled && (hasChosen || noticesShown > 0) }
 
     private static let enabledSinceKey = "share.enabledSince"
 
@@ -354,9 +371,9 @@ enum ShareSettings {
         return now
     }
 
-    static var offersShown: Int {
-        get { UserDefaults.standard.integer(forKey: offersKey) }
-        set { UserDefaults.standard.set(newValue, forKey: offersKey) }
+    static var noticesShown: Int {
+        get { UserDefaults.standard.integer(forKey: noticesKey) }
+        set { UserDefaults.standard.set(newValue, forKey: noticesKey) }
     }
 
     /// The product owner's own key (entered in a hidden Profile field, never in the repo). Uploads made with it keep
@@ -458,7 +475,7 @@ actor ShareUploader {
 
     private func sendQueued() async {
         for id in queue.pending() {
-            guard ShareSettings.enabled else { return }
+            guard ShareSettings.maySend else { return }
             guard let (stored, storedMeta) = queue.load(id) else { queue.remove(id); continue }
             let now = Date().timeIntervalSince1970
             if storedMeta.nextAttemptAt > now { continue }
@@ -516,7 +533,7 @@ actor ShareUploader {
     private func sendParts(now: Double = Date().timeIntervalSince1970) async {
         let unsent = Set(queue.pending())
         for id in parts.sessions() {
-            guard ShareSettings.enabled else { return }
+            guard ShareSettings.maySend else { return }
             if unsent.contains(id) { continue }  // the session itself goes first
             guard let meta = parts.meta(id) else { parts.remove(id); continue }
             if now - meta.createdAt > TrafficParts.maxAge {

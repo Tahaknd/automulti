@@ -189,4 +189,43 @@ final class SharePendingTests: XCTestCase {
         for id in ["running", "waiting", "old", "before", "sim", "open-no-end"] { XCTAssertNil(journal.latest(id)) }
         XCTAssertEqual(journal.latest("shared")?.outcome, .sent)
     }
+
+    /// On by default, but nothing may go before the notice was shown; the person's own choice always wins.
+    func testSharingIsOnByDefaultButWaitsForTheNotice() {
+        let d = UserDefaults.standard, keys = ["share.enabled", "share.noticesShown"]
+        let was = keys.map { d.object(forKey: $0) }
+        defer { for (k, v) in zip(keys, was) { d.set(v, forKey: k) } }
+        keys.forEach { d.removeObject(forKey: $0) }
+
+        XCTAssertTrue(ShareSettings.enabled)
+        XCTAssertFalse(ShareSettings.maySend)
+        ShareSettings.noticesShown = 1
+        XCTAssertTrue(ShareSettings.maySend)
+        ShareSettings.enabled = false
+        XCTAssertFalse(ShareSettings.maySend)
+        ShareSettings.noticesShown = 0
+        ShareSettings.enabled = true
+        XCTAssertTrue(ShareSettings.maySend)
+    }
+
+    /// The gate the notice is supposed to be. A session going live is not someone having been told: the app
+    /// records a drive with the phone locked, so the live screen may never be looked at. Asking whether to
+    /// show the box must therefore change nothing; only drawing it may.
+    @MainActor
+    func testAskingWhetherToShowTheNoticeDoesNotOpenTheGate() {
+        let d = UserDefaults.standard, keys = ["share.enabled", "share.noticesShown", "share.enabledSince"]
+        let was = keys.map { d.object(forKey: $0) }
+        defer { for (k, v) in zip(keys, was) { d.set(v, forKey: k) } }
+        keys.forEach { d.removeObject(forKey: $0) }
+
+        XCTAssertTrue(DataSharing.shared.noticeForNewSession(), "on by default, never asked: show it")
+        XCTAssertEqual(ShareSettings.noticesShown, 0, "asking is not telling")
+        XCTAssertFalse(ShareSettings.maySend, "a session nobody was told about cannot be sent or queued")
+        XCTAssertNil(ShareSettings.enabledSince)
+
+        DataSharing.shared.noticeWasShown()
+        XCTAssertEqual(ShareSettings.noticesShown, 1)
+        XCTAssertTrue(ShareSettings.maySend)
+        XCTAssertNotNil(ShareSettings.enabledSince, "and sessions older than the notice stay out")
+    }
 }

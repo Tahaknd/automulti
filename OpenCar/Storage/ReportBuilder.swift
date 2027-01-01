@@ -4,6 +4,43 @@
 /// and there is no reason to carry them into memory to compute a minimum.
 import Foundation
 
+/// Values that decode correctly but are not measurements, kept out of a report's ranges and averages. The
+/// recorded samples stay as they are, and so does what is shared; only the summary leaves them out.
+///
+///  - PID 4F/50 (`max_*`): 0 means "no maximum of its own", so the standard scaling applies.
+///  - Ambient -40 °C (byte 00) in a session that also read a normal temperature: sent before the first real
+///    value. Only ambient: on coolant or intake air, -40 is how a broken sensor circuit shows, and stays.
+///  - Catalyst temperature of exactly 0.0 °C for a whole session: a sensor the car does not have.
+///  - EGR error while the commanded EGR is 0: a percentage of zero (J1979 defines it relative to the
+///    command), which ECUs fill with -100 or 99.2.
+enum ReportFilter {
+    /// A constant reading has to be this long before it counts as "never measured".
+    static let constantSamples = 30
+
+    /// SQL condition over `telemetry_samples` under the alias `t`.
+    static let measured = """
+        NOT (t.signal IN ('max_lambda','max_o2_voltage','max_o2_current','max_map','max_maf') AND t.value = 0)
+        AND NOT (t.signal = 'ambient_temp' AND t.value = -40 AND EXISTS (
+            SELECT 1 FROM telemetry_samples o WHERE o.session_id = t.session_id
+            AND o.signal = 'ambient_temp' AND o.value > -30))
+        AND NOT (t.signal LIKE 'catalyst_t_%' AND t.value = 0 AND (t.session_id, t.signal) IN (
+            SELECT o.session_id, o.signal FROM telemetry_samples o
+            WHERE o.session_id = t.session_id AND o.signal = t.signal AND o.value IS NOT NULL
+            GROUP BY o.session_id, o.signal
+            HAVING min(o.value) = 0 AND max(o.value) = 0 AND count(*) >= \(constantSamples)))
+        AND NOT (t.signal = 'egr_error' AND COALESCE((
+            SELECT o.value FROM telemetry_samples o WHERE o.session_id = t.session_id
+            AND o.signal = 'egr_commanded' AND o.ecu IS t.ecu AND o.ts <= t.ts AND o.value IS NOT NULL
+            ORDER BY o.ts DESC LIMIT 1), 1) = 0)
+        """
+
+    /// The signals that had samples and lost all of them, by name.
+    static func notReported(stored: [String], kept: [ReportInput.SignalSummary]) -> [String] {
+        let keys = Set(kept.map(\.key))
+        return stored.filter { !keys.contains($0) }.map { Signals.resolve($0)?.name ?? $0 }.sorted()
+    }
+}
+
 enum ReportBuilder {
     /// Everything a vehicle has ever reported.
     static func build(vehicleID: String) throws -> ReportInput? {
@@ -34,7 +71,7 @@ enum ReportBuilder {
             SELECT t.signal, count(*) AS n, min(t.value) AS lo, max(t.value) AS hi, avg(t.value) AS mean
             FROM telemetry_samples t
             JOIN diagnostic_sessions s ON s.id = t.session_id
-            WHERE s.vehicle_id = ? AND t.value IS NOT NULL
+            WHERE s.vehicle_id = ? AND t.value IS NOT NULL AND \(ReportFilter.measured)
             GROUP BY t.signal ORDER BY n DESC
             """, [.text(vehicleID)])
 
@@ -51,6 +88,12 @@ enum ReportBuilder {
                 max: row["hi"]?.doubleValue ?? 0,
                 mean: row["mean"]?.doubleValue ?? 0)
         }
+
+        let stored = try db.query(
+            """
+            SELECT DISTINCT t.signal FROM telemetry_samples t JOIN diagnostic_sessions s ON s.id = t.session_id
+            WHERE s.vehicle_id = ? AND t.value IS NOT NULL
+            """, [.text(vehicleID)]).compactMap { $0["signal"]?.stringValue }
 
         let faultRows = try db.query(
             """
@@ -78,7 +121,8 @@ enum ReportBuilder {
 
         return ReportInput(
             vehicle: vehicle, scope: .allSessions, facts: nil, sessions: sessions, signals: signals,
-            faults: faults, ecus: ecus, generatedAt: DB.now())
+            faults: faults, ecus: ecus, generatedAt: DB.now(),
+            notReported: ReportFilter.notReported(stored: stored, kept: signals))
     }
 
     /// One visit: what was read between plugging in and unplugging. This is what gets shared with someone
@@ -106,9 +150,9 @@ enum ReportBuilder {
 
         let signalRows = try db.query(
             """
-            SELECT signal, count(*) AS n, min(value) AS lo, max(value) AS hi, avg(value) AS mean
-            FROM telemetry_samples WHERE session_id = ? AND value IS NOT NULL
-            GROUP BY signal ORDER BY n DESC
+            SELECT t.signal, count(*) AS n, min(t.value) AS lo, max(t.value) AS hi, avg(t.value) AS mean
+            FROM telemetry_samples t WHERE t.session_id = ? AND t.value IS NOT NULL AND \(ReportFilter.measured)
+            GROUP BY t.signal ORDER BY n DESC
             """, [.text(sessionID)])
         let signals: [ReportInput.SignalSummary] = signalRows.compactMap { row in
             guard let key = row["signal"]?.stringValue else { return nil }
@@ -118,6 +162,10 @@ enum ReportBuilder {
                 count: Int(row["n"]?.intValue ?? 0), min: row["lo"]?.doubleValue ?? 0,
                 max: row["hi"]?.doubleValue ?? 0, mean: row["mean"]?.doubleValue ?? 0)
         }
+
+        let stored = try db.query(
+            "SELECT DISTINCT signal FROM telemetry_samples WHERE session_id = ? AND value IS NOT NULL",
+            [.text(sessionID)]).compactMap { $0["signal"]?.stringValue }
 
         let faultRows = try db.query(
             """
@@ -141,7 +189,8 @@ enum ReportBuilder {
 
         return ReportInput(
             vehicle: vehicle, scope: .session(startedAt: session.startedAt), facts: nil,
-            sessions: [session], signals: signals, faults: faults, ecus: ecus, generatedAt: DB.now())
+            sessions: [session], signals: signals, faults: faults, ecus: ecus, generatedAt: DB.now(),
+            notReported: ReportFilter.notReported(stored: stored, kept: signals))
     }
 }
 
