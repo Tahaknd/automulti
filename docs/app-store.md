@@ -117,9 +117,14 @@ collection. There is no endpoint for the questionnaire, so this is done by hand 
   not tracking.
 - **Other Data → Other Data Types**: what the vehicle reported (readings, fault codes, VIN prefix,
   calibration IDs). Same purposes, not linked, not tracking.
+- **User Content → Other User Content**, added with 1.9, which ships the AI tab (`Core/AIMechanic.swift`):
+  the question the person types, and the conversation it belongs to. Used for **App Functionality** only —
+  it is the feature, not a measurement of it, so not Analytics. **Not linked, not tracking.** "Not linked"
+  is true of this request in particular: it carries `lang`, the messages and the vehicle context, and no
+  install ID, device identifier or authorisation header — see `AIMechanic.ask`. Declared on 2027-01-01.
 - Not collected: contact info, location, identifiers (the install ID is a random per-install value that is
   never combined with anything else, and the IP address is not stored — only the country), purchases,
-  user content, browsing, search.
+  browsing, search.
 
 "Not linked to identity" holds because nothing ties a session to a person: no account, no device or
 advertising identifier, no IP address kept, the VIN only as a server-side keyed hash. The policy calls the
