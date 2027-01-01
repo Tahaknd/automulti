@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// AI Mekanik: chat about the car with the AutoMulti server (`POST /v1/ai/chat`, contract in automulti.com
@@ -143,6 +144,68 @@ enum AIMechanic {
             return decode(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, data: data)
         } catch {
             return .failure(.unreachable)
+        }
+    }
+}
+
+/// The AI conversations, one per car. They live here and not in the screen, because the screen goes away when the
+/// person steps back to the garage or the session ends: the conversation, a half-typed question and an answer still
+/// on its way survive that, and a chat begun in the car goes on from the garage. In memory only.
+@MainActor
+final class AIChats: ObservableObject {
+    static let shared = AIChats()
+
+    struct Chat: Equatable {
+        var messages: [AIMechanic.Message] = []
+        var input = ""
+        var busy = false
+        var failure: AIMechanic.Failure?
+    }
+
+    @Published private var chats: [String: Chat] = [:]
+    @Published var withContext = true
+    /// Asks the server; a test hands in its own.
+    private let ask: (AIMechanic.Request) async -> Result<String, AIMechanic.Failure>
+
+    init(ask: @escaping (AIMechanic.Request) async -> Result<String, AIMechanic.Failure> = { await AIMechanic.ask($0) }) {
+        self.ask = ask
+    }
+
+    subscript(key: String) -> Chat {
+        get { chats[key] ?? Chat() }
+        set { chats[key] = newValue }
+    }
+
+    /// "New chat": the conversation goes, a half-typed question stays.
+    func clear(_ key: String) {
+        guard !self[key].busy else { return }
+        self[key] = Chat(input: self[key].input)
+    }
+
+    /// With "Delete everything": an answer still on its way is dropped when it comes.
+    func deleteAll() { chats = [:] }
+
+    /// `context` and `drives` are used only while `withContext` is on.
+    func send(_ text: String, key: String, lang: String, context: AIMechanic.Context,
+              drives: @escaping () async -> [AIMechanic.Drive]) async {
+        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let before = self[key].messages
+        guard !q.isEmpty, !self[key].busy else { return }
+        let question = AIMechanic.Message(role: .user, content: q)
+        self[key] = Chat(messages: before + [question], busy: true)
+        var ctx = withContext ? context : nil
+        if ctx != nil { ctx?.drives = await drives() }
+        let result = await ask(AIMechanic.request(lang: lang, messages: before + [question], context: ctx))
+        guard self[key].messages.last?.id == question.id else { return }
+        self[key].busy = false
+        switch result {
+        case .success(let reply):
+            self[key].messages.append(.init(role: .assistant, content: reply))
+        case .failure(let f):
+            // The question can be sent again; something typed meanwhile is kept.
+            self[key].messages = before
+            if self[key].input.isEmpty { self[key].input = q }
+            self[key].failure = f
         }
     }
 }

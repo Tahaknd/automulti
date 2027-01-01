@@ -333,6 +333,7 @@ struct ProfileView: View {
     private func deleteAll() {
         do {
             try ReportBuilder.deleteEverything()
+            AIChats.shared.deleteAll()
             reload()
         } catch {
             failure = error.localizedDescription

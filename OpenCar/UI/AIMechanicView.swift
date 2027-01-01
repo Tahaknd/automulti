@@ -13,12 +13,8 @@ struct AIMechanicView: View {
     /// The stored car to ask about when opened from the garage; nil in a session.
     var stored: VehicleRecord? = nil
 
-    @State private var messages: [AIMechanic.Message] = []
-    @State private var input = ""
-    @State private var busy = false
-    @State private var error: String?
-    @State private var withContext = true
-    /// How many recorded drives would go along; read again with each question.
+    @ObservedObject private var chats = AIChats.shared
+    /// How many recorded drives would go along.
     @State private var driveCount = 0
     /// The stored car's last fault codes.
     @State private var storedCodes: [AIMechanic.Code] = []
@@ -26,6 +22,11 @@ struct AIMechanicView: View {
     private var lang: String { AppLanguage.isTurkish ? "tr" : "en" }
 
     private var car: VehicleRecord? { stored ?? session.vehicle }
+    /// A car that could not be recorded has a conversation of its own per connection.
+    private var key: String { car?.id ?? "session \(session.startedAt.timeIntervalSince1970)" }
+    private var chat: AIChats.Chat { chats[key] }
+    private var messages: [AIMechanic.Message] { chat.messages }
+    private var input: Binding<String> { Binding { chats[key].input } set: { chats[key].input = $0 } }
     private var isLive: Bool { stored == nil && session.isLive }
 
     private var presetKeys: [String] { Self.allPresets.filter { isLive || $0 != "AI_PRESET_LIVE" } }
@@ -78,7 +79,7 @@ struct AIMechanicView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         if let stored { Text(stored.title).font(.text(.headline)).foregroundStyle(Theme.ink) }
-                        Toggle(isOn: $withContext) {
+                        Toggle(isOn: $chats.withContext) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("AI_SEND_CONTEXT").font(.text(.subheadline))
                                 Text(summary)
@@ -109,25 +110,27 @@ struct AIMechanicView: View {
                             }
                             .id(m.id)
                         }
-                        if busy { ProgressView().frame(maxWidth: .infinity) }
-                        if let error {
-                            Text(error).font(.text(.footnote)).foregroundStyle(Theme.alert)
+                        if chat.busy { ProgressView().frame(maxWidth: .infinity) }
+                        if let failure = chat.failure {
+                            Text(explain(failure)).font(.text(.footnote)).foregroundStyle(Theme.alert)
                         }
                         Text("AI_DISCLAIMER").font(.text(.caption)).foregroundStyle(Theme.inkTertiary)
                     }
                     .padding(Theme.page)
                 }
+                // Coming back to a conversation shows its end, not its beginning.
+                .onAppear { if let last = messages.last { proxy.scrollTo(last.id, anchor: .bottom) } }
                 .onChange(of: messages.count) { _, _ in
                     if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
             }
             HStack(spacing: 8) {
-                TextField(String(localized: "AI_PLACEHOLDER"), text: $input, axis: .vertical)
+                TextField(String(localized: "AI_PLACEHOLDER"), text: input, axis: .vertical)
                     .lineLimit(1...4)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit { send(input) }
-                Button { send(input) } label: { Image(systemName: "paperplane.fill") }
-                    .disabled(busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .onSubmit { send(chat.input) }
+                Button { send(chat.input) } label: { Image(systemName: "paperplane.fill") }
+                    .disabled(chat.busy || chat.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel(Text("AI_SEND"))
             }
             .padding(Theme.page)
@@ -137,7 +140,7 @@ struct AIMechanicView: View {
         .navigationTitle("AI Mekanik")
         .toolbar {
             if !messages.isEmpty {
-                Button("AI_NEW_CHAT") { messages = []; error = nil }
+                Button("AI_NEW_CHAT") { chats.clear(key) }.disabled(chat.busy)
             }
         }
         .task(id: car?.id) {
@@ -146,55 +149,33 @@ struct AIMechanicView: View {
                     AIMechanic.storedCode($0, title: DTCInfo.lookup($0.code).title)
                 }
             }
-            driveCount = await drives().count
+            driveCount = await Self.drives(car?.id, session.store).count
         }
         .onAppear {
-            if let q = initialQuestion, messages.isEmpty, input.isEmpty { input = q }
+            if let q = initialQuestion, !chat.busy { chats[key].input = q }
         }
     }
 
     /// Read off the main thread: a long drive is tens of thousands of samples. The running session counts too,
     /// without the last couple of seconds still in the store's buffer.
-    @MainActor private func drives() async -> [AIMechanic.Drive] {
-        guard let id = car?.id else { return [] }
-        let store = session.store
+    private static func drives(_ id: String?, _ store: SessionStore) async -> [AIMechanic.Drive] {
+        guard let id else { return [] }
         return await Task.detached(priority: .userInitiated) { store.recentDrives(vehicleID: id) }.value
     }
 
     private func send(_ text: String) {
-        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, !busy else { return }
-        let before = messages
-        messages.append(.init(role: .user, content: q))
-        input = ""
-        busy = true
-        error = nil
-        let asked = messages
-        let base = withContext ? context : nil
+        // Everything is taken from the screen now: it may be gone when the answer comes.
+        let id = car?.id, store = session.store, key = self.key, lang = self.lang, context = self.context
         Task { @MainActor in
-            var ctx = base
-            if ctx != nil {
-                let recorded = await drives()
-                ctx?.drives = recorded
-                driveCount = recorded.count
-            }
-            let req = AIMechanic.request(lang: lang, messages: asked, context: ctx)
-            let r = await AIMechanic.ask(req)
-            await MainActor.run {
-                busy = false
-                switch r {
-                case .success(let text):
-                    messages.append(.init(role: .assistant, content: text))
-                case .failure(let f):
-                    messages = before
-                    input = q
-                    switch f {
-                    case .unreachable: error = String(localized: "AI_ERROR_OFFLINE")
-                    case .http(_, let msg): error = msg ?? String(localized: "AI_ERROR_GENERIC")
-                    case .badAnswer: error = String(localized: "AI_ERROR_GENERIC")
-                    }
-                }
-            }
+            await chats.send(text, key: key, lang: lang, context: context) { await Self.drives(id, store) }
+        }
+    }
+
+    private func explain(_ f: AIMechanic.Failure) -> String {
+        switch f {
+        case .unreachable: return String(localized: "AI_ERROR_OFFLINE")
+        case .http(_, let msg): return msg ?? String(localized: "AI_ERROR_GENERIC")
+        case .badAnswer: return String(localized: "AI_ERROR_GENERIC")
         }
     }
 }

@@ -133,6 +133,40 @@ final class GaugesAITests: XCTestCase {
         XCTAssertEqual(try db.query("SELECT id FROM dtc_records").count, 2)
     }
 
+    /// The screen may be gone when the answer comes; each car keeps its own conversation.
+    @MainActor func testConversationsOutliveTheScreen() async throws {
+        var asked: [AIMechanic.Request] = []
+        var next: Result<String, AIMechanic.Failure> = .success("Bak")
+        var during: (() -> Void)?
+        let chats = AIChats(ask: { asked.append($0); during?(); return next })
+        let drive = AIMechanic.Drive(started: "2027-01-01T10:00", stepS: 5, series: [:], stats: [:])
+        during = { chats["a"].input = "yarım" }
+        await chats.send("  Ses var ", key: "a", lang: "tr", context: .init(), drives: { [drive] })
+        XCTAssertEqual(chats["a"].messages.map(\.content), ["Ses var", "Bak"])
+        XCTAssertEqual(chats["a"].input, "yarım")
+        XCTAssertFalse(chats["a"].busy)
+        XCTAssertEqual(asked[0].context?.drives.count, 1)
+        XCTAssertEqual(chats["b"], AIChats.Chat())
+
+        during = nil
+        next = .failure(.unreachable)
+        chats.withContext = false
+        chats["a"].input = ""
+        await chats.send("Peki?", key: "a", lang: "tr", context: .init(), drives: { [drive] })
+        XCTAssertTrue(asked[1].context == nil)
+        XCTAssertEqual(asked[1].messages.map(\.content), ["Ses var", "Bak", "Peki?"])
+        XCTAssertEqual(chats["a"].messages.count, 2)
+        XCTAssertEqual(chats["a"].input, "Peki?")
+        XCTAssertTrue(chats["a"].failure == .unreachable)
+        chats.clear("a")
+        XCTAssertEqual(chats["a"], AIChats.Chat(input: "Peki?"))
+
+        next = .success("geç")
+        during = { chats.deleteAll() }
+        await chats.send("Sil", key: "a", lang: "tr", context: .init(), drives: { [] })
+        XCTAssertEqual(chats["a"], AIChats.Chat())
+    }
+
     func testOldestDrivesAreDroppedFromATooLargeRequest() throws {
         let drives = (0..<4).map {
             AIMechanic.Drive(started: "2027-01-0\($0 + 1)T10:00", stepS: 5, series: ["rpm": Array(repeating: 1000, count: 200) + [nil]], stats: [:])

@@ -220,7 +220,7 @@ final class VehicleSession: ObservableObject {
         return ops
     }()
     private var loop: Task<Void, Never>?
-    private var startedAt = Date()
+    private(set) var startedAt = Date()
     /// True from the tap on Connect until the contact was handed over for sharing (`finishSession`).
     private var contactOpen = false
     private var contactHost: String?
