@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// AI Mekanik: a chat about this car. The make/model/year, the fault codes read in this session and the latest
-/// live values go along as context (switchable); the VIN never does. Answers are guidance, not a diagnosis.
+/// AI Mekanik: a chat about this car. The make/model/year, the fault codes read in this session, the latest live
+/// values and the last recorded drives go along as context (switchable); the VIN never does. Answers are
+/// guidance, not a diagnosis.
 struct AIMechanicView: View {
     @EnvironmentObject var session: VehicleSession
     /// A question to start with (from a fault code's "Ask AI").
@@ -12,10 +13,12 @@ struct AIMechanicView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var withContext = true
+    /// How many recorded drives would go along; read again with each question.
+    @State private var driveCount = 0
 
     private var lang: String { AppLanguage.isTurkish ? "tr" : "en" }
 
-    private let presetKeys = ["AI_PRESET_CODES", "AI_PRESET_SAFE", "AI_PRESET_LIVE", "AI_PRESET_INSPECTION", "AI_PRESET_CLEAR"]
+    private let presetKeys = ["AI_PRESET_DRIVE", "AI_PRESET_TEMP", "AI_PRESET_CODES", "AI_PRESET_SAFE", "AI_PRESET_LIVE", "AI_PRESET_INSPECTION", "AI_PRESET_CLEAR"]
 
     var context: AIMechanic.Context {
         var codes: [AIMechanic.Code] = []
@@ -24,11 +27,23 @@ struct AIMechanicView: View {
                 for c in list { codes.append(.init(code: c, title: DTCInfo.lookup(c).title, status: kind)) }
             }
         }
-        for f in session.udsFaults.prefix(40) { codes.append(.init(code: f.code, title: DTCInfo.lookup(f.code).title, module: f.ecu)) }
+        // A read nobody answered is not "no codes".
+        var read = !session.udsFaults.isEmpty || session.dtcResults.values.contains { if case .answered = $0 { return true } else { return false } }
+        for m in session.vagModules where m.faultsRead {
+            read = true
+            for f in m.faults {
+                codes.append(.init(code: f.code, title: DTCInfo.lookup(f.code).title,
+                                   status: f.status.isActive ? "active" : "stored",
+                                   module: lang == "tr" ? m.friendlyNameTR : m.friendlyName))
+            }
+        }
+        for f in session.udsFaults.prefix(40) { codes.append(.init(code: f.code, title: DTCInfo.lookup(f.code).title,
+                                                                    status: f.status.isActive ? "active" : "stored", module: f.ecu)) }
         let v = session.vehicle
         return AIMechanic.Context(
             vehicle: v.map { .init(make: $0.manufacturer, model: $0.model, year: $0.modelYear, fuel: $0.fuelType) },
-            dtcs: codes,
+            dtcs: codes.filter { $0.status == "active" } + codes.filter { $0.status != "active" },
+            dtcsRead: read,
             readings: session.readings.prefix(30).map { .init(name: $0.name, value: ($0.value * 100).rounded() / 100, unit: $0.unit) })
     }
 
@@ -40,7 +55,7 @@ struct AIMechanicView: View {
                         Toggle(isOn: $withContext) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("AI_SEND_CONTEXT").font(.text(.subheadline))
-                                Text(String(format: String(localized: "AI_CONTEXT_SUMMARY"), context.dtcs.count, context.readings.count))
+                                Text(String(format: String(localized: "AI_CONTEXT_SUMMARY"), context.dtcs.count, context.readings.count, driveCount))
                                     .font(.text(.footnote)).foregroundStyle(Theme.inkSecondary)
                             }
                         }
@@ -99,9 +114,18 @@ struct AIMechanicView: View {
                 Button("AI_NEW_CHAT") { messages = []; error = nil }
             }
         }
+        .task(id: session.vehicle?.id) { driveCount = await drives().count }
         .onAppear {
             if let q = initialQuestion, messages.isEmpty, input.isEmpty { input = q }
         }
+    }
+
+    /// Read off the main thread: a long drive is tens of thousands of samples. The running session counts too,
+    /// without the last couple of seconds still in the store's buffer.
+    @MainActor private func drives() async -> [AIMechanic.Drive] {
+        guard let id = session.vehicle?.id else { return [] }
+        let store = session.store
+        return await Task.detached(priority: .userInitiated) { store.recentDrives(vehicleID: id) }.value
     }
 
     private func send(_ text: String) {
@@ -112,8 +136,16 @@ struct AIMechanicView: View {
         input = ""
         busy = true
         error = nil
-        let req = AIMechanic.request(lang: lang, messages: messages, context: withContext ? context : nil)
-        Task {
+        let asked = messages
+        let base = withContext ? context : nil
+        Task { @MainActor in
+            var ctx = base
+            if ctx != nil {
+                let recorded = await drives()
+                ctx?.drives = recorded
+                driveCount = recorded.count
+            }
+            let req = AIMechanic.request(lang: lang, messages: asked, context: ctx)
             let r = await AIMechanic.ask(req)
             await MainActor.run {
                 busy = false

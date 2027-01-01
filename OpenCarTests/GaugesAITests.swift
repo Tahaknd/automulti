@@ -45,4 +45,50 @@ final class GaugesAITests: XCTestCase {
         XCTAssertEqual(AIMechanic.decode(status: 200, data: Data(#"{"ok":true,"reply":"Bak"}"#.utf8)), .success("Bak"))
         XCTAssertEqual(AIMechanic.decode(status: 503, data: Data(#"{"ok":false,"error":"cap"}"#.utf8)), .failure(.http(503, "cap")))
     }
+
+    func testRecentDrivesAreThinnedAndOldestFirst() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("ai-\(UUID().uuidString).db").path
+        let db = Database(path: path)
+        try db.open()
+        defer { db.close(); try? FileManager.default.removeItem(atPath: path) }
+        try db.run("PRAGMA foreign_keys=OFF")
+        func session(_ id: String, _ vehicle: String, start: Double, seconds: Int, source: String = "vehicle") throws {
+            try db.run("INSERT INTO diagnostic_sessions (id, vehicle_id, started_at, data_source) VALUES (?,?,?,?)",
+                       [.text(id), .text(vehicle), .real(start), .text(source)])
+            for t in stride(from: 0, through: seconds, by: 1) where !(20..<30).contains(t) {
+                try db.run(SessionStore.insertSample, [.text(id), .text("rpm"), .real(start + Double(t)), .real(Double(t)), .null, .null])
+            }
+            try db.run(SessionStore.insertSample, [.text(id), .text("odometer"), .real(start), .real(5), .null, .null])
+            try db.run(SessionStore.insertSample, [.text(id), .text("maf"), .real(start), .null, .text("timeout"), .null])
+        }
+        for n in 0..<5 { try session("d\(n)", "v1", start: 1_000_000 + Double(n) * 10_000, seconds: 130) }
+        try session("short", "v1", start: 2_000_000, seconds: 60)
+        try session("other", "v2", start: 2_000_000, seconds: 130)
+        try session("sim", "v1", start: 2_000_000, seconds: 130, source: "simulator")
+
+        let drives = SessionStore(database: db).recentDrives(vehicleID: "v1")
+        XCTAssertEqual(drives.map(\.started), (1..<5).map { AIMechanic.Drive.stamp(1_000_000 + Double($0) * 10_000) })
+        XCTAssertEqual(drives[0].stepS, 5)
+        XCTAssertEqual(Set(drives[0].series.keys), ["rpm"])
+        XCTAssertEqual(drives[0].series["rpm"]?.count, 27)
+        XCTAssertEqual(drives[0].series["rpm"]?.prefix(6), [2, 7, 12, 17, nil, nil])
+        XCTAssertEqual(drives[0].stats["odometer"], [5, 5, 5])
+        XCTAssertEqual(drives[0].stats["rpm"]?.first, 0)
+        XCTAssertEqual(AIMechanic.Drive.step(seconds: 3600), 15)
+    }
+
+    func testOldestDrivesAreDroppedFromATooLargeRequest() throws {
+        let drives = (0..<4).map {
+            AIMechanic.Drive(started: "2027-01-0\($0 + 1)T10:00", stepS: 5, series: ["rpm": Array(repeating: 1000, count: 200) + [nil]], stats: [:])
+        }
+        let req = AIMechanic.request(lang: "tr", messages: [.init(role: .user, content: "?")], context: .init(dtcsRead: true, drives: drives))
+        let whole = try XCTUnwrap(AIMechanic.body(req))
+        let text = String(decoding: whole, as: UTF8.self)
+        XCTAssertTrue(text.contains("\"step_s\":5"))
+        XCTAssertTrue(text.contains("\"dtcs_read\":true"))
+        XCTAssertTrue(text.contains("null]"))
+        let cut = try JSONDecoder().decode(AIMechanic.Request.self, from: XCTUnwrap(AIMechanic.body(req, limit: whole.count - 1)))
+        XCTAssertEqual(cut.context?.drives, Array(drives.dropFirst()))
+        XCTAssertEqual(cut.messages.map(\.content), ["?"])
+    }
 }

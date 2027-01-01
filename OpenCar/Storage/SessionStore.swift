@@ -115,6 +115,56 @@ final class SessionStore {
         try? db.run("COMMIT")
     }
 
+    // MARK: - Drives for AI Mekanik
+
+    /// The vehicle's last recorded drives, oldest first, thinned out as `AIMechanic.Drive` describes. SQLite does
+    /// the averaging, so an hour of samples never comes into memory. Call it off the main thread.
+    func recentDrives(vehicleID: String, limit: Int = AIMechanic.Drive.maxDrives) -> [AIMechanic.Drive] {
+        typealias Drive = AIMechanic.Drive
+        let sessions = (try? db.query(
+            """
+            SELECT id FROM diagnostic_sessions WHERE vehicle_id = ? AND data_source = 'vehicle'
+            ORDER BY started_at DESC LIMIT 30
+            """, [.text(vehicleID)])) ?? []
+        var out: [Drive] = []
+        for id in sessions.compactMap({ $0["id"]?.stringValue }) {
+            guard out.count < limit else { break }
+            guard let span = try? db.first(
+                    "SELECT min(ts) AS a, max(ts) AS b FROM telemetry_samples WHERE session_id = ? AND value IS NOT NULL",
+                    [.text(id)]),
+                  let from = span["a"]?.doubleValue, let to = span["b"]?.doubleValue,
+                  to - from >= Drive.minSeconds else { continue }
+            let step = Drive.step(seconds: to - from)
+            let slots = Int((to - from) / Double(step)) + 1
+
+            var stats: [String: [Double]] = [:]
+            for r in (try? db.query(
+                """
+                SELECT signal, min(value) AS lo, avg(value) AS mean, max(value) AS hi FROM telemetry_samples
+                WHERE session_id = ? AND value IS NOT NULL GROUP BY signal ORDER BY count(*) DESC LIMIT ?
+                """, [.text(id), .int(Int64(Drive.maxStats))])) ?? [] {
+                let v = ["lo", "mean", "hi"].compactMap { r[$0]?.doubleValue }.filter(\.isFinite)
+                if let key = r["signal"]?.stringValue, v.count == 3 { stats[key] = v.map { ($0 * 100).rounded() / 100 } }
+            }
+
+            let keys = Drive.seriesKeys
+            var series: [String: [Double?]] = [:]
+            for r in (try? db.query(
+                """
+                SELECT signal, CAST((ts - ?) / ? AS INTEGER) AS slot, avg(value) AS mean FROM telemetry_samples
+                WHERE session_id = ? AND value IS NOT NULL
+                  AND signal IN (\(keys.map { _ in "?" }.joined(separator: ",")))
+                GROUP BY signal, slot
+                """, [.real(from), .real(Double(step)), .text(id)] + keys.map { .text($0) })) ?? [] {
+                guard let key = r["signal"]?.stringValue, let slot = r["slot"]?.intValue.map(Int.init),
+                      (0..<slots).contains(slot), let mean = r["mean"]?.doubleValue, mean.isFinite else { continue }
+                series[key, default: Array(repeating: nil, count: slots)][slot] = (mean * 10).rounded() / 10
+            }
+            out.append(Drive(started: Drive.stamp(from), stepS: step, series: series, stats: stats))
+        }
+        return out.reversed()
+    }
+
     // MARK: - Fault codes
 
     @discardableResult

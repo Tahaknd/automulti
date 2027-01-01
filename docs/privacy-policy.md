@@ -81,18 +81,20 @@ next opened or brought back to the screen, or after the next session, for up to 
 ## Asking the AI (only when you ask)
 
 The **AI** tab sends the question you type to `api.automulti.com/v1/ai/chat` over HTTPS, and our server
-passes it to a third-party AI provider that generates the answer. Nothing is sent unless you send a
+passes it to third-party AI providers: one checks the topic of the question, one generates the answer. Nothing is sent unless you send a
 question; closing the tab sends nothing.
 
 **What is sent.** Your question and the earlier questions and answers of that chat (the last 20, each cut
 to 4000 characters). If **Send vehicle context** is on — it is a switch on that screen, and the screen
 summarises what it covers — the make, model and model year, up to 40 fault codes read in this session and
-up to 40 recent live values go with it. **The VIN is never sent from this tab**, in whole or in part, and
+up to 40 recent live values go with it, and so does a summary of that car's last four recorded drives: when
+each started, averages over time of the main engine readings (such as speed, temperatures and pressures), and the
+lowest, average and highest value of each reading. **The VIN is never sent from this tab**, in whole or in part, and
 neither is the install ID, your location, the car's nickname, your notes or photo, or the raw traffic.
 
 **What is stored.** Our server keeps a daily count of requests, to limit abuse. It does not store the
-questions, the answers or the vehicle context. What the AI provider keeps is governed by its own terms;
-we send it no identifier of you or of your phone.
+questions, the answers or the vehicle context. What the AI providers keep is governed by their own terms;
+we send them no identifier of you or of your phone.
 
 **What the answers are.** Guidance, written by a language model, not a diagnosis. The app says so on the
 screen. Nothing the AI answers is read from your car — the readings elsewhere in the app are; these are

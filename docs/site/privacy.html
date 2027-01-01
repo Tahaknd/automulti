@@ -56,6 +56,11 @@
 <p><strong>Deleting it.</strong> Profile has a <strong>Delete my shared data</strong> button. It asks the server to delete every session sent under your install ID, and then starts a new install ID, so anything sent later cannot be linked to what was deleted. Turning sharing off also discards any sessions still waiting on the phone to be sent; it does not by itself delete what was already sent, which is what the button is for.</p>
 <p>Sessions that could not be sent at the time (no signal) wait on the phone and are retried when the app is next opened or brought back to the screen, or after the next session, for up to seven days.</p>
 
+<h2>Asking the AI (only when you ask)</h2>
+<p>The <strong>AI</strong> tab sends the question you type to <code>api.automulti.com</code> over HTTPS, and our server passes it to third-party AI providers that check its topic and generate the answer. Nothing is sent unless you send a question.</p>
+<p><strong>What is sent.</strong> Your question and the last 20 messages of that chat. If <strong>Send vehicle context</strong> is on (a switch on that screen), also the make, model, model year and fuel type, up to 40 fault codes, up to 40 recent live values, and a summary of that car's last four recorded drives: when each started, averages over time of the main engine readings (such as speed, temperatures and pressures), and the lowest, average and highest value of each reading. <strong>The VIN is never sent from this tab</strong>, and neither is the install ID, your location, the car's nickname or the raw traffic.</p>
+<p><strong>What is stored.</strong> Our server keeps only a daily count of requests. What the AI providers keep is governed by their own terms; we send them no identifier of you or of your phone. The answers are guidance written by a language model, not a diagnosis.</p>
+
 <h2>Permissions</h2>
 <ul>
   <li><strong>Bluetooth</strong> — to talk to a Bluetooth LE OBD adapter plugged into your car.</li>
@@ -115,6 +120,11 @@
 <p><strong>Gönderilmeyenler:</strong> adın, e-postan ya da bir hesap (zaten yok); konumun; aracın takma adı, notları, fotoğrafı ya da kilometresi; Wi-Fi adaptörünün ağ adresi; iOS'un Bluetooth adaptörüne verdiği kimlik; simülatör ya da test adaptörü oturumları. <strong>IP adresin saklanmaz</strong>: sunucu Cloudflare üzerinde çalışır, Cloudflare her web sunucusu gibi adresi iletim sırasında görür; AutoMulti yalnızca Cloudflare'in bu adresten çıkardığı ülkeyi tutar.</p>
 <p><strong>Silmek.</strong> Profil'de <strong>Paylaşılan verilerimi sil</strong> düğmesi vardır. Kurulum kimliğinle gönderilmiş her oturumun sunucudan silinmesini ister, ardından yeni bir kurulum kimliği üretir; böylece sonradan gönderilenler silinenlerle ilişkilendirilemez. Paylaşımı kapatmak, telefonda gönderilmeyi bekleyen oturumları da atar; ama daha önce gönderilmiş olanları kendiliğinden silmez, onun için düğme vardır.</p>
 <p>O an gönderilemeyen oturumlar (bağlantı yoksa) telefonda bekler; uygulama bir sonraki açılışta ya da bir sonraki oturumdan sonra, en fazla yedi gün boyunca yeniden dener.</p>
+
+<h2>Yapay zekâya sorma (yalnızca sen sorunca)</h2>
+<p><strong>AI</strong> sekmesi yazdığın soruyu HTTPS ile <code>api.automulti.com</code> adresine gönderir; sunucumuz da konusunu denetleyen ve yanıtı üreten üçüncü taraf yapay zekâ sağlayıcılarına iletir. Sen soru göndermedikçe hiçbir şey gönderilmez.</p>
+<p><strong>Ne gönderilir.</strong> Sorun ve o sohbetin son 20 mesajı. <strong>Araç bilgisini gönder</strong> açıksa (o ekrandaki anahtar) ayrıca marka, model, model yılı ve yakıt türü, en çok 40 arıza kodu, en çok 40 güncel canlı değer ve o aracın kayıtlı son dört sürüşünün özeti: her birinin başlama zamanı, başlıca motor değerlerinin (hız, sıcaklık, basınç gibi) zaman içindeki ortalamaları ve her değerin en düşük, ortalama ve en yüksek hâli. <strong>VIN bu sekmeden hiçbir zaman gönderilmez</strong>; kurulum kimliği, konumun, araca verdiğin ad ve ham trafik de gönderilmez.</p>
+<p><strong>Ne saklanır.</strong> Sunucumuz yalnızca günlük istek sayısını tutar. Yapay zekâ sağlayıcılarının ne sakladığı kendi koşullarına bağlıdır; onlara seni ya da telefonunu tanıtan bir kimlik göndermeyiz. Yanıtlar bir dil modelinin yazdığı yönlendirmelerdir, teşhis değildir.</p>
 
 <h2>İzinler</h2>
 <ul>

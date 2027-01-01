@@ -2,7 +2,7 @@ import Foundation
 
 /// AI Mekanik: chat about the car with the AutoMulti server (`POST /v1/ai/chat`, contract in automulti.com
 /// `docs/ai-mechanic.md`). The server's topic gate ("jev") answers off-topic questions itself; the model sees the
-/// make/model/year, the codes on screen and recent live values. The VIN is never sent.
+/// make/model/year, the codes read, recent live values and the car's last recorded drives. The VIN is never sent.
 enum AIMechanic {
     static let endpoint = URL(string: "https://api.automulti.com/v1/ai/chat")!
 
@@ -31,12 +31,49 @@ enum AIMechanic {
         let value: Double
         var unit: String?
     }
+    /// One recorded drive, thinned out: averages per time slice and min / average / max per signal. Only this
+    /// leaves the phone; the analysis (warm-up, particulate filter, comparison) runs on the server.
+    struct Drive: Codable, Equatable {
+        /// Local time, `yyyy-MM-dd'T'HH:mm`.
+        var started: String
+        var stepS: Int
+        /// Every series has the same length; nil where nothing was measured in that slice.
+        var series: [String: [Double?]]
+        var stats: [String: [Double]]
+        enum CodingKeys: String, CodingKey { case started, series, stats, stepS = "step_s" }
+
+        static let maxDrives = 4
+        static let maxPoints = 240
+        static let maxStats = 80
+        /// Shorter recordings are a connection test or a fault read, not a drive.
+        static let minSeconds = 120.0
+        static let seriesKeys = [
+            "rpm", "vehicle_speed", "engine_load", "coolant_temp", "oil_temp", "maf", "map", "pf_delta_pressure",
+            "pf_inlet_temp", "catalyst_t_b1s2", "module_voltage", "ltft_b1", "stft_b1", "ambient_temp",
+        ]
+
+        static func step(seconds: Double) -> Int { max(5, Int((seconds / Double(maxPoints)).rounded(.up))) }
+
+        static func stamp(_ t: Double, timeZone: TimeZone = .current) -> String {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.calendar = Calendar(identifier: .gregorian)
+            f.timeZone = timeZone
+            f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+            return f.string(from: Date(timeIntervalSince1970: t))
+        }
+    }
     struct Context: Codable, Equatable {
         var vehicle: Vehicle?
         var dtcs: [Code] = []
+        /// Whether fault codes were asked for and answered: only then does an empty `dtcs` mean "no codes".
+        var dtcsRead = false
         var readings: [Value] = []
+        /// Oldest first.
+        var drives: [Drive] = []
         var adapter: String?
         var app = "ios"
+        enum CodingKeys: String, CodingKey { case vehicle, dtcs, readings, drives, adapter, app, dtcsRead = "dtcs_read" }
     }
     struct Request: Codable, Equatable {
         let lang: String
@@ -68,6 +105,21 @@ enum AIMechanic {
         return Request(lang: lang == "en" ? "en" : "tr", messages: Array(msgs), context: ctx)
     }
 
+    /// The server refuses a body over 256 KiB; kept a little under it.
+    static let maxBody = 250 * 1024
+
+    /// The request as sent. A long chat with long drives drops the oldest drives first, never the question.
+    static func body(_ req: Request, limit: Int = maxBody) -> Data? {
+        let encoder = JSONEncoder()
+        guard var ctx = req.context else { return try? encoder.encode(req) }
+        while true {
+            let data = try? encoder.encode(Request(lang: req.lang, messages: req.messages, context: ctx))
+            if let data, data.count <= limit { return data }
+            if ctx.drives.isEmpty { return data }
+            ctx.drives.removeFirst()
+        }
+    }
+
     static func decode(status: Int, data: Data) -> Result<String, Failure> {
         guard let r = try? JSONDecoder().decode(Reply.self, from: data) else {
             return .failure(status == 200 ? .badAnswer : .http(status, nil))
@@ -80,7 +132,7 @@ enum AIMechanic {
         var http = URLRequest(url: endpoint, timeoutInterval: 60)
         http.httpMethod = "POST"
         http.setValue("application/json", forHTTPHeaderField: "content-type")
-        http.httpBody = try? JSONEncoder().encode(req)
+        http.httpBody = body(req)
         do {
             let (data, resp) = try await session.data(for: http)
             return decode(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, data: data)
