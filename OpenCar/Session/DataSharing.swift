@@ -79,7 +79,8 @@ final class DataSharing: ObservableObject {
         // The iOS Simulator has no Bluetooth, so a session there is the fake adapter. Never a car.
         return
         #else
-        guard ShareSettings.maySend else { return }
+        // Not kept either: tests hosted by the app share its queue, and its next launch would send it.
+        guard LiveServer.isReachable, ShareSettings.maySend else { return }
         let client = Self.client()
         let installID = ShareSettings.installID
         let queue = self.queue
@@ -157,7 +158,7 @@ final class DataSharing: ObservableObject {
         #if targetEnvironment(simulator)
         return
         #else
-        guard ShareSettings.maySend else { return }
+        guard LiveServer.isReachable, ShareSettings.maySend else { return }
         let pending = self.pending
         let journal = self.journal
         let time = BackgroundTime("share.checkpoint")
@@ -179,7 +180,7 @@ final class DataSharing: ObservableObject {
     func flush(openSession: String? = nil) {
         // Spool files of sessions never sent (sharing off, or the send gave up) are not kept for ever.
         TrafficSpool.purge(olderThan: TrafficParts.maxAge, keep: openSession)
-        guard ShareSettings.maySend else { return }
+        guard LiveServer.isReachable, ShareSettings.maySend else { return }
         let uploader = self.uploader
         let queue = self.queue
         let pending = self.pending
@@ -248,7 +249,7 @@ final class DataSharing: ObservableObject {
     /// shared (or was not, for any reason). What is in the database goes; the traffic and module results,
     /// which lived only in memory, cannot. A session the server already has is answered as a duplicate.
     func shareAgain(sessionID: String, startedAt: Date) {
-        guard enabled else { return }
+        guard enabled, LiveServer.isReachable else { return }
         // Pressing "send" is a yes of its own, even before the first notice.
         if !ShareSettings.maySend { setEnabled(true) }
         let capture = ShareCapture.fromStore(sessionID: sessionID, startedAt: startedAt)
@@ -292,7 +293,7 @@ final class DataSharing: ObservableObject {
         TrafficParts.shared.purge()
         // What was on this phone before the deletion is never picked up again as "unshared".
         ShareSettings.enabledSince = Date().timeIntervalSince1970
-        guard ShareSettings.hasInstallID else { return }
+        guard LiveServer.isReachable, ShareSettings.hasInstallID else { return }
         let id = ShareSettings.installID
         var request = URLRequest(url: Self.endpoint.appendingPathComponent("v1/installs/\(id)"))
         request.httpMethod = "DELETE"
@@ -568,6 +569,7 @@ actor ShareUploader {
 
     private static func put(session id: String, part: Int, of: Int, vin: String?, body: Data,
                             to endpoint: URL) async -> Int? {
+        guard LiveServer.isReachable else { return nil }
         var request = URLRequest(url: endpoint.appendingPathComponent("v1/sessions/\(id)/traffic/\(part)"))
         request.httpMethod = "PUT"
         request.setValue("application/x-ndjson", forHTTPHeaderField: "Content-Type")
@@ -585,6 +587,7 @@ actor ShareUploader {
     }
 
     private static func post(_ body: Data, to endpoint: URL) async -> (Int?, Double?) {
+        guard LiveServer.isReachable else { return (nil, nil) }
         var request = URLRequest(url: endpoint.appendingPathComponent("v1/sessions"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

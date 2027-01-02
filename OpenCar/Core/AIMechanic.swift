@@ -77,6 +77,7 @@ enum AIMechanic {
     }
 
     static func ask(_ req: Request, session: URLSession = .shared) async -> Result<String, Failure> {
+        guard LiveServer.isReachable else { return .failure(.unreachable) }
         var http = URLRequest(url: endpoint, timeoutInterval: 60)
         http.httpMethod = "POST"
         http.setValue("application/json", forHTTPHeaderField: "content-type")

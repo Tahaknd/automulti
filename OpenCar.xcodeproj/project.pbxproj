@@ -47,6 +47,7 @@
 		2D8D60E3223FEE8EF878BE1B /* ObdOnUds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C5F86645054C3B3D810EC30 /* ObdOnUds.swift */; };
 		2F1A4C2BD721D4FBE3F1B309 /* Report.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4B5E1AD530587E5305FA82 /* Report.swift */; };
 		314FFBA5707462DCE5A0D1B4 /* ElmReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E38362E2C9334BAA158BFB5 /* ElmReply.swift */; };
+		A7C1E0D25B3F4E8896D20101 /* LiveServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C1E0D25B3F4E8896D20102 /* LiveServer.swift */; };
 		32E11C12611B73DFA04F4369 /* Elm327Adapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61048B786DEB4392C101691F /* Elm327Adapter.swift */; };
 		35A214F2E0324227F872D448 /* SessionCompareTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8BE68D40E7197934BA698FC /* SessionCompareTests.swift */; };
 		384DD52D3854141B4C9B2211 /* Mode06Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4864C2936432BF79FBE58E7C /* Mode06Tests.swift */; };
@@ -269,6 +270,7 @@
 		3CF47FD2CCC726F0FFC0D316 /* GatewayScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayScanTests.swift; sourceTree = "<group>"; };
 		3D4891796201F76685AD41CC /* LiveCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCards.swift; sourceTree = "<group>"; };
 		3E38362E2C9334BAA158BFB5 /* ElmReply.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElmReply.swift; sourceTree = "<group>"; };
+		A7C1E0D25B3F4E8896D20102 /* LiveServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveServer.swift; sourceTree = "<group>"; };
 		3EAFF032611F8D7BEE150FC9 /* DTCTitleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTCTitleStore.swift; sourceTree = "<group>"; };
 		41A85C0099CC6A6C216F7B25 /* AdapterSafetyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdapterSafetyTests.swift; sourceTree = "<group>"; };
 		4264A512993A91A033451D9B /* probe.out */ = {isa = PBXFileReference; path = probe.out; sourceTree = "<group>"; };
@@ -476,6 +478,7 @@
 				5CCB7112EF3506118A925562 /* DTCSeverity.swift */,
 				5A14E07EB4983332E6086C18 /* Elm327Protocol.swift */,
 				3E38362E2C9334BAA158BFB5 /* ElmReply.swift */,
+				A7C1E0D25B3F4E8896D20102 /* LiveServer.swift */,
 				CE7C4BD717D93C3E492D199F /* FeatureEngine.swift */,
 				989C93786022C06FCB0296D3 /* Features.swift */,
 				A80FC0753C345EF349CEF476 /* FirmwareSightings.swift */,
@@ -941,6 +944,7 @@
 				32E11C12611B73DFA04F4369 /* Elm327Adapter.swift in Sources */,
 				413DEDD04FE09800EC16B47C /* Elm327Protocol.swift in Sources */,
 				314FFBA5707462DCE5A0D1B4 /* ElmReply.swift in Sources */,
+				A7C1E0D25B3F4E8896D20101 /* LiveServer.swift in Sources */,
 				57ED483BE2A14488721F9C9C /* FWFingerprint.swift in Sources */,
 				43A619CAF2A910E2AF49074D /* FaultCodeViews.swift in Sources */,
 				5C72084435C98F80A4170A1A /* FeatureEngine.swift in Sources */,
