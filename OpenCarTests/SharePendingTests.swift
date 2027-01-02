@@ -228,4 +228,14 @@ final class SharePendingTests: XCTestCase {
         XCTAssertTrue(ShareSettings.maySend)
         XCTAssertNotNil(ShareSettings.enabledSince, "and sessions older than the notice stay out")
     }
+
+    /// Tests never reach the live server, however they are run (2027-01-02: 22 made-up sessions did).
+    func testTestsAreKeptOffTheLiveServer() async {
+        XCTAssertFalse(LiveServer.isReachable)
+        XCTAssertTrue(LiveServer.allows(bundleID: "com.example.app", environment: ["HOME": "/"], testsLoaded: false), "the app itself")
+        XCTAssertFalse(LiveServer.allows(bundleID: "com.example.app", environment: [:], testsLoaded: true), "hosted by the app")
+        XCTAssertFalse(LiveServer.allows(
+            bundleID: "com.example.app", environment: ["XCTestConfigurationFilePath": "/x"], testsLoaded: false), "before XCTest is loaded")
+        XCTAssertFalse(LiveServer.allows(bundleID: nil, environment: [:], testsLoaded: false), "a program built with swiftc")
+    }
 }
