@@ -488,7 +488,7 @@
 "PHASE_RESUMING" = "Connection lost. Reconnecting, the recording stays open…";
 "RECORDING_SECTION" = "Recording";
 "KEEP_AWAKE_TOGGLE" = "Keep the screen on while recording";
-"KEEP_AWAKE_EXPLAIN" = "On by default. If you lock the phone anyway: with a Bluetooth LE adapter the recording goes on in the background for as long as iOS keeps the app running (it can end it when memory is short, and it ends when you swipe the app away). With a Wi-Fi adapter iOS closes the connection as soon as the phone locks, so the recording pauses; it goes on in the same session if you open the app again within 5 minutes. If the adapter drops for a moment, the app reconnects by itself for up to 90 seconds and continues the same recording.";
+"KEEP_AWAKE_EXPLAIN" = "On by default. If you lock the phone anyway: with a Bluetooth LE adapter the recording goes on in the background for as long as iOS keeps the app running (it can end it when memory is short, and it ends when you swipe the app away). With a Wi-Fi adapter iOS closes the connection as soon as the phone locks, so the recording pauses; it goes on in the same session if you open the app again within 5 minutes. If the adapter drops for a moment, the app reconnects by itself for up to 90 seconds and continues the same recording. If a Bluetooth LE adapter drops while the phone is locked (you walk away from the car at a stop), the recording goes on when you are back, within 4 hours.";
 
 /* Sharing sessions with AutoMulti (on by default, announced first) */
 "SHARE_SECTION" = "Sharing";

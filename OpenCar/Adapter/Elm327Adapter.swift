@@ -671,10 +671,14 @@ actor Elm327Adapter {
         try await detectVehicle()
     }
 
+    /// The last `detectVehicle` failed because the adapter answers and no vehicle does.
+    private(set) var vehicleSilent = false
+
     /// Opens the transport and initialises the adapter. Adapter-local AT commands only; nothing reaches the car.
-    func openAdapter() async throws {
+    /// `patience`: how long to wait for an adapter that is out of range (`ByteStream.open(patience:)`).
+    func openAdapter(patience: TimeInterval = 0) async throws {
         do {
-            try await stream.open()
+            try await stream.open(patience: patience)
             for (k, v) in stream.details { identity[k] = v }
             identity["transport"] = stream.streamDescription
             log.log(.info, "link up: \(stream.streamDescription)")
@@ -768,8 +772,11 @@ actor Elm327Adapter {
     /// protocol by hand, and on a CAN bus that carries frames but no classic answer, the OBD-on-UDS probes.
     /// `chosen`: a protocol the person picked (`ProtocolDetect.chosen`), tried alone; nil searches.
     /// `remembered`: the protocol this adapter's last vehicle used (`ProtocolMemory`), tried first.
-    func detectVehicle(chosen: String? = nil, remembered: String? = nil) async throws {
+    /// `keepLinkIfSilent`: when no vehicle answers (the ignition is off) the link stays up, and this can be
+    /// asked again; `vehicleSilent` tells that failure from the others, which always hang up.
+    func detectVehicle(chosen: String? = nil, remembered: String? = nil, keepLinkIfSilent: Bool = false) async throws {
         connected = true
+        vehicleSilent = false
         do {
             let link = ProtocolDetect.Link(
                 at: { try await self.cmd($0) },
@@ -785,6 +792,7 @@ actor Elm327Adapter {
                                                      searchAttempts: ProtocolDetect.searchAttempts)
             } catch ProtocolDetect.Failure.nothingAnswered(let sawBus) {
                 // A bus that carries frames with no OBD ECU on it, or no bus at all (ignition off).
+                vehicleSilent = true
                 throw TransportError.failed(String(localized: sawBus ? "NO_VEHICLE" : "NO_BUS"))
             } catch ProtocolDetect.Failure.adapterReset(let fault) {
                 throw TransportError.failed(fault.meaning)
@@ -813,7 +821,7 @@ actor Elm327Adapter {
                 + (found.dialect == .obdOnUds ? "OBD on UDS" : "classic OBD"))
             if found.dialect == .obdOnUds { await readRequirements() }
         } catch {
-            await disconnect()
+            if !(keepLinkIfSilent && vehicleSilent) { await disconnect() }
             throw error
         }
     }

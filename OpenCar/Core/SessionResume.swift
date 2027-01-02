@@ -15,6 +15,10 @@ import Foundation
 ///   `pauseWindow`.
 /// - Any link that drops: the app reconnects by itself for `window` seconds and, when the same vehicle
 ///   answers, continues the same session.
+/// - Bluetooth LE that drops while the app is not on screen (the person got out at a petrol station with
+///   the phone in the pocket): a suspended app cannot retry, so iOS is asked to reconnect and wakes the app
+///   when the adapter is back in range. That wait lasts up to `backgroundWindow`, and so does the wait for
+///   the ignition once the adapter is there. Opening the app starts the short `window` afresh.
 enum SessionResume {
     struct Policy: Equatable {
         /// How long after the link was lost a reconnect is still tried.
@@ -23,6 +27,20 @@ enum SessionResume {
         var delays: [TimeInterval] = [1, 2, 3, 5, 8]
         /// How long a session paused by the lock screen (Wi-Fi) may be continued when the app is back.
         var pauseWindow: TimeInterval = 300
+        /// How long after the link was lost the session may still go on, when the app waits in the background.
+        var backgroundWindow: TimeInterval = 4 * 3600
+        /// The longest pause between two attempts in the background. iOS suspends an app there about ten
+        /// seconds after the last Bluetooth event, and a pause longer than that would never end.
+        var backgroundDelay: TimeInterval = 2
+
+        /// Whether the link has been gone for too long to call what comes next the same session.
+        func isOver(lostFor seconds: TimeInterval) -> Bool { seconds < 0 || seconds > max(window, backgroundWindow) }
+
+        /// As `delay(attempt:elapsed:)`, for a link that can wait in the background while the app does.
+        func backgroundDelay(attempt: Int, lostFor seconds: TimeInterval) -> TimeInterval? {
+            guard !delays.isEmpty, !isOver(lostFor: seconds) else { return nil }
+            return min(delays[min(max(0, attempt), delays.count - 1)], backgroundDelay)
+        }
 
         /// The wait before attempt `attempt` (0-based), nil when the window is over.
         func delay(attempt: Int, elapsed: TimeInterval) -> TimeInterval? {

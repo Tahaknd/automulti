@@ -360,6 +360,23 @@ final class BLEStream: NSObject, ByteStream {
     /// The step in progress that a delegate callback finishes (`PhaseGate`).
     private let gate = PhaseGate()
 
+    // A link that drops while the app is in the background. iOS suspends the app right after it has told
+    // it of the loss, and a suspended app runs no timer and no retry: on 2027-01-01 a drive was missing
+    // half an hour because the reconnect only began when the person opened the app again. What iOS does do
+    // for a suspended app is keep a connection request open, without a time limit, and wake the app when
+    // the adapter answers it. So that request is made inside the disconnect callback, before anything else.
+    // The flags below are touched on `queue` only.
+
+    /// The serial channel is open: a disconnect now is a loss, not a failed attempt to connect.
+    private var isUp = false
+    /// The link was lost and iOS has been asked to connect again; the next `open` takes that over.
+    private var rearmed = false
+    /// `release` was called: this stream never connects again.
+    private var released = false
+    private var lost: Date?
+
+    var lostAt: Date? { queue.sync { lost } }
+
     init(deviceID: UUID, label: String) {
         self.targetID = deviceID
         self.label = label
@@ -390,16 +407,29 @@ final class BLEStream: NSObject, ByteStream {
 
     // MARK: ByteStream
 
-    func open() async throws {
+    func open() async throws { try await open(patience: 0) }
+
+    func open(patience: TimeInterval) async throws {
         buffer.reset()
         if let reason = KnownGATT.notAnELM327(name: label) { throw TransportError.failed(reason) }
-        try await waitFor("Bluetooth power-on", timeout: 10) {
-            self.manager = CBCentralManager(delegate: self, queue: self.queue)
+        let waiting = queue.sync { () -> Bool in
+            isUp = false
+            notifyChar = nil
+            writeChar = nil
+            if rearmed, manager?.state == .poweredOn, peripheral != nil { return true }
+            if rearmed { tearDown() }  // Bluetooth was switched off meanwhile: the request is gone with it
+            return false
+        }
+        if !waiting {
+            try await waitFor("Bluetooth power-on", timeout: 10) {
+                self.manager = CBCentralManager(delegate: self, queue: self.queue)
+            }
         }
 
         guard let manager else { throw TransportError.failed("Bluetooth is unavailable") }
-        let known = manager.retrievePeripherals(withIdentifiers: [targetID])
-        if let p = known.first {
+        if waiting {
+            // The peripheral iOS is already connecting to (or has connected to).
+        } else if let p = manager.retrievePeripherals(withIdentifiers: [targetID]).first {
             peripheral = p
         } else {
             // The system has forgotten the peripheral; find it again by scanning.
@@ -412,7 +442,18 @@ final class BLEStream: NSObject, ByteStream {
         if let name = peripheral.name, let reason = KnownGATT.notAnELM327(name: name) { throw TransportError.failed(reason) }
         peripheral.delegate = self
 
-        try await waitFor("Connecting", timeout: 15) { manager.connect(peripheral, options: nil) }
+        try await waitFor(Self.connecting, timeout: max(15, patience)) {
+            self.queue.async {
+                self.rearmed = false
+                if self.released {
+                    self.finish(Self.connecting, .failure(TransportError.failed("the link was closed")))
+                } else if peripheral.state == .connected {
+                    self.finish(Self.connecting, .success(()))
+                } else {
+                    manager.connect(peripheral, options: nil)
+                }
+            }
+        }
         try await waitFor("Reading the adapter's services", timeout: 15) { peripheral.discoverServices(nil) }
         try chooseCharacteristics()
 
@@ -420,7 +461,14 @@ final class BLEStream: NSObject, ByteStream {
         try await waitFor("Opening the serial channel", timeout: 10) {
             peripheral.setNotifyValue(true, for: notifyChar)
         }
+        queue.sync {
+            // Lost again between the callback and here: `didDisconnectPeripheral` saw a link not up yet.
+            isUp = peripheral.state == .connected
+            lost = nil
+        }
     }
+
+    private static let connecting = "Connecting"
 
     /// Picks the write/notify pair: a known vendor layout first, then any custom service that has both.
     private func chooseCharacteristics() throws {
@@ -462,7 +510,31 @@ final class BLEStream: NSObject, ByteStream {
         c.properties.contains(.write) || c.properties.contains(.writeWithoutResponse)
     }
 
+    /// Hangs up. After a loss there is nothing to hang up, and the connection request made in the
+    /// disconnect callback stays open for the next `open`; `release` is what ends that.
     func close() async {
+        queue.sync {
+            if rearmed { buffer.fail("the link was closed") } else { tearDown() }
+        }
+    }
+
+    func release() async {
+        queue.sync {
+            released = true
+            tearDown()
+        }
+    }
+
+    func stopWaiting() {
+        queue.sync {
+            finish(Self.connecting, .failure(TransportError.failed("the wait for the adapter was cut short")))
+        }
+    }
+
+    /// On `queue`.
+    private func tearDown() {
+        isUp = false
+        rearmed = false
         if let manager, let peripheral {
             if let notifyChar, peripheral.state == .connected { peripheral.setNotifyValue(false, for: notifyChar) }
             manager.cancelPeripheralConnection(peripheral)
@@ -471,6 +543,8 @@ final class BLEStream: NSObject, ByteStream {
         buffer.fail("the link was closed")
         peripheral = nil
         manager = nil
+        // A step that waits for the adapter (for hours, in the background) ends with the link.
+        if let phase = gate.current { finish(phase, .failure(TransportError.failed("the link was closed"))) }
     }
 
     func write(_ data: [UInt8]) async throws {
@@ -562,7 +636,16 @@ extension BLEStream: CBCentralManagerDelegate {
     func centralManager(
         _ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?
     ) {
+        // A link this stream has already hung up on.
+        guard central === manager else { return }
         let why = error?.localizedDescription ?? "the adapter closed the link"
+        if isUp || rearmed {
+            // Before anything else: once this callback returns iOS may suspend the app (see `isUp`).
+            if isUp { lost = Date() }
+            isUp = false
+            rearmed = true
+            central.connect(peripheral, options: nil)
+        }
         buffer.fail("Bluetooth disconnected: \(why)")
         // Whichever phase was waiting, it will never complete now.
         if let phase = gate.current { finish(phase, .failure(TransportError.failed("Bluetooth disconnected: \(why)"))) }

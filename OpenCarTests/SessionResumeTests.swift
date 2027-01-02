@@ -265,6 +265,125 @@ final class SessionResumeTests: XCTestCase {
         session.disconnect()
     }
 
+    // MARK: - Lost in the background (Bluetooth LE)
+
+    /// The rules of the long wait, and that the pauses in it stay below what iOS lets a background app sleep.
+    func testTheBackgroundWindow() {
+        let policy = SessionResume.Policy()
+        XCTAssertEqual(policy.backgroundDelay(attempt: 0, lostFor: 0), 1)
+        XCTAssertEqual(policy.backgroundDelay(attempt: 40, lostFor: 3600), 2, "never the long delays of the short window")
+        XCTAssertNotNil(policy.backgroundDelay(attempt: 3, lostFor: 30 * 60), "half an hour at a petrol station")
+        XCTAssertNil(policy.backgroundDelay(attempt: 3, lostFor: 4 * 3600 + 1))
+        XCTAssertFalse(policy.isOver(lostFor: 4 * 3600))
+        XCTAssertTrue(policy.isOver(lostFor: 4 * 3600 + 1))
+        XCTAssertTrue(policy.isOver(lostFor: -1), "the clock was set back: not trusted")
+    }
+
+    /// The first car of a test whose helper has returned: its stream does not keep it alive.
+    private var cars: [AudiLikeCar] = []
+
+    /// A live Bluetooth session in the background whose link drops, the adapter out of range.
+    @MainActor
+    private func lostInBackground(window: TimeInterval = 0.3, lostAt: Date = Date()) async throws
+        -> (session: VehicleSession, second: AudiLikeCar) {
+        let car = AudiLikeCar()
+        cars.append(car)
+        car.stream.background = true
+        let second = AudiLikeCar(search: false)
+        second.stream.background = true
+        second.stream.outOfRange = true
+        let session = try await liveSession(car) { second.stream }
+        session.resumePolicy.window = window
+        session.enteredBackground()
+        car.stream.lostAt = lostAt
+        car.stream.lost = true
+        return (session, second)
+    }
+
+    /// 2026-12-31/2027-01-01: the phone left the car during a stop, the app was suspended, and the rest of
+    /// the drive was not recorded until the app was opened again. The wait outlives the short window.
+    @MainActor
+    func testALinkLostInTheBackgroundIsWaitedForAndTheSessionGoesOn() async throws {
+        let (session, second) = try await lostInBackground()
+        await wait(10, "the wait to begin") { !second.stream.patience.isEmpty }
+        XCTAssertGreaterThan(second.stream.patience[0], 3 * 3600)
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        XCTAssertTrue(session.resuming, "still waiting after the short window")
+        XCTAssertEqual(second.stream.patience.count, 1, "one open request, not one retry after another")
+        second.stream.outOfRange = false
+        await wait(20, "the session to be live again") { session.resumes == 1 && session.isLive }
+        XCTAssertEqual(session.vin, AudiLikeCar.vin)
+        session.disconnect()
+        await wait(5, "the link to be released") { second.stream.releases > 0 }
+    }
+
+    /// The adapter is back in range before the ignition is on: asked again over the same link.
+    @MainActor
+    func testInTheBackgroundASilentVehicleIsAskedAgainOverTheSameLink() async throws {
+        let (session, second) = try await lostInBackground()
+        session.resumePolicy.backgroundDelay = 0.05
+        second.silent = true
+        second.stream.outOfRange = false
+        await wait(20, "several rounds") { second.stream.requests.count > 6 }
+        XCTAssertTrue(session.resuming)
+        XCTAssertEqual(second.stream.sent.filter { $0 == "ATZ" }.count, 1, "no new link for every round")
+        second.silent = false
+        await wait(20, "the session to be live again") { session.resumes == 1 && session.isLive }
+        session.disconnect()
+    }
+
+    /// Opening the app ends the long wait: the short window applies from then, and then nothing waits on.
+    @MainActor
+    func testComingBackOnScreenEndsTheLongWait() async throws {
+        let (session, second) = try await lostInBackground()
+        await wait(10, "the wait to begin") { !second.stream.patience.isEmpty }
+        session.becameActive()
+        await wait(10, "a try with the app on screen") { second.stream.patience.count > 1 }
+        XCTAssertEqual(second.stream.patience.last, 0)
+        await wait(10, "the session to end") { self.isFailed(session) && !session.resuming }
+    }
+
+    /// The person gives up during the wait: the adapter must not be taken when it comes back.
+    @MainActor
+    func testDisconnectingDuringTheWaitReleasesTheLink() async throws {
+        let (session, second) = try await lostInBackground()
+        await wait(10, "the wait to begin") { !second.stream.patience.isEmpty }
+        // The stream the session waits on is the one to release.
+        session.disconnect()
+        await wait(5, "the link to be released") { second.stream.releases > 0 }
+        second.stream.outOfRange = false
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertTrue(second.stream.sent.isEmpty)
+    }
+
+    @MainActor
+    func testALinkGoneForLongerThanTheBackgroundWindowEndsTheSession() async throws {
+        let (session, second) = try await lostInBackground(lostAt: Date().addingTimeInterval(-5 * 3600))
+        await wait(10, "the session to end") { self.isFailed(session) && !session.resuming }
+        XCTAssertTrue(second.stream.sent.isEmpty)
+        XCTAssertEqual(session.resumes, 0)
+    }
+
+    /// The link drops first and the phone is locked while it is being tried again: not paused, as Wi-Fi is.
+    @MainActor
+    func testLockingWhileABluetoothLinkIsBeingTriedAgainGoesOn() async throws {
+        let car = AudiLikeCar()
+        car.stream.background = true
+        let second = AudiLikeCar(search: false)
+        second.stream.background = true
+        second.stream.outOfRange = true
+        let session = try await liveSession(car) { second.stream }
+        car.stream.lost = true
+        await wait(5, "the reconnect to begin") { session.resuming }
+        session.enteredBackground()
+        XCTAssertTrue(session.resuming)
+        await wait(10, "the long wait") { (second.stream.patience.last ?? 0) > 3600 }
+        second.stream.outOfRange = false
+        await wait(20, "the session to be live again") { session.resumes == 1 && session.isLive }
+        session.disconnect()
+    }
+
     /// Still connecting when the app leaves the screen: the attempt is given up, as before.
     @MainActor
     func testLeavingTheScreenWhileConnectingGivesUp() async throws {

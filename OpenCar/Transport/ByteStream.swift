@@ -40,8 +40,18 @@ protocol ByteStream: AnyObject {
     /// `bluetooth-central` background mode does; a TCP socket does not).
     var runsInBackground: Bool { get }
 
+    /// When this link was lost by itself (not closed by the app); nil while it is up.
+    var lostAt: Date? { get }
+
     func open() async throws
+    /// `open`, for carrying a session on: waits up to `patience` seconds for the adapter to come back,
+    /// where the system can do that waiting for a sleeping app (Bluetooth LE). Others just open.
+    func open(patience: TimeInterval) async throws
     func close() async
+    /// Ends a long wait for the adapter, so that the caller can decide again; the link can be opened anew.
+    func stopWaiting()
+    /// The session is over: whatever `close` left waiting for the adapter is given up, for good.
+    func release() async
     func write(_ data: [UInt8]) async throws
     /// Reads until `terminator` arrives. Throws `TransportError.timeout` if it does not.
     func readUntil(_ terminator: UInt8, timeout: TimeInterval) async throws -> [UInt8]
@@ -56,6 +66,10 @@ protocol ByteStream: AnyObject {
 
 extension ByteStream {
     var runsInBackground: Bool { false }
+    var lostAt: Date? { nil }
+    func open(patience: TimeInterval) async throws { try await open() }
+    func stopWaiting() {}
+    func release() async {}
     func buffered() -> [UInt8] { [] }
     func discardBuffered() -> [UInt8] { [] }
 }

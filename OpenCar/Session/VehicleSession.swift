@@ -251,8 +251,9 @@ final class VehicleSession: ObservableObject {
     // MARK: - Connect
 
     func connect(ble device: BLEDevice) {
-        start(stream: BLEStream(deviceID: device.id, label: device.name), what: device.name,
-              again: { BLEStream(deviceID: device.id, label: device.name) })
+        // The same stream again after a loss: it holds the connection request iOS keeps open meanwhile.
+        let stream = BLEStream(deviceID: device.id, label: device.name)
+        start(stream: stream, what: device.name, again: { stream })
     }
 
     func connect(host: String, port: UInt16) {
@@ -272,6 +273,11 @@ final class VehicleSession: ObservableObject {
     @Published private(set) var resuming = false
     /// When the lock screen paused the session (a link that does not work in the background).
     private var pausedAt: Date?
+    /// The link of this session, the one in use or the last one.
+    private var link: ByteStream?
+    private var inBackground = false
+    /// When the app last came back on screen: the short reconnect window counts from there.
+    private var foregroundAt: Date?
     /// A session is open: live, or between two links. While this holds the screen is kept on (if the
     /// person left that setting on).
     var isRecording: Bool { isLive || resuming }
@@ -289,6 +295,9 @@ final class VehicleSession: ObservableObject {
         resuming = false
         resumes = 0
         reopen = again
+        link = stream
+        // Connecting is something the person does on screen.
+        inBackground = false
         self.minInterval = minInterval
         log.clear()
         log.startSpool()
@@ -394,9 +403,16 @@ final class VehicleSession: ObservableObject {
     /// - A live session on a link iOS closes (Wi-Fi): the link is hung up properly, so the adapter is not
     ///   left with a half-open connection, and the session is kept open: `becameActive` carries it on.
     /// - Still connecting: as before, the attempt is given up (`suspend`).
+    /// - Between two links over Bluetooth LE: the reconnect goes on, waiting for as long as it takes
+    ///   (`SessionResume.Policy.backgroundWindow`).
     func enteredBackground() {
+        inBackground = true
         guard isLive || isConnecting || resuming else { return }
         guard isLive, let a = adapter else {
+            if resuming, link?.runsInBackground == true {
+                log.record(.info, "the app left the screen: the reconnect goes on over Bluetooth LE")
+                return
+            }
             if resuming, reopen != nil {
                 // Between two links already: keep the session, try again when the app is back.
                 pause(note: String(localized: "PAUSED_NOTE"))
@@ -430,6 +446,12 @@ final class VehicleSession: ObservableObject {
 
     /// The app is on screen again: a session the lock screen paused goes on, if that was not long ago.
     func becameActive() {
+        if inBackground {
+            inBackground = false
+            foregroundAt = Date()
+            // A wait of hours is for the background; on screen the short window applies, from now.
+            if resuming { link?.stopWaiting() }
+        }
         guard let at = pausedAt, isFailed else { return }
         pausedAt = nil
         guard resumePolicy.continues(pausedFor: Date().timeIntervalSince(at)), reopen != nil else {
@@ -454,7 +476,12 @@ final class VehicleSession: ObservableObject {
         let a = adapter
         adapter = nil
         phase = .idle
-        Task { await a?.disconnect() }
+        let l = link
+        link = nil
+        Task {
+            await a?.disconnect()
+            await l?.release()
+        }
     }
 
     /// Closes the stored session and, if the person shares sessions, hands over what only memory holds.
@@ -590,26 +617,74 @@ final class VehicleSession: ObservableObject {
     /// there is none within `resumePolicy.window` (the session is then ended by the caller).
     private func resume(lost old: Elm327Adapter?) async -> Elm327Adapter? {
         guard let reopen else { return nil }
+        let before = link
+        let next = await reconnect(lost: old, reopen)
+        // Given up: nothing may go on waiting for the adapter and take it when it comes back.
+        if next == nil { await before?.release() }
+        return next
+    }
+
+    private func reconnect(lost old: Elm327Adapter?, _ reopen: () -> ByteStream) async -> Elm327Adapter? {
         let message: String
         if case .failed(let m) = phase { message = m } else { message = String(localized: "LINK_LOST_NOTE") }
         await old?.disconnect()
         adapter = nil
         checkpoint("link lost")
-        let lostAt = Date()
+        // The link's own time: the app may have been asleep between the loss and this line.
+        let lostAt = link?.lostAt ?? Date()
         resuming = true
         defer { resuming = false }
         log.record(.info, "the link is gone (\(message)); trying again for up to \(Int(resumePolicy.window)) s, the session stays open")
         var attempt = 0
-        while let delay = resumePolicy.delay(attempt: attempt, elapsed: Date().timeIntervalSince(lostAt)) {
+        var saidWaiting = false
+        // A link that works in the background, with the app there: the long wait. Asked anew each time,
+        // since the app comes and goes.
+        var waits: Bool { inBackground && link?.runsInBackground == true }
+        let begun = Date()
+        func nextDelay() -> TimeInterval? {
+            let lostFor = Date().timeIntervalSince(lostAt)
+            if waits { return resumePolicy.backgroundDelay(attempt: attempt, lostFor: lostFor) }
+            guard !resumePolicy.isOver(lostFor: lostFor) else { return nil }
+            return resumePolicy.delay(attempt: attempt, elapsed: Date().timeIntervalSince(max(begun, foregroundAt ?? begun)))
+        }
+        while let delay = nextDelay() {
             phase = .connecting(String(localized: "PHASE_RESUMING"))
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             if Task.isCancelled { return nil }
             attempt += 1
-            let a = Elm327Adapter(stream: reopen(), log: log, minInterval: minInterval)
+            let stream = reopen()
+            link = stream
+            var patience: TimeInterval = 0
+            if waits {
+                patience = max(0, resumePolicy.backgroundWindow - Date().timeIntervalSince(lostAt))
+                if !saidWaiting {
+                    saidWaiting = true
+                    log.record(.info, "the app is in the background: waiting for the adapter to come back, up to \(Int(resumePolicy.backgroundWindow / 60)) min after the link was lost")
+                }
+            }
+            let a = Elm327Adapter(stream: stream, log: log, minInterval: minInterval)
             do {
-                try await a.openAdapter()
+                try await a.openAdapter(patience: patience)
                 // The protocol the session runs on, and no other: no search.
-                try await a.detectVehicle(chosen: ProtocolDetect.chosen(identity["protocol_id"]), remembered: nil)
+                let proto = ProtocolDetect.chosen(identity["protocol_id"])
+                while true {
+                    do {
+                        try await a.detectVehicle(chosen: proto, remembered: nil, keepLinkIfSilent: waits)
+                        break
+                    } catch {
+                        // In the background, the adapter in range and the ignition off: asked again over the
+                        // same link, which also keeps the app awake.
+                        guard waits, await a.vehicleSilent, !Task.isCancelled,
+                              let pause = resumePolicy.backgroundDelay(attempt: attempt, lostFor: Date().timeIntervalSince(lostAt))
+                        else { throw error }
+                        try await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000))
+                    }
+                }
+                if resumePolicy.isOver(lostFor: Date().timeIntervalSince(lostAt)) {
+                    log.record(.info, "the link was gone for longer than \(Int(resumePolicy.backgroundWindow / 60)) min: the session is ended")
+                    await a.disconnect()
+                    break
+                }
                 if Task.isCancelled { await a.disconnect(); return nil }
                 let support = await Discovery.walk(service: 0x01) { try await a.exchange($0) }.support
                 let vinNow = (try? await a.exchangeFirst([0x09, 0x02]))
