@@ -87,7 +87,7 @@ Each is gated, in this order, every time:
 
 No write is ever sent on its own or in background. A confirmation is valid once, for one minute, and each write it lists is checked on its own. Security access (0x27) is seed/key transport only, for a code the user types: no key solver, no immobilizer, key-programming, ECU-reflashing or airbag crash-data function.
 
-BACKGROUND MODE (bluetooth-central): only while a session the user started reads their BLE adapter, so a drive recording survives the phone locking. Reads only; nothing scans or connects in background. Fault-code reading in the standard OBD range is built but off, so the "Codes" tab is hidden; the module scan reads each module's own fault memory instead.
+BACKGROUND MODE (bluetooth-central): only while a session the user started reads their BLE adapter, so a drive recording survives the phone locking. Reads only, no scan; a dropped link to that adapter may reconnect (4 h). Fault-code reading in the standard OBD range is built but off, so the "Codes" tab is hidden; the module scan reads each module's own fault memory instead.
 
 BUNDLED REFERENCE DATA (why content rights says third-party content is used): the app ships and displays tables it did not author — fault-code titles, parameter definitions, ECU addressing facts, firmware strings recorded on named vehicles and CAN signal names. Each is named, with its licence and what was taken, in THIRD_PARTY_NOTICES.txt in the bundle. No carmaker software, repair procedure or coding definition is included, and nothing claims manufacturer endorsement.
 

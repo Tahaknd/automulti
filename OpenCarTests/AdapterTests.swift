@@ -44,6 +44,24 @@ final class ScriptedStream: ByteStream {
     func open() async throws {}
     func close() async {}
 
+    // A Bluetooth LE adapter that is out of range: an `open` with patience waits for it to come back.
+    var outOfRange = false
+    var lostAt: Date?
+    /// The patience each `open(patience:)` came with.
+    private(set) var patience: [TimeInterval] = []
+    private(set) var releases = 0
+    private var waitCut = false
+
+    func open(patience seconds: TimeInterval) async throws {
+        patience.append(seconds)
+        waitCut = false
+        let end = Date().addingTimeInterval(max(seconds, 0.02))
+        while outOfRange, !waitCut, releases == 0, Date() < end { try? await Task.sleep(nanoseconds: 5_000_000) }
+        if outOfRange || releases > 0 { throw TransportError.failed("scripted: the adapter is not in range") }
+    }
+    func stopWaiting() { waitCut = true }
+    func release() async { releases += 1 }
+
     /// The link is gone: every write fails with `linkLost`, and nothing is recorded as sent.
     var lost = false
 
